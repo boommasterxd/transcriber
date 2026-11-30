@@ -123,7 +123,7 @@ val robolectricSdk = configurations.create("robolectricSdk") {
     isCanBeResolved = true
     resolutionStrategy.activateDependencyLocking()
 }
-dependencies.add(robolectricSdk.name, "org.robolectric:android-all-instrumented:15-robolectric-14663667-2-i7")
+dependencies.add(robolectricSdk.name, "org.robolectric:android-all-instrumented:17-robolectric-16653203-i7")
 
 tasks.register("verifyAuditedAndroidDependencies") {
     group = "verification"
