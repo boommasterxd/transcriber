@@ -86,6 +86,7 @@ Check maintained Kotlin with the pinned, checksum-verified Detekt CLI and format
 bash tool/quality/check_kotlin_quality.sh
 node tool/ci/check-native-file-length.cjs
 JAVA_HOME=/path/to/jdk17 android/gradlew -p android \
+  -Porg.gradle.java.installations.paths=/path/to/jdk21 \
   :app:verifyAuditedAndroidDependencies :app:testDebugUnitTest \
   :app:compileDebugAndroidTestKotlin
 ```
@@ -104,11 +105,11 @@ The independent build uses the existing Gradle wrapper, JDK 17, Kotlin 2.4.21, a
 
 Android uses Guava 33.8.0-android in the application graph and 33.8.0-jre in the unit-test graph for GHSA-xxph-c9ww-hj94. Retain the constraints until the respective transitive graphs independently resolve fixed versions.
 
-`android/app/gradle.lockfile` covers the release runtime, instrumented-test runtime, unit-test compile and runtime graphs, and the offline Robolectric SDK. After an intentional dependency update, regenerate it with `android/gradlew -p android :app:verifyAuditedAndroidDependencies --write-locks`. Then run `:app:verifyAuditedAndroidDependencies` without `--write-locks` to verify strict resolution. Review the lockfile diff before integration.
+`android/app/gradle.lockfile` covers the release runtime, instrumented-test runtime, unit-test compile and runtime graphs, and both offline Robolectric SDKs. After an intentional dependency update, regenerate it with `android/gradlew -p android :app:verifyAuditedAndroidDependencies --write-locks`. Then run `:app:verifyAuditedAndroidDependencies` without `--write-locks` to verify strict resolution. Review the lockfile diff before integration.
 
 ### Native test dependencies
 
-Android unit tests use Robolectric 4.18.1 and Mockito 5.24.0 at explicit platform boundaries. Gradle resolves and locks the API 35 Robolectric sandbox for offline use. The OSV workflow scans that Android graph alongside Pub and the standalone JVM graph. Robolectric and Mockito are MIT-licensed. See the [Robolectric compatibility table](https://robolectric.org/compatibility_table/).
+Android unit tests use Robolectric 4.18.1 and Mockito 5.25.0 at explicit platform boundaries. Gradle resolves and locks the API 35 and API 37 sandboxes separately for offline use. The sensitive clipboard test exercises both SDKs. Robolectric requires Java 21 for API 37, so Android unit-test workers use a Java 21 toolchain. Gradle and the separate pure Kotlin job use Java 17, as does the application bytecode target. The OSV workflow scans the Android graphs alongside Pub and the standalone JVM graph. Robolectric and Mockito are MIT-licensed. See the [Robolectric compatibility table](https://robolectric.org/compatibility_table/).
 
 The Android test runtime declares `kotlin-stdlib-common` at the toolchain version to match its locked graph. After refreshing the locks, verify the ordinary test command with locked resolution.
 

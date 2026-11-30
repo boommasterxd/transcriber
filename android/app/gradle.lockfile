@@ -157,6 +157,7 @@ org.ow2.asm:asm-commons:9.11.1=debugUnitTestCompileClasspath,debugUnitTestRuntim
 org.ow2.asm:asm-tree:9.11.1=debugUnitTestCompileClasspath,debugUnitTestRuntimeClasspath
 org.ow2.asm:asm:9.11.1=debugUnitTestCompileClasspath,debugUnitTestRuntimeClasspath
 org.robolectric:android-all-instrumented:15-robolectric-14663667-2-i7=robolectricSdk
+org.robolectric:android-all-instrumented:17-robolectric-16653203-i7=robolectricSdk37
 org.robolectric:annotations:4.18.1=debugUnitTestCompileClasspath,debugUnitTestRuntimeClasspath
 org.robolectric:junit:4.18.1=debugUnitTestCompileClasspath,debugUnitTestRuntimeClasspath
 org.robolectric:nativeruntime-dist-compat:1.0.20=debugUnitTestRuntimeClasspath

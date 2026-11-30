@@ -117,19 +117,25 @@ configurations.matching { it.name in auditedClasspaths }.configureEach {
     resolutionStrategy.activateDependencyLocking()
 }
 
-// Resolve the test sandbox through Gradle so the audit sees the runtime download.
-val robolectricSdk = configurations.create("robolectricSdk") {
-    isCanBeConsumed = false
-    isCanBeResolved = true
-    resolutionStrategy.activateDependencyLocking()
+// Resolve each SDK separately so Gradle retains both versions of the same module.
+val robolectricSdks = mapOf(
+    "robolectricSdk" to "15-robolectric-14663667-2-i7",
+    "robolectricSdk37" to "17-robolectric-16653203-i7",
+).map { (name, version) ->
+    configurations.create(name) {
+        isCanBeConsumed = false
+        isCanBeResolved = true
+        resolutionStrategy.activateDependencyLocking()
+    }.also {
+        dependencies.add(it.name, "org.robolectric:android-all-instrumented:$version")
+    }
 }
-dependencies.add(robolectricSdk.name, "org.robolectric:android-all-instrumented:15-robolectric-14663667-2-i7")
 
 tasks.register("verifyAuditedAndroidDependencies") {
     group = "verification"
     description = "Resolve each Android dependency graph scanned by OSV."
     doLast {
-        (auditedClasspaths.map(configurations::getByName) + listOf(robolectricSdk)).forEach { configuration ->
+        (auditedClasspaths.map(configurations::getByName) + robolectricSdks).forEach { configuration ->
             configuration.incoming.artifactView {
                 // Verify external artifacts without building the dependent projects.
                 componentFilter { it is ModuleComponentIdentifier }
@@ -139,12 +145,16 @@ tasks.register("verifyAuditedAndroidDependencies") {
 }
 val sandboxDirectory = layout.buildDirectory.dir("robolectric-sdks")
 val prepareRobolectricSdks = tasks.register<Sync>("prepareRobolectricSdks") {
-    from(robolectricSdk)
+    from(robolectricSdks)
     into(sandboxDirectory)
+}
+val robolectricJava = javaToolchains.launcherFor {
+    languageVersion.set(JavaLanguageVersion.of(21))
 }
 tasks.withType<Test>().configureEach {
     dependsOn(prepareRobolectricSdks)
-    inputs.files(robolectricSdk).withPropertyName("robolectricSdk")
+    javaLauncher.set(robolectricJava)
+    inputs.files(robolectricSdks).withPropertyName("robolectricSdks")
         .withPathSensitivity(PathSensitivity.NAME_ONLY)
     systemProperty("robolectric.offline", "true")
     systemProperty("robolectric.dependency.dir", sandboxDirectory.get().asFile.absolutePath)

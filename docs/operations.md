@@ -43,11 +43,13 @@ Use synthetic notes and audio on an isolated test installation. Exercise the rel
 
 For CI automation changes, run the applicable [CI helper regressions](code-quality.md#ci-helper-regressions) and validate workflows with the pinned actionlint and ShellCheck tools from `.github/workflows/ci.yml`. Required PR checks run before squash merge. See [CI test selection](ci-test-selection.md) for local selection commands, full fallback, and the documentation-only path.
 
-Run Android quality checks separately:
+Run Android quality checks with JDK 17 for Gradle and JDK 21 for the Robolectric
+test workers. Point Gradle to the JDK 21 installation if it is not detected automatically.
 
 ```bash
 bash tool/quality/check_kotlin_quality.sh
 JAVA_HOME=/path/to/jdk17 android/gradlew -p android \
+  -Porg.gradle.java.installations.paths=/path/to/jdk21 \
   :app:verifyAuditedAndroidDependencies :app:testDebugUnitTest \
   :app:compileDebugAndroidTestKotlin
 ```
