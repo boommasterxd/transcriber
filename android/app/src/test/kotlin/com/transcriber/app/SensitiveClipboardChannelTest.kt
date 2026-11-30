@@ -11,7 +11,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], manifest = Config.NONE)
+@Config(sdk = [35, 37], manifest = Config.NONE)
 class SensitiveClipboardChannelTest {
     @Test
     fun copiesSyntheticTranscriptAndMarksItSensitive() {

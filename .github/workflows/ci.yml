@@ -242,11 +242,13 @@ jobs:
           node-version: "26.x"
           check-latest: true
           package-manager-cache: false
-      - name: Set up Java
+      - name: Set up Java for Gradle and Robolectric
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: |
+            21
+            17
       - name: Restore shared Gradle dependencies
         uses: ./.github/actions/dependency-cache
         with:
