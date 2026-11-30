@@ -102,6 +102,7 @@ Future<void> _verifyConcurrentUpdates(
     writerReady.complete();
     await observer.started.future;
   });
+  observer.precedingCommit = first;
   final second = _updateWhileWriterIsActive(
     first,
     writerReady,
@@ -137,19 +138,26 @@ Future<void> _updateWhileWriterIsActive(
   }
 }
 
-/// Lets the first writer commit after the second connection requests its lock.
+/// Starts the second update while the first transaction is still open.
 final class _CompetingTransaction extends QueryInterceptor {
   final started = Completer<void>();
+  Future<void>? precedingCommit;
 
   void release() {
     if (!started.isCompleted) started.complete();
   }
 
   @override
-  Future<bool> ensureOpen(QueryExecutor executor, QueryExecutorUser user) {
-    final opening = super.ensureOpen(executor, user);
-    // BEGIN IMMEDIATE must finish before any SQL in the callback can run.
-    if (executor is TransactionExecutor) release();
-    return opening;
+  Future<bool> ensureOpen(
+    QueryExecutor executor,
+    QueryExecutorUser user,
+  ) async {
+    final commit = precedingCommit;
+    if (executor is TransactionExecutor && commit != null) {
+      release();
+      // Order the lock handoff independently of isolate scheduling.
+      await commit;
+    }
+    return super.ensureOpen(executor, user);
   }
 }
