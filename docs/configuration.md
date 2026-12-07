@@ -10,7 +10,7 @@ The CI duplication check currently uses Node.js 26.x (`node-version: "26.x"` and
 
 ### Android Gradle Compatibility
 
-Flutter 3.50.1 and AGP 9.5.2 support built-in Kotlin, which the application enables explicitly with `android.builtInKotlin=true`. The settings buildscript classpath provides Kotlin 2.4.21 before AGP loads. Compiler options remain in the top-level `kotlin.compilerOptions` block. See the official [Flutter migration guide](https://docs.flutter.dev/release/breaking-changes/migrate-to-built-in-kotlin/for-app-developers) and [Android migration guide](https://developer.android.com/build/migrate-to-built-in-kotlin).
+Flutter 3.50.1 and AGP 9.5.2 support built-in Kotlin, which the application enables explicitly with `android.builtInKotlin=true`. The settings buildscript classpath provides Kotlin 2.5.0 before AGP loads. Compiler options remain in the top-level `kotlin.compilerOptions` block. See the official [Flutter migration guide](https://docs.flutter.dev/release/breaking-changes/migrate-to-built-in-kotlin/for-app-developers) and [Android migration guide](https://developer.android.com/build/migrate-to-built-in-kotlin).
 
 Jetifier is disabled by AGP's default: both resolved runtime graphs contain no legacy Support Library or Android Architecture artifacts, and debug/release APKs build without it. JVM-target validation uses the default strict behavior; no warning-only override is needed.
 
