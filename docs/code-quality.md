@@ -99,7 +99,7 @@ Run the manifest-listed pure Kotlin tests without Flutter or an Android SDK:
 JAVA_HOME=/path/to/jdk17 android/gradlew -p tool/ci/jvm test --no-daemon
 ```
 
-The independent build uses the existing Gradle wrapper, JDK 17, Kotlin 2.4.21, and JUnit 4.13.2, with committed dependency locks and SHA-256 verification metadata. Its sources reference the maintained files under `android/app/src/`. Refresh these locks and verification metadata deliberately when updating dependencies, and review the changed artifact hashes. The regular Android command above still runs every JVM test; it needs no exclusion property. Both builds share a JUnit-report guard requiring actual execution in every configured test class, including Android's complete maintained unit-test inventory.
+The independent build uses the existing Gradle wrapper, JDK 17, Kotlin 2.5.0, and JUnit 4.13.2, with committed dependency locks and SHA-256 verification metadata. Its sources reference the maintained files under `android/app/src/`. Refresh these locks and verification metadata deliberately when updating dependencies, and review the changed artifact hashes. The regular Android command above still runs every JVM test; it needs no exclusion property. Both builds share a JUnit-report guard requiring actual execution in every configured test class, including Android's complete maintained unit-test inventory.
 
 ### Temporary security constraints
 
