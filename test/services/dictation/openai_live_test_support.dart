@@ -10,6 +10,7 @@ LiveClientTestHarness<OpenAiLiveTranscriptionClient> createOpenAiHarness({
   (connector) => OpenAiLiveTranscriptionClient(
     const LiveTranscriptionConfig(
       provider: RemoteProviderId.openai,
+      modelId: 'gpt-live-transcribe',
       apiKey: 'secret-openai-key',
       languageCode: 'de',
     ),

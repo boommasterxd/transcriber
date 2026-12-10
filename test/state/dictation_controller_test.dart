@@ -22,6 +22,7 @@ late AppDatabase database;
 late SettingsRepository repository;
 late FakeDictationPlatform platform;
 late List<FakeLiveTranscriptionClient> clients;
+late List<LiveTranscriptionConfig> configurations;
 late DictationController controller;
 
 void main() {
@@ -39,10 +40,12 @@ void main() {
     );
     platform = FakeDictationPlatform();
     clients = [];
+    configurations = [];
     controller = DictationController(
       settingsRepository: repository,
       platform: platform,
-      clientFactory: (_) {
+      clientFactory: (config) {
+        configurations.add(config);
         final client = FakeLiveTranscriptionClient();
         clients.add(client);
         return client;

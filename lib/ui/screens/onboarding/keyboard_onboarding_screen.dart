@@ -25,7 +25,7 @@ class KeyboardOnboardingScreen extends ConsumerWidget {
     final strings = ref.watch(stringsProvider);
     final settings = ref.watch(settingsControllerProvider);
     final provider = RemoteCatalog.provider(settings.asrProvider).name;
-    final model = LiveDictationModelCatalog.modelFor(settings.asrProvider);
+    final model = LiveDictationModelCatalog.modelFor(settings);
     return Scaffold(
       backgroundColor: context.palette.bg,
       appBar: AppBar(

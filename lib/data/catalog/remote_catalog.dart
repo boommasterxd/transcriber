@@ -24,7 +24,7 @@ class RemoteCatalog {
   /// Default transcription model id per ASR-capable provider.
   static const Map<RemoteProviderId, String> defaultAsrModelId = {
     RemoteProviderId.openai: 'gpt-transcribe',
-    RemoteProviderId.google: 'gemini-3.5-transcribe',
+    RemoteProviderId.google: 'gemini-transcribe-1',
   };
 
   static String chatDefault(RemoteProviderId id) =>

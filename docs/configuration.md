@@ -24,17 +24,18 @@ New installations default to Google Gemini for both stages. Existing provider an
 
 | Stage | OpenAI default | Google Gemini default |
 |---|---|---|
-| Transcription | `gpt-transcribe` | `gemini-3.5-transcribe` |
+| Transcription | `gpt-transcribe` | `gemini-transcribe-1` |
 | Summary | `gpt-5.6-luna` | `gemini-3.8-flash` |
 
-Live keyboard dictation has a separate, fixed compatibility mapping:
+Live keyboard dictation resolves a streaming model from the saved transcription selection:
 
-| Provider | Live model | PCM input |
+| Transcription selection | Live model | PCM input |
 |---|---|---|
 | OpenAI | `gpt-live-transcribe` | mono PCM16, 24 kHz |
-| Google Gemini | `gemini-3.5-transcribe-live` | mono PCM16, 16 kHz |
+| Google Gemini `gemini-3.5-transcribe` | `gemini-3.5-transcribe-live` | mono PCM16, 16 kHz |
+| Google Gemini `gemini-transcribe-1` and other Gemini models | `gemini-transcribe-live-1` | mono PCM16, 16 kHz |
 
-The keyboard inherits the selected transcription provider, language, and that provider's existing API key. It does not reuse the batch model selector because batch and live endpoints have different compatibility requirements. OpenAI receives the application's `de` or `en` hint, while Gemini receives the required BCP-47 `de-DE` or `en-US` hint; automatic detection omits the hint. The settings card displays the effective live model explicitly.
+The keyboard reads the saved choice, language, and provider key for each new dictation. An active dictation keeps its original configuration across reconnects. The keyboard settings and setup show the resolved live model, and the idle keyboard refreshes it when reopened. OpenAI receives the application's `de` or `en` hint, while Gemini receives the required BCP-47 `de-DE` or `en-US` hint; automatic detection omits the hint.
 
 A model picker loads the catalog for a connected provider on demand. One shared load per provider and credential revision builds compact transcription and summary lists. Gemini classifies each fetched page in turn. A successful snapshot is fresh for five minutes and can stay cached until 15 minutes after loading if the picker closes. Opening the picker revalidates stale data and retries errors. Explicit refresh reloads the shared catalog, and credential changes invalidate it. Picker entries come from eligible API results. A saved model absent from those results is shown as unavailable.
 

@@ -116,6 +116,7 @@ void _registerBacklogTest() {
       final client = OpenAiLiveTranscriptionClient(
         const LiveTranscriptionConfig(
           provider: RemoteProviderId.openai,
+          modelId: 'gpt-live-transcribe',
           apiKey: 'synthetic-key',
           languageCode: null,
         ),

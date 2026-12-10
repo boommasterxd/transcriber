@@ -4,6 +4,7 @@ import 'dart:collection';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import '../data/models/app_settings.dart';
 import '../data/repositories/settings_repository.dart';
 import '../services/dictation/dictation_platform.dart';
 import '../services/dictation/live_transcription.dart';
@@ -86,7 +87,7 @@ final class DictationController extends ChangeNotifier {
     _platformSubscription ??= _platform.events.listen(_handlePlatformEvent);
     final editor = await _platform.editorState();
     await _applyEditor(_reportedEditor ?? editor);
-    await _refreshConfigurationLabel();
+    updateIdleModel(await _settingsRepository.load());
   }
 
   Future<void> start() async {
@@ -332,13 +333,16 @@ final class DictationController extends ChangeNotifier {
     );
   }
 
-  Future<void> _refreshConfigurationLabel() async {
-    final settings = await _settingsRepository.load();
+  void updateIdleModel(AppSettings settings) {
+    if (_state.isActive) return;
+    final provider = settings.asrProvider;
+    final modelId = LiveDictationModelCatalog.modelFor(settings);
+    if (_state.provider == provider && _state.modelId == modelId) return;
     _setState(
       _state.copyWith(
         selection: DictationModelSelection(
-          provider: settings.asrProvider,
-          modelId: LiveDictationModelCatalog.modelFor(settings.asrProvider),
+          provider: provider,
+          modelId: modelId,
         ),
       ),
     );

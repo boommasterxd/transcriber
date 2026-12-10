@@ -54,7 +54,9 @@ class _KeyboardAppState extends State<KeyboardApp> with WidgetsBindingObserver {
   Future<void> _reloadSettings() async {
     try {
       final settings = await widget.settingsRepository.load();
-      if (mounted) setState(() => _settings = settings);
+      if (!mounted) return;
+      setState(() => _settings = settings);
+      _controller.updateIdleModel(settings);
     } catch (_) {
       // Preserve the last usable keyboard theme and language on storage errors.
     }

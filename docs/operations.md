@@ -103,7 +103,8 @@ Use non-production speech without personal information. Verify the complete matr
 - confirm password fields, PIN fields, and other sensitive editors cannot start dictation;
 - inspect light and dark themes, large system text, landscape constraints, visible focus, and TalkBack labels.
 
-Provider smoke tests must cover both `gpt-live-transcribe` and `gemini-3.5-transcribe-live`, including denied microphone permission, missing or invalid keys, provider rejection, network timeout, explicit cancel, and normal stop.
+Provider smoke tests must cover both `gpt-live-transcribe` and `gemini-transcribe-live-1`, including denied microphone permission, missing or invalid keys, provider rejection, network timeout, explicit cancel, and normal stop.
+Switch the saved Google transcription model from `gemini-3.5-transcribe` to `gemini-transcribe-1`. Check that the keyboard settings and reopened keyboard show `gemini-transcribe-live-1` and that the next dictation uses it.
 
 ## Database Migration Verification
 
