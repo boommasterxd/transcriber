@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:test/test.dart';
 import 'package:http/http.dart' as http;
 import 'package:transcriber/data/catalog/remote_catalog.dart';
+import 'package:transcriber/data/models/app_settings.dart';
 import 'package:transcriber/data/models/remote_provider.dart';
 import 'package:transcriber/services/remote/google_client.dart';
 import 'package:transcriber/services/service_exceptions.dart';
@@ -77,19 +78,17 @@ Future<void> _testSummary() async {
 
 void _registerTranscriptionTest() {
   test(
-    'uploads audio, creates an interaction, and deletes the remote file',
+    'transcribes with the default Gemini model and deletes the remote file',
     _testTranscription,
   );
 }
 
-Future<void> _testTranscription({
-  String fileName = 'voice.wav',
-  String expectedMimeType = 'audio/wav',
-  String modelId = 'gemini-3.5-transcribe',
-}) async {
+Future<void> _testTranscription() async {
+  const expectedMimeType = 'audio/wav';
+  final modelId = const AppSettings().asrModelId(RemoteProviderId.google);
   await withTemporaryAudio(
     prefix: 'gemini-test-',
-    fileName: fileName,
+    fileName: 'voice.wav',
     bytes: [1, 2],
     action: (file) async {
       final deletionStarted = Completer<void>();
@@ -144,11 +143,7 @@ Future<void> _testTranscription({
       final result = await pending;
       await Future<void>(() {});
       expect(httpClient.closeCalls, 1);
-      _expectTranscriptionRequests(
-        httpClient.requests,
-        modelId,
-        expectedMimeType,
-      );
+      _expectTranscriptionRequests(httpClient.requests, expectedMimeType);
       expect(result.text, 'Transcript');
       expect(result.segments.single.text, 'Transcript');
     },
@@ -157,7 +152,6 @@ Future<void> _testTranscription({
 
 void _expectTranscriptionRequests(
   List<http.BaseRequest> requests,
-  String modelId,
   String expectedMimeType,
 ) {
   expect(requests, hasLength(4));
@@ -181,7 +175,7 @@ void _expectTranscriptionRequests(
   }
   final interaction =
       jsonDecode((requests[2] as http.Request).body) as Map<String, dynamic>;
-  expect(interaction['model'], modelId);
+  expect(interaction['model'], 'gemini-transcribe-1');
   expect(interaction['store'], isFalse);
   expect((interaction['input'] as List).single['type'], 'audio');
   expect((interaction['input'] as List).single['mime_type'], expectedMimeType);

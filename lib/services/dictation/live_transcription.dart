@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import '../../data/models/app_settings.dart';
 import '../../data/models/remote_provider.dart';
 import '../../data/models/transcription_language.dart';
 
@@ -18,17 +19,17 @@ abstract final class LiveTranscriptionLimits {
       maximumSessionDuration.inSeconds * sampleRate * 2; // Mono PCM16.
 }
 
-/// Live models are intentionally separate from the file-transcription catalog.
-class LiveDictationModelCatalog {
-  const LiveDictationModelCatalog._();
-
-  static const Map<RemoteProviderId, String> modelByProvider = {
-    RemoteProviderId.openai: 'gpt-live-transcribe',
-    RemoteProviderId.google: 'gemini-3.5-transcribe-live',
-  };
-
-  static String modelFor(RemoteProviderId provider) =>
-      modelByProvider[provider]!;
+/// Selects a compatible streaming model for the saved transcription choice.
+abstract final class LiveDictationModelCatalog {
+  static String modelFor(AppSettings settings) {
+    final provider = settings.asrProvider;
+    return switch ((provider, settings.asrModelId(provider))) {
+      (RemoteProviderId.openai, _) => 'gpt-live-transcribe',
+      (RemoteProviderId.google, 'gemini-3.5-transcribe') =>
+        'gemini-3.5-transcribe-live',
+      (RemoteProviderId.google, _) => 'gemini-transcribe-live-1',
+    };
+  }
 
   static int sampleRateFor(RemoteProviderId provider) =>
       provider == RemoteProviderId.openai ? 24000 : 16000;
@@ -56,15 +57,16 @@ final class LiveConnectionException implements Exception {
 class LiveTranscriptionConfig {
   const LiveTranscriptionConfig({
     required this.provider,
+    required this.modelId,
     required this.apiKey,
     required this.languageCode,
   });
 
   final RemoteProviderId provider;
+  final String modelId;
   final String apiKey;
   final String? languageCode;
 
-  String get modelId => LiveDictationModelCatalog.modelFor(provider);
   int get sampleRate => LiveDictationModelCatalog.sampleRateFor(provider);
 }
 

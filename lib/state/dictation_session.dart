@@ -85,6 +85,7 @@ extension _DictationSession on DictationController {
     }
     return LiveTranscriptionConfig(
       provider: settings.asrProvider,
+      modelId: LiveDictationModelCatalog.modelFor(settings),
       apiKey: key,
       languageCode: LiveDictationModelCatalog.languageCodeFor(
         settings.asrProvider,

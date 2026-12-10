@@ -19,6 +19,7 @@ void main() {
       (connector) => GoogleLiveTranscriptionClient(
         const LiveTranscriptionConfig(
           provider: RemoteProviderId.google,
+          modelId: 'gemini-transcribe-live-1',
           apiKey: 'secret-google-key',
           languageCode: null,
         ),
@@ -33,8 +34,11 @@ void main() {
 }
 
 void _registerTranscriptionTests() {
-  test('streams 16 kHz PCM and emits interim and final text', () async {
+  test('uses Gemini Transcribe Live 1 for 16 kHz dictation', () async {
     await _connectGoogleClient();
+
+    final setup = jsonDecode(socket.sent.first) as Map<String, dynamic>;
+    expect(setup['setup']['model'], 'models/gemini-transcribe-live-1');
 
     client.addAudio(Uint8List.fromList([4, 5, 6]));
     socket.controller.add(

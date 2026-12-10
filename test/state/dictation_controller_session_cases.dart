@@ -1,8 +1,47 @@
 part of 'dictation_controller_test.dart';
 
 void _registerSessionLifecycleTests() {
+  _registerLiveModelSelectionTest();
   _registerAutomaticFinalizationTest();
   _registerCompositionSessionChangeTest();
+}
+
+void _registerLiveModelSelectionTest() {
+  test('uses the saved Gemini model family for each new dictation', () async {
+    await repository.setApiKey(RemoteProviderId.google, 'synthetic-google-key');
+    final previous = await repository.update(
+      (settings) => settings.copyWith(
+        transcription: const TranscriptionSettings(
+          provider: RemoteProviderId.google,
+          models: {RemoteProviderId.google: 'gemini-3.5-transcribe'},
+        ),
+      ),
+    );
+    await controller.start();
+    expect(configurations.single.modelId, 'gemini-3.5-transcribe-live');
+    expect(controller.state.modelId, 'gemini-3.5-transcribe-live');
+
+    final updated = await repository.update(
+      (settings) => settings.copyWith(
+        transcription: settings.transcription.copyWith(
+          models: {RemoteProviderId.google: 'gemini-transcribe-1'},
+        ),
+      ),
+    );
+    controller.updateIdleModel(updated);
+    expect(controller.state.modelId, 'gemini-3.5-transcribe-live');
+    await controller.stop();
+
+    await controller.start();
+    expect(configurations.last.modelId, 'gemini-transcribe-live-1');
+    expect(controller.state.modelId, 'gemini-transcribe-live-1');
+    expect(platform.starts.last.sampleRate, 16000);
+    await controller.stop();
+
+    await repository.save(previous);
+    controller.updateIdleModel(await repository.load());
+    expect(controller.state.modelId, 'gemini-3.5-transcribe-live');
+  });
 }
 
 void _registerAutomaticFinalizationTest() {

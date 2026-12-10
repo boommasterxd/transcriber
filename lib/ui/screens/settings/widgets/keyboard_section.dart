@@ -31,7 +31,7 @@ class KeyboardSection extends ConsumerWidget {
     final strings = ref.watch(stringsProvider);
     final settings = ref.watch(settingsControllerProvider);
     final provider = settings.asrProvider;
-    final model = LiveDictationModelCatalog.modelFor(provider);
+    final model = LiveDictationModelCatalog.modelFor(settings);
     return SurfaceCard(
       padding: const EdgeInsets.all(18),
       child: Column(
