@@ -18,6 +18,27 @@ void main() {
 }
 
 void _registerOriginAndHandshakeTests() {
+  test('uses the upgrade default ports for WebSocket URLs', () async {
+    for (final (scheme, secureScheme, port) in [
+      ('ws', 'http', 80),
+      ('wss', 'https', 443),
+    ]) {
+      final client = _UpgradeRequestProbe();
+      await expectLater(
+        HttpOverrides.runZoned(
+          () =>
+              connectLiveSocket(Uri.parse('$scheme://provider.test/live'), {}),
+          createHttpClient: (_) => client,
+        ),
+        throwsA(isA<SocketException>()),
+      );
+      final target = client.upgradeTarget!;
+      expect(target.scheme, secureScheme);
+      expect(target.host, 'provider.test');
+      expect(target.port, port);
+    }
+  });
+
   test('keeps provider headers on the initial origin', () async {
     final original = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     final destination = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
@@ -47,6 +68,25 @@ void _registerOriginAndHandshakeTests() {
     );
     expect(forwarded, isFalse);
   });
+}
+
+final class _UpgradeRequestProbe implements HttpClient {
+  Uri? upgradeTarget;
+
+  @override
+  Future<HttpClientRequest> openUrl(String method, Uri url) async {
+    upgradeTarget = url;
+    throw const SocketException('Synthetic upgrade intercept.');
+  }
+
+  @override
+  void close({bool force = false}) {}
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) {
+    if (invocation.isSetter) return null;
+    return super.noSuchMethod(invocation);
+  }
 }
 
 void _registerNativeAbortAndReadBudgetTests() {

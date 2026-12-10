@@ -15,9 +15,8 @@ const Map<_StringKey, Object> _deStrings = {
   _StringKey.recTitle: 'Aufnahme',
   _StringKey.recording: 'Nimmt auf',
   _StringKey.recPaused: 'Pausiert',
-  _StringKey.recHint: 'Nach dem Stoppen bestätigst du die Übertragung.',
-  _StringKey.previousPage: 'Vorherige Seite',
-  _StringKey.nextPage: 'Nächste Seite',
+  _StringKey.historyLoading: 'Transkripte werden geladen',
+  _StringKey.historyLoadFailed: 'Transkripte konnten nicht geladen werden.',
   _StringKey.recLimit: 'Automatischer Stopp bei {duration}',
   _StringKey.recLimitWarning:
       'Aufnahmegrenze bald erreicht. Verbleibend: {duration}',

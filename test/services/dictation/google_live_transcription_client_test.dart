@@ -39,6 +39,10 @@ void _registerTranscriptionTests() {
 
     final setup = jsonDecode(socket.sent.first) as Map<String, dynamic>;
     expect(setup['setup']['model'], 'models/gemini-transcribe-live-1');
+    expect(setup['setup']['inputAudioTranscription'], {
+      'languageCodes': <String>[],
+      'mode': 'VERBATIM',
+    });
 
     client.addAudio(Uint8List.fromList([4, 5, 6]));
     socket.controller.add(

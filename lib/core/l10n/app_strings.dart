@@ -37,9 +37,8 @@ class AppStrings {
   String get recTitle => _string(_StringKey.recTitle);
   String get recording => _string(_StringKey.recording);
   String get recPaused => _string(_StringKey.recPaused);
-  String get recHint => _string(_StringKey.recHint);
-  String get previousPage => _string(_StringKey.previousPage);
-  String get nextPage => _string(_StringKey.nextPage);
+  String get historyLoading => _string(_StringKey.historyLoading);
+  String get historyLoadFailed => _string(_StringKey.historyLoadFailed);
   String recLimit(String duration) =>
       _string(_StringKey.recLimit).replaceAll('{duration}', duration);
   String recLimitWarning(String duration) =>

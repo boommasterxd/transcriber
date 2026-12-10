@@ -16,9 +16,8 @@ const Map<_StringKey, Object> _enStrings = {
   _StringKey.recTitle: 'Recording',
   _StringKey.recording: 'Recording',
   _StringKey.recPaused: 'Paused',
-  _StringKey.recHint: 'Confirm the upload after stopping.',
-  _StringKey.previousPage: 'Previous page',
-  _StringKey.nextPage: 'Next page',
+  _StringKey.historyLoading: 'Loading transcripts',
+  _StringKey.historyLoadFailed: 'Could not load transcripts.',
   _StringKey.recLimit: 'Automatically stops at {duration}',
   _StringKey.recLimitWarning:
       'Recording limit approaching. Remaining: {duration}',

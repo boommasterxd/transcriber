@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:just_audio/just_audio.dart';
 import 'package:material_ui/material_ui.dart';
@@ -90,6 +91,9 @@ class DetailAudioPlayer extends StatefulWidget {
 }
 
 class _DetailAudioPlayerState extends State<DetailAudioPlayer> {
+  static const _controlSize = 48.0;
+  static const _controlSpacing = 8.0;
+
   DetailAudioPlayerPort? _player;
   Future<DetailAudioPlayerPort?>? _initialization;
   StreamSubscription<Duration>? _positionSubscription;
@@ -315,6 +319,27 @@ class _DetailAudioPlayerState extends State<DetailAudioPlayer> {
     }
   }
 
+  Widget _playButton(AppPalette palette, AppStrings strings) {
+    return IconButton.filled(
+      onPressed: _sourceAvailable ? _toggle : null,
+      tooltip: _playing ? strings.audioPause : strings.audioPlay,
+      style:
+          IconButton.styleFrom(
+            minimumSize: const Size.square(_controlSize),
+            tapTargetSize: MaterialTapTargetSize.padded,
+            backgroundColor: palette.accent,
+            foregroundColor: palette.onAccent,
+          ).copyWith(
+            side: WidgetStateProperty.resolveWith(
+              (states) => states.contains(WidgetState.focused)
+                  ? BorderSide(color: palette.ink, width: 2)
+                  : null,
+            ),
+          ),
+      icon: Icon(_playing ? Icons.pause : Icons.play_arrow),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
@@ -339,33 +364,20 @@ class _DetailAudioPlayerState extends State<DetailAudioPlayer> {
         color: palette.chip,
         borderRadius: BorderRadius.circular(18),
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          IconButton.filled(
-            onPressed: _sourceAvailable ? _toggle : null,
-            tooltip: _playing ? strings.audioPause : strings.audioPlay,
-            style:
-                IconButton.styleFrom(
-                  minimumSize: const Size.square(48),
-                  tapTargetSize: MaterialTapTargetSize.padded,
-                  backgroundColor: palette.accent,
-                  foregroundColor: palette.onAccent,
-                ).copyWith(
-                  side: WidgetStateProperty.resolveWith(
-                    (states) => states.contains(WidgetState.focused)
-                        ? BorderSide(color: palette.ink, width: 2)
-                        : null,
-                  ),
-                ),
-            icon: Icon(_playing ? Icons.pause : Icons.play_arrow),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                PlayerWave(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          // Keep the play and seek touch targets usable with long durations
+          // or enlarged system text.
+          final durationWidth = math.max(
+            0.0,
+            constraints.maxWidth - 2 * (_controlSize + _controlSpacing),
+          );
+          return Row(
+            children: [
+              _playButton(palette, strings),
+              const SizedBox(width: _controlSpacing),
+              Expanded(
+                child: PlayerWave(
                   progress: progress,
                   label: strings.audioPosition,
                   semanticFormatterCallback: (fraction) => strings
@@ -374,17 +386,25 @@ class _DetailAudioPlayerState extends State<DetailAudioPlayer> {
                       ? _seek
                       : null,
                 ),
-                ExcludeSemantics(
-                  child: Text(
-                    '${positionLabel(progress)} / $totalLabel',
-                    textAlign: TextAlign.end,
-                    style: AppTheme.mono(color: palette.muted, size: 11.5),
+              ),
+              const SizedBox(width: _controlSpacing),
+              ExcludeSemantics(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: durationWidth),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      '${positionLabel(progress)} / $totalLabel',
+                      maxLines: 1,
+                      softWrap: false,
+                      style: AppTheme.mono(color: palette.muted, size: 11.5),
+                    ),
                   ),
                 ),
-              ],
-            ),
-          ),
-        ],
+              ),
+            ],
+          );
+        },
       ),
     );
   }

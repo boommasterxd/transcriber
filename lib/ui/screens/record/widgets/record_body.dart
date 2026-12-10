@@ -9,7 +9,7 @@ import '../../../../state/recording_controller.dart';
 import '../../../widgets/waveforms.dart';
 import 'record_limit_hint.dart';
 
-/// Main recording content, including status, timer, waveform and privacy hint.
+/// Main recording content, including status, timer, waveform, and limits.
 class RecordBody extends StatelessWidget {
   const RecordBody({super.key, required this.paused, required this.strings});
 
@@ -18,21 +18,21 @@ class RecordBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 28),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          RecordStatusPill(paused: paused, strings: strings),
-          const SizedBox(height: 26),
-          const _RecordTimer(),
-          const SizedBox(height: 26),
-          _RecordWaveform(paused: paused),
-          const SizedBox(height: 24),
-          _RecordHint(text: strings.recHint),
-          const SizedBox(height: 12),
-          RecordLimitHint(strings: strings),
-        ],
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            RecordStatusPill(paused: paused, strings: strings),
+            const SizedBox(height: 26),
+            const _RecordTimer(),
+            const SizedBox(height: 26),
+            _RecordWaveform(paused: paused),
+            const SizedBox(height: 24),
+            RecordLimitHint(strings: strings),
+          ],
+        ),
       ),
     );
   }
@@ -118,30 +118,5 @@ class _RecordWaveform extends ConsumerWidget {
       recordingControllerProvider.select((state) => state.levels),
     );
     return RecordWave(levels: levels, paused: paused);
-  }
-}
-
-class _RecordHint extends StatelessWidget {
-  const _RecordHint({required this.text});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Icon(Icons.shield_outlined, size: 14, color: palette.mint),
-        const SizedBox(width: 7),
-        Flexible(
-          child: Text(
-            text,
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 13, color: palette.muted),
-          ),
-        ),
-      ],
-    );
   }
 }

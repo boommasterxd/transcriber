@@ -8,6 +8,7 @@ import 'package:transcriber/data/models/transcript_note.dart';
 import 'package:transcriber/data/repositories/notes_repository.dart';
 import 'package:transcriber/ui/screens/detail/transcript_detail_screen.dart';
 import 'package:transcriber/ui/screens/home/home_screen.dart';
+import 'package:transcriber/ui/screens/home/widgets/history_scroll.dart';
 import 'package:transcriber/ui/screens/onboarding/onboarding_screen.dart';
 
 import 'support/app_test_fakes.dart';
@@ -25,6 +26,7 @@ void main() {
 
   _registerRevokedMicrophoneTest(() => permissions);
   _registerResumeRefreshTest();
+  _registerContinuousHistoryTests();
 }
 
 void _registerRevokedMicrophoneTest(
@@ -79,6 +81,52 @@ void _registerResumeRefreshTest() {
   });
 }
 
+void _registerContinuousHistoryTests() {
+  for (final (layout, size, fitsWithoutScrolling) in [
+    ('phone', const Size(400, 900), false),
+    ('tablet', const Size(1000, 900), false),
+    ('a tablet with a taller viewport', const Size(1000, 4200), true),
+  ]) {
+    testWidgets('history scrolls continuously on $layout', (tester) async {
+      final database = testDatabase();
+      await NotesRepository(database).saveAll([
+        for (var index = 0; index < 52; index++)
+          _sharedNote(id: 'note-$index', title: 'Sample $index', offset: index),
+      ]);
+      await _pumpApp(
+        tester,
+        AppSettings.initial().copyWith(onboarded: true),
+        size: size,
+        database: database,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('52 Sprachnachrichten verarbeitet'), findsOneWidget);
+      expect(find.text('Sample 51'), findsOneWidget);
+      if (fitsWithoutScrolling) {
+        expect(find.text('Sample 0').hitTestable(), findsOneWidget);
+      } else {
+        await _scrollThroughHistory(tester);
+      }
+    });
+  }
+}
+
+Future<void> _scrollThroughHistory(WidgetTester tester) async {
+  final scrollable = find.descendant(
+    of: find.byType(HistoryScroll),
+    matching: find.byWidgetPredicate(
+      (widget) =>
+          widget is Scrollable && widget.axisDirection == AxisDirection.down,
+    ),
+  );
+  for (final (title, delta) in [('Sample 0', 500.0), ('Sample 51', -500.0)]) {
+    final note = find.text(title);
+    await tester.scrollUntilVisible(note, delta, scrollable: scrollable);
+    await tester.pumpAndSettle();
+    expect(note.hitTestable(), findsOneWidget);
+  }
+}
+
 Future<void> _pumpApp(
   WidgetTester tester,
   AppSettings settings, {
@@ -106,14 +154,18 @@ Future<void> _pumpApp(
   await tester.pump();
 }
 
-TranscriptNote _sharedNote() => TranscriptNote(
+TranscriptNote _sharedNote({
+  String id = 'shared-note',
+  String title = 'Shared WhatsApp audio',
+  int offset = 0,
+}) => TranscriptNote(
   metadata: NoteMetadata(
-    id: 'shared-note',
-    title: 'Shared WhatsApp audio',
+    id: id,
+    title: title,
     speaker: 'Unknown',
     source: NoteSource.shared,
     durationSec: 2,
-    createdAt: DateTime.utc(2026, 8, 28),
+    createdAt: DateTime.utc(2026, 8, 28, 0, 0, offset),
   ),
   origins: const NoteOrigins(
     asrIsLocal: false,

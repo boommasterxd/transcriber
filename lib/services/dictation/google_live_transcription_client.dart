@@ -67,7 +67,7 @@ final class GoogleLiveTranscriptionClient
         },
         'inputAudioTranscription': {
           'languageCodes': languageCodes,
-          'mode': 'SMART',
+          'mode': 'VERBATIM',
         },
       },
     };

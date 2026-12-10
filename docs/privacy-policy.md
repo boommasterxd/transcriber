@@ -42,7 +42,7 @@ Die weitere Verarbeitung durch die empfangende App richtet sich nach deren Einst
 
 Die App übermittelt Audio und Sprach- oder Modelleinstellungen an Ihren Transkriptionsanbieter. Bei eingeschalteter Zusammenfassung übermittelt sie den Transkripttext und die dafür ausgewählten Einstellungen an Ihren Zusammenfassungsanbieter. Zusammenfassungen sind standardmäßig eingeschaltet und lassen sich in den Einstellungen ausschalten.
 
-Bei Aufnahme oder Auswahl einer Audiodatei und beim Teilen einer Audiodatei an Transcriber zeigt die App vor der Übertragung die jeweiligen Empfänger für Audio und gegebenenfalls Transkripttext. Die Verarbeitung startet nach Ihrer Bestätigung. Ändert sich bei einer Wiederholung ein Empfänger, zeigt die App die Empfänger erneut zur Bestätigung an.
+Wenn Sie in der App aufnehmen, startet die Verarbeitung, sobald Sie auf ‚Transkribieren‘ tippen. Die gewählten Empfänger sehen Sie in der Modellauswahl. Wenn Sie eine Audiodatei auswählen oder an Transcriber teilen, zeigt die App vor der Übertragung die Empfänger für Audio und gegebenenfalls Transkripttext. Die Verarbeitung startet nach Ihrer Bestätigung. Ändert sich bei einer Wiederholung ein Empfänger, zeigt die App die Empfänger erneut zur Bestätigung an.
 
 Beim Verbinden sendet die App den neu eingegebenen API-Schlüssel zur Prüfung an den jeweiligen Anbieter. Erst nach erfolgreicher Prüfung speichert sie ihn im sicheren Speicher des Geräts. Bei späteren Verbindungsprüfungen, beim Abrufen der Modellliste und bei Anfragen zur Verarbeitung verwendet die App den gespeicherten Schlüssel zur Authentifizierung beim Anbieter. Der Anbieter erhält bei der Verbindung auch technische Angaben wie Ihre IP-Adresse und den Zeitpunkt.
 

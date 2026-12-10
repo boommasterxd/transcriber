@@ -42,7 +42,7 @@ What the receiving app does with this data is governed by its settings and priva
 
 The app sends audio and language or model settings to your transcription provider. When summaries are enabled, it sends the transcript text and the settings selected for summarization to your summary provider. Summaries are enabled by default and can be turned off in the settings.
 
-When you record or select an audio file, or share an audio file to Transcriber, the app shows who will receive the audio and, if applicable, the transcript text before sending them. Processing starts after you confirm. If a recipient changes when you retry, the app asks you to confirm the recipients again.
+When you record in the app, processing starts when you tap ‘Transcribe’. You can see the selected recipients in Model selection. When you select an audio file or share one to Transcriber, the app shows the recipients of the audio and, if applicable, the transcript text before sending them. Processing starts after you confirm. If a recipient changes when you retry, the app asks you to confirm the recipients again.
 
 When you connect a provider, the app sends the newly entered API key to that provider for verification. It saves the key in secure device storage only after successful verification. The app uses the stored key to authenticate with the provider when you test the connection again, retrieve the model list or submit processing requests. The provider also receives technical information about the connection, such as your IP address and the time of the request.
 

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:drift/native.dart';
@@ -87,6 +88,42 @@ void main() {
     'a failed write rolls back both notes and their children',
     () => _verifyRollback(mainRepository, shareRepository, mainDatabase),
   );
+
+  test(
+    'history reloads when a peer delete changes the cursor revision',
+    () => _verifyHistoryRevision(mainEngine, mainRepository, shareRepository),
+  );
+}
+
+Future<void> _verifyHistoryRevision(
+  ProviderContainer engine,
+  NotesRepository repository,
+  NotesRepository peer,
+) async {
+  await repository.saveAll([
+    for (var index = 100; index <= 150; index++) _note('note-$index'),
+  ]);
+  final initial = await engine.read(historyControllerProvider.future);
+  expect(initial.entries.first.id, 'note-150');
+  expect(initial.entries.last.id, 'note-101');
+
+  final totalReady = Completer<void>();
+  final subscription = engine.listen(
+    historyControllerProvider.select((value) => value.value?.totalCount),
+    (_, count) {
+      if (count == 51) totalReady.complete();
+    },
+    fireImmediately: true,
+  );
+  addTearDown(subscription.close);
+  await totalReady.future;
+  await peer.remove('note-150');
+  await engine.read(historyControllerProvider.notifier).loadMore();
+
+  final refreshed = await engine.read(historyControllerProvider.future);
+  expect(refreshed.entries.first.id, 'note-149');
+  expect(refreshed.entries.last.id, 'note-100');
+  expect(refreshed.entries.length, 50);
 }
 
 Future<void> _verifyRollback(
