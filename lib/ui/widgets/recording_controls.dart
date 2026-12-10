@@ -10,12 +10,14 @@ class RecordControls extends StatelessWidget {
     required this.paused,
     required this.strings,
     required this.actions,
+    this.stopLabel,
     this.compact = false,
   });
 
   final bool paused;
   final AppStrings strings;
   final RecordingActions actions;
+  final String? stopLabel;
   final bool compact;
 
   @override
@@ -39,7 +41,7 @@ class RecordControls extends StatelessWidget {
           ),
           Expanded(
             child: _RecordStopAction(
-              label: strings.recStopShort,
+              label: stopLabel ?? strings.recStopShort,
               onTap: actions.stop,
               dimensions: dimensions,
             ),

@@ -9,15 +9,14 @@ import '../../../../state/settings_controller.dart';
 import '../../../navigation.dart';
 import '../../../widgets/ai_provenance_widgets.dart';
 import '../../../widgets/buttons.dart';
-import '../../../widgets/surfaces.dart';
 import '../../../widgets/waveforms.dart';
 import '../history_logic.dart';
 import '../note_presentation.dart';
 import 'active_model_pill.dart';
+import 'history_scroll.dart';
 import 'home_search_bar.dart';
 import 'note_badges.dart';
 import 'swipe_delete_background.dart';
-import 'history_page_controls.dart';
 
 class TabletSidebarActions {
   const TabletSidebarActions({
@@ -46,9 +45,9 @@ class TabletSidebar extends ConsumerWidget {
     final strings = ref.watch(stringsProvider);
     final page = ref.watch(historyControllerProvider);
     final history = ref.read(historyControllerProvider.notifier);
-    final visiblePage = history.pageForQuery(page);
+    final visibleFeed = history.feedForQuery(page);
     final groups = groupNotesByAge(
-      visiblePage?.entries ?? const [],
+      visibleFeed?.entries ?? const [],
       now: DateTime.now(),
     );
 
@@ -60,7 +59,7 @@ class TabletSidebar extends ConsumerWidget {
       child: Column(
         children: [
           _TabletControls(
-            noteCount: visiblePage?.totalCount,
+            noteCount: visibleFeed?.totalCount,
             strings: strings,
             status: ref.watch(homeModelStatusProvider),
             actions: actions,
@@ -72,7 +71,6 @@ class TabletSidebar extends ConsumerWidget {
               strings: strings,
               selectedId: selectedId,
               onSelect: actions.onSelect,
-              page: page,
             ),
           ),
         ],
@@ -207,54 +205,47 @@ class _TabletHistory extends StatelessWidget {
     required this.strings,
     required this.selectedId,
     required this.onSelect,
-    required this.page,
   });
 
   final List<HistoryGroup> groups;
   final AppStrings strings;
   final String? selectedId;
   final ValueChanged<String> onSelect;
-  final AsyncValue<HistoryPage> page;
 
   @override
   Widget build(BuildContext context) {
-    return FadeEdges(
-      builder: (context, controller) => CustomScrollView(
-        controller: controller,
-        slivers: [
-          for (final group in groups) ...[
-            SliverToBoxAdapter(
-              child: _TabletGroupLabel(
-                text: historyPeriodLabel(group.period, strings),
-              ),
+    return HistoryScroll(
+      strings: strings,
+      slivers: [
+        for (final group in groups) ...[
+          SliverToBoxAdapter(
+            child: _TabletGroupLabel(
+              text: historyPeriodLabel(group.period, strings),
             ),
-            SliverPadding(
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              sliver: SliverList.builder(
-                itemCount: group.notes.length,
-                itemBuilder: (context, index) {
-                  final note = group.notes[index];
-                  return DismissibleHistoryNote(
-                    key: ValueKey(note.id),
+          ),
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            sliver: SliverList.builder(
+              itemCount: group.notes.length,
+              itemBuilder: (context, index) {
+                final note = group.notes[index];
+                return DismissibleHistoryNote(
+                  key: ValueKey(note.id),
+                  note: note,
+                  strings: strings,
+                  style: SwipeDeleteStyle.tablet,
+                  child: TabletHistoryRow(
                     note: note,
                     strings: strings,
-                    style: SwipeDeleteStyle.tablet,
-                    child: TabletHistoryRow(
-                      note: note,
-                      strings: strings,
-                      selected: note.id == selectedId,
-                      onTap: () => onSelect(note.id),
-                    ),
-                  );
-                },
-              ),
+                    selected: note.id == selectedId,
+                    onTap: () => onSelect(note.id),
+                  ),
+                );
+              },
             ),
-          ],
-          SliverToBoxAdapter(
-            child: HistoryPageControls(page: page, strings: strings),
           ),
         ],
-      ),
+      ],
     );
   }
 }

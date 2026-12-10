@@ -10,7 +10,7 @@
 
 ## Trust Boundaries
 
-External URIs, filenames, audio bytes, provider responses, legacy JSON, editor metadata, and model output are untrusted. OpenAI and Google are external API providers selected through the user's own account. Their privacy roles depend on the applicable terms and account. Before a recording, file import or share is sent for batch processing, the app identifies the recipient of the audio and the recipient of transcript text when summaries are enabled. Processing uses the approved settings snapshot. Live keyboard dictation adds an Android editor boundary and sends microphone PCM to the selected live transcription provider while recording is active.
+External URIs, filenames, audio bytes, provider responses, legacy JSON, editor metadata, and model output are untrusted. OpenAI and Google are external API providers selected through the user's own account. Their privacy roles depend on the applicable terms and account. Model selection shows the configured recipients for recordings. File import and share identify the recipients of audio and optional transcript text before the user confirms processing. Each run uses a settings snapshot. Live keyboard dictation adds an Android editor boundary and sends microphone PCM to the selected live transcription provider while recording is active.
 
 ## Credentials
 

@@ -9,7 +9,6 @@ import '../../../state/providers.dart';
 import '../../../state/recording_controller.dart';
 import '../../../state/settings_controller.dart';
 import '../../processing_navigation.dart';
-import '../../widgets/processing_approval_dialog.dart';
 import '../../widgets/recording_controls.dart';
 import 'widgets/record_body.dart';
 import 'widgets/record_header.dart';
@@ -115,15 +114,6 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
           .read(settingsControllerProvider.notifier)
           .readCurrent();
       if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
-      final approved = await showProcessingApproval(
-        context,
-        settings: settings,
-      );
-      if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
-      if (!approved) {
-        Navigator.of(context).pop();
-        return;
-      }
       final processing = startProcessingRoute(
         context,
         ProcessingNavigationRequest(
@@ -187,6 +177,15 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
     final captured = ref.watch(
       recordingControllerProvider.select((state) => state.path != null),
     );
+    final body = captured
+        ? RecordBody(paused: paused, strings: strings)
+        : _startFailed
+        ? _RecordingStartFailure(
+            message: strings.recStartFailure,
+            retryLabel: strings.retry,
+            onRetry: _starting || _cancelling ? null : _begin,
+          )
+        : const SizedBox.shrink();
 
     return PopScope(
       canPop: false,
@@ -200,23 +199,29 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
             children: [
               RecordHeader(title: strings.recTitle, onCancel: _cancel),
               Expanded(
-                child: captured
-                    ? RecordBody(paused: paused, strings: strings)
-                    : _startFailed
-                    ? _RecordingStartFailure(
-                        message: strings.recStartFailure,
-                        retryLabel: strings.retry,
-                        onRetry: _starting || _cancelling ? null : _begin,
-                      )
-                    : const SizedBox.shrink(),
-              ),
-              RecordControls(
-                paused: paused,
-                strings: strings,
-                actions: RecordingActions(
-                  cancel: _busy ? null : _cancel,
-                  stop: captured && !_busy ? _stop : null,
-                  togglePause: active && !_busy ? _togglePause : null,
+                child: CustomScrollView(
+                  slivers: [
+                    SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: Column(
+                        children: [
+                          Expanded(child: body),
+                          RecordControls(
+                            paused: paused,
+                            strings: strings,
+                            stopLabel: strings.shareConfirmAction,
+                            actions: RecordingActions(
+                              cancel: _busy ? null : _cancel,
+                              stop: captured && !_busy ? _stop : null,
+                              togglePause: active && !_busy
+                                  ? _togglePause
+                                  : null,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],

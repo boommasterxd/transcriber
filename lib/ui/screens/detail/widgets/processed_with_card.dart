@@ -3,7 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../data/catalog/remote_catalog.dart';
+import '../../../../data/models/remote_provider.dart';
 import '../../../../data/models/transcript_note.dart';
+import '../../../widgets/provider_logo.dart';
 import '../../../widgets/surfaces.dart';
 
 /// "Processed with" card: one row per stage (transcription + summary), each
@@ -64,7 +67,7 @@ class _StageRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 13),
       child: Row(
         children: [
-          _StageBadge(isLocal: isLocal),
+          _StageBadge(isLocal: isLocal, providerLabel: chip),
           const SizedBox(width: 13),
           Expanded(
             child: _StageText(label: label, name: name),
@@ -77,26 +80,43 @@ class _StageRow extends StatelessWidget {
 }
 
 class _StageBadge extends StatelessWidget {
-  const _StageBadge({required this.isLocal});
+  const _StageBadge({required this.isLocal, required this.providerLabel});
 
   final bool isLocal;
+  final String providerLabel;
 
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
+    final provider = isLocal ? null : _providerForLabel(providerLabel);
     return Container(
       width: 36,
       height: 36,
+      alignment: Alignment.center,
       decoration: BoxDecoration(
         color: isLocal ? palette.mintSoft : palette.accentSoft,
         borderRadius: BorderRadius.circular(10),
       ),
-      child: Icon(
-        isLocal ? Icons.shield_outlined : Icons.cloud_outlined,
-        size: 18,
-        color: isLocal ? palette.mint : palette.accent,
-      ),
+      child: provider != null
+          ? ProviderLogo(provider: provider, size: 22)
+          : Icon(
+              isLocal ? Icons.shield_outlined : Icons.cloud_outlined,
+              size: 18,
+              color: isLocal ? palette.mint : palette.accent,
+            ),
     );
+  }
+
+  static RemoteProviderId? _providerForLabel(String label) {
+    final normalized = label.trim().toLowerCase();
+    if (normalized == 'gemini') return RemoteProviderId.google;
+    for (final provider in RemoteCatalog.providers) {
+      if (normalized == provider.id.id ||
+          normalized == provider.name.toLowerCase()) {
+        return provider.id;
+      }
+    }
+    return null;
   }
 }
 

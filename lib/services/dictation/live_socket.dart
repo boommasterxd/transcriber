@@ -28,10 +28,19 @@ Future<LiveSocket> connectLiveSocket(
 ]) => _openLiveSocket(uri, Map.of(headers), onCancellation);
 
 Future<LiveSocket> _openLiveSocket(
-  Uri uri,
+  Uri endpoint,
   Map<String, String> requestHeaders,
   void Function(void Function() abort)? onCancellation,
 ) async {
+  // Dart's Uri supplies port zero for ws/wss URLs without an explicit port.
+  // Resolve it before the upgrade so the custom dialer and origin check agree.
+  final uri = endpoint.port == 0
+      ? endpoint.replace(
+          port: endpoint.isScheme('wss')
+              ? HttpClient.defaultHttpsPort
+              : HttpClient.defaultHttpPort,
+        )
+      : endpoint;
   final transport = LiveSocketTransport.begin(uri);
   try {
     onCancellation?.call(() {
