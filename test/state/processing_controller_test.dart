@@ -11,21 +11,26 @@ import 'package:transcriber/data/models/transcription_result.dart';
 import 'package:transcriber/data/repositories/notes_repository.dart';
 import 'package:transcriber/services/audio/audio_metadata.dart';
 import 'package:transcriber/services/processing/processing_pipeline.dart';
+import 'package:transcriber/services/processing/processing_profile.dart';
 import 'package:transcriber/services/remote/remote_api_client.dart';
 import 'package:transcriber/services/service_exceptions.dart';
 import 'package:transcriber/services/storage/audio_cache_manager.dart';
 import 'package:transcriber/services/storage/managed_audio_file.dart';
 import 'package:transcriber/services/storage/storage_paths.dart';
+import 'package:transcriber/state/note_summary_controller.dart';
 import 'package:transcriber/state/processing_controller.dart';
+import 'package:transcriber/state/settings_controller.dart';
 import 'package:transcriber/state/providers.dart';
 
 import 'state_test_fakes.dart';
 
+part 'note_summary_cases.dart';
 part 'processing_controller_commit_cases.dart';
 part 'processing_controller_discard_cases.dart';
 part 'processing_controller_reentry_cases.dart';
 
 void main() {
+  _registerNoteSummaryTests();
   _registerCredentialTests();
   _registerCommitTests();
   _registerDiscardTests();
@@ -199,6 +204,7 @@ final class _Harness {
         settingsRepositoryProvider.overrideWithValue(settingsRepository),
         notesRepositoryProvider.overrideWithValue(notesRepository),
         processingPipelineProvider.overrideWithValue(pipeline),
+        summaryClientProvider.overrideWithValue(clientFactory.create),
         audioCacheManagerProvider.overrideWithValue(cacheManager),
       ],
     );
@@ -280,6 +286,8 @@ final class _ObservingNotesRepository extends NotesRepository {
 final class _ClientFactory {
   final List<(RemoteProviderId, String)> calls = [];
   Object? summaryError;
+  String? summaryResponse;
+  String? summaryInput;
   Future<void> Function(ProcessingStep, RemoteCancellation?)? beforeStage;
 
   RemoteProviderClient create(RemoteProviderId provider, String apiKey) {
@@ -320,7 +328,9 @@ final class _RemoteClient implements RemoteProviderClient {
     await factory.beforeStage?.call(ProcessingStep.summarizing, cancellation);
     final failure = factory.summaryError;
     if (failure != null) throw failure;
-    return '{"title":"Summary","gist":"Gist","points":[],"todos":[]}';
+    factory.summaryInput = userPrompt;
+    return factory.summaryResponse ??
+        '{"title":"Summary","gist":"Gist","points":[],"todos":[]}';
   }
 
   @override

@@ -1,5 +1,7 @@
 # Operations
 
+For everyday use, see [Using Transcriber](using-transcriber.md). For a new installation, start with the [Android download and setup guide](../README.md#get-started).
+
 ## Interrupted Android Audio Selection
 
 When Android recreates the app while the system document picker is open, the normal entry point offers the recovered audio once onboarding is complete. Confirming starts processing the validated app-owned copy. Cancelling or dismissing the offer removes that copy and leaves the original with its document provider. A new selection supersedes pending recovery. Recovery errors use the generic import error and permit a fresh selection.
@@ -22,11 +24,21 @@ flutter pub get --enforce-lockfile
 flutter run
 ```
 
-On first launch, expand a provider row on **Connect a provider** to connect OpenAI or Google Gemini. Each provider key is shared by both tasks and is saved after its provider accepts an authenticated model-list request. The next screen shows **Speech to text** and optional **Summary** task cards. Open a card's model row and choose a connected provider if needed. Tap a model or focus it and press Enter or Space to save it and close the picker. Moving focus and dismissing the picker preserve the saved model. Use **Refresh models**, pull to refresh, F5, or the TalkBack refresh action to reload the list. Continue after choosing available models and configuring appearance. The recording screen requests microphone access when you choose to record. File import and share remain available with microphone access denied. Later, **Settings > Model selection** offers the same cards without the wizard. Open its **Providers & API keys** entry to manage credentials. **Settings > General** combines language and region, appearance, and privacy. The overview footer shows the installed app version and build number.
+1. On **Connect a provider**, expand OpenAI or Google Gemini. The question mark in the key field opens instructions for that provider. See [provider setup](provider-setup.md) for billing and permissions. Tap **Connect** to validate the key with a model-list request. After a successful connection, tap **Next**.
+2. On **Choose models**, select a **Speech to text** model. Select a **Summary** model or disable summaries. Tap **Next**.
+3. On **Language & style**, select the app language, audio language and appearance. Tap **Done**. Recording asks for microphone access separately. Importing and sharing work without it.
 
-To enable keyboard dictation, open **Settings > Transcriber keyboard** and select **Start setup**. The setup screen shows the live provider and guides you through **Enable in Android** and **Select the keyboard**. Android owns the keyboard switcher shown by Samsung Keyboard and Gboard. Once selected, use the microphone permission control in keyboard setup to enable dictation. Return through **Manage keyboard** to review that permission later.
+Later, use **Settings → Model selection** to change models and **Settings → Providers & API keys** to manage connections. Tap a model or focus it and press Enter or Space to save it. Dismissing the picker without selecting a model preserves the current choice. Use **Refresh models**, pull to refresh, F5 or the TalkBack refresh action to reload the list.
 
-When another app sends audio to Transcriber, check the audio and transcript recipients on the confirmation sheet before starting. If you change processing settings after an error, check the updated recipients and confirm again. Save the finished note when you want to keep it, or dismiss the sheet to discard the result.
+Appearance, language and privacy are on the settings overview on phones and under **General** on tablets. The overview footer shows the installed app version and build number.
+
+Select an icon under **Accent color & app icon** to change the app accent and the Android launcher icon together. The launcher controls the icon outline, refresh timing and optional system tint.
+
+On a test installation, change the color after opening the app from the launcher. Settings must stay open. Check that the selected icon reopens the existing task, survives a cold start and leaves one target for audio sharing. If `flutter run` tries to start the disabled blue alias on a development install, open the active icon and select blue before relaunching with Flutter.
+
+For live dictation, open **Settings > Dictation keyboard**. Check the live provider and use **Enable in Android**, **Select Transcriber** and **Allow microphone**. Android owns the input-method picker. The same page displays the current status and offers a collapsible dictation guide.
+
+Check the audio and transcript recipients under **Model selection**. Selecting a file, opening it with Transcriber or sharing it from another app starts processing automatically. Verify that each stage shows its provider and model. Save the finished share result to keep it. Use Android Back or drag down to discard the preview. If saving fails, tap **Save** again to retry without resending the audio.
 
 ## Validation
 
@@ -133,7 +145,7 @@ Use non-production audio without personal information. Test all selected combina
 
 Also test summary disabled, key replacement failure, provider throttling, network timeout, malformed provider responses, cancellation, and retry.
 
-Force a summary failure after successful transcription and verify that the regular screen saves a transcript-only note with a visible warning and expandable transcript. In the share popup, verify both explicit save and discard. Reopen a saved note and confirm that the warning and sanitized diagnostic remain, summary sections are hidden, and the full transcript is readable. Check phone and tablet layouts, keyboard operation, and TalkBack. With long transcript text and task lists, verify scrolling and full-text copy. For retained audio, verify play, pause and seeking with touch, keyboard and TalkBack. Transcription failures must still show the processing error screen without creating a note.
+Force a summary failure after successful transcription and verify that the regular screen saves a transcript-only note with a visible warning and immediately readable transcript. In the share popup, verify both explicit save and discard. Reopen a saved note and confirm that the warning and sanitized diagnostic remain, summary sections are hidden, and the full transcript is readable. Check phone and tablet layouts, keyboard operation, and TalkBack. With long transcript text and task lists, verify scrolling and full-text copy. For retained audio, verify play, pause and seeking with touch, keyboard and TalkBack. Transcription failures must still show the processing error screen without creating a note.
 
 ## Troubleshooting
 
@@ -144,7 +156,7 @@ Force a summary failure after successful transcription and verify that the regul
 - Processing times out: retry on a stable network and inspect provider status without logging credentials or transcript content.
 - Processing is interrupted after leaving the app: keep Transcriber visible and retry. Cloud requests intentionally do not run in an Android foreground service.
 - Keyboard recording does not start: confirm microphone permission, a valid key for the selected transcription provider, and a normal non-sensitive text field.
-- The keyboard does not appear in the picker: use the Transcriber settings card to open Android's input-method settings and enable it first.
+- The keyboard does not appear in the picker: open **Settings > Dictation keyboard > Enable in Android** first.
 - Live setup is rejected: follow the keyboard's specific authentication, quota, model-access, configuration, or timeout message. Gemini language hints must use supported BCP-47 values such as `de-DE` and `en-US`; OpenAI live transcription may require billing or model access beyond basic key validation.
 - Live setup cannot connect on a proxy-only network: the keyboard uses a direct TLS connection to its provider. Try a network that permits that connection.
 - Live text stops updating: stop the session and retry on a stable network. Switching fields or hiding the keyboard intentionally terminates the current session.
@@ -196,4 +208,4 @@ ANDROID_BUILD_TOOLS="$ANDROID_HOME/build-tools/36.0.0" \
 
 The manual [Build APK workflow](../.github/workflows/build-apk.yml) builds an AOT release-mode preview with `TRANSCRIBER_TEST_APK=true`. Like Release, it checks the original `boommasterxd` account ID and the account requesting any rerun. Download `transcriber-preview-android.apk` from the three-day `transcriber-preview-android` Actions artifact. It installs alongside the public app as `Transcriber Test` with the separate package ID `com.transcriber.app.preview` and its own local data. It is signed with the runner's debug key. The workflow checks the package ID and validates the APK signature. If another run uses a different debug key, reinstall the preview to test that build. The public package uses the protected Release workflow.
 
-The Android package remains arm64-only. Preserve release signing, checksum verification, and minimal Android permissions. The main activity is exported for the launcher. The exported share activity imports one URI from audio `VIEW`, `SEND`, and `SEND_MULTIPLE` intents into bounded, sanitized app-private storage. `SEND_MULTIPLE` uses the first URI, so share each file separately to process every file. Explicit media intents to the main activity are forwarded to the share activity. The exported input-method service requires `android.permission.BIND_INPUT_METHOD`.
+The Android package remains arm64-only. Preserve release signing, checksum verification, and minimal Android permissions. The active launcher alias opens the main activity through a short-lived launcher activity. The exported share activity imports one URI from audio `VIEW`, `SEND`, and `SEND_MULTIPLE` intents into bounded, sanitized app-private storage. `SEND_MULTIPLE` uses the first URI, so share each file separately to process every file. Explicit media intents to the main activity are forwarded to the share activity. The exported input-method service requires `android.permission.BIND_INPUT_METHOD`.

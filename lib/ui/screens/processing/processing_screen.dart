@@ -14,7 +14,6 @@ import '../../../state/processing_controller.dart';
 import '../../../state/providers.dart';
 import '../../../state/settings_controller.dart';
 import '../../navigation_routes.dart';
-import '../../widgets/processing_approval_dialog.dart';
 import '../detail/transcript_detail_screen.dart';
 import 'widgets/processing_controller_lifecycle.dart';
 import 'widgets/processing_error_view.dart';
@@ -46,7 +45,7 @@ class ProcessingScreen extends ConsumerStatefulWidget {
 class _ProcessingScreenState extends ConsumerState<ProcessingScreen>
     with ProcessingControllerLifecycle<ProcessingScreen> {
   late final AudioCacheManager _cacheManager;
-  late AppSettings _approvedSettings = widget.settings;
+  late AppSettings _settings = widget.settings;
   bool _submitted = false;
   bool _discardedBeforeSubmission = false;
   bool _retrying = false;
@@ -67,7 +66,7 @@ class _ProcessingScreenState extends ConsumerState<ProcessingScreen>
         audio: widget.audio,
         source: widget.source,
         knownDurationSec: widget.knownDurationSec,
-        settings: _approvedSettings,
+        settings: _settings,
       ),
       fileName: widget.fileName,
       owner: processingOwner,
@@ -103,15 +102,7 @@ class _ProcessingScreenState extends ConsumerState<ProcessingScreen>
           .read(settingsControllerProvider.notifier)
           .readCurrent();
       if (!mounted || !_canRetryCloud) return;
-      if (openSettings ||
-          !hasSameProcessingRecipients(_approvedSettings, settings)) {
-        final approved = await showProcessingApproval(
-          context,
-          settings: settings,
-        );
-        if (!mounted || !approved || !_canRetryCloud) return;
-        _approvedSettings = settings;
-      }
+      _settings = settings;
       startProcessing();
     } on Object {
       if (!mounted || !_canRetryCloud) return;
@@ -139,15 +130,8 @@ class _ProcessingScreenState extends ConsumerState<ProcessingScreen>
     final t = ref.watch(stringsProvider);
     final current = ref.watch(processingControllerProvider);
     final state = _ownsProcessing ? current : const ProcessingState();
-    final settings = state.settings ?? _approvedSettings;
+    final settings = state.settings ?? _settings;
     final profile = ProcessingProfile.resolve(settings);
-    final presentation = ProcessingStatusPresentation.forScreen(
-      strings: t,
-      state: state,
-      profile: profile,
-      summarizeEnabled: settings.summarizeEnabled,
-    );
-
     ref.listen(processingControllerProvider, (prev, next) {
       if (next.result != null && _ownsProcessing) {
         _onResult(next.result!);
@@ -172,7 +156,9 @@ class _ProcessingScreenState extends ConsumerState<ProcessingScreen>
     } else {
       content = ProcessingScreenFrame(
         child: ProcessingStatusContent(
-          presentation: presentation,
+          state: state,
+          profile: profile,
+          summarize: settings.summarizeEnabled,
           strings: t,
           fileName: state.fileName.isEmpty
               ? (widget.fileName ?? '')

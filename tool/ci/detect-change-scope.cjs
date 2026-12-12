@@ -29,8 +29,12 @@ function fullScope() {
     ...Object.fromEntries(CHECKS.map((name) => [name, true])) };
 }
 
+function isBundledPolicy(path) {
+  return path === 'docs/privacy-policy.md' || path === 'docs/privacy-policy-en.md';
+}
+
 function isDocsPath(path) {
-  return path.startsWith('docs/') && path.length > 5;
+  return path.startsWith('docs/') && path.length > 5 && !isBundledPolicy(path);
 }
 
 /** A deliberately closed allowlist: new, unrecognized paths run every check. */
@@ -73,7 +77,7 @@ function checksForPath(path) {
       'lib/services/audio/audio_recorder_service.dart'].includes(path)) return ['dart', 'native', 'device', 'build'];
   if (/^lib\/.*\.dart$/.test(path)) return ['dart', 'build'];
   if (/^(test|tool)\/.*\.dart$/.test(path)) return ['dart'];
-  if (path.startsWith('assets/')) return ['dart', 'build'];
+  if (path.startsWith('assets/') || isBundledPolicy(path)) return ['dart', 'build'];
   return CHECKS;
 }
 

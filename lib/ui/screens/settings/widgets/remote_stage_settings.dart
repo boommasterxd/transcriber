@@ -119,14 +119,12 @@ class RemoteStageSettings extends ConsumerWidget {
                   .read(settingsControllerProvider.notifier)
                   .setSummarizeEnabled,
             ),
-            if (enabled)
+            if (enabled && providers.isNotEmpty)
               SelectedModelRow(
                 key: ValueKey('model-row-${stage.name}'),
                 selection: selection,
                 catalog: catalog,
-                onTap: providers.isEmpty
-                    ? null
-                    : () => _choose(context, ref, selection, providers),
+                onTap: () => _choose(context, ref, selection, providers),
               ),
           ],
         ),

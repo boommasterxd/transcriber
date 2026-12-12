@@ -7,6 +7,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_theme_mode.dart';
+import '../../../../core/toast.dart' show showAppToast;
+import '../../../../state/launcher_icon_provider.dart';
 import '../../../../state/settings_controller.dart';
 
 /// Shared theme and localization shell for the main and translucent apps.
@@ -26,6 +28,15 @@ class TranscriberAppShell extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    ref.listen(launcherIconProvider, (_, next) {
+      if (next.hasError) {
+        showAppToast(
+          ref.read(stringsProvider).iconUpdateFailed,
+          isError: true,
+          messenger: scaffoldMessengerKey?.currentState,
+        );
+      }
+    });
     final themeMode = ref.watch(
       settingsControllerProvider.select((settings) => settings.themeMode),
     );
@@ -43,6 +54,13 @@ class TranscriberAppShell extends ConsumerWidget {
       scaffoldMessengerKey: scaffoldMessengerKey,
       theme: AppTheme.build(Brightness.light, accent),
       darkTheme: AppTheme.build(Brightness.dark, accent),
+      builder: (context, child) => SnackBarTheme(
+        data: SnackBarTheme.of(context).copyWith(
+          behavior: SnackBarBehavior.floating,
+          width: MediaQuery.widthOf(context) >= 512 ? 480 : null,
+        ),
+        child: child!,
+      ),
       themeMode: themeMode.flutterThemeMode,
       locale: Locale(language.code),
       supportedLocales: const [Locale('de'), Locale('en')],

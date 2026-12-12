@@ -1,12 +1,11 @@
-import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
-import 'package:transcriber/core/l10n/app_strings.dart';
 import 'package:transcriber/core/theme/app_theme.dart';
 import 'package:transcriber/data/models/app_accent.dart';
+import 'package:transcriber/data/models/app_language.dart';
 import 'package:transcriber/data/models/app_settings.dart';
 import 'package:transcriber/data/models/remote_provider.dart';
 import 'package:transcriber/services/storage/audio_cache_manager.dart';
@@ -18,32 +17,17 @@ void main() {
   _registerSelectedFileTest();
 }
 
-final _strings = AppStrings.of(AppLanguage.en);
-
 void _registerSelectedFileTest() {
-  testWidgets('selected audio uses the settings approved before processing', (
+  testWidgets('a fresh selection starts once with the current settings', (
     tester,
   ) async {
     final fixture = await _createFixture(tester);
     await _pumpImportAction(tester, fixture);
     await _tapImport(tester, fixture);
 
-    final approvedSettings = fixture.settings;
-    expect(fixture.started, isEmpty);
-    expect(find.text(_strings.shareAudioRecipient('OpenAI')), findsOneWidget);
-    expect(
-      find.text(_strings.shareTranscriptRecipient('Google Gemini')),
-      findsOneWidget,
-    );
-    fixture.settings = AppSettings.initial();
-    await tester.runAsync(() async {
-      await tester.tap(find.text(_strings.shareConfirmAction));
-      await fixture.operation.timeout(const Duration(seconds: 10));
-    });
-    await tester.pump();
-
+    expect(find.byType(AlertDialog), findsNothing);
     final request = fixture.started.single;
-    expect(request.settings, same(approvedSettings));
+    expect(request.settings, same(fixture.settings));
     expect(request.fileName, 'meeting.m4a');
     expect(request.audio.path, fixture.source.path);
     expect(await tester.runAsync(fixture.source.readAsBytes), [1, 2, 3]);
@@ -81,7 +65,7 @@ Future<void> _tapImport(
 ) async {
   await tester.runAsync(() async {
     await tester.tap(find.text('Import'));
-    await fixture.settingsRead.future.timeout(const Duration(seconds: 10));
+    await fixture.operation.timeout(const Duration(seconds: 10));
   });
   await tester.pumpAndSettle();
 }
@@ -97,9 +81,8 @@ final class _AudioImportFixture {
   final File source;
   final AudioCacheManager manager;
   late Future<void> operation;
-  final settingsRead = Completer<void>();
   final started = <ProcessingNavigationRequest>[];
-  AppSettings settings = const AppSettings(
+  final settings = const AppSettings(
     appearance: AppearanceSettings(language: AppLanguage.en),
     transcription: TranscriptionSettings(provider: RemoteProviderId.openai),
   );
@@ -110,10 +93,7 @@ final class _AudioImportFixture {
   Future<void> startImport(BuildContext context) => startAudioImport(
     context,
     cacheManager: manager,
-    readSettings: () async {
-      if (!settingsRead.isCompleted) settingsRead.complete();
-      return settings;
-    },
+    readSettings: () async => settings,
     picker: () async => selection,
     starter: (_, request) async => started.add(request),
   );

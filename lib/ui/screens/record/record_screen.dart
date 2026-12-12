@@ -2,13 +2,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:permission_handler/permission_handler.dart';
 
-import '../../../core/theme/app_palette.dart';
 import '../../../data/models/transcript_note.dart';
 import '../../../services/storage/managed_audio_file.dart';
 import '../../../state/providers.dart';
 import '../../../state/recording_controller.dart';
 import '../../../state/settings_controller.dart';
 import '../../processing_navigation.dart';
+import '../../widgets/app_scaffold.dart';
+import '../../widgets/motion.dart';
 import '../../widgets/recording_controls.dart';
 import 'widgets/record_body.dart';
 import 'widgets/record_header.dart';
@@ -146,6 +147,13 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
     if (_busy || _cancelling) return;
     setState(() => _cancelling = true);
     try {
+      final captured = ref.read(recordingControllerProvider).path != null;
+      if (captured &&
+          !await confirmDiscardRecording(context, ref.read(stringsProvider))) {
+        if (mounted) setState(() => _cancelling = false);
+        return;
+      }
+      if (!mounted) return;
       await ref.read(recordingControllerProvider.notifier).cancel();
       if (mounted) Navigator.of(context).pop();
     } catch (_) {
@@ -166,7 +174,6 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final palette = context.palette;
     final strings = ref.watch(stringsProvider);
     final paused = ref.watch(
       recordingControllerProvider.select((state) => state.paused),
@@ -178,52 +185,47 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
       recordingControllerProvider.select((state) => state.path != null),
     );
     final body = captured
-        ? RecordBody(paused: paused, strings: strings)
+        ? RecordBody(active: active, paused: paused, strings: strings)
         : _startFailed
         ? _RecordingStartFailure(
             message: strings.recStartFailure,
             retryLabel: strings.retry,
             onRetry: _starting || _cancelling ? null : _begin,
           )
-        : const SizedBox.shrink();
+        : BusyDots(label: strings.loading, width: 36);
 
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _cancel();
       },
-      child: Scaffold(
-        backgroundColor: palette.bg,
+      child: AppScaffold(
         body: SafeArea(
           child: Column(
             children: [
-              RecordHeader(title: strings.recTitle, onCancel: _cancel),
-              Expanded(
-                child: CustomScrollView(
-                  slivers: [
-                    SliverFillRemaining(
-                      hasScrollBody: false,
-                      child: Column(
-                        children: [
-                          Expanded(child: body),
-                          RecordControls(
-                            paused: paused,
-                            strings: strings,
-                            stopLabel: strings.shareConfirmAction,
-                            actions: RecordingActions(
-                              cancel: _busy ? null : _cancel,
-                              stop: captured && !_busy ? _stop : null,
-                              togglePause: active && !_busy
-                                  ? _togglePause
-                                  : null,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
+              RecordHeader(
+                strings: strings,
+                captured: captured,
+                onCancel: _busy || _cancelling ? null : _cancel,
               ),
+              Expanded(
+                child: Center(child: SingleChildScrollView(child: body)),
+              ),
+              if (captured)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 8, 18, 22),
+                  child: RecordControls(
+                    paused: paused,
+                    finished: !active,
+                    strings: strings,
+                    actions: RecordingActions(
+                      stop: _busy || _cancelling ? null : _stop,
+                      togglePause: active && !_busy && !_cancelling
+                          ? _togglePause
+                          : null,
+                    ),
+                  ),
+                ),
             ],
           ),
         ),
@@ -245,7 +247,7 @@ class _RecordingStartFailure extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Center(
-    child: SingleChildScrollView(
+    child: Padding(
       padding: const EdgeInsets.all(24),
       child: Column(
         mainAxisSize: MainAxisSize.min,

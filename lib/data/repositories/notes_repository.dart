@@ -7,6 +7,8 @@ import '../models/note_history.dart';
 import '../models/transcript_note.dart';
 import 'notes_history_query.dart';
 
+part 'note_summary_store.dart';
+
 /// Persists notes and their ordered child collections in Drift.
 class NotesRepository {
   static const maxPendingAudioDeletionBatchSize = 128;
@@ -402,27 +404,10 @@ class NotesRepository {
       );
 
   Iterable<NotePointsTableCompanion> _pointRows(List<TranscriptNote> notes) =>
-      notes.expand(
-        (note) => note.points.indexed.map(
-          (point) => NotePointsTableCompanion.insert(
-            noteId: note.id,
-            position: point.$1,
-            content: point.$2,
-          ),
-        ),
-      );
+      notes.expand((note) => _points(note.id, note.points));
 
   Iterable<NoteTodosTableCompanion> _todoRows(List<TranscriptNote> notes) =>
-      notes.expand(
-        (note) => note.todos.indexed.map(
-          (todo) => NoteTodosTableCompanion.insert(
-            noteId: note.id,
-            position: todo.$1,
-            content: todo.$2.text,
-            done: todo.$2.done,
-          ),
-        ),
-      );
+      notes.expand((note) => _todos(note.id, note.todos));
 
   Iterable<TranscriptSegmentsTableCompanion> _segmentRows(
     List<TranscriptNote> notes,

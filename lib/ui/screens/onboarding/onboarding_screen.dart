@@ -1,6 +1,7 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
+import '../../../core/theme/app_theme.dart';
 import '../../../data/models/remote_provider.dart';
 import '../../../state/connections_controller.dart';
 import '../../../state/remote_models_provider.dart';
@@ -8,7 +9,7 @@ import '../../../state/settings_controller.dart';
 import 'onboarding_step_gate.dart';
 import 'widgets/onboarding_layout.dart';
 
-/// First-run setup wizard for providers, models, and appearance.
+/// Each setup page makes a choice that is also editable later in settings.
 class OnboardingScreen extends ConsumerStatefulWidget {
   const OnboardingScreen({super.key});
 
@@ -17,54 +18,67 @@ class OnboardingScreen extends ConsumerStatefulWidget {
 }
 
 class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
-  static const _slide = Duration(milliseconds: 320);
-  static const _curve = Curves.easeOutCubic;
-
-  final PageController _pageController = PageController();
-  int _step = 0;
-  bool _selectingProviders = false;
+  final PageController _controller = PageController();
+  SetupStep _step = SetupStep.provider;
+  bool _changing = false;
 
   @override
   void dispose() {
-    _pageController.dispose();
+    _controller.dispose();
     super.dispose();
   }
 
-  Future<void> _next() async {
-    if (_step == 1) {
-      if (_selectingProviders) return;
-      final connections = ref.read(connectionsControllerProvider);
-      final connected = RemoteProviderId.values
-          .where((provider) => connections[provider] ?? false)
-          .toList();
-      if (connected.isEmpty) return;
-      final controller = ref.read(settingsControllerProvider.notifier);
-      _selectingProviders = true;
-      try {
-        if (!await controller.selectConnectedProviders(connected)) return;
-      } finally {
-        _selectingProviders = false;
+  Future<void> _navigate({required bool forward, SetupStep? previous}) async {
+    if (_changing) return;
+    FocusScope.of(context).unfocus();
+    setState(() => _changing = true);
+    try {
+      if (forward && _step == SetupStep.provider && !await _chooseProviders()) {
+        return;
       }
-      if (!mounted || _step != 1) return;
+      if (!mounted) return;
+      if (forward && _step == SetupStep.preferences) {
+        await ref
+            .read(settingsControllerProvider.notifier)
+            .completeOnboarding();
+        return;
+      }
+      final target = previous?.index ?? _step.index + (forward ? 1 : -1);
+      final duration = AppTheme.motion(context, 260);
+      if (duration == Duration.zero) {
+        _controller.jumpToPage(target);
+      } else {
+        await _controller.animateToPage(
+          target,
+          duration: duration,
+          curve: Curves.easeOutCubic,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _changing = false);
     }
-    if (_step == OnboardingLayout.stepCount - 1) {
-      await ref.read(settingsControllerProvider.notifier).completeOnboarding();
-      return;
-    }
-    _pageController.nextPage(duration: _slide, curve: _curve);
   }
 
-  void _previous() =>
-      _pageController.previousPage(duration: _slide, curve: _curve);
+  Future<bool> _chooseProviders() async {
+    final connections = ref.read(connectionsControllerProvider);
+    final connected = RemoteProviderId.values
+        .where((provider) => connections[provider] ?? false)
+        .toList();
+    if (connected.isEmpty) return false;
+    return ref
+        .read(settingsControllerProvider.notifier)
+        .selectConnectedProviders(connected);
+  }
 
-  OnboardingStepGate _gate() {
+  bool _ready() {
     final settings = ref.watch(settingsControllerProvider);
     final connections = ref.watch(connectionsControllerProvider);
-    return evaluateOnboardingStepGate(
+    final selecting = _step == SetupStep.models;
+    return canAdvance(
       step: _step,
-      hasConnectedProvider: connections.values.any((connected) => connected),
-      asrReady:
-          _step == 2 &&
+      hasProvider: connections.containsValue(true),
+      transcriptionReady:
+          selecting &&
           _modelReady(
             settings.asrProvider,
             settings.asrModelId(settings.asrProvider),
@@ -72,7 +86,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           ),
       summaryEnabled: settings.summarizeEnabled,
       summaryReady:
-          _step == 2 &&
+          selecting &&
           settings.summarizeEnabled &&
           _modelReady(
             settings.summaryProvider,
@@ -101,15 +115,22 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => OnboardingLayout(
-    controller: _pageController,
-    step: _step,
-    strings: ref.watch(stringsProvider),
-    gate: _gate(),
-    navigation: (
-      back: _previous,
-      next: _next,
-      pageChanged: (step) => setState(() => _step = step),
+  Widget build(BuildContext context) => PopScope(
+    canPop: _step == SetupStep.provider && !_changing,
+    onPopInvokedWithResult: (didPop, _) {
+      if (!didPop && _step != SetupStep.provider) _navigate(forward: false);
+    },
+    child: OnboardingLayout(
+      controller: _controller,
+      step: _step,
+      strings: ref.watch(stringsProvider),
+      navigation: (
+        back: () => _navigate(forward: false),
+        returnToStep: (previous) =>
+            _navigate(forward: false, previous: previous),
+        next: _ready() && !_changing ? () => _navigate(forward: true) : null,
+        pageChanged: (index) => setState(() => _step = SetupStep.values[index]),
+      ),
     ),
   );
 }

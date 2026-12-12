@@ -118,6 +118,7 @@ See [`docs/security.md`](docs/security.md) for trust boundaries and current resi
 
 | Document | Purpose |
 |---|---|
+| [`docs/README.md`](docs/README.md) | Lists all guides and architecture decisions. |
 | [`docs/architecture.md`](docs/architecture.md) | Describes application layers, entry points, processing flows, and integration boundaries. |
 | [`docs/cache-lifecycle.md`](docs/cache-lifecycle.md) | Defines audio ownership, managed directories, cleanup, TTL, and quota behavior. |
 | [`docs/ci-test-selection.md`](docs/ci-test-selection.md) | Explains impacted-test selection, conservative fallbacks, runner reuse, and dependency-cache policy. |
@@ -131,3 +132,4 @@ See [`docs/security.md`](docs/security.md) for trust boundaries and current resi
 | [`docs/privacy-policy.md`](docs/privacy-policy.md) | Contains the German privacy policy for Transcriber. |
 | [`docs/provider-setup.md`](docs/provider-setup.md) | Explains how to create and safely configure OpenAI and Gemini API keys. |
 | [`docs/security.md`](docs/security.md) | Describes protected assets, trust boundaries, controls, assumptions, and residual risks. |
+| [`docs/using-transcriber.md`](docs/using-transcriber.md) | Explains recording, file imports, sharing, dictation and reading notes. |

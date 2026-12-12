@@ -8,7 +8,6 @@ import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/toast.dart';
 import '../../../../data/models/transcript_note.dart';
 import '../../../../services/share/note_share_payload.dart';
-import '../../../../state/note_detail_provider.dart';
 import '../../../../state/settings_controller.dart';
 import '../../../widgets/note_actions.dart';
 
@@ -16,22 +15,13 @@ const _clipboardChannel = MethodChannel('app/clipboard');
 
 mixin NoteDetailInteractionState<T extends ConsumerStatefulWidget>
     on ConsumerState<T> {
-  bool transcriptOpen = false;
   bool copied = false;
   Timer? _copyTimer;
-
-  TranscriptNote? watchNote(String noteId) {
-    return ref.watch(noteDetailProvider(noteId)).asData?.value;
-  }
 
   @override
   void dispose() {
     _copyTimer?.cancel();
     super.dispose();
-  }
-
-  void toggleTranscript() {
-    setState(() => transcriptOpen = !transcriptOpen);
   }
 
   Future<void> copyNote(TranscriptNote note) async {

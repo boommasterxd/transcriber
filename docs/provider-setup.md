@@ -2,6 +2,8 @@
 
 Transcriber uses personal provider credentials. A ChatGPT or Gemini consumer subscription is not the same as API access, and provider billing is independent.
 
+On first launch, expand a provider on **Connect a provider**. Later, open **Settings → Providers & API keys**. One key per provider covers all the tasks you assign to it. Connect both providers only if you want to use both.
+
 ## OpenAI
 
 Transcriber makes direct API requests from the Android app with your personal OpenAI key. OpenAI recommends keeping keys on a backend because a compromised client can expose the key and allow charges or account access under your credentials. If you choose to connect OpenAI, use a dedicated project key with the narrowest available permissions and set spending controls before connecting it. See [OpenAI's API key safety guidance](https://help.openai.com/en/articles/5112595-best-practices-for-api-key-safety).
@@ -11,8 +13,8 @@ Transcriber makes direct API requests from the Android app with your personal Op
 3. Open [API keys](https://platform.openai.com/api-keys).
 4. Create a secret project key with the minimum permissions available for model listing, transcription, and summary requests.
 5. Copy the secret immediately. OpenAI may not display it again.
-6. In Transcriber, open Settings, Model selection, Providers & API keys, expand OpenAI, paste the key, and select Connect.
-7. After validation succeeds, use Test to recheck it, Replace to validate a new key before overwriting, or Disconnect to remove the key from this installation.
+6. In Transcriber, expand **OpenAI**, paste the key and tap **Connect**.
+7. Tap **Next** during setup, or open **Settings → Model selection** later. [Choose which tasks use this provider](using-transcriber.md#choose-what-gets-sent).
 
 OpenAI API usage and ChatGPT subscriptions are billed separately. Never send the key through chat, email, screenshots, logs, or issue reports.
 
@@ -26,8 +28,8 @@ Google limits Gemini API use to people aged 18 or older and to professional or b
 2. Select or create the Google Cloud project that should own usage and billing.
 3. Create a Gemini API key. AI Studio creates an authorization key restricted to the Gemini API by default.
 4. Review project quotas and billing, then copy the key.
-5. In Transcriber, open Settings, Model selection, Providers & API keys, expand Google Gemini, paste the key, and select Connect.
-6. After validation succeeds, use Test to recheck it, Replace to validate a new key before overwriting, or Disconnect to remove the key from this installation.
+5. In Transcriber, expand **Google Gemini**, paste the key and tap **Connect**.
+6. Tap **Next** during setup, or open **Settings → Model selection** later. [Choose which tasks use this provider](using-transcriber.md#choose-what-gets-sent).
 
 Gemini API rejects unrestricted standard keys. For a standard key used only with Gemini, find the key in AI Studio and choose **Add restrictions**, then **Restrict to Gemini API only**. If other services use the same key, create a separate authorization key for Transcriber. Use **Replace** in Transcriber and confirm the new key works. See [Google's key restriction instructions](https://aistudio.google.com/docs/api-key#secure-unrestricted-keys).
 
@@ -35,7 +37,7 @@ Official references: [Gemini API keys](https://ai.google.dev/gemini-api/docs/api
 
 ## Rotate or revoke a key
 
-Disconnect removes the locally stored key. To invalidate it for API requests, revoke it in the provider's key console. If you think someone has obtained your key, revoke it immediately and review your provider usage. For regular rotation, connect and test a replacement before revoking the previous key.
+Under **Settings → Providers & API keys**, use **Test** to recheck a key or **Replace** to validate a new one before overwriting it. **Disconnect** removes the locally stored key. To invalidate it for API requests, revoke it in the provider's key console. If you think someone has obtained your key, revoke it immediately and review your provider usage. For regular rotation, connect and test a replacement before revoking the previous key.
 
 ## Data Transfer
 

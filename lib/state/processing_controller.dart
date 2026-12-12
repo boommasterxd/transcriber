@@ -13,43 +13,7 @@ import 'notes_controller.dart';
 import 'providers.dart';
 import 'settings_controller.dart';
 
-/// State of an in-progress (or finished) processing run.
-class ProcessingState {
-  const ProcessingState({
-    this.running = false,
-    this.step = ProcessingStep.transcribing,
-    this.fileName = '',
-    this.result,
-    this.error,
-    this.settings,
-  });
-
-  final bool running;
-  final ProcessingStep step;
-
-  final String fileName;
-  final TranscriptNote? result;
-  final Object? error;
-  final AppSettings? settings;
-
-  bool get isDone => result != null;
-  bool get hasError => error != null;
-
-  ProcessingState copyWith({
-    bool? running,
-    ProcessingStep? step,
-    TranscriptNote? result,
-    Object? error,
-    AppSettings? settings,
-  }) => ProcessingState(
-    running: running ?? this.running,
-    step: step ?? this.step,
-    fileName: fileName,
-    result: result ?? this.result,
-    error: error ?? this.error,
-    settings: settings ?? this.settings,
-  );
-}
+part 'processing_state.dart';
 
 /// Runs the [ProcessingPipeline] and exposes progress for the processing screen.
 class ProcessingController extends Notifier<ProcessingState> {
@@ -73,12 +37,6 @@ class ProcessingController extends Notifier<ProcessingState> {
   ProcessingState build() {
     ref.onDispose(() => _runCancellation?.cancel());
     return const ProcessingState();
-  }
-
-  void reset() {
-    if (_runOperation == null && _finalizeOperation == null) {
-      state = const ProcessingState();
-    }
   }
 
   bool isOwnedBy(Object owner) => identical(owner, _owner);
@@ -335,6 +293,20 @@ class ProcessingController extends Notifier<ProcessingState> {
 
   void _updateStep(ProcessingStep step) {
     if (!_discardRequested) state = state.copyWith(step: step);
+  }
+
+  bool updatePreview(TranscriptNote note, SavedOverview overview) {
+    final pending = _pendingNote;
+    if (pending == null ||
+        !identical(state.result, note) ||
+        _discardRequested ||
+        _finalizeOperation != null ||
+        _committed) {
+      return false;
+    }
+    _pendingNote = pending.withOverview(overview);
+    state = state.copyWith(result: note.withOverview(overview));
+    return true;
   }
 
   /// Persists the current preview result (used by the share overlay's explicit

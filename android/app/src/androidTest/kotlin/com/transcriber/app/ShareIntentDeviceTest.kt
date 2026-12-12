@@ -13,11 +13,11 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class ShareIntentDeviceTest {
     @Test
-    fun shareFromAnotherAppOffersConfirmationAndReturnsOnCancel() =
+    fun shareFromAnotherAppStartsProcessingAndReturnsOnBack() =
         verifySharedAudio(Intent.ACTION_SEND, "Send fixture audio")
 
     @Test
-    fun openFromAnotherAppOffersConfirmationAndReturnsOnCancel() =
+    fun openFromAnotherAppStartsProcessingAndReturnsOnBack() =
         verifySharedAudio(Intent.ACTION_VIEW, "Open fixture audio")
 
     private fun verifySharedAudio(action: String, button: String) {
@@ -33,12 +33,14 @@ class ShareIntentDeviceTest {
         DeviceUi(instrumentation).use { ui ->
             ui.launchFixture(target.packageName)
             ui.tap(button)
-            ui.requireLabel("Transcribe audio?", "Audio transkribieren?")
+            // The offline fixture has no credentials. Direct processing must
+            // reach the local credential check without another interaction.
+            ui.requireLabel("Key missing", "Schlüssel fehlt")
             assertEquals(
                 PackageManager.PERMISSION_GRANTED,
                 target.checkUriPermission(uri, Process.myPid(), Process.myUid(), Intent.FLAG_GRANT_READ_URI_PERMISSION),
             )
-            ui.tap("Cancel", "Abbrechen")
+            ui.shell("input keyevent KEYCODE_BACK")
             assertEquals(fixture.packageName, ui.requireActiveLabel(button).packageName?.toString())
         }
     }

@@ -6,6 +6,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../data/catalog/remote_catalog.dart';
 import '../../../../data/models/remote_provider.dart';
 import '../../../../state/settings_controller.dart';
+import '../../../widgets/motion.dart';
 
 class ProviderCredentialForm extends ConsumerWidget {
   const ProviderCredentialForm({
@@ -25,7 +26,7 @@ class ProviderCredentialForm extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final palette = context.palette;
     final strings = ref.watch(stringsProvider);
-    final hintStyle = TextStyle(fontSize: 12, color: palette.muted);
+    final hintStyle = Theme.of(context).textTheme.bodySmall;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -36,7 +37,7 @@ class ProviderCredentialForm extends ConsumerWidget {
         _ProviderApiKeyInput(
           provider: provider,
           controller: controller,
-          onConnect: actions.connect,
+          actions: actions,
           busy: status.busy,
           connected: status.connected,
         ),
@@ -51,7 +52,7 @@ class ProviderCredentialForm extends ConsumerWidget {
                         ? strings.keyVerified
                         : strings.keyCheckFailed,
                     style: TextStyle(
-                      fontSize: 12,
+                      fontSize: 13,
                       color: status.verified
                           ? palette.mintInk
                           : palette.coralInk,
@@ -63,15 +64,6 @@ class ProviderCredentialForm extends ConsumerWidget {
         const SizedBox(height: 9),
         Text(strings.keyHint, style: hintStyle),
         const SizedBox(height: 4),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton.icon(
-            onPressed: status.busy ? null : actions.showHelp,
-            style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-            icon: const Icon(Icons.help_outline_rounded, size: 16),
-            label: Text(strings.keyHelp),
-          ),
-        ),
         if (actions.test != null || actions.disconnect != null) ...[
           const SizedBox(height: 4),
           Row(
@@ -146,31 +138,38 @@ class _ProviderApiKeyInput extends ConsumerWidget {
   const _ProviderApiKeyInput({
     required this.provider,
     required this.controller,
-    required this.onConnect,
+    required this.actions,
     required this.busy,
     required this.connected,
   });
 
   final RemoteProviderId provider;
   final TextEditingController controller;
-  final VoidCallback onConnect;
+  final CredentialFormActions actions;
   final bool busy;
   final bool connected;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final strings = ref.watch(stringsProvider);
-    final button = _ProviderConnectButton(
-      label: connected ? strings.replaceKey : strings.connect,
-      busy: busy,
-      onPressed: busy ? null : onConnect,
+    final button = ValueListenableBuilder(
+      valueListenable: controller,
+      builder: (context, value, _) => _ProviderConnectButton(
+        label: busy
+            ? strings.providerChecking
+            : connected
+            ? strings.replaceKey
+            : strings.connect,
+        busy: busy,
+        onPressed: busy || value.text.trim().isEmpty ? null : actions.connect,
+      ),
     );
     return LayoutBuilder(
       builder: (context, constraints) {
         final field = _ProviderApiKeyField(
           provider: provider,
           controller: controller,
-          onSubmitted: onConnect,
+          actions: actions,
           enabled: !busy,
         );
         if (constraints.maxWidth < 390 ||
@@ -196,47 +195,60 @@ class _ProviderApiKeyField extends ConsumerWidget {
   const _ProviderApiKeyField({
     required this.provider,
     required this.controller,
-    required this.onSubmitted,
+    required this.actions,
     required this.enabled,
   });
 
   final RemoteProviderId provider;
   final TextEditingController controller;
-  final VoidCallback onSubmitted;
+  final CredentialFormActions actions;
   final bool enabled;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final palette = context.palette;
     final strings = ref.watch(stringsProvider);
-    final placeholder = provider == RemoteProviderId.openai
-        ? strings.openAiKeyPlaceholder
-        : strings.googleKeyPlaceholder;
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 48),
+    final border = OutlineInputBorder(
+      borderSide: BorderSide.none,
+      borderRadius: BorderRadius.circular(18),
+    );
+    return Semantics(
+      label: '${RemoteCatalog.provider(provider).name} ${strings.apiKey}',
       child: TextField(
         controller: controller,
         enabled: enabled,
         obscureText: true,
+        scrollPadding: const EdgeInsets.fromLTRB(20, 20, 20, 98),
         enableSuggestions: false,
         autocorrect: false,
         keyboardType: TextInputType.visiblePassword,
-        onSubmitted: (_) => onSubmitted(),
+        onSubmitted: (value) {
+          if (value.trim().isNotEmpty) actions.connect();
+        },
         style: AppTheme.mono(color: palette.ink, size: 14),
-        cursorColor: palette.accent,
+        cursorColor: palette.action,
         decoration: InputDecoration(
           filled: true,
-          fillColor: palette.chip,
-          prefixIcon: Icon(Icons.key_rounded, size: 17, color: palette.muted),
-          border: OutlineInputBorder(
-            borderSide: BorderSide.none,
-            borderRadius: BorderRadius.circular(13),
+          fillColor: palette.isDark ? palette.bg : palette.elevated,
+          prefixIcon: const Icon(Icons.key_rounded, size: 17),
+          suffixIcon: IconButton(
+            tooltip: strings.keyHelp,
+            onPressed: enabled ? actions.showHelp : null,
+            icon: Icon(
+              Icons.help_outline_rounded,
+              size: 21,
+              color: palette.body,
+            ),
           ),
+          border: border,
+          focusedBorder: border.copyWith(
+            borderSide: palette.fieldFocus(context),
+          ),
+          constraints: const BoxConstraints(minHeight: 48),
           contentPadding: const EdgeInsets.symmetric(vertical: 12),
-          labelText:
-              '${RemoteCatalog.provider(provider).name} ${strings.apiKey}',
-          hintText: placeholder,
-          hintStyle: TextStyle(fontSize: 14, color: palette.faint),
+          hintText: strings.apiKey,
+          hintStyle: Theme.of(context).textTheme.bodyMedium
+              ?.copyWith(color: palette.muted),
         ),
       ),
     );
@@ -262,21 +274,15 @@ class _ProviderConnectButton extends StatelessWidget {
       child: FilledButton(
         onPressed: onPressed,
         style: FilledButton.styleFrom(
-          backgroundColor: palette.accent,
-          foregroundColor: palette.onAccent,
+          backgroundColor: palette.action,
+          foregroundColor: palette.onAction,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(13),
+            borderRadius: BorderRadius.circular(18),
           ),
-          padding: const EdgeInsets.symmetric(horizontal: 18),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
         ),
         child: busy
-            ? SizedBox.square(
-                dimension: 18,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: palette.onAccent,
-                ),
-              )
+            ? BusyDots(label: label)
             : Text(label, style: const TextStyle(fontWeight: FontWeight.w700)),
       ),
     );

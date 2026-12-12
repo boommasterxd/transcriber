@@ -1,36 +1,83 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/app_palette.dart';
-import '../../../widgets/buttons.dart';
 
-/// Header for the in-app recording screen.
 class RecordHeader extends StatelessWidget {
-  const RecordHeader({super.key, required this.title, required this.onCancel});
+  const RecordHeader({
+    super.key,
+    required this.strings,
+    required this.onCancel,
+    required this.captured,
+  });
 
-  final String title;
-  final VoidCallback onCancel;
+  final AppStrings strings;
+  final VoidCallback? onCancel;
+  final bool captured;
 
   @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(18, 8, 18, 6),
-      child: Row(
-        children: [
-          IconCircleButton(icon: Icons.close_rounded, onTap: onCancel),
-          Expanded(
-            child: Text(
-              title,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w800,
-                color: context.palette.ink,
-              ),
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(22, 8, 14, 6),
+    child: Row(
+      children: [
+        Expanded(
+          child: Text(
+            strings.recTitle,
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+        ),
+        if (MediaQuery.textScalerOf(context).scale(16) > 20)
+          IconButton(
+            tooltip: captured ? strings.recCancel : strings.cancel,
+            onPressed: onCancel,
+            color: context.palette.coralInk,
+            icon: Icon(
+              captured ? Icons.delete_outline_rounded : Icons.close_rounded,
+            ),
+          )
+        else
+          TextButton.icon(
+            onPressed: onCancel,
+            icon: Icon(
+              captured ? Icons.delete_outline_rounded : Icons.close_rounded,
+              size: 19,
+            ),
+            label: Text(captured ? strings.recCancel : strings.cancel),
+            style: TextButton.styleFrom(
+              foregroundColor: captured
+                  ? context.palette.coralInk
+                  : context.palette.ink,
+              minimumSize: const Size(48, 48),
             ),
           ),
-          const SizedBox(width: 42),
-        ],
-      ),
-    );
-  }
+      ],
+    ),
+  );
+}
+
+Future<bool> confirmDiscardRecording(
+  BuildContext context,
+  AppStrings strings,
+) async {
+  final decision = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      scrollable: true,
+      title: Text(strings.discardRecording),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: Text(strings.cancel),
+        ),
+        TextButton(
+          style: TextButton.styleFrom(
+            foregroundColor: context.palette.coralInk,
+          ),
+          onPressed: () => Navigator.pop(context, true),
+          child: Text(strings.recCancel),
+        ),
+      ],
+    ),
+  );
+  return decision ?? false;
 }

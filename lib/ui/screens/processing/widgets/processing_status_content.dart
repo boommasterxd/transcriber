@@ -2,215 +2,170 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/app_palette.dart';
-import '../../../../core/theme/app_theme.dart';
 import '../../../../services/processing/processing_pipeline.dart';
 import '../../../../services/processing/processing_profile.dart';
 import '../../../../state/processing_controller.dart';
-import '../../../widgets/effects.dart';
+import '../../../widgets/motion.dart';
+import '../../../widgets/provider_logo.dart';
+import '../../../widgets/surfaces.dart';
+import '../../../widgets/voice_ribbon.dart';
 
-class ProcessingStatusPresentation {
-  const ProcessingStatusPresentation({
-    required this.title,
-    required this.statusText,
-    required this.showSteps,
-    required this.activeStepIsSecond,
-  });
-
-  factory ProcessingStatusPresentation.forScreen({
-    required AppStrings strings,
-    required ProcessingState state,
-    required ProcessingProfile profile,
-    required bool summarizeEnabled,
-  }) {
-    return _fromState(
-      strings: strings,
-      state: state,
-      profile: profile,
-      summarizeEnabled: summarizeEnabled,
-    );
-  }
-
-  factory ProcessingStatusPresentation.forShareSheet({
-    required AppStrings strings,
-    required ProcessingState state,
-    required ProcessingProfile profile,
-    required bool summarizeEnabled,
-  }) {
-    return _fromState(
-      strings: strings,
-      state: state,
-      profile: profile,
-      summarizeEnabled: summarizeEnabled,
-    );
-  }
-
-  final String title;
-  final String statusText;
-  final bool showSteps;
-  final bool activeStepIsSecond;
-
-  static ProcessingStatusPresentation _fromState({
-    required AppStrings strings,
-    required ProcessingState state,
-    required ProcessingProfile profile,
-    required bool summarizeEnabled,
-  }) {
-    final stage = _stageFor(state, profile);
-    return ProcessingStatusPresentation(
-      title: _titleFor(strings, state),
-      statusText: '${stage.name} · ${stage.sub}',
-      showSteps: summarizeEnabled,
-      activeStepIsSecond: state.step == ProcessingStep.summarizing,
-    );
-  }
-
-  static StageInfo _stageFor(ProcessingState state, ProcessingProfile profile) {
-    return state.step == ProcessingStep.transcribing
-        ? profile.asr
-        : profile.summary;
-  }
-
-  static String _titleFor(AppStrings strings, ProcessingState state) {
-    return state.step == ProcessingStep.transcribing
-        ? strings.shTranscribe
-        : strings.shSummarize;
-  }
-}
-
+/// Describes the actual provider work without estimating elapsed progress.
 class ProcessingStatusContent extends StatelessWidget {
   const ProcessingStatusContent({
     super.key,
-    required this.presentation,
+    required this.state,
     required this.strings,
+    required this.profile,
+    required this.summarize,
     this.fileName,
   });
 
-  final ProcessingStatusPresentation presentation;
+  final ProcessingState state;
   final AppStrings strings;
+  final ProcessingProfile profile;
+  final bool summarize;
   final String? fileName;
 
   @override
   Widget build(BuildContext context) {
+    final second = state.step == ProcessingStep.summarizing;
+    final type = Theme.of(context).textTheme;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const PulseRingHero(),
-        SizedBox(height: fileName == null ? 18 : 14),
-        if (fileName != null) ...[
-          ProcessingFileChip(name: fileName!),
-          const SizedBox(height: 18),
-        ],
-        _StatusText(presentation: presentation),
-        if (presentation.showSteps) ...[
-          const SizedBox(height: 28),
-          StepIndicator(
-            step1Label: strings.shStep1,
-            step2Label: strings.shStep2,
-            activeStepIsSecond: presentation.activeStepIsSecond,
-          ),
-        ],
-      ],
-    );
-  }
-}
-
-class _StatusText extends StatelessWidget {
-  const _StatusText({required this.presentation});
-
-  final ProcessingStatusPresentation presentation;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    return Column(
-      children: [
+        const VoiceRibbon(height: 124, moving: true),
+        const SizedBox(height: 22),
         Semantics(
-          container: true,
           header: true,
           liveRegion: true,
           child: Text(
-            presentation.title,
+            second ? strings.shSummarize : strings.shTranscribe,
+            style: type.headlineMedium,
             textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 19,
-              fontWeight: FontWeight.w800,
-              color: palette.ink,
-            ),
           ),
         ),
-        const SizedBox(height: 10),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              width: 6,
-              height: 6,
-              decoration: BoxDecoration(
-                color: palette.accent,
-                shape: BoxShape.circle,
+        if (fileName?.isNotEmpty ?? false) ...[
+          const SizedBox(height: 8),
+          Text(
+            fileName!,
+            style: type.bodySmall,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+          ),
+        ],
+        const SizedBox(height: 28),
+        SurfaceCard(
+          padding: EdgeInsets.symmetric(
+            horizontal: MediaQuery.textScalerOf(context).scale(17) > 22
+                ? 12
+                : 20,
+          ),
+          child: Column(
+            children: [
+              _Stage(
+                label: strings.shStep1,
+                info: profile.asr,
+                active: !second,
+                completed: second,
               ),
-            ),
-            const SizedBox(width: 6),
-            Flexible(
-              child: Text(
-                presentation.statusText,
-                style: TextStyle(fontSize: 13, color: palette.muted),
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ],
+              if (summarize) ...[
+                Divider(height: 1, color: context.palette.line),
+                _Stage(
+                  label: strings.shStep2,
+                  info: profile.summary,
+                  active: second,
+                ),
+              ],
+            ],
+          ),
         ),
       ],
     );
   }
 }
 
-class ProcessingFileChip extends StatelessWidget {
-  const ProcessingFileChip({super.key, required this.name});
+class _Stage extends StatelessWidget {
+  const _Stage({
+    required this.label,
+    required this.info,
+    required this.active,
+    this.completed = false,
+  });
 
-  final String name;
+  final String label;
+  final StageInfo info;
+  final bool active;
+  final bool completed;
 
   @override
   Widget build(BuildContext context) {
-    final palette = context.palette;
-    if (name.isEmpty) return const SizedBox.shrink();
-    return Container(
-      constraints: const BoxConstraints(maxWidth: 260),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-      decoration: BoxDecoration(
-        color: palette.surface,
-        borderRadius: BorderRadius.circular(AppTheme.radiusPill),
-        border: Border.all(color: palette.line),
-        boxShadow: [
-          BoxShadow(
-            color: palette.shadow,
-            blurRadius: 10,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            Icons.insert_drive_file_outlined,
-            size: 14,
-            color: palette.accent,
-          ),
-          const SizedBox(width: 8),
-          Flexible(
-            child: Text(
-              name,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w700,
-                color: palette.ink,
+    final type = Theme.of(context).textTheme;
+    final size = MediaQuery.textScalerOf(context).scale(17);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 17),
+      child: LayoutBuilder(
+        builder: (context, bounds) {
+          final stacked = bounds.maxWidth < 38 + size * 9.2;
+          final description = Column(
+            crossAxisAlignment: stacked
+                ? CrossAxisAlignment.center
+                : CrossAxisAlignment.start,
+            children: [
+              Text(label, style: type.titleMedium),
+              const SizedBox(height: 3),
+              Text.rich(
+                TextSpan(
+                  children: [
+                    WidgetSpan(
+                      alignment: PlaceholderAlignment.middle,
+                      child: Padding(
+                        padding: const EdgeInsets.only(right: 5),
+                        child: ProviderLogo(provider: info.provider, size: 15),
+                      ),
+                    ),
+                    TextSpan(
+                      text: [
+                        info.providerName,
+                        if (info.name.isNotEmpty) info.name,
+                      ].join(' · '),
+                    ),
+                  ],
+                ),
+                style: type.bodySmall,
+                textAlign: stacked ? TextAlign.center : TextAlign.start,
               ),
-            ),
-          ),
-        ],
+            ],
+          );
+          final marker = _marker(context.palette);
+          if (stacked) {
+            return Column(
+              children: [marker, const SizedBox(height: 6), description],
+            );
+          }
+          return Row(
+            children: [
+              marker,
+              const SizedBox(width: 14),
+              Expanded(child: description),
+            ],
+          );
+        },
       ),
     );
   }
+
+  Widget _marker(AppPalette palette) => ExcludeSemantics(
+    child: SizedBox.square(
+      dimension: 24,
+      child: active
+          ? const Center(child: BusyDots(width: 24))
+          : Icon(
+              completed ? Icons.check_circle_rounded : Icons.circle_outlined,
+              size: 23,
+              color: completed ? palette.accentDeep : palette.muted,
+            ),
+    ),
+  );
 }

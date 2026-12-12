@@ -1,239 +1,181 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../data/models/transcript_note.dart';
 import '../../../widgets/todo_tile.dart';
 
-class NoteSectionLabel extends StatelessWidget {
-  const NoteSectionLabel(this.text, {super.key});
+class NoteSummary extends StatelessWidget {
+  const NoteSummary({
+    super.key,
+    required this.label,
+    required this.text,
+    required this.generated,
+  });
 
+  final String label;
   final String text;
+  final bool generated;
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      container: true,
-      header: true,
-      child: Text(
-        text.toUpperCase(),
-        style: TextStyle(
-          fontSize: 13,
-          fontWeight: FontWeight.w800,
-          letterSpacing: 0.4,
-          color: context.palette.ink,
+    final p = context.palette;
+    final type = Theme.of(context).textTheme;
+    return SliverToBoxAdapter(
+      child: Container(
+        padding: const EdgeInsets.all(19),
+        margin: const EdgeInsets.only(bottom: 24),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [p.accentSoft, p.surface],
+          ),
+          borderRadius: BorderRadius.circular(AppTheme.radiusCard),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Semantics(
+              header: true,
+              child: Row(
+                children: [
+                  Icon(
+                    generated
+                        ? Icons.auto_awesome_rounded
+                        : Icons.notes_rounded,
+                    color: p.accentDeep,
+                    size: 19,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      label,
+                      style: type.titleSmall?.copyWith(
+                        color: p.accentDeep,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(text, style: type.bodyLarge?.copyWith(color: p.ink)),
+          ],
         ),
       ),
     );
   }
+}
+
+class NoteHeading extends StatelessWidget {
+  const NoteHeading(this.label, {super.key, this.counter});
+  final String label;
+  final String? counter;
+
+  @override
+  Widget build(BuildContext context) => SliverToBoxAdapter(
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(2, 0, 2, 13),
+      child: Semantics(
+        header: true,
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                label,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+            ),
+            if (counter != null)
+              Text(
+                counter!,
+                style: AppTheme.mono(color: context.palette.muted, size: 14),
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 class NoteKeyPoints extends StatelessWidget {
-  const NoteKeyPoints({
-    super.key,
-    required this.points,
-    required this.label,
-    this.bottomPadding = 15,
-    this.fontSize = 14.5,
-  });
-
+  const NoteKeyPoints({super.key, required this.points});
   final List<String> points;
-  final String label;
-  final double bottomPadding;
-  final double fontSize;
 
   @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    final style = _NoteRowStyle(
-      bottomPadding: bottomPadding,
-      fontSize: fontSize,
-      gap: 11,
-      lineHeight: 1.45,
-    );
-    return SliverMainAxisGroup(
-      slivers: [
-        SliverToBoxAdapter(child: NoteSectionLabel(label)),
-        const SliverToBoxAdapter(child: SizedBox(height: 12)),
-        SliverList.builder(
-          itemCount: points.length,
-          itemBuilder: (context, index) => _NoteTextRow(
-            leading: Container(
-              width: 7,
-              height: 7,
-              margin: const EdgeInsets.only(top: 7),
-              decoration: BoxDecoration(
-                color: palette.accent,
-                shape: BoxShape.circle,
-              ),
-            ),
-            text: points[index],
-            style: style,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class NoteTodoHeader extends StatelessWidget {
-  const NoteTodoHeader({super.key, required this.count, required this.label});
-
-  final int count;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    return Wrap(
-      spacing: 8,
-      runSpacing: 4,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        NoteSectionLabel(label),
-        Container(
-          constraints: const BoxConstraints(minWidth: 20, minHeight: 20),
-          padding: const EdgeInsets.symmetric(horizontal: 5),
-          decoration: BoxDecoration(
-            color: palette.coralSoft,
-            borderRadius: BorderRadius.circular(AppTheme.radiusPill),
-          ),
-          child: Center(
-            widthFactor: 1,
-            heightFactor: 1,
-            child: Text(
-              '$count',
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w800,
-                color: palette.coralInk,
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
+  Widget build(BuildContext context) => SliverList.builder(
+    itemCount: points.length,
+    itemBuilder: (_, index) =>
+        _NoteBullet(text: points[index], number: index + 1),
+  );
 }
 
 class NoteTodos extends StatelessWidget {
-  const NoteTodos.phone({
-    super.key,
-    required this.todos,
-    required this.strings,
-    required this.onToggle,
-  }) : bottomPadding = 10;
-
-  const NoteTodos.tablet({
-    super.key,
-    required this.todos,
-    required this.strings,
-    required this.onToggle,
-  }) : bottomPadding = 9;
-
-  const NoteTodos.preview({
-    super.key,
-    required this.todos,
-    required this.strings,
-  }) : onToggle = null,
-       bottomPadding = 12;
-
+  const NoteTodos({super.key, required this.todos, this.onToggle});
   final List<TodoItem> todos;
-  final AppStrings strings;
   final ValueChanged<int>? onToggle;
-  final double bottomPadding;
 
   @override
-  Widget build(BuildContext context) {
-    return SliverMainAxisGroup(
-      slivers: [
-        SliverToBoxAdapter(
-          child: NoteTodoHeader(count: todos.length, label: strings.shActions),
-        ),
-        const SliverToBoxAdapter(child: SizedBox(height: 12)),
-        SliverList.builder(itemCount: todos.length, itemBuilder: _buildTodo),
-      ],
-    );
-  }
-
-  Widget _buildTodo(BuildContext context, int index) {
-    final todo = todos[index];
-    final toggle = onToggle;
-    if (toggle == null) {
-      return _NoteTextRow(
-        leading: Icon(
-          Icons.check_circle_outline_rounded,
-          size: 18,
-          color: context.palette.coral,
-        ),
-        text: todo.text,
-        style: const _NoteRowStyle(
-          bottomPadding: 12,
-          fontSize: 14.5,
-          gap: 11,
-          lineHeight: 1.45,
+  Widget build(BuildContext context) => SliverList.builder(
+    itemCount: todos.length,
+    itemBuilder: (context, index) {
+      final todo = todos[index];
+      final toggle = onToggle;
+      if (toggle == null) return _NoteBullet(text: todo.text);
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 7),
+        child: TodoTile(
+          text: todo.text,
+          done: todo.done,
+          onToggle: () => toggle(index),
         ),
       );
-    }
-    return Padding(
-      padding: EdgeInsets.only(bottom: bottomPadding),
-      child: TodoTile(
-        text: todo.text,
-        done: todo.done,
-        onToggle: () => toggle(index),
-      ),
-    );
-  }
+    },
+  );
 }
 
-class _NoteTextRow extends StatelessWidget {
-  const _NoteTextRow({
-    required this.leading,
-    required this.text,
-    required this.style,
-  });
-
-  final Widget leading;
+class _NoteBullet extends StatelessWidget {
+  const _NoteBullet({required this.text, this.number});
   final String text;
-  final _NoteRowStyle style;
+  final int? number;
 
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
     return Padding(
-      padding: EdgeInsets.only(bottom: style.bottomPadding),
+      padding: const EdgeInsets.only(bottom: 14),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          leading,
-          SizedBox(width: style.gap),
-          Expanded(
-            child: Text(
-              text,
-              style: TextStyle(
-                fontSize: style.fontSize,
-                height: style.lineHeight,
-                color: palette.body,
+          ExcludeSemantics(
+            child: Container(
+              constraints: const BoxConstraints(minWidth: 25, minHeight: 25),
+              alignment: Alignment.center,
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              decoration: BoxDecoration(
+                color: palette.accentSoft,
+                borderRadius: BorderRadius.circular(12),
               ),
+              child: number == null
+                  ? Icon(
+                      Icons.subdirectory_arrow_right_rounded,
+                      color: palette.accentDeep,
+                      size: 15,
+                    )
+                  : Text(
+                      '$number',
+                      style: AppTheme.mono(color: palette.accentDeep, size: 13),
+                    ),
             ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(text, style: Theme.of(context).textTheme.bodyLarge),
           ),
         ],
       ),
     );
   }
-}
-
-class _NoteRowStyle {
-  const _NoteRowStyle({
-    required this.bottomPadding,
-    required this.fontSize,
-    required this.gap,
-    required this.lineHeight,
-  });
-
-  final double bottomPadding;
-  final double fontSize;
-  final double gap;
-  final double lineHeight;
 }

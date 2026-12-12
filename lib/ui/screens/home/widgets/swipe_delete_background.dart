@@ -6,29 +6,23 @@ import '../../../../core/theme/app_palette.dart';
 import '../../../../data/models/note_history.dart';
 import '../../../widgets/note_actions.dart';
 
-enum SwipeDeleteStyle { phone, tablet }
-
 class SwipeDeleteBackground extends StatelessWidget {
-  const SwipeDeleteBackground({super.key, this.style = SwipeDeleteStyle.phone});
-
-  final SwipeDeleteStyle style;
+  const SwipeDeleteBackground({super.key});
 
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    final tablet = style == SwipeDeleteStyle.tablet;
     return Container(
-      margin: tablet ? const EdgeInsets.only(bottom: 3) : null,
-      padding: EdgeInsets.symmetric(horizontal: tablet ? 18 : 22),
+      padding: const EdgeInsets.symmetric(horizontal: 22),
       alignment: Alignment.centerRight,
       decoration: BoxDecoration(
         color: palette.coral,
-        borderRadius: tablet ? BorderRadius.circular(16) : null,
+        borderRadius: BorderRadius.circular(18),
       ),
-      child: Icon(
+      child: const Icon(
         Icons.delete_outline_rounded,
         color: Colors.black,
-        size: tablet ? 22 : 24,
+        size: 24,
       ),
     );
   }
@@ -40,13 +34,11 @@ class DismissibleHistoryNote extends ConsumerWidget {
     required this.note,
     required this.strings,
     required this.child,
-    this.style = SwipeDeleteStyle.phone,
   });
 
   final NoteHistoryEntry note;
   final AppStrings strings;
   final Widget child;
-  final SwipeDeleteStyle style;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -57,7 +49,7 @@ class DismissibleHistoryNote extends ConsumerWidget {
         await deleteNoteWithUndo(context, ref, note.id, strings);
         return false;
       },
-      background: SwipeDeleteBackground(style: style),
+      background: const SwipeDeleteBackground(),
       child: child,
     );
   }

@@ -1,163 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../data/models/transcript_note.dart';
-import 'note_content_widgets.dart';
-import 'note_summary_metadata_widgets.dart';
-
-class DetailTranscriptActions {
-  const DetailTranscriptActions({required this.onCopy, this.onShare});
-
-  final VoidCallback onCopy;
-  final VoidCallback? onShare;
-}
-
-class DetailTranscriptStyle {
-  const DetailTranscriptStyle({
-    this.rowBottomPadding = 15,
-    this.rowFontSize = 14.5,
-  });
-
-  final double rowBottomPadding;
-  final double rowFontSize;
-}
-
-class DetailTranscriptBlock extends StatelessWidget {
-  const DetailTranscriptBlock({
-    super.key,
-    required this.note,
-    required this.strings,
-    required this.copied,
-    required this.actions,
-    this.style = const DetailTranscriptStyle(),
-  });
-
-  final TranscriptNote note;
-  final AppStrings strings;
-  final bool copied;
-  final DetailTranscriptActions actions;
-  final DetailTranscriptStyle style;
-
-  @override
-  Widget build(BuildContext context) {
-    return SliverMainAxisGroup(
-      slivers: [
-        SliverToBoxAdapter(child: _heading()),
-        const SliverToBoxAdapter(child: SizedBox(height: 14)),
-        TranscriptRows(
-          lines: note.transcript,
-          bottomPadding: style.rowBottomPadding,
-          fontSize: style.rowFontSize,
-        ),
-      ],
-    );
-  }
-
-  Widget _heading() {
-    return Wrap(
-      alignment: WrapAlignment.spaceBetween,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      runSpacing: 4,
-      spacing: 8,
-      children: [
-        NoteSectionLabel(strings.shTranscript),
-        Wrap(
-          spacing: 8,
-          runSpacing: 4,
-          children: [
-            NotePillChip.action(
-              icon: copied ? Icons.check_rounded : Icons.copy_rounded,
-              label: copied ? strings.shCopied : strings.shCopy,
-              highlight: copied,
-              onTap: actions.onCopy,
-            ),
-            if (actions.onShare case final onShare?)
-              NotePillChip.action(
-                icon: Icons.ios_share_rounded,
-                label: strings.shShare,
-                onTap: onShare,
-              ),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-class DetailTranscriptToggle extends StatelessWidget {
-  const DetailTranscriptToggle.phone({
-    super.key,
-    required this.strings,
-    required this.isOpen,
-    required this.onTap,
-  }) : height = 52,
-       showChevron = true;
-
-  const DetailTranscriptToggle.tablet({
-    super.key,
-    required this.strings,
-    required this.isOpen,
-    required this.onTap,
-  }) : height = 50,
-       showChevron = false;
-
-  final AppStrings strings;
-  final bool isOpen;
-  final VoidCallback onTap;
-  final double height;
-  final bool showChevron;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    return Semantics(
-      expanded: isOpen,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          minWidth: double.infinity,
-          minHeight: height,
-        ),
-        child: OutlinedButton.icon(
-          onPressed: onTap,
-          style: OutlinedButton.styleFrom(
-            foregroundColor: palette.accentDeep,
-            side: BorderSide(color: palette.line2, width: 1.5),
-            shape: const StadiumBorder(),
-          ),
-          icon: const Icon(Icons.subject_rounded, size: 19),
-          label: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Flexible(child: Text(isOpen ? strings.shHide : strings.shShow)),
-              if (showChevron) ...[
-                const SizedBox(width: 9),
-                Icon(
-                  isOpen
-                      ? Icons.keyboard_arrow_up_rounded
-                      : Icons.keyboard_arrow_down_rounded,
-                  size: 19,
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
 
 class TranscriptRows extends StatefulWidget {
-  const TranscriptRows({
-    super.key,
-    required this.lines,
-    this.bottomPadding = 15,
-    this.fontSize = 14.5,
-  });
+  const TranscriptRows({super.key, required this.lines, this.heading});
 
   final List<TranscriptLine> lines;
-  final double bottomPadding;
-  final double fontSize;
+  final String? heading;
 
   @override
   State<TranscriptRows> createState() => _TranscriptRowsState();
@@ -176,9 +26,54 @@ class _TranscriptRowsState extends State<TranscriptRows> {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
+    return DecoratedSliver(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(24),
+        color: p.surface.withValues(alpha: .82),
+      ),
+      sliver: SliverPadding(
+        padding: const EdgeInsets.fromLTRB(19, 16, 19, 5),
+        sliver: SliverMainAxisGroup(
+          slivers: [
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.format_quote_rounded,
+                      size: 26,
+                      color: p.accentDeep,
+                    ),
+                    const SizedBox(width: 8),
+                    if (widget.heading case final title?)
+                      Expanded(
+                        child: Semantics(
+                          header: true,
+                          child: Text(
+                            title,
+                            style: Theme.of(context).textTheme.titleMedium,
+                          ),
+                        ),
+                      )
+                    else
+                      Expanded(child: Divider(color: p.line)),
+                  ],
+                ),
+              ),
+            ),
+            _paragraphs(context),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _paragraphs(BuildContext context) {
     final style = TextStyle(
-      fontSize: widget.fontSize,
-      height: 1.5,
+      fontSize: 17,
+      height: 1.56,
       color: context.palette.body,
     );
     return SliverList.builder(
@@ -186,9 +81,7 @@ class _TranscriptRowsState extends State<TranscriptRows> {
       itemBuilder: (context, index) {
         final segment = _segments[index];
         return Padding(
-          padding: EdgeInsets.only(
-            bottom: segment.endsLine ? widget.bottomPadding : 0,
-          ),
+          padding: EdgeInsets.only(bottom: segment.endsLine ? 16 : 0),
           child: Text(
             widget.lines[segment.line].text.substring(
               segment.start,

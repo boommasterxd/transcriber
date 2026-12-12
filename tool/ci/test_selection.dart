@@ -55,10 +55,12 @@ Future<Map<String, Object?>> _select(
   if ((await git.read(['merge-base', head, checkout])).trim() != head) {
     return _fullPlan(identity, 'The comparison head is absent from checkout.');
   }
-  final changed = (await git.changed(
-    mergeBase,
-    head,
-  )).where((file) => !file.startsWith('docs/')).toList();
+  final changed = (await git.changed(mergeBase, head))
+      .where(
+        (file) =>
+            !file.startsWith('docs/') || knownAssetOwners.containsKey(file),
+      )
+      .toList();
   if (changed.isEmpty || !changed.every(_isSelectiveChange)) {
     return _fullPlan(identity, 'Global, native, asset, or unknown dependency.');
   }

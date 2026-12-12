@@ -17,7 +17,6 @@ String noteSubtitle(NoteHistoryEntry note, {required AppStrings strings}) {
     NoteSource.file => strings.tabFile,
     NoteSource.shared => strings.voiceNote,
   };
-  final duration = formatDuration(note.durationSec);
   final age = timeAgo(note.createdAt, t: strings);
-  return '$source · $duration · $age';
+  return '$age · $source';
 }

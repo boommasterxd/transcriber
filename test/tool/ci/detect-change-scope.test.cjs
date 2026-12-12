@@ -74,12 +74,14 @@ test('known paths request precisely their relevant checks', () => {
     ['lib/ui/screens/home/audio_import.dart', ['dart', 'native', 'device', 'build']],
     ['lib/ui/screens/home/audio_import_recovery_gate.dart', ['dart', 'native', 'device', 'build']],
     ['lib/ui/screens/share/share_overlay_sheet.dart', ['dart', 'native', 'device', 'build']],
-    ['lib/ui/screens/share/widgets/share_processing_confirmation.dart', ['dart', 'native', 'device', 'build']],
+    ['lib/ui/screens/share/widgets/share_result_body.dart', ['dart', 'native', 'device', 'build']],
     ['lib/ui/keyboard/keyboard_components.dart', ['dart', 'native', 'device', 'build']],
     ['lib/ui/widgets/keyboard_action_target.dart', ['dart', 'native', 'device', 'build']],
     ['lib/services/example.dart', ['dart', 'build']],
     ['test/services/example_test.dart', ['dart']],
     ['assets/images/example.png', ['dart', 'build']],
+    ['docs/privacy-policy.md', ['dart', 'build']],
+    ['docs/privacy-policy-en.md', ['dart', 'build']],
   ];
   for (const [name, checks] of cases) {
     assert.deepEqual(classifyPaths([name]), scope(...checks), name);

@@ -5,8 +5,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/theme/app_theme.dart';
 
-enum HomeSearchStyle { phone, tablet }
-
 /// Rounded search field that filters the transcript history.
 class HomeSearchBar extends StatefulWidget {
   const HomeSearchBar({
@@ -14,12 +12,10 @@ class HomeSearchBar extends StatefulWidget {
     required this.hint,
     required this.onChanged,
     this.query = '',
-    this.style = HomeSearchStyle.phone,
   });
 
   final String hint;
   final ValueChanged<String> onChanged;
-  final HomeSearchStyle style;
   final String query;
 
   @override
@@ -72,52 +68,46 @@ class _HomeSearchBarState extends State<HomeSearchBar> {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    final tablet = widget.style == HomeSearchStyle.tablet;
-    return Container(
-      constraints: BoxConstraints(minHeight: tablet ? 44 : 48),
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      decoration: BoxDecoration(
-        color: tablet ? palette.bg : palette.surface,
-        borderRadius: BorderRadius.circular(AppTheme.radiusPill),
-        boxShadow: tablet
-            ? null
-            : [
-                BoxShadow(
-                  color: palette.shadow,
-                  blurRadius: 10,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-      ),
-      child: Row(
-        children: [
-          Icon(
-            Icons.search_rounded,
-            size: tablet ? 17 : 18,
-            color: palette.faint,
+    return ValueListenableBuilder(
+      valueListenable: _controller,
+      builder: (context, value, _) => TextField(
+        controller: _controller,
+        onChanged: _scheduleSearch,
+        onSubmitted: _submitSearch,
+        textInputAction: TextInputAction.search,
+        style: TextStyle(fontSize: 16, color: palette.ink),
+        cursorColor: palette.action,
+        decoration: InputDecoration(
+          hintText: widget.hint,
+          hintStyle: Theme.of(context).textTheme.bodyLarge
+              ?.copyWith(color: palette.muted),
+          filled: true,
+          fillColor: palette.surface,
+          contentPadding: const EdgeInsets.symmetric(
+            vertical: 12,
+            horizontal: 18,
           ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: TextField(
-              controller: _controller,
-              onChanged: _scheduleSearch,
-              onSubmitted: _submitSearch,
-              style: TextStyle(fontSize: tablet ? 14 : 15, color: palette.ink),
-              cursorColor: palette.accent,
-              decoration: InputDecoration(
-                isDense: true,
-                border: InputBorder.none,
-                contentPadding: const EdgeInsets.symmetric(vertical: 8),
-                labelText: widget.hint,
-                labelStyle: TextStyle(
-                  fontSize: tablet ? 14 : 15,
-                  color: palette.faint,
+          prefixIcon: const Icon(Icons.search_rounded, size: 23),
+          suffixIcon: value.text.isEmpty
+              ? null
+              : IconButton(
+                  tooltip: MaterialLocalizations.of(context).clearButtonTooltip,
+                  onPressed: () {
+                    _controller.clear();
+                    _submitSearch('');
+                  },
+                  icon: const Icon(Icons.cancel_rounded, size: 20),
                 ),
-              ),
-            ),
-          ),
-        ],
+          border: _outline(BorderSide.none),
+          focusedBorder: _outline(palette.fieldFocus(context)),
+          constraints: const BoxConstraints(minHeight: 48),
+        ),
       ),
     );
   }
+
+  OutlineInputBorder _outline(BorderSide border) => OutlineInputBorder(
+    borderRadius: BorderRadius.circular(AppTheme.radiusPill),
+    borderSide: border,
+  );
 }

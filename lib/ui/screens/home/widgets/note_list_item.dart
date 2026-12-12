@@ -2,13 +2,14 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/app_palette.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../../../../core/utils/formatting.dart';
 import '../../../../data/models/note_history.dart';
-import '../../../widgets/ai_provenance_widgets.dart';
-import '../../../widgets/waveforms.dart';
+import '../../../widgets/note_source_mark.dart';
 import '../note_presentation.dart';
-import 'note_badges.dart';
 
-/// A single transcript row in the history list.
+/// The source, age and duration stay visible. Full model names are available
+/// on long press and in the note's processing details.
 class NoteListItem extends StatelessWidget {
   const NoteListItem({
     super.key,
@@ -16,55 +17,70 @@ class NoteListItem extends StatelessWidget {
     required this.strings,
     required this.onTap,
     required this.isLast,
+    required this.selected,
   });
 
   final NoteHistoryEntry note;
   final AppStrings strings;
   final VoidCallback onTap;
   final bool isLast;
+  final bool selected;
 
   @override
   Widget build(BuildContext context) {
-    final palette = context.palette;
-    return Column(
-      children: [
-        InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            child: Row(
-              children: [
-                Container(
-                  width: 46,
-                  height: 46,
-                  decoration: BoxDecoration(
-                    color: palette.accentSoft,
-                    borderRadius: BorderRadius.circular(14),
+    final p = context.palette;
+    final radius = BorderRadius.circular(20);
+    final compact = MediaQuery.textScalerOf(context).scale(17) > 22;
+    return MergeSemantics(
+      child: Semantics(
+        selected: selected,
+        child: Tooltip(
+          message: note.modelShort,
+          child: Material(
+            color: selected ? p.accentSoft : Colors.transparent,
+            borderRadius: radius,
+            animationDuration: AppTheme.motion(context, 160),
+            child: InkWell(
+              onTap: onTap,
+              borderRadius: radius,
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 13,
+                    ),
+                    child: Row(
+                      children: [
+                        if (!compact) ...[
+                          NoteSourceMark(
+                            source: note.source,
+                            selected: selected,
+                          ),
+                          const SizedBox(width: 14),
+                        ],
+                        Expanded(
+                          child: _NoteText(note: note, strings: strings),
+                        ),
+                        const SizedBox(width: 10),
+                        _NoteStats(note: note, strings: strings),
+                      ],
+                    ),
                   ),
-                  child: const Center(child: MiniWave()),
-                ),
-                const SizedBox(width: 13),
-                Expanded(
-                  child: _NoteText(note: note, strings: strings),
-                ),
-                const SizedBox(width: 8),
-                TodoCountBadge(count: note.todoCount, strings: strings),
-                const SizedBox(width: 6),
-                Icon(
-                  Icons.chevron_right_rounded,
-                  size: 18,
-                  color: palette.faint,
-                ),
-              ],
+                  if (!isLast && !selected)
+                    Padding(
+                      padding: EdgeInsets.only(
+                        left: compact ? 12 : 70,
+                        right: 12,
+                      ),
+                      child: Divider(height: 1, thickness: 0.7, color: p.line),
+                    ),
+                ],
+              ),
             ),
           ),
         ),
-        if (!isLast)
-          Padding(
-            padding: const EdgeInsets.only(left: 75),
-            child: Divider(height: 1, thickness: 1, color: palette.line),
-          ),
-      ],
+      ),
     );
   }
 }
@@ -77,32 +93,71 @@ class _NoteText extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = context.palette;
+    final type = Theme.of(context).textTheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           note.title,
-          maxLines: 1,
+          maxLines: MediaQuery.textScalerOf(context).scale(17) > 22 ? 3 : 2,
           overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.w700,
-            color: palette.ink,
-          ),
+          style: type.titleMedium,
         ),
-        if (note.titleIsAiGenerated == true)
-          AiProvenanceLabel(strings.aiGeneratedTitle),
-        const SizedBox(height: 2),
+        const SizedBox(height: 4),
         Text(
           noteSubtitle(note, strings: strings),
+          style: type.bodySmall,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: TextStyle(fontSize: 12.5, color: palette.muted),
         ),
-        const SizedBox(height: 5),
-        NoteModelBadge(note: note),
+        if (note.titleIsAiGenerated == true)
+          Text(strings.aiGeneratedTitle, style: type.bodySmall),
       ],
     );
   }
+}
+
+class _NoteStats extends StatelessWidget {
+  const _NoteStats({required this.note, required this.strings});
+
+  final NoteHistoryEntry note;
+  final AppStrings strings;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.end,
+    children: [
+      Text(
+        formatDuration(note.durationSec),
+        style: AppTheme.mono(
+          color: context.palette.muted,
+          size: 14,
+          weight: FontWeight.w500,
+        ),
+      ),
+      if (note.todoCount > 0) ...[
+        const SizedBox(height: 5),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.checklist_rounded,
+              size: 17,
+              color: context.palette.accentDeep,
+            ),
+            const SizedBox(width: 3),
+            Text(
+              '${note.todoCount}',
+              semanticsLabel: strings.todoLabel(note.todoCount),
+              style: TextStyle(
+                color: context.palette.accentDeep,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ],
+    ],
+  );
 }

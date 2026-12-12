@@ -20,6 +20,17 @@ import org.robolectric.annotation.Implements
 @Config(sdk = [35], manifest = Config.NONE, shadows = [MainActivityTest.FlutterHostShadow::class])
 class MainActivityTest {
     @Test
+    fun restoredTaskDoesNotForwardAudioAgain() {
+        val incoming = Intent(Intent.ACTION_VIEW)
+            .setDataAndType(Uri.parse("content://provider/note.wav"), "audio/wav")
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        val activity = Robolectric.buildActivity(MainActivity::class.java, incoming).create(Bundle()).get()
+
+        assertNull(shadowOf(activity).nextStartedActivity)
+        assertNull(activity.intent.action)
+    }
+
+    @Test
     fun explicitSendMultipleIntentIsForwardedWithItsStreams() {
         val streams = arrayListOf(Uri.parse("content://provider/first.wav"), Uri.parse("content://provider/second.wav"))
         val incoming = Intent(Intent.ACTION_SEND_MULTIPLE).setType("audio/wav")

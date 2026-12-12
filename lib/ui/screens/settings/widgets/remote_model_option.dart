@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_palette.dart';
 import '../../../../services/remote/remote_api_client.dart';
-import '../../../widgets/keyboard_action_target.dart';
+import '../../../widgets/buttons.dart';
 
 /// Activates a model choice independently of keyboard focus traversal.
 class RemoteModelOption extends StatelessWidget {
@@ -20,72 +20,58 @@ class RemoteModelOption extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    final hasSeparateId = model.display != model.id;
+    final radius = BorderRadius.circular(18);
     return MouseRegion(
       cursor: SystemMouseCursors.click,
-      child: KeyboardActionTarget(
+      child: PressableScale(
+        pressedScale: 0.98,
         action: (
-          label: hasSeparateId
-              ? '${model.display}\n${model.id}'
-              : model.display,
+          label: model.display == model.id
+              ? model.id
+              : '${model.display}\n${model.id}',
           onActivate: onActivate,
-          focusBorderRadius: BorderRadius.circular(12),
+          focusBorderRadius: radius,
           selected: selected,
           inMutuallyExclusiveGroup: true,
         ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 16),
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 54),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          decoration: BoxDecoration(
+            color: selected ? palette.accentSoft : null,
+            borderRadius: radius,
+          ),
           child: Row(
             children: [
-              _SelectionMark(selected: selected),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      model.display,
-                      style: TextStyle(fontSize: 15, color: palette.ink),
-                    ),
-                    if (hasSeparateId) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        model.id,
-                        style: TextStyle(fontSize: 12.5, color: palette.body),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
+              Expanded(child: _label(context)),
+              if (selected) ...[
+                const SizedBox(width: 10),
+                Icon(Icons.check_rounded, color: palette.accentDeep, size: 23),
+              ],
             ],
           ),
         ),
       ),
     );
   }
-}
 
-class _SelectionMark extends StatelessWidget {
-  const _SelectionMark({required this.selected});
-
-  final bool selected;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    return Container(
-      width: 24,
-      height: 24,
-      decoration: BoxDecoration(
-        color: selected ? palette.accent : Colors.transparent,
-        borderRadius: BorderRadius.circular(8),
-        border: selected
-            ? null
-            : Border.all(color: palette.accentDeep, width: 2),
+  Widget _label(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(
+        model.display,
+        style: TextStyle(
+          fontSize: 16,
+          fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+          letterSpacing: -0.2,
+          color: context.palette.ink,
+        ),
       ),
-      child: selected
-          ? Icon(Icons.check, color: palette.onAccent, size: 13)
-          : null,
-    );
-  }
+      if (model.display != model.id) ...[
+        const SizedBox(height: 3),
+        Text(model.id, style: Theme.of(context).textTheme.bodySmall),
+      ],
+    ],
+  );
 }

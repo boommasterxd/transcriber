@@ -15,57 +15,53 @@ class _TopBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final large = MediaQuery.textScalerOf(context).scale(14) > 20;
     final provider = state.provider;
-    final providerName = provider == null
-        ? 'Transcriber'
+    final name = provider == null
+        ? strings.appName
         : RemoteCatalog.provider(provider).name;
     return Row(
       children: [
-        Semantics(
-          button: true,
-          label: strings.keyboardSwitchBack,
-          child: IconButton(
-            tooltip: strings.keyboardSwitchBack,
-            onPressed: onBack,
-            icon: provider == null
-                ? const Icon(Icons.graphic_eq_rounded)
-                : ProviderLogo(provider: provider, size: 34),
-          ),
+        IconButton(
+          tooltip: strings.keyboardSwitchBack,
+          onPressed: onBack,
+          icon: const Icon(Icons.keyboard_alt_outlined),
         ),
-        const SizedBox(width: 4),
         Expanded(
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                providerName,
-                style: TextStyle(
-                  color: context.palette.ink,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 14,
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (provider != null && !large) ...[
+                    ProviderLogo(provider: provider, size: 18),
+                    const SizedBox(width: 7),
+                  ],
+                  Flexible(
+                    child: Text(
+                      name,
+                      style: Theme.of(context).textTheme.titleSmall,
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                ],
+              ),
+              if (state.modelId.isNotEmpty && !large)
+                Tooltip(
+                  message: state.modelId,
+                  child: Text(
+                    state.modelId,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
                 ),
-              ),
-              Text(
-                state.modelId,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: context.palette.muted, fontSize: 11),
-              ),
             ],
           ),
         ),
-        if (state.isActive) ...[
-          const SizedBox(width: 6),
-          _Timer(elapsed: state.elapsed),
-          const SizedBox(width: 2),
-        ],
-        Semantics(
-          button: true,
-          label: strings.keyboardDeleteCharacter,
-          child: _RepeatingDeleteButton(
-            tooltip: strings.keyboardDeleteCharacter,
-            onDelete: onDelete,
-          ),
+        _RepeatingDeleteButton(
+          tooltip: strings.keyboardDeleteCharacter,
+          onDelete: onDelete,
         ),
       ],
     );
@@ -158,40 +154,6 @@ class _RepeatingDeleteButtonState extends State<_RepeatingDeleteButton> {
   static const _accelerationAfter = Duration(milliseconds: 900);
 }
 
-class _KeyboardActiveStatus extends StatelessWidget {
-  const _KeyboardActiveStatus({required this.status, required this.paused});
-
-  final String status;
-  final bool paused;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    mainAxisAlignment: MainAxisAlignment.center,
-    children: [
-      Container(
-        width: 6,
-        height: 6,
-        decoration: BoxDecoration(
-          color: paused ? context.palette.faint : context.palette.mint,
-          shape: BoxShape.circle,
-        ),
-      ),
-      const SizedBox(width: 6),
-      Flexible(
-        child: Text(
-          status,
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            color: context.palette.muted,
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      ),
-    ],
-  );
-}
-
 class _Controls extends StatelessWidget {
   const _Controls({
     required this.state,
@@ -210,23 +172,26 @@ class _Controls extends StatelessWidget {
         onCancel: actions.cancel,
       );
     }
+    if (state.phase == DictationPhase.stopping) return const SizedBox.shrink();
     if (state.isActive) return _activeControls();
-    final canStart =
-        state.phase == DictationPhase.ready ||
-        state.phase == DictationPhase.error;
-    final microphoneMissing =
-        state.phase == DictationPhase.error &&
-        state.errorCode == 'microphone_denied';
-    return RecordStartControl(
-      compact: true,
-      onTap: canStart
-          ? microphoneMissing
-                ? actions.openAppSettings
-                : actions.start
-          : null,
-      label: state.phase == DictationPhase.error
-          ? strings.keyboardRetry
-          : strings.keyboardReady,
+    if (state.phase == DictationPhase.unavailable ||
+        state.phase == DictationPhase.loading) {
+      return const SizedBox.shrink();
+    }
+    final failed = state.phase == DictationPhase.error;
+    final settings = failed && state.errorCode == 'microphone_denied';
+    final label = settings
+        ? strings.setTitle
+        : failed
+        ? strings.keyboardRetry
+        : strings.keyboardReady;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 360),
+      child: PillButton(
+        label: label,
+        icon: settings ? Icons.settings_outlined : Icons.mic_rounded,
+        onTap: settings ? actions.openAppSettings : actions.start,
+      ),
     );
   }
 
@@ -235,12 +200,8 @@ class _Controls extends StatelessWidget {
     paused: state.phase == DictationPhase.paused,
     strings: strings,
     actions: RecordingActions(
-      cancel: state.phase != DictationPhase.stopping ? actions.cancel : null,
-      stop:
-          state.phase != DictationPhase.connecting &&
-              state.phase != DictationPhase.stopping
-          ? actions.stop
-          : null,
+      cancel: actions.cancel,
+      stop: actions.stop,
       togglePause:
           state.phase == DictationPhase.recording ||
               state.phase == DictationPhase.correcting ||
@@ -268,47 +229,10 @@ class _ConnectionCancelControl extends StatelessWidget {
         minimumSize: const Size(152, 48),
         side: BorderSide(color: context.palette.line2),
         shape: const StadiumBorder(),
-        textStyle: const TextStyle(fontWeight: FontWeight.w700),
+        textStyle: Theme.of(context).textTheme.labelLarge,
       ),
     ),
   );
-}
-
-class _ConnectingStatus extends StatelessWidget {
-  const _ConnectingStatus({required this.status});
-
-  final String status;
-
-  @override
-  Widget build(BuildContext context) {
-    final animationsDisabled = MediaQuery.disableAnimationsOf(context);
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        ExcludeSemantics(
-          child: SizedBox.square(
-            dimension: 30,
-            child: CircularProgressIndicator(
-              value: animationsDisabled ? 0.7 : null,
-              strokeWidth: 3,
-              color: context.palette.accent,
-              backgroundColor: context.palette.accentSoft,
-            ),
-          ),
-        ),
-        const SizedBox(height: 12),
-        Text(
-          status,
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            color: context.palette.ink,
-            fontSize: 14,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-      ],
-    );
-  }
 }
 
 class _Timer extends StatelessWidget {
@@ -319,16 +243,12 @@ class _Timer extends StatelessWidget {
   Widget build(BuildContext context) {
     final minutes = elapsed.inMinutes.toString().padLeft(2, '0');
     final seconds = (elapsed.inSeconds % 60).toString().padLeft(2, '0');
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
-      decoration: BoxDecoration(
-        color: context.palette.chip,
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Text(
-        '$minutes:$seconds',
-        style: AppTheme.mono(color: context.palette.muted)
-            .copyWith(fontSize: 11),
+    return Text(
+      '$minutes:$seconds',
+      style: AppTheme.mono(
+        color: context.palette.ink,
+        size: 21,
+        weight: FontWeight.w500,
       ),
     );
   }

@@ -1,15 +1,55 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp"
-    android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-    <!-- White rounded waveform matching the in-app live-dictation mark. -->
-    <path
-        android:strokeColor="#FFFFFF"
-        android:strokeWidth="5.5"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:fillColor="#00000000"
-        android:pathData="M34,51 L34,57 M44,47 L44,61 M54,39 L54,69 M64,46 L64,62 M74,51 L74,57" />
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:pathData="M25,54 C33,54 33,41 42,41 C51,41 57,63 65,63 C72,63 75,54 83,54 C74,56 75,68 65,68 C54,68 48,51 41,51 C35,51 32,57 25,54 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear"
+                android:startX="39" android:startY="40" android:endX="67" android:endY="68"
+                android:startColor="#ECFFFFFF" android:centerColor="#29E1F7FF" android:endColor="#B0ECF9FF" />
+        </aapt:attr>
+    </path>
+    <path android:pathData="M25,54 C34,54 33,62 41,62 C53,62 51,36 63,36 C75,36 72,53 83,54 C73,60 70,51 65,51 C57,51 56,76 43,76 C31,76 34,56 25,54 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear"
+                android:startX="52" android:startY="50" android:endX="59" android:endY="76"
+                android:startColor="#1312275C" android:centerColor="#42102D77" android:endColor="#0020327A" />
+        </aapt:attr>
+    </path>
+    <path android:pathData="M25,54 C32,55 33,62 41,62 C50,62 51,33 63,33 C74,33 72,52 83,54 C74,58 69,46 64,46 C56,46 54,72 43,72 C33,72 34,56 25,54 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear"
+                android:startX="35" android:startY="69" android:endX="69" android:endY="36"
+                android:startColor="#C7F4FFFF" android:centerColor="#FFFFFFFF" android:endColor="#A2D1F2FF" />
+        </aapt:attr>
+    </path>
+    <path android:pathData="M25,54 C32,53 36,56 42,56 C51,56 54,33 63,33 C51,33 50,62 41,62 C33,62 32,55 25,54 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear"
+                android:startX="28" android:startY="57" android:endX="59" android:endY="39"
+                android:startColor="#DBFAFFFF" android:centerColor="#49AADBFF" android:endColor="#C1FFFFFF" />
+        </aapt:attr>
+    </path>
+    <path android:pathData="M25,54 C32,55 35,65 42,65 C54,65 53,35 63,33 C52,33 51,61 41,61 C35,61 33,54 25,54 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear"
+                android:startX="30" android:startY="57" android:endX="60" android:endY="55"
+                android:startColor="#88FFFFFF" android:centerColor="#FFF9FFFF" android:endColor="#B2E2FAFF" />
+        </aapt:attr>
+    </path>
+    <path android:pathData="M43,72 C54,71 55,42 64,42 C72,42 73,56 83,54 C75,58 70,51 65,51 C58,51 57,72 43,72 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear"
+                android:startX="53" android:startY="63" android:endX="80" android:endY="54"
+                android:startColor="#D6F1FFFF" android:centerColor="#49FFFFFF" android:endColor="#C4FFFFFF" />
+        </aapt:attr>
+    </path>
+    <path android:pathData="M57,38 C59,34 61,33 63,33 C74,33 72,52 83,54 C70,53 73,36 63,35 C61,35 59,36 57,38 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear"
+                android:startX="63" android:startY="33" android:endX="78" android:endY="54"
+                android:startColor="#FFFFFFFF" android:centerColor="#73FFFFFF" android:endColor="#D0E0FAFF" />
+        </aapt:attr>
+    </path>
 </vector>

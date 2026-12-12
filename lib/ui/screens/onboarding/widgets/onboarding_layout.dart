@@ -1,16 +1,22 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../state/settings_controller.dart';
+import '../../../widgets/app_scaffold.dart';
 import '../../../widgets/buttons.dart';
+import '../../../widgets/segmented_control.dart';
 import '../../../widgets/surfaces.dart';
 import '../onboarding_step_gate.dart';
 import 'onboarding_step_content.dart';
+import 'setup_rail.dart';
 
 typedef OnboardingNavigation = ({
   VoidCallback back,
-  VoidCallback next,
+  ValueChanged<SetupStep> returnToStep,
+  VoidCallback? next,
   ValueChanged<int> pageChanged,
 });
 
@@ -19,97 +25,148 @@ class OnboardingLayout extends StatelessWidget {
     required this.controller,
     required this.step,
     required this.strings,
-    required this.gate,
     required this.navigation,
     super.key,
   });
 
-  static const stepCount = 5;
-
   final PageController controller;
-  final int step;
+  final SetupStep step;
   final AppStrings strings;
-  final OnboardingStepGate gate;
   final OnboardingNavigation navigation;
 
   @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    return Scaffold(
-      body: Container(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [palette.accentSoft2, palette.bg],
-            stops: const [0, 0.46],
-          ),
-        ),
-        child: SafeArea(
-          child: Column(
-            children: [
-              _ProgressBar(
-                step: step,
-                strings: strings,
-                onBack: navigation.back,
-              ),
-              Expanded(
-                child: PageView(
-                  controller: controller,
-                  physics: const NeverScrollableScrollPhysics(),
-                  onPageChanged: navigation.pageChanged,
+  Widget build(BuildContext context) => AppScaffold(
+    body: SafeArea(
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1040),
+          child: LayoutBuilder(
+            builder: (_, bounds) {
+              final scaled = MediaQuery.textScalerOf(context).scale(16);
+              final split =
+                  bounds.maxWidth >= AppTheme.tabletMinWidth &&
+                  MediaQuery.sizeOf(context).height >= 540 &&
+                  scaled <= 24;
+              return Padding(
+                padding: split ? const EdgeInsets.all(22) : EdgeInsets.zero,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    for (var index = 0; index < stepCount; index++)
-                      _StepViewport(index: index, strings: strings),
+                    if (split) ...[
+                      SizedBox(
+                        width: (bounds.maxWidth * 0.36).clamp(268.0, 378.0),
+                        child: SetupRail(
+                          step: step,
+                          strings: strings,
+                          onReturn: navigation.returnToStep,
+                          languageSwitch: _LanguageSwitch(strings: strings),
+                        ),
+                      ),
+                      const SizedBox(width: 30),
+                    ],
+                    Flexible(
+                      key: const ValueKey('setup-pages'),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(
+                          maxWidth: AppTheme.readingWidth,
+                        ),
+                        child: _pages(context, split),
+                      ),
+                    ),
                   ],
                 ),
-              ),
-              _OnboardingFooter(
-                gate: gate,
-                isLast: step == stepCount - 1,
-                strings: strings,
-                onNext: navigation.next,
-              ),
-            ],
+              );
+            },
           ),
         ),
       ),
+    ),
+  );
+
+  Widget _pages(BuildContext context, bool split) {
+    final typing = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final showAction =
+        !typing && (step != SetupStep.provider || navigation.next != null);
+    return Column(
+      children: [
+        if (!split)
+          _ProgressBar(step: step, strings: strings, onBack: navigation.back),
+        Expanded(
+          key: const ValueKey('setup-viewport'),
+          child: PageView.builder(
+            controller: controller,
+            physics: const NeverScrollableScrollPhysics(),
+            onPageChanged: navigation.pageChanged,
+            itemCount: SetupStep.values.length,
+            itemBuilder: (context, index) => _StepViewport(
+              step: SetupStep.values[index],
+              strings: strings,
+              split: split,
+              typing: typing,
+              footer: split && showAction && index == step.index
+                  ? _action()
+                  : null,
+            ),
+          ),
+        ),
+        if (!split && showAction) _action(),
+      ],
     );
   }
+
+  Widget _action() => Padding(
+    padding: const EdgeInsets.fromLTRB(22, 8, 22, 20),
+    child: PillButton(
+      label: step == SetupStep.preferences ? strings.obStart : strings.obNext,
+      trailingIcon: step == SetupStep.preferences
+          ? Icons.check_rounded
+          : Icons.arrow_forward_rounded,
+      onTap: navigation.next,
+    ),
+  );
 }
 
 class _StepViewport extends StatelessWidget {
-  const _StepViewport({required this.index, required this.strings});
+  const _StepViewport({
+    required this.step,
+    required this.strings,
+    required this.split,
+    required this.typing,
+    required this.footer,
+  });
 
-  final int index;
+  final bool split;
+  final bool typing;
+  final Widget? footer;
+
+  final SetupStep step;
   final AppStrings strings;
 
   @override
   Widget build(BuildContext context) => FadeEdges(
-    topHeight: 14,
-    builder: (context, controller) {
-      final content = Center(
+    topHeight: 12,
+    builder: (context, controller) => LayoutBuilder(
+      builder: (context, bounds) => SingleChildScrollView(
+        controller: controller,
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        padding: EdgeInsets.only(bottom: split ? 0 : 24),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 600),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(24, 14, 24, 18),
-            child: OnboardingStepContent(step: index, strings: strings),
+          constraints: BoxConstraints(minHeight: split ? bounds.maxHeight : 0),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              OnboardingStepContent(
+                step: step,
+                strings: strings,
+                split: split,
+                typing: typing,
+              ),
+              ?footer,
+            ],
           ),
         ),
-      );
-      if (index != OnboardingLayout.stepCount - 1) {
-        return SingleChildScrollView(controller: controller, child: content);
-      }
-      return LayoutBuilder(
-        builder: (context, constraints) => SingleChildScrollView(
-          controller: controller,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: constraints.maxHeight),
-            child: content,
-          ),
-        ),
-      );
-    },
+      ),
+    ),
   );
 }
 
@@ -120,126 +177,96 @@ class _ProgressBar extends StatelessWidget {
     required this.onBack,
   });
 
-  final int step;
+  final SetupStep step;
   final AppStrings strings;
   final VoidCallback onBack;
 
   @override
   Widget build(BuildContext context) {
-    return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 640),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 12, 24, 8),
-        child: Row(
-          children: [
-            if (step > 0) ...[
-              IconCircleButton(
-                icon: Icons.arrow_back_ios_new_rounded,
-                size: 38,
-                onTap: onBack,
-              ),
-              const SizedBox(width: 14),
-            ],
-            Expanded(
-              child: Semantics(
-                container: true,
-                liveRegion: true,
-                label: strings.onboardingProgress(
-                  step + 1,
-                  OnboardingLayout.stepCount,
-                ),
-                child: _segments(context),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _segments(BuildContext context) {
     final palette = context.palette;
-    final duration = MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : const Duration(milliseconds: 300);
-    return Row(
-      spacing: 6,
-      children: [
-        for (var index = 0; index < OnboardingLayout.stepCount; index++)
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 8, 18, 8),
+      child: Row(
+        children: [
           Expanded(
-            child: AnimatedContainer(
-              duration: duration,
-              curve: Curves.easeOutCubic,
-              height: 7,
-              decoration: BoxDecoration(
-                color: index <= step ? palette.accent : palette.line2,
-                borderRadius: BorderRadius.circular(AppTheme.radiusPill),
-              ),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: step == SetupStep.provider
+                  ? const SizedBox.shrink()
+                  : IconCircleButton(
+                      icon: Icons.arrow_back_ios_new_rounded,
+                      onTap: onBack,
+                    ),
             ),
           ),
-      ],
+          Semantics(
+            container: true,
+            liveRegion: true,
+            label: strings.onboardingProgress(
+              step.index + 1,
+              SetupStep.values.length,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 6,
+              children: [
+                for (final item in SetupStep.values)
+                  AnimatedContainer(
+                    duration: AppTheme.motion(context),
+                    curve: Curves.easeOutCubic,
+                    width: item == step ? 26 : 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: item.index <= step.index
+                          ? palette.action
+                          : palette.line2,
+                      borderRadius: BorderRadius.circular(5),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: _LanguageSwitch(strings: strings),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
 
-class _OnboardingFooter extends StatelessWidget {
-  const _OnboardingFooter({
-    required this.gate,
-    required this.isLast,
-    required this.strings,
-    required this.onNext,
-  });
+class _LanguageSwitch extends ConsumerWidget {
+  const _LanguageSwitch({required this.strings});
 
-  final OnboardingStepGate gate;
-  final bool isLast;
   final AppStrings strings;
-  final VoidCallback onNext;
-
-  String _hint() => switch (gate.hint) {
-    OnboardingGateHint.connectProvider => strings.obConnectHint,
-    OnboardingGateHint.selectModels => strings.obSelectModelsHint,
-    null => '',
-  };
 
   @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 8, 24, 22),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 600),
-        child: gate.ready
-            ? PillButton(
-                label: isLast ? strings.obStart : strings.obNext,
-                trailingIcon: Icons.arrow_forward_rounded,
-                onTap: onNext,
-              )
-            : ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 56),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      Icons.lock_outline_rounded,
-                      size: 16,
-                      color: palette.muted,
-                    ),
-                    const SizedBox(width: 8),
-                    Flexible(
-                      child: Text(
-                        _hint(),
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w600,
-                          color: palette.muted,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+  Widget build(BuildContext context, WidgetRef ref) => SizedBox(
+    width: 102,
+    child: Semantics(
+      container: true,
+      label: strings.uiLang,
+      explicitChildNodes: true,
+      child: AnimatedSegmentedControl(
+        compact: true,
+        options: [
+          for (final language in AppLanguage.values)
+            SegmentOption(
+              language.code.toUpperCase(),
+              semanticLabel: strings.languageName(language),
+            ),
+        ],
+        selectedIndex: strings.language.index,
+        onChanged: (index) {
+          if (index == strings.language.index) return;
+          ref
+              .read(settingsControllerProvider.notifier)
+              .setLanguage(AppLanguage.values[index]);
+        },
       ),
-    );
-  }
+    ),
+  );
 }

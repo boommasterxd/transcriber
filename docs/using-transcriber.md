@@ -1,0 +1,59 @@
+# Using Transcriber
+
+[Install and connect a provider](../README.md#get-started) · [Get an API key](provider-setup.md) · [Check file limits](configuration.md#audio-formats-and-limits)
+
+## Choose what gets sent
+
+Open **Settings → Model selection** before your first import. The provider under **Speech to text** receives your audio. **Summary** is on by default and sends the transcript to the provider shown on that row. Turn it off for a transcript alone. The logo beside each provider identifies who handles that step.
+
+Tap a model row, choose a connected provider and tap a model to save it. To use a second provider, connect its key under **Settings → Providers & API keys** first. If a model is missing, use **Refresh models**. Availability depends on your account.
+
+## Get audio into the app
+
+| Source | How to start | Where the result goes |
+| --- | --- | --- |
+| Microphone | Tap **Record** and allow microphone access. Use **Pause** and **Resume** as needed. Tap **Transcribe** to finish and send the recording. | The app saves the note and opens it. |
+| File on your device | Tap **Import** and select one audio file. Processing starts immediately. | The app saves the note and opens it. |
+| Voice message or external file | In the other app, share one audio file to **Transcriber** or choose Transcriber in Android’s **Open with** menu. Processing starts immediately. | Tap **Save** to keep the result. Swipe the panel down or use Android Back to leave without saving. |
+
+Only recording and dictation need microphone access. If Android interrupted the file picker and Transcriber recovers your selection, check the recipients and tap **Process audio** to continue. Cancelling leaves the original file alone.
+
+If a recording reaches its limit, tap **Transcribe** to process what you captured or **Discard** to remove it. Closing a processing view can stop further work, but cannot recall audio already sent to a provider.
+
+## Read, replay and share
+
+Search **Transcripts** by title. On a wide tablet, select a note on the left to read it alongside the list.
+
+![Dark tablet layout with the transcript library beside a saved note](assets/split.png)
+
+- **Overview** shows the AI summary, key points and tasks when available. In a saved note, tap a checkbox to mark a task complete. Switch to **Transcript** for the full text.
+- Without an overview, tap **Summarize transcript** to send the text to the provider shown on the button. This works even if the audio was deleted. Stop the request with the stop button. Automatic summaries stay off if you disabled them.
+- If the summary fails, you can still read the transcript. Tap **Retry summary** to send the text again. In a shared preview, tap **Save** to keep it. If saving fails, tap **Save** again to retry the local save without sending the audio again.
+- Tap play to listen to retained audio. Drag across the waveform to seek. The played portion uses your accent color and the remaining audio stays gray.
+- In a saved note, use **Copy transcript** for the text alone or **Share note** to open Android’s share menu.
+
+## Keep or remove audio
+
+Open **Settings** on a phone or **Settings → General** on a tablet. Under **Privacy**, enable **Delete audio copy** to remove the app’s working copy after successful processing. This applies to new processing. Leave it off to replay audio from saved notes. External originals stay with their source app.
+
+## Dictate into another app
+
+1. Open **Settings → Dictation keyboard**. Follow **Enable in Android**, **Select Transcriber** and **Allow microphone**.
+2. Open a supported text field in another app. Switch to Transcriber if needed and tap the microphone.
+3. Speak, tap **Stop** and review the text before sending it. Use **Previous keyboard** to switch back.
+
+Dictation uses your transcription provider with a separate live model. It streams audio while you speak and inserts text into the active editor without creating a local recording. Protected fields such as password inputs block dictation.
+
+## Change the look and language
+
+Under **Settings** on phones or **Settings → General** on tablets, choose **System**, **Light** or **Dark** under **Appearance**. Pick one of five colors under **Accent color & app icon**. Android controls the launcher icon shape and may take a moment to refresh it.
+
+<p>
+  <img src="../assets/images/launcher/blue.png" width="48" alt="Blue">
+  <img src="../assets/images/launcher/violet.png" width="48" alt="Violet">
+  <img src="../assets/images/launcher/emerald.png" width="48" alt="Emerald">
+  <img src="../assets/images/launcher/amber.png" width="48" alt="Amber">
+  <img src="../assets/images/launcher/magenta.png" width="48" alt="Magenta">
+</p>
+
+Under **Language & region**, choose English or German for **App language**. **Audio language** is a separate setting for the speech you want to transcribe. Leave it on **Auto** for automatic detection.

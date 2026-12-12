@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../state/connections_controller.dart';
 import '../../../state/settings_controller.dart';
 import 'api_keys_screen.dart';
 import 'widgets/settings_navigation_tile.dart';
@@ -15,19 +16,30 @@ class ModelSettingsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final strings = ref.watch(stringsProvider);
+    final connected = ref
+        .watch(connectionsControllerProvider)
+        .containsValue(true);
+    final keys = SettingsNavigationTile(
+      title: strings.providerConnectionsTitle,
+      icon: Icons.key_rounded,
+      page: const ApiKeysScreen(),
+    );
     return SettingsPage(
       title: strings.setModels,
       children: [
-        const TranscriptionSection(),
+        if (connected)
+          const TranscriptionSection()
+        else ...[
+          Text(
+            strings.connectFirst,
+            style: Theme.of(context).textTheme.bodyLarge,
+          ),
+          const SizedBox(height: 12),
+          keys,
+        ],
         const SizedBox(height: 16),
         const SummarySection(),
-        const SizedBox(height: 24),
-        SettingsNavigationTile(
-          title: strings.providerConnectionsTitle,
-          subtitle: strings.apiKeysDescription,
-          icon: Icons.key_rounded,
-          page: const ApiKeysScreen(),
-        ),
+        if (connected) ...[const SizedBox(height: 24), keys],
       ],
     );
   }

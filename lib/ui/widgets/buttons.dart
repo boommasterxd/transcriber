@@ -4,7 +4,9 @@ import '../../core/l10n/app_strings.dart';
 import '../../core/theme/app_accent.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_theme.dart';
+import 'glass.dart';
 import 'keyboard_action_target.dart';
+import 'motion.dart';
 
 /// Wraps [child] so it scales down briefly while pressed, providing tactile feedback
 /// without an ink ripple. Used by the primary buttons and tappable tiles.
@@ -65,19 +67,8 @@ class PillButton extends StatelessWidget {
     required this.onTap,
     this.icon,
     this.trailingIcon,
-    this.height = 58,
-  }) : outlined = false,
-       liveRegion = false;
-
-  const PillButton.outlined({
-    super.key,
-    required this.label,
-    required this.onTap,
-    this.icon,
-    this.trailingIcon,
-    this.height = 58,
-  }) : outlined = true,
-       liveRegion = false;
+    this.height = 54,
+  }) : liveRegion = false;
 
   /// Announces label changes while an action is in progress.
   const PillButton.status({
@@ -85,9 +76,8 @@ class PillButton extends StatelessWidget {
     required this.label,
     required this.onTap,
     this.icon,
-    this.height = 58,
+    this.height = 54,
   }) : trailingIcon = null,
-       outlined = false,
        liveRegion = true;
 
   final String label;
@@ -95,68 +85,40 @@ class PillButton extends StatelessWidget {
   final IconData? icon;
   final IconData? trailingIcon;
   final double height;
-  final bool outlined;
   final bool liveRegion;
 
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
     final enabled = onTap != null;
-    final fg = enabled
-        ? outlined
-              ? palette.accentDeep
-              : palette.onAccent
-        : palette.muted;
+    final fg = enabled ? palette.onAction : palette.muted;
     return PressableScale(
       liveRegion: liveRegion,
       action: (
         label: label,
         onActivate: onTap,
-        focusBorderRadius: BorderRadius.circular(20),
+        focusBorderRadius: BorderRadius.circular(AppTheme.radiusPill),
         selected: null,
         inMutuallyExclusiveGroup: false,
       ),
       child: Container(
         constraints: BoxConstraints(minHeight: height),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         decoration: BoxDecoration(
-          color: enabled
-              ? outlined
-                    ? Colors.transparent
-                    : palette.accent
-              : palette.chip,
+          color: enabled ? palette.action : palette.chip,
           borderRadius: BorderRadius.circular(AppTheme.radiusPill),
-          border: outlined
-              ? Border.all(color: palette.line2, width: 1.5)
-              : null,
-          boxShadow: outlined || !enabled
-              ? null
-              : [
-                  BoxShadow(
-                    color: palette.accent.withValues(alpha: 0.36),
-                    blurRadius: 24,
-                    offset: const Offset(0, 12),
-                  ),
-                ],
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            if (icon != null) ...[
+            if (liveRegion && !enabled) ...[
+              const BusyDots(),
+              const SizedBox(width: 9),
+            ] else if (icon != null) ...[
               Icon(icon, color: fg, size: 19),
               const SizedBox(width: 9),
             ],
-            Flexible(
-              child: Text(
-                label,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: fg,
-                ),
-              ),
-            ),
+            Flexible(child: _buttonLabel(fg)),
             if (trailingIcon != null) ...[
               const SizedBox(width: 9),
               Icon(trailingIcon, color: fg, size: 19),
@@ -165,6 +127,22 @@ class PillButton extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  Widget _buttonLabel(Color color) {
+    final text = Text(
+      label,
+      textAlign: TextAlign.center,
+      style: TextStyle(
+        fontSize: 16,
+        fontWeight: FontWeight.w600,
+        letterSpacing: -0.15,
+        color: color,
+      ),
+    );
+    return label.contains(' ')
+        ? text
+        : FittedBox(fit: BoxFit.scaleDown, child: text);
   }
 }
 
@@ -197,35 +175,28 @@ class IconCircleButton extends StatelessWidget {
           Icons.close_rounded => strings.actionClose,
           Icons.arrow_back_ios_new_rounded => strings.actionBack,
           Icons.delete_outline_rounded => strings.actionDelete,
-          Icons.ios_share_rounded => strings.actionShare,
           Icons.settings_outlined => strings.setTitle,
           _ => strings.actionClose,
         };
-    return PressableScale(
-      action: (
-        label: label,
-        onActivate: onTap,
-        focusBorderRadius: BorderRadius.circular(size),
-        selected: null,
-        inMutuallyExclusiveGroup: false,
-      ),
-      pressedScale: 0.9,
-      child: _CircleTouchTarget(
-        child: Container(
-          width: size,
-          height: size,
-          decoration: BoxDecoration(
-            color: palette.surface,
-            shape: BoxShape.circle,
-            boxShadow: [
-              BoxShadow(
-                color: palette.shadow,
-                blurRadius: 8,
-                offset: const Offset(0, 2),
-              ),
-            ],
+    return Tooltip(
+      message: label,
+      child: PressableScale(
+        action: (
+          label: label,
+          onActivate: onTap,
+          focusBorderRadius: BorderRadius.circular(size),
+          selected: null,
+          inMutuallyExclusiveGroup: false,
+        ),
+        pressedScale: 0.9,
+        child: _CircleTouchTarget(
+          child: SizedBox(
+            width: size,
+            height: size,
+            child: GlassSurface(
+              child: Icon(icon, size: size * 0.51, color: palette.ink),
+            ),
           ),
-          child: Icon(icon, size: size * 0.45, color: palette.body),
         ),
       ),
     );
@@ -239,51 +210,75 @@ class AccentSwatches extends StatelessWidget {
     required this.selected,
     required this.onSelected,
     required this.strings,
-    this.size = 40,
   });
 
   final AppAccent selected;
   final ValueChanged<AppAccent> onSelected;
   final AppStrings strings;
-  final double size;
-
   @override
   Widget build(BuildContext context) {
-    final palette = context.palette;
     return Semantics(
       label: strings.accentC,
       container: true,
       child: Wrap(
         alignment: WrapAlignment.center,
-        spacing: 14,
-        runSpacing: 14,
+        spacing: 8,
+        runSpacing: 8,
         children: [
           for (final accent in AppAccent.values)
             PressableScale(
               action: (
                 label: strings.accentName(accent),
                 onActivate: () => onSelected(accent),
-                focusBorderRadius: BorderRadius.circular(size),
+                focusBorderRadius: BorderRadius.circular(15),
                 selected: accent == selected,
                 inMutuallyExclusiveGroup: true,
               ),
-              child: _CircleTouchTarget(
-                child: Container(
-                  width: size,
-                  height: size,
-                  decoration: BoxDecoration(
-                    color: accent.color,
-                    shape: BoxShape.circle,
-                    boxShadow: accent == selected
-                        ? [
-                            BoxShadow(color: palette.surface, spreadRadius: 3),
-                            BoxShadow(color: accent.color, spreadRadius: 5),
-                          ]
-                        : [BoxShadow(color: palette.shadow, blurRadius: 8)],
+              child: _IconSwatch(accent: accent, selected: accent == selected),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _IconSwatch extends StatelessWidget {
+  const _IconSwatch({required this.accent, required this.selected});
+
+  final AppAccent accent;
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return SizedBox.square(
+      dimension: kMinInteractiveDimension,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Image.asset(
+            'assets/images/launcher/${accent.id}.png',
+            width: 40,
+            height: 40,
+            excludeFromSemantics: true,
+          ),
+          if (selected)
+            Positioned(
+              right: 0,
+              bottom: 0,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: palette.action,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: palette.surface, width: 2),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(4),
+                  child: Icon(
+                    Icons.check_rounded,
+                    color: palette.onAction,
+                    size: 13,
                   ),
-                  child: accent == selected
-                      ? Icon(Icons.check, color: palette.onAccent, size: 16)
-                      : null,
                 ),
               ),
             ),

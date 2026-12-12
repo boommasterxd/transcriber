@@ -2,7 +2,7 @@
 
 ## Scope and safety
 
-The required `CI` workflow runs on pull requests to `main`. It compares the complete pull-request head with its merge base, rather than the latest commit or a truncated changed-files API response. Disabling rename detection exposes both endpoints as additions/deletions. A nonempty diff entirely under root `docs/` skips application checks and still runs the final `CI` gate. Empty, unknown, incomplete, or unreadable changes require full checks.
+The required `CI` workflow runs on pull requests to `main`. It compares the complete pull-request head with its merge base, rather than the latest commit or a truncated changed-files API response. Disabling rename detection exposes both endpoints as additions/deletions. A nonempty diff entirely under root `docs/` that excludes bundled policies skips application checks and still runs the final `CI` gate. Empty, unknown, incomplete, or unreadable changes require full checks.
 
 The final gate validates the change plan, required job results, and the expected outcomes of the device test and dedicated Gitleaks updater test steps. The outer job plan includes `base_sha`, `head_sha`, and the actual checkout's `merge_sha`. The final gate compares all three with the current GitHub event. Manual runs bind all three to the dispatched checkout and select full checks. Failures, cancellations, missing outputs, malformed or stale plans, and unexpected skips fail the gate. Existing `gitleaks`, PR-title requirements, branch freshness, and squash-only merge protection remain independent and unchanged. There is no additional full test run before merge or on the resulting `main` push.
 
@@ -14,7 +14,7 @@ Changes to the central CJS classifier and final gate, top-level Dart CI and qual
 
 Any GitHub Actions workflow YAML or Dependabot configuration change also selects the full Dart, JVM, Android, and bundle checks. These files control global build, release, and security behavior, so workflow lint and the dependency audit alone do not provide sufficient verification.
 
-A PR that modifies the existing `test/tool/ci/gitleaks-release.test.cjs` and otherwise touches only root `docs/` uses the `gitleaks_updater_only` plan. Workflow lint runs Node lint and duplication checks plus that parser test on `ubuntu-slim`, and the dependency audit still runs. Adding, deleting, or renaming that test, or mixing its change with other code or configuration, selects full checks.
+A PR that modifies the existing `test/tool/ci/gitleaks-release.test.cjs` and otherwise touches only unbundled root `docs/` files uses the `gitleaks_updater_only` plan. Workflow lint runs Node lint and duplication checks plus that parser test on `ubuntu-slim`, and the dependency audit still runs. Adding, deleting, or renaming that test, or mixing its change with other code or configuration, selects full checks.
 
 ## Flutter dependency graph
 
@@ -47,6 +47,8 @@ The conservative mappings intentionally include broader suites when a reliable n
 | Input | Required treatment |
 |---|---|
 | Three provider-logo assets | Explicit runtime edges from `assets/images/providers/openai.png`, `openai_dark.png`, and `gemini.png` to `lib/ui/widgets/provider_logo.dart` select its transitive widget consumers. The asset bundle still builds. |
+| Five launcher previews | Each accent PNG under `assets/images/launcher/` maps to the icon selector in `lib/ui/widgets/buttons.dart` and its transitive consumers. The asset bundle still builds. |
+| Bundled privacy policies | `docs/privacy-policy.md` and `docs/privacy-policy-en.md` are runtime assets of `lib/ui/widgets/privacy_policy_sheet.dart`. Changes select its transitive tests and the Flutter asset build. |
 | Other Flutter assets and asset declarations | Full Flutter tests and asset-bundle build; unknown runtime paths cannot safely narrow the scope. |
 | Package dependencies, SDK selectors, global analysis/test configuration | Full affected language checks and tests. |
 | Ordinary Dart production changes | Dart quality checks, affected tests, and asset-bundle verification. |

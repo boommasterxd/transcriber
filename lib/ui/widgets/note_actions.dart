@@ -137,6 +137,7 @@ Future<bool> confirmDeleteNote(BuildContext context, AppStrings strings) async {
   final result = await showDialog<bool>(
     context: context,
     builder: (ctx) => AlertDialog(
+      scrollable: true,
       title: Text(strings.deleteNoteTitle),
       content: Text(strings.deleteNoteBody),
       actions: [
@@ -145,6 +146,9 @@ Future<bool> confirmDeleteNote(BuildContext context, AppStrings strings) async {
           child: Text(strings.cancel),
         ),
         TextButton(
+          style: TextButton.styleFrom(
+            foregroundColor: Theme.of(ctx).colorScheme.error,
+          ),
           onPressed: () => Navigator.of(ctx).pop(true),
           child: Text(strings.delete),
         ),

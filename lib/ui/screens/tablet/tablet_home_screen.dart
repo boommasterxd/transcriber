@@ -1,55 +1,53 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_palette.dart';
-import '../../../state/history_controller.dart';
-import '../home/audio_import.dart';
+import '../detail/transcript_detail_screen.dart';
+import '../home/home_screen.dart';
+import '../../widgets/app_scaffold.dart';
 import '../home/widgets/tablet_empty_pane.dart';
-import '../home/widgets/tablet_sidebar.dart';
-import 'tablet_detail_pane.dart';
 
-/// Tablet master-detail layout with a persistent history sidebar.
-class TabletHomeScreen extends ConsumerStatefulWidget {
+/// The library grows with the viewport but always leaves room for reading.
+class TabletHomeScreen extends StatefulWidget {
   const TabletHomeScreen({super.key});
 
   @override
-  ConsumerState<TabletHomeScreen> createState() => _TabletHomeScreenState();
+  State<TabletHomeScreen> createState() => _TabletHomeScreenState();
 }
 
-class _TabletHomeScreenState extends ConsumerState<TabletHomeScreen> {
+class _TabletHomeScreenState extends State<TabletHomeScreen> {
   String? _selectedId;
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: context.palette.bg,
-      body: SafeArea(
-        child: Row(
+  Widget build(BuildContext context) => AppScaffold(
+    body: SafeArea(
+      child: LayoutBuilder(
+        builder: (_, constraints) => Row(
           children: [
             SizedBox(
-              width: 344,
-              child: TabletSidebar(
+              width: (constraints.maxWidth * 0.34).clamp(320.0, 420.0),
+              child: TranscriptLibrary(
+                keyboardVisible: MediaQuery.viewInsetsOf(context).bottom > 0,
                 selectedId: _selectedId,
-                actions: TabletSidebarActions(
-                  onQueryChanged: (query) {
-                    ref.read(historyControllerProvider.notifier).search(query);
-                  },
-                  onSelect: (id) => setState(() => _selectedId = id),
-                  onPickFile: () => pickHomeAudio(context, ref),
-                ),
+                onSelect: (id) => setState(() => _selectedId = id),
               ),
+            ),
+            VerticalDivider(
+              width: 1,
+              thickness: 1,
+              color: context.palette.line,
             ),
             Expanded(
               child: _selectedId == null
                   ? const TabletEmptyPane()
-                  : TabletDetailPane(
+                  : TranscriptDetailScreen(
                       key: ValueKey(_selectedId),
                       noteId: _selectedId!,
+                      emptyPane: const TabletEmptyPane(),
                     ),
             ),
           ],
         ),
       ),
-    );
-  }
+    ),
+  );
 }

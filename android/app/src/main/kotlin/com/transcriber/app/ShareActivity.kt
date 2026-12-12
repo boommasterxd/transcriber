@@ -14,6 +14,8 @@ import java.util.Locale
 
 /** Translucent share target with a bounded background import and deferred handoff. */
 class ShareActivity : FlutterActivity() {
+    private var ownsShare = false
+    private var launcherIconChannel: LauncherIconChannel? = null
     private lateinit var importCoordinator: ShareImportCoordinator
     private var channel: MethodChannel? = null
     private var audioCacheChannel: AudioCacheChannel? = null
@@ -26,13 +28,24 @@ class ShareActivity : FlutterActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         val control = BoundedAudioImports.createControl()
         importCoordinator = BoundedAudioImports.createCoordinator(control)
-        // Initialize the coordinator before Flutter can call the channel. Its
-        // pending reply preserves the startup race fix without blocking startup.
+        // Android can replay a previous launch after process death. It must
+        // never turn that restored intent into a second provider request.
+        val incoming = intent
+        val restored = savedInstanceState != null ||
+            incoming.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        setIntent(Intent())
         super.onCreate(savedInstanceState)
-        val uri = extractSharedUri(intent)?.takeIf {
-            intent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0 && BoundedAudioImports.canRead(this, it)
+        if (restored || shareActive) {
+            importCoordinator.cancel()
+            finish()
+            return
         }
-        val mimeType = intent?.type
+        val uri = extractSharedUri(incoming)?.takeIf {
+            incoming.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0 && BoundedAudioImports.canRead(this, it)
+        }
+        ownsShare = uri != null
+        shareActive = ownsShare
+        val mimeType = incoming.type
         val context = applicationContext
         val owner = audioCacheChannel?.owner
         importCoordinator.start {
@@ -55,6 +68,7 @@ class ShareActivity : FlutterActivity() {
             setIntent(sharedIntent)
         }
         val messenger = flutterEngine.dartExecutor.binaryMessenger
+        launcherIconChannel = LauncherIconChannel(applicationContext, messenger)
         val owner = AudioCacheQuota.shared.owner(cacheDir)
         audioCacheChannel = AudioCacheChannel(messenger, owner).also { it.register() }
         channel = MethodChannel(messenger, "app/share").also {
@@ -78,6 +92,8 @@ class ShareActivity : FlutterActivity() {
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        launcherIconChannel?.dispose()
+        launcherIconChannel = null
         if (::importCoordinator.isInitialized) importCoordinator.cancel()
         channel?.setMethodCallHandler(null)
         channel = null
@@ -87,6 +103,7 @@ class ShareActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
+        if (ownsShare) shareActive = false
         importCoordinator.cancel()
         super.onDestroy()
     }
@@ -120,11 +137,14 @@ class ShareActivity : FlutterActivity() {
                 (stream as? ArrayList<*>)?.firstOrNull() as? Uri
             else -> null
         }
-        return extraUri
-            ?: intent.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri
+        val clipped = intent.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri
+        return (extraUri ?: clipped)?.takeIf { clipped == null || clipped == it }
     }
 
     private companion object {
+        // Activity creation and destruction run on the Android main thread.
+        var shareActive = false
+
         fun logShareFailure(error: Throwable) {
             val errorType = error::class.java.simpleName.ifEmpty { "UnknownError" }
             Log.w("ShareActivity", "Unable to import shared audio ($errorType)")

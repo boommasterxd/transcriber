@@ -1,30 +1,26 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../core/l10n/app_strings.dart';
-import '../../../core/theme/app_palette.dart';
 import '../../../data/models/transcript_note.dart';
 import '../../../state/note_detail_provider.dart';
 import '../../../state/settings_controller.dart';
-import '../../widgets/ai_provenance_widgets.dart';
-import '../../widgets/surfaces.dart';
-import 'widgets/audio_deleted_notice.dart';
-import 'widgets/detail_audio_player.dart';
+import '../../widgets/app_scaffold.dart';
 import 'widgets/detail_header.dart';
-import 'widgets/detail_transcript_block.dart';
-import 'widgets/note_content_widgets.dart';
 import 'widgets/note_detail_interactions.dart';
-import 'widgets/note_summary_metadata_widgets.dart';
-import 'widgets/processed_with_card.dart';
-import 'widgets/summary_failure_notice.dart';
 import 'widgets/note_detail_status.dart';
+import 'widgets/note_reader.dart';
 
-/// In-app screen showing a fully processed note: audio, summary, key points,
-/// to-dos, the models used, and the expandable transcript.
+/// Both a standalone route and the reading pane of the tablet library.
 class TranscriptDetailScreen extends ConsumerStatefulWidget {
-  const TranscriptDetailScreen({super.key, required this.noteId});
+  const TranscriptDetailScreen({
+    super.key,
+    required this.noteId,
+    this.emptyPane,
+  });
 
   final String noteId;
+  final Widget? emptyPane;
 
   @override
   ConsumerState<TranscriptDetailScreen> createState() =>
@@ -33,9 +29,11 @@ class TranscriptDetailScreen extends ConsumerStatefulWidget {
 
 class _TranscriptDetailScreenState extends ConsumerState<TranscriptDetailScreen>
     with NoteDetailInteractionState<TranscriptDetailScreen> {
+  bool get _embedded => widget.emptyPane != null;
+
   Future<void> _delete(TranscriptNote note) async {
     final deleted = await confirmAndDeleteNote(note, ref.read(stringsProvider));
-    if (deleted && mounted) Navigator.of(context).pop();
+    if (deleted && mounted && !_embedded) Navigator.of(context).pop();
   }
 
   @override
@@ -49,142 +47,42 @@ class _TranscriptDetailScreenState extends ConsumerState<TranscriptDetailScreen>
       strings: strings,
       retry: () => ref.invalidate(provider),
     );
-    if (note != null) {
-      return _detailScreen(
-        note,
-        strings,
-        refreshError: detail.hasError && !detail.isLoading ? status() : null,
-      );
+    if (note == null) {
+      final missing = !detail.isLoading && !detail.hasError;
+      if (_embedded) return missing ? widget.emptyPane! : status();
+      return AppScaffold(appBar: AppBar(), body: status());
     }
-    if (detail.isLoading || detail.hasError) {
-      return Scaffold(appBar: AppBar(), body: status());
-    }
-    return _missingNote(strings);
-  }
-
-  Widget _missingNote(AppStrings strings) {
-    final palette = context.palette;
-    return Scaffold(
-      backgroundColor: palette.bg,
-      appBar: AppBar(backgroundColor: palette.bg, elevation: 0),
-      body: Center(
-        child: Text(strings.errorTitle, style: TextStyle(color: palette.muted)),
-      ),
-    );
-  }
-
-  Widget _detailScreen(
-    TranscriptNote note,
-    AppStrings strings, {
-    Widget? refreshError,
-  }) {
-    return Scaffold(
-      backgroundColor: context.palette.bg,
-      body: SafeArea(
-        bottom: false,
+    final content = Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 744),
         child: Column(
           children: [
-            DetailHeader(
-              note: note,
-              strings: strings,
-              actions: DetailHeaderActions(
-                onBack: () => Navigator.of(context).pop(),
-                onShare: () => shareNote(note),
-                onDelete: () => _delete(note),
-              ),
-            ),
-            ?refreshError,
+            _toolbar(note, strings),
+            if (detail.hasError && !detail.isLoading) status(),
             Expanded(
-              child: FadeEdges(
-                topHeight: 16,
-                builder: (context, controller) => CustomScrollView(
-                  controller: controller,
-                  slivers: [
-                    SliverPadding(
-                      padding: const EdgeInsets.fromLTRB(20, 6, 20, 28),
-                      sliver: SliverMainAxisGroup(
-                        slivers: _noteSections(note, strings),
-                      ),
-                    ),
-                  ],
-                ),
+              child: NoteReader(
+                note: note,
+                strings: strings,
+                onToggle: (index) =>
+                    ref.read(provider.notifier).toggleTodo(index),
               ),
             ),
           ],
         ),
       ),
     );
+    return _embedded ? content : AppScaffold(body: SafeArea(child: content));
   }
 
-  List<Widget> _noteSections(TranscriptNote note, AppStrings strings) {
-    return [
-      SliverList.list(children: _leadingSections(note, strings)),
-      if (note.summaryError == null && note.points.isNotEmpty) ...[
-        NoteKeyPoints(points: note.points, label: strings.shPoints),
-        const SliverToBoxAdapter(child: SizedBox(height: 22)),
-      ],
-      if (note.summaryError == null && note.todos.isNotEmpty) ...[
-        NoteTodos.phone(
-          todos: note.todos,
-          strings: strings,
-          onToggle: (index) =>
-              ref.read(noteDetailProvider(note.id).notifier).toggleTodo(index),
-        ),
-        const SliverToBoxAdapter(child: SizedBox(height: 12)),
-      ],
-      if (note.gist.isNotEmpty || note.summaryError != null)
-        SliverToBoxAdapter(
-          child: DetailTranscriptToggle.phone(
-            strings: strings,
-            isOpen: transcriptOpen,
-            onTap: toggleTranscript,
-          ),
-        ),
-      if ((note.gist.isEmpty && note.summaryError == null) ||
-          transcriptOpen) ...[
-        const SliverToBoxAdapter(child: SizedBox(height: 18)),
-        DetailTranscriptBlock(
-          note: note,
-          strings: strings,
-          copied: copied,
-          actions: DetailTranscriptActions(
-            onCopy: () => copyNote(note),
-            onShare: () => shareNote(note),
-          ),
-        ),
-      ],
-    ];
-  }
-
-  List<Widget> _leadingSections(TranscriptNote note, AppStrings strings) {
-    return [
-      if (note.summaryError != null) ...[
-        SummaryFailureNotice(error: note.summaryError!, strings: strings),
-        const SizedBox(height: 18),
-      ],
-      if (note.audioPath != null)
-        DetailAudioPlayer(
-          audioPath: note.audioPath!,
-          durationSec: note.durationSec,
-        )
-      else
-        AudioDeletedNotice(strings: strings),
-      const SizedBox(height: 18),
-      if (note.summaryError == null && note.gist.isNotEmpty) ...[
-        NoteSummaryCard(note: note, strings: strings),
-        const SizedBox(height: 16),
-      ],
-      NoteMetadataChips(note: note, strings: strings),
-      const SizedBox(height: 20),
-      NoteSectionLabel(strings.processedWith),
-      const SizedBox(height: 12),
-      ProcessedWithCard(note: note, strings: strings),
-      const SizedBox(height: 22),
-      AiSummaryItemsProvenance(
-        note: note,
-        strings: strings,
-        padding: const EdgeInsets.only(bottom: 8),
-      ),
-    ];
-  }
+  Widget _toolbar(TranscriptNote note, AppStrings strings) => DetailHeader(
+    strings: strings,
+    copied: copied,
+    actions: (
+      back: _embedded ? null : () => Navigator.of(context).pop(),
+      share: () => shareNote(note),
+      copy: () => copyNote(note),
+      delete: () => _delete(note),
+    ),
+  );
 }

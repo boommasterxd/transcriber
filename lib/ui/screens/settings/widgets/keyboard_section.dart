@@ -1,16 +1,22 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../data/catalog/remote_catalog.dart';
 import '../../../../services/dictation/dictation_platform.dart';
 import '../../../../services/dictation/live_transcription.dart';
+import '../../../../state/connections_controller.dart';
 import '../../../../state/settings_controller.dart';
 import '../../../keyboard/keyboard_status_loader.dart';
-import '../../onboarding/keyboard_onboarding_screen.dart';
+import '../../../widgets/provider_logo.dart';
 import '../../../widgets/surfaces.dart';
+import '../api_keys_screen.dart';
+import 'keyboard_microphone_step.dart';
+import 'keyboard_setup_action.dart';
+import 'settings_navigation_tile.dart';
 
+/// Android controls the active input method. Re-read it after system actions.
 class KeyboardSection extends ConsumerWidget {
   const KeyboardSection({
     super.key,
@@ -19,58 +25,59 @@ class KeyboardSection extends ConsumerWidget {
 
   final KeyboardSettingsPlatform platform;
 
-  Future<void> _openSetup(BuildContext context) => Navigator.of(context)
-      .push<void>(
-        MaterialPageRoute(
-          builder: (_) => KeyboardOnboardingScreen(platform: platform),
-        ),
-      );
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final strings = ref.watch(stringsProvider);
     final settings = ref.watch(settingsControllerProvider);
     final provider = settings.asrProvider;
-    final model = LiveDictationModelCatalog.modelFor(settings);
-    return SurfaceCard(
-      padding: const EdgeInsets.all(18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    final connected = ref.watch(
+      connectionsControllerProvider.select((keys) => keys[provider] == true),
+    );
+    final type = Theme.of(context).textTheme;
+    return KeyboardStatusLoader(
+      platform: platform,
+      builder: (context, status, actions) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            strings.keyboardTitle,
-            style: TextStyle(
-              color: context.palette.ink,
-              fontSize: 17,
-              fontWeight: FontWeight.w800,
+          Row(
+            children: [
+              ProviderLogo(provider: provider, size: 32),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      RemoteCatalog.provider(provider).name,
+                      style: type.titleMedium,
+                    ),
+                    Text(
+                      LiveDictationModelCatalog.modelFor(settings),
+                      style: type.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: strings.retry,
+                onPressed: actions.refresh,
+                icon: const Icon(Icons.refresh_rounded),
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          if (!connected) ...[
+            SettingsNavigationTile(
+              title: strings.addKey,
+              icon: Icons.key_rounded,
+              page: const ApiKeysScreen(),
             ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            strings.keyboardDescription,
-            style: TextStyle(color: context.palette.body),
-          ),
-          const SizedBox(height: 12),
-          _ModelLine(
-            provider: RemoteCatalog.provider(provider).name,
-            model: model,
-          ),
-          const SizedBox(height: 12),
-          KeyboardStatusLoader(
-            platform: platform,
-            builder: (context, status, actions) => _StatusActions(
-              status: status,
-              strings: strings,
-              onSetup: () async {
-                await _openSetup(context);
-                actions.refresh();
-              },
-            ),
-          ),
-          const SizedBox(height: 12),
-          Text(
-            strings.keyboardPrivacy,
-            style: TextStyle(color: context.palette.muted, fontSize: 12),
+            const SizedBox(height: 12),
+          ],
+          _KeyboardSteps(status: status, strings: strings, actions: actions),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 16, 4, 0),
+            child: Text(strings.keyboardPrivacy, style: type.bodySmall),
           ),
         ],
       ),
@@ -78,94 +85,47 @@ class KeyboardSection extends ConsumerWidget {
   }
 }
 
-class _ModelLine extends StatelessWidget {
-  const _ModelLine({required this.provider, required this.model});
-  final String provider;
-  final String model;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-    decoration: BoxDecoration(
-      color: context.palette.chip,
-      borderRadius: BorderRadius.circular(14),
-    ),
-    child: Row(
-      children: [
-        Icon(Icons.graphic_eq_rounded, size: 18, color: context.palette.accent),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            '$provider\n$model',
-            style: TextStyle(
-              color: context.palette.ink,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ),
-      ],
-    ),
-  );
-}
-
-class _StatusActions extends StatelessWidget {
-  const _StatusActions({
+class _KeyboardSteps extends StatelessWidget {
+  const _KeyboardSteps({
     required this.status,
     required this.strings,
-    required this.onSetup,
+    required this.actions,
   });
+
   final KeyboardStatus? status;
   final AppStrings strings;
-  final VoidCallback onSetup;
+  final KeyboardStatusActions actions;
 
   @override
   Widget build(BuildContext context) {
     final enabled = status?.enabled == true;
     final selected = status?.selected == true;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
+    return SurfaceCard(
+      clip: true,
+      child: Material(
+        type: MaterialType.transparency,
+        child: Column(
           children: [
-            Icon(
-              enabled ? Icons.check_circle_rounded : Icons.info_outline_rounded,
-              size: 18,
-              color: enabled ? context.palette.mint : context.palette.coral,
+            KeyboardSetupAction(
+              label: enabled
+                  ? strings.keyboardEnabled
+                  : strings.keyboardSetupEnableTitle,
+              done: enabled,
+              onTap: enabled ? null : actions.enable,
             ),
-            const SizedBox(width: 7),
-            Expanded(
-              child: Text(
-                selected
-                    ? strings.keyboardSelected
-                    : enabled
-                    ? strings.keyboardEnabled
-                    : strings.keyboardDisabled,
-                style: TextStyle(
-                  color: context.palette.body,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
+            Divider(height: 1, indent: 58, color: context.palette.line),
+            KeyboardSetupAction(
+              label: selected
+                  ? strings.keyboardSelected
+                  : strings.keyboardSetupChooseTitle,
+              done: selected,
+              onTap: enabled && !selected ? actions.choose : null,
             ),
+            Divider(height: 1, indent: 58, color: context.palette.line),
+            KeyboardMicrophoneStep(strings: strings),
           ],
         ),
-        const SizedBox(height: 10),
-        SizedBox(
-          width: double.infinity,
-          child: FilledButton.icon(
-            onPressed: onSetup,
-            icon: Icon(
-              selected ? Icons.check_rounded : Icons.arrow_forward_rounded,
-            ),
-            label: Text(
-              selected
-                  ? strings.keyboardManage
-                  : enabled
-                  ? strings.keyboardChoose
-                  : strings.keyboardSetup,
-            ),
-          ),
-        ),
-      ],
+      ),
     );
   }
 }

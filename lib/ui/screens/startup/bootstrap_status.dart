@@ -9,6 +9,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../data/models/app_accent.dart';
+import '../../widgets/app_scaffold.dart';
+import '../../widgets/buttons.dart';
+import '../../widgets/motion.dart';
+import '../../widgets/voice_ribbon.dart';
 
 /// Displays startup progress or recovery before persisted settings are available.
 class BootstrapStatus extends StatelessWidget {
@@ -45,12 +49,17 @@ class BootstrapStatus extends StatelessWidget {
         onPopInvokedWithResult: (didPop, _) {
           if (!didPop) unawaited(close?.call());
         },
-        child: Scaffold(
+        child: AppScaffold(
           body: SafeArea(
             child: Center(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.all(24),
-                child: _actions(strings),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 400),
+                  child: Builder(
+                    builder: (context) => _actions(context, strings),
+                  ),
+                ),
               ),
             ),
           ),
@@ -59,20 +68,31 @@ class BootstrapStatus extends StatelessWidget {
     );
   }
 
-  Widget _actions(AppStrings strings) {
+  Widget _actions(BuildContext context, AppStrings strings) {
     final dismiss = close;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (failed) ...[
-          Semantics(
-            header: true,
-            liveRegion: true,
-            child: Text(strings.errorTitle),
+        VoiceRibbon(moving: !failed),
+        const SizedBox(height: 18),
+        Semantics(
+          header: true,
+          liveRegion: failed,
+          child: Text(
+            failed ? strings.errorTitle : strings.appName,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.headlineMedium,
           ),
-          TextButton(onPressed: retry, child: Text(strings.retry)),
-        ] else
-          const CircularProgressIndicator(),
+        ),
+        const SizedBox(height: 24),
+        if (failed)
+          PillButton(
+            icon: Icons.refresh_rounded,
+            onTap: retry,
+            label: strings.retry,
+          )
+        else
+          BusyDots(label: strings.loading, width: 36),
         if (dismiss != null)
           TextButton(onPressed: dismiss, child: Text(strings.actionClose)),
       ],
