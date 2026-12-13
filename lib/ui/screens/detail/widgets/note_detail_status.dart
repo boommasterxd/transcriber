@@ -1,8 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../../../widgets/content_loading.dart';
 import '../../../widgets/load_failure.dart';
-import '../../../widgets/motion.dart';
 import '../../../widgets/state_message.dart';
 
 class NoteDetailStatus extends StatelessWidget {
@@ -20,11 +21,25 @@ class NoteDetailStatus extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (loading) {
-      return Center(child: BusyDots(label: strings.loading, width: 36));
+      return Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 744),
+          child: SingleChildScrollView(
+            primary: false,
+            padding: const EdgeInsets.all(AppTheme.gutter),
+            child: ContentLoading(
+              label: strings.loading,
+              shape: LoadingShape.reader,
+            ),
+          ),
+        ),
+      );
     }
     final reload = retry;
     return Center(
       child: SingleChildScrollView(
+        primary: false,
         child: reload == null
             ? StateMessage(
                 icon: Icons.description_outlined,
@@ -32,6 +47,7 @@ class NoteDetailStatus extends StatelessWidget {
               )
             : LoadFailure(
                 message: strings.noteLoadFailed,
+                icon: Icons.description_outlined,
                 strings: strings,
                 retry: reload,
               ),

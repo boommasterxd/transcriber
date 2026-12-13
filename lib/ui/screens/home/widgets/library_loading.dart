@@ -1,13 +1,9 @@
-import 'dart:math' as math;
-
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../core/theme/app_palette.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../widgets/content_loading.dart';
-import '../../../widgets/motion.dart';
 
-/// Mirrors history row geometry without reserving or announcing fake notes.
+/// Keep the loading cue close to the library header, including under the IME.
 class LibraryLoading extends StatelessWidget {
   const LibraryLoading({super.key, required this.label});
 
@@ -15,11 +11,10 @@ class LibraryLoading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = context.palette;
-    return Semantics(
-      liveRegion: true,
-      label: label,
-      excludeSemantics: true,
+    final visibleHeight =
+        MediaQuery.heightOf(context) - MediaQuery.viewInsetsOf(context).bottom;
+    return Align(
+      alignment: Alignment.topCenter,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(
           AppTheme.gutter,
@@ -27,62 +22,13 @@ class LibraryLoading extends StatelessWidget {
           AppTheme.gutter,
           12,
         ),
-        child: Column(
-          children: [
-            RepaintBoundary(
-              child: MotionLoop(
-                period: const Duration(milliseconds: 1850),
-                builder: (time) => CustomPaint(
-                  painter: _ListPainter(palette, time),
-                  size: const Size(double.infinity, 310),
-                ),
-              ),
-            ),
-            const BusyDots(width: 34),
-          ],
+        child: ContentLoading(
+          label: label,
+          shape: visibleHeight < 440
+              ? LoadingShape.libraryCompact
+              : LoadingShape.library,
         ),
       ),
     );
   }
-}
-
-class _ListPainter extends CustomPainter {
-  _ListPainter(this.palette, this.time) : super(repaint: time);
-
-  final AppPalette palette;
-  final Animation<double> time;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint();
-    const widths = [.68, .84, .54, .74];
-    final space = math.max(0.0, size.width - 92);
-    for (var index = 0; index < widths.length; index++) {
-      final center = 34.0 + index * 75;
-      final phase = time.value - index * .12;
-      final pulse = .7 + .25 * math.sin(phase * 2 * math.pi);
-      paint.color = palette.accentSoft.withValues(alpha: pulse);
-      canvas.drawCircle(Offset(22, center), 22, paint);
-      paint.color = palette.line.withValues(alpha: pulse);
-      paintPlaceholderLine(
-        canvas,
-        paint,
-        Offset(58, center - 15) & Size(space * widths[index], 12),
-      );
-      paintPlaceholderLine(
-        canvas,
-        paint,
-        Offset(58, center + 7) & Size(space * .43, 9),
-      );
-      paintPlaceholderLine(
-        canvas,
-        paint,
-        Offset(size.width - 30, center - 5) & const Size(30, 10),
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_ListPainter old) =>
-      palette != old.palette || time != old.time;
 }
