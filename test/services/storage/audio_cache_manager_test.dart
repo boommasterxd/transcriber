@@ -107,16 +107,22 @@ void _registerExternalPathSafetyTest(_HarnessGetter getHarness) {
       p.join(harness.externalRoot.path, 'retained'),
     ).create();
     final source = await _writeAudio(external, 'source.wav', 4);
+    final legacy = await _writeAudio(
+      harness.externalRoot,
+      'rec_1712345678901.wav',
+      4,
+    );
     final audio = await Link(p.join(harness.paths.supportRoot.path, 'audio'))
         .create(harness.externalRoot.path);
 
-    expect(
-      await harness.manager.tryDeleteRetainedPath(
-        p.join(audio.path, 'retained', 'source.wav'),
-      ),
-      isFalse,
-    );
+    for (final path in [
+      p.join(audio.path, 'retained', 'source.wav'),
+      p.join(audio.path, p.basename(legacy.path)),
+    ]) {
+      expect(await harness.manager.tryDeleteRetainedPath(path), isFalse);
+    }
     expect(await source.length(), 4);
+    expect(await legacy.length(), 4);
   });
 
   test('rejects path traversal and symlink sources', () async {

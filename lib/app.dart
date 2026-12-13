@@ -7,10 +7,13 @@ import 'core/theme/app_theme.dart';
 import 'core/toast.dart';
 import 'state/notes_controller.dart';
 import 'state/settings_controller.dart';
+import 'state/update_controller.dart';
 import 'ui/navigation.dart';
+import 'ui/navigation_routes.dart';
 import 'ui/screens/home/audio_import_recovery_gate.dart';
 import 'ui/screens/home/home_screen.dart';
 import 'ui/screens/onboarding/onboarding_screen.dart';
+import 'ui/screens/settings/updates_screen.dart';
 import 'ui/screens/share/widgets/transcriber_app_shell.dart';
 import 'ui/screens/tablet/tablet_home_screen.dart';
 
@@ -47,6 +50,76 @@ class _RootGateState extends ConsumerState<_RootGate>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // Completing setup is not a new launcher start.
+    if (ref.read(settingsControllerProvider).onboarded) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_checkForUpdate());
+      });
+    }
+  }
+
+  bool get _inForeground =>
+      mounted &&
+      ModalRoute.of(context)?.isCurrent == true &&
+      WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
+
+  Future<bool> _firstUpdateCheck() async {
+    if (!_inForeground) return false;
+    final strings = ref.read(stringsProvider);
+    final prompt = ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(strings.updateIntro),
+        duration: const Duration(seconds: 9),
+        persist: false,
+        action: SnackBarAction(label: strings.updateDisable, onPressed: () {}),
+      ),
+    );
+    final reason = await prompt.closed;
+    if (!mounted) return false;
+    final enabled = reason != SnackBarClosedReason.action;
+    if (enabled &&
+        (reason != SnackBarClosedReason.timeout ||
+            !_inForeground ||
+            ref.read(updatePreferenceProvider).asData?.value != true)) {
+      return false;
+    }
+    final saved = await ref
+        .read(updatePreferenceProvider.notifier)
+        .save(enabled);
+    if (!saved && mounted) {
+      showAppToast(strings.updateSaveFailed, isError: true);
+    }
+    return saved && enabled;
+  }
+
+  Future<void> _checkForUpdate() async {
+    final release = await ref
+        .read(updateProvider.notifier)
+        .onLaunch(notice: _firstUpdateCheck);
+    if (!mounted || release == null || !_inForeground) return;
+    final strings = ref.read(stringsProvider);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          ref.read(updateProvider).downloaded
+              ? strings.updateSaved(release.version)
+              : strings.updateNotice(release.version),
+        ),
+        duration: const Duration(seconds: 8),
+        persist: false,
+        action: SnackBarAction(
+          label: strings.updateShow,
+          onPressed: () {
+            if (mounted && ModalRoute.of(context)?.isCurrent == true) {
+              unawaited(
+                Navigator.of(context)
+                    .push<void>(fadeSlideRoute(const UpdatesScreen())),
+              );
+            }
+          },
+        ),
+      ),
+    );
   }
 
   @override

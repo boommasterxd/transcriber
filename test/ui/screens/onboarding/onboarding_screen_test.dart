@@ -3,10 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:transcriber/core/l10n/app_strings.dart';
 import 'package:transcriber/data/models/app_settings.dart';
 import 'package:transcriber/data/models/remote_provider.dart';
 import 'package:transcriber/data/repositories/settings_repository.dart';
+import 'package:transcriber/data/repositories/update_preferences.dart';
 import 'package:transcriber/services/remote/remote_api_client.dart';
 import 'package:transcriber/state/providers.dart';
 import 'package:transcriber/state/remote_models_provider.dart';
@@ -68,6 +70,7 @@ void main() {
     final database = testDatabase();
     addTearDown(database.close);
     FlutterSecureStorage.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({});
     final repository = SettingsRepository(database);
     const settings = AppSettings(
       appearance: AppearanceSettings(language: AppLanguage.en),
@@ -105,12 +108,14 @@ void main() {
     await _tap(tester, strings.setLlm);
     await _tap(tester, strings.obNext);
     expect((await repository.load()).onboarded, isFalse);
+    await _tap(tester, strings.updateOnLaunch);
     await _tap(tester, strings.obStart);
     final saved = await repository.load();
     expect(saved.onboarded, isTrue);
     expect(saved.summarizeEnabled, isFalse);
     expect(saved.asrProvider, RemoteProviderId.openai);
     expect(await repository.apiKey(saved.asrProvider), 'accepted');
+    expect(await UpdatePreferences().automatic(), isFalse);
   });
 }
 

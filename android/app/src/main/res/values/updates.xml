@@ -1,0 +1,4 @@
+<resources>
+    <string name="update_channel">App updates</string>
+    <string name="update_downloading">Downloading Transcriber %1$s</string>
+</resources>

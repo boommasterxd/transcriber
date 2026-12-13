@@ -40,8 +40,9 @@ The main and share entry points mount a startup view before loading dependencies
 
 1. opens the Drift database;
 2. atomically imports legacy SharedPreferences data once;
-3. loads settings and provider connection state without historical transcripts;
-4. supplies the initialized dependencies to the startup gate, which injects them into Riverpod and mounts the app surface.
+3. checks ownership of [legacy recordings](cache-lifecycle.md#lifecycle) in batches after the import;
+4. loads settings and provider connection state without historical transcripts;
+5. supplies the initialized dependencies to the startup gate, which injects them into Riverpod and mounts the app surface.
 
 A startup failure closes any database opened by that attempt and shows a retry action. The share startup view also supports dismissal. Orderly share shutdown drains current processing, waits for startup maintenance, closes the owned database and then finishes the native activity. Detachment requests cleanup without waiting for another native finish call.
 
@@ -144,6 +145,14 @@ A bounded in-memory audio queue bridges short reconnects and is cleared when the
 Both live providers share an eight-minute session limit and a PCM byte budget that also applies across reconnects. The session ends after one minute paused or one minute of capture without PCM. At a limit, the controller stops capture and attempts normal finalization for the active editor. A transport interruption at that point can still allow already received text to be committed.
 
 The WebSocket connector resolves omitted ports before the HTTP upgrade so the custom dialer and same-origin check use the same port. Live WebSocket compression is disabled. The transport reads at most 5 MiB plus 64 KiB of protocol overhead between completed messages and feeds the parser in slices of at most 16 KiB. Message payloads have a separate 5 MiB limit before JSON decoding and schema validation. The controller caps the complete session transcript at 250,000 characters and coalesces waiting composition writes while preserving serialized final commits.
+
+## App updates
+
+The onboarded main entry point schedules one update check after the first frame of a launcher start. The switch is available before the first check on the preferences step. Returning from system settings rechecks access to the installer without starting another download or installation.
+
+`UpdateController` shares a release list between the launch notice and the Updates screen. `GitHubReleases` fetches metadata and release notes together using a separate unauthenticated client. The release sheet renders plain text and opens only a link built from the repository and version.
+
+After a download request, the main activity starts the private `UpdateDownloadService` with the Android data sync foreground service type. Its worker streams one APK independently of the Flutter engine. The Updates screen reads progress while visible. On return it can recover the transfer, public release details and a completed APK from `UpdateCache` even if an online check fails or is disabled. A stopped service requires an explicit resume. Only `UpdateChannel` can verify and stage an APK for Android’s confirmation dialog. See [update verification](security.md#update-verification).
 
 ## Persistence
 
