@@ -409,6 +409,7 @@ class _DetailAudioPlayerState extends State<DetailAudioPlayer> {
                         total: totalLabel,
                         track: PlayerWave(
                           progress: progress,
+                          playing: _playing && _pendingSeek == null,
                           label: strings.audioPosition,
                           semanticFormatterCallback: (fraction) =>
                               strings.audioPositionValue(

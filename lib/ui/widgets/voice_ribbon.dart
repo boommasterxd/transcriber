@@ -40,7 +40,7 @@ class VoiceRibbon extends StatelessWidget {
   final bool moving;
   final bool paused;
   final Animation<double>? level;
-  final double? progress;
+  final Animation<double>? progress;
 
   @override
   Widget build(BuildContext context) {
@@ -65,26 +65,40 @@ class VoiceRibbon extends StatelessWidget {
 
 class _RibbonPainter extends CustomPainter {
   _RibbonPainter(this.colors, this.ribbon, this.clock)
-    : super(repaint: Listenable.merge([clock, ribbon.level]));
+    : super(repaint: Listenable.merge([clock, ribbon.level, ribbon.progress]));
 
   final AppPalette colors;
   final VoiceRibbon ribbon;
   final Animation<double> clock;
+  Size? _trackSize;
+  Path? _trackPath;
 
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
+    final paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = size.height < 80 ? 1 : 1.15
+      ..shader = _gradient().createShader(Offset.zero & size);
+    if (ribbon.progress == null) {
+      canvas.drawPath(_trace(size), paint);
+      return;
+    }
+    if (_trackSize != size) {
+      _trackSize = size;
+      _trackPath = _trace(size);
+    }
+    canvas.drawPath(_trackPath!, paint);
+  }
+
+  Path _trace(Size size) {
     final compact = size.height < 80;
     final lines = compact ? _compactContours : _contours;
     final angle = (ribbon.phase - clock.value) * 2 * math.pi;
     final amplitude = (ribbon.level?.value ?? 1) * size.height;
     final sine = math.sin(angle) * amplitude;
     final cosine = math.cos(angle) * amplitude;
-    final paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round
-      ..strokeWidth = compact ? 1 : 1.15
-      ..shader = _gradient().createShader(Offset.zero & size);
     final path = Path();
     final center = size.height / 2;
     final stride = size.width / _samples;
@@ -95,11 +109,11 @@ class _RibbonPainter extends CustomPainter {
         path.lineTo(stride * (index + 1), center + a * cosine + b * sine);
       }
     }
-    canvas.drawPath(path, paint);
+    return path;
   }
 
   LinearGradient _gradient() {
-    final progress = ribbon.progress;
+    final progress = ribbon.progress?.value;
     final accent = colors.action;
     if (progress != null) {
       return LinearGradient(
