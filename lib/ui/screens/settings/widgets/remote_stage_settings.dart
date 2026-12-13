@@ -179,9 +179,18 @@ Future<void> chooseRemoteModel(
     allowedProviders: providers,
   );
   if (choice == null || !context.mounted) return;
+  if (stage != RemoteStage.cleanup) {
+    return _saveChoice(stage, context, ref, choice);
+  }
   final editor = (provider: choice.provider, modelId: choice.modelId);
-  if (stage == RemoteStage.cleanup) {
-    if (editor == selection) return;
+  if (editor == selection) return;
+
+  // The closing picker may be the only listener for the new provider.
+  final subscription = ref.listenManual(
+    remoteModelsProvider((provider: choice.provider, forTranscription: false)),
+    (_, _) {},
+  );
+  try {
     final confirmed = await confirmEditor(
       context,
       ref.read(stringsProvider),
@@ -189,8 +198,10 @@ Future<void> chooseRemoteModel(
       changing: true,
     );
     if (!context.mounted || !confirmed) return;
+    await _saveChoice(stage, context, ref, choice);
+  } finally {
+    subscription.close();
   }
-  await _saveChoice(stage, context, ref, choice);
 }
 
 Future<void> _saveChoice(

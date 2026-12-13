@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:transcriber/core/theme/app_theme.dart';
 import 'package:transcriber/data/models/app_settings.dart';
 import 'package:transcriber/data/models/remote_provider.dart';
+import 'package:transcriber/data/models/speech_preferences.dart';
 import 'package:transcriber/data/repositories/settings_repository.dart';
 import 'package:transcriber/services/remote/remote_api_client.dart';
 import 'package:transcriber/state/providers.dart';
@@ -61,6 +62,48 @@ void main() {
     );
   });
 
+  testWidgets(
+    'cleanup keeps the other provider available through confirmation',
+    (tester) async {
+      final database = testDatabase();
+      addTearDown(database.close);
+      final repo = SettingsRepository(database);
+      const settings = AppSettings(
+        transcription: TranscriptionSettings(provider: RemoteProviderId.openai),
+        summary: SummarySettings(enabled: false),
+      );
+      await repo.saveSpeechPreferences(
+        const SpeechPreferences(
+          recordings: CleanupMode.advanced,
+          editor: _initial,
+        ),
+      );
+      final container = _testContainer(repo, settings);
+      await _mountStage(
+        tester,
+        container,
+        settings,
+        stage: RemoteStage.cleanup,
+      );
+      await tester.tap(find.byKey(const ValueKey('model-row-cleanup')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('provider-google')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Offline Model 0'));
+      await tester.pumpAndSettle();
+      expect((await repo.speechPreferences()).editor, _initial);
+      final save = find.text(container.read(stringsProvider).shSave);
+      await tester.ensureVisible(save);
+      await tester.pumpAndSettle();
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect((await repo.speechPreferences()).editor, (
+        provider: RemoteProviderId.google,
+        modelId: 'offline-model-0',
+      ));
+    },
+  );
+
   testWidgets('catalog traversal saves the pair only after activation', (
     tester,
   ) async {
@@ -109,7 +152,7 @@ ProviderContainer _testContainer(
         RemoteProviderId.google: true,
       }),
       remoteModelsProvider.overrideWith(
-        (_, query) => query.provider == RemoteProviderId.openai
+        (_, query) async => query.provider == RemoteProviderId.openai
             ? const [RemoteModelInfo(id: _initialModelId)]
             : List.generate(
                 18,
@@ -139,8 +182,9 @@ Future<void> _openCatalog(
 Future<void> _mountStage(
   WidgetTester tester,
   ProviderContainer container,
-  AppSettings settings,
-) async {
+  AppSettings settings, {
+  RemoteStage stage = RemoteStage.transcription,
+}) async {
   await tester.binding.setSurfaceSize(const Size(400, 480));
   addTearDown(() => tester.binding.setSurfaceSize(null));
   await tester.pumpWidget(
@@ -148,9 +192,7 @@ Future<void> _mountStage(
       container: container,
       child: MaterialApp(
         theme: AppTheme.build(Brightness.light, settings.accent),
-        home: const Scaffold(
-          body: RemoteStageSettings(stage: RemoteStage.transcription),
-        ),
+        home: Scaffold(body: RemoteStageSettings(stage: stage)),
       ),
     ),
   );
