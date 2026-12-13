@@ -31,6 +31,7 @@ part 'note_summary_cases.dart';
 part 'processing_controller_commit_cases.dart';
 part 'processing_controller_discard_cases.dart';
 part 'processing_controller_reentry_cases.dart';
+part 'processing_controller_speech_cases.dart';
 
 void main() {
   _registerNoteSummaryTests();
@@ -42,6 +43,7 @@ void main() {
   _registerRunningDiscardTests();
   _registerReplacementTests();
   _registerSpeechPreferenceTests();
+  _registerAdvancedCleanupTests();
 
   test(
     'rejects audio just over the Gemini Transcribe limit before upload',
@@ -59,104 +61,6 @@ void main() {
       expect(harness.state.error, isA<RemoteApiException>());
       expect(harness.clientFactory.calls, isEmpty);
       expect(await harness.notesRepository.load(), isEmpty);
-    },
-  );
-}
-
-void _registerSpeechPreferenceTests() {
-  test('uses the speech snapshot for transcription and summary', () async {
-    final harness = await _Harness.create();
-    addTearDown(harness.dispose);
-    final settings = await harness.settingsRepository.load();
-    final model = (
-      provider: settings.summaryProvider,
-      modelId: settings.summaryModelId(settings.summaryProvider),
-    );
-    harness.settingsRepository.speech = SpeechPreferences(
-      words: const ['Nordlicht'],
-      recordings: CleanupMode.automatic,
-      speeds: const ProcessingSpeeds().select(
-        RemoteStage.summary,
-        model,
-        ProcessingSpeed.fast,
-      ),
-    );
-    harness.clientFactory.transcript = 'Ähm, ähm, Nordlicht .';
-
-    await harness.run(save: true);
-
-    expect(harness.clientFactory.upload!.speech.words, ['Nordlicht']);
-    expect(harness.clientFactory.summarySpeed, ProcessingSpeed.fast);
-    expect(harness.clientFactory.summaryInput, 'Nordlicht.');
-    expect(
-      (await harness.notesRepository.load()).single.fullTranscriptText,
-      'Nordlicht.',
-    );
-  });
-
-  test('a stored editor alone cannot start a cloud edit', () async {
-    final harness = await _Harness.create();
-    addTearDown(harness.dispose);
-    harness.settingsRepository.speech = const SpeechPreferences(
-      recordings: CleanupMode.advanced,
-      editor: (provider: RemoteProviderId.openai, modelId: 'gpt-6-luna'),
-    );
-    final settings = await harness.settingsRepository.load();
-
-    await harness.run(
-      save: false,
-      settings: settings.copyWith(
-        summary: settings.summary.copyWith(enabled: false),
-      ),
-    );
-
-    expect(harness.state.result!.fullTranscriptText, 'Transcript');
-    expect(harness.clientFactory.calls, [(RemoteProviderId.openai, 'asr-key')]);
-    expect(harness.clientFactory.summaryInput, isNull);
-  });
-
-  test(
-    'an authorized edit uses its own model and reuses the transport',
-    () async {
-      final harness = await _Harness.create();
-      addTearDown(harness.dispose);
-      final settings = await harness.settingsRepository.load();
-      harness.clientFactory.summaryResponse = '{"text":"Edited transcript."}';
-      const editor = (provider: RemoteProviderId.openai, modelId: 'gpt-6-luna');
-
-      final note = await harness.container
-          .read(processingPipelineProvider)
-          .process(
-            ProcessingRequest(
-              input: ProcessingInput(
-                audio: ManagedAudioFile(
-                  path: harness.staging.path,
-                  ownership: AudioOwnership.temporary,
-                ),
-                source: NoteSource.file,
-                knownDurationSec: 1,
-              ),
-              settings: settings.copyWith(
-                summary: settings.summary.copyWith(enabled: false),
-              ),
-              credentials: const ProcessingCredentials(
-                asrApiKey: 'asr-key',
-                summaryApiKey: '',
-                editorApiKey: 'asr-key',
-              ),
-              speech: const SpeechPreferences(
-                recordings: CleanupMode.advanced,
-                editor: editor,
-              ),
-            ),
-          );
-
-      expect(note.fullTranscriptText, 'Edited transcript.');
-      expect(harness.clientFactory.summaryModel, editor.modelId);
-      expect(harness.clientFactory.calls, [
-        (RemoteProviderId.openai, 'asr-key'),
-      ]);
-      expect(harness.clientFactory.closes, 1);
     },
   );
 }

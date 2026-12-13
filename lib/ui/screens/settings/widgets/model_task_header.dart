@@ -21,14 +21,16 @@ class ModelTaskHeader extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final strings = ref.watch(stringsProvider);
-    final transcription = stage.forTranscription;
-    final title = transcription
-        ? strings.transcriptionTaskTitle
-        : strings.setLlm;
+    final toggleable = stage == RemoteStage.summary;
+    final title = switch (stage) {
+      RemoteStage.transcription => strings.transcriptionTaskTitle,
+      RemoteStage.summary => strings.setLlm,
+      RemoteStage.cleanup => strings.cleanupTitle,
+    };
     final style = Theme.of(context).textTheme.titleMedium;
     return MergeSemantics(
       child: InkWell(
-        onTap: transcription ? null : () => onToggle(!enabled),
+        onTap: !toggleable ? null : () => onToggle(!enabled),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
           child: ConstrainedBox(
@@ -46,7 +48,7 @@ class ModelTaskHeader extends ConsumerWidget {
                   value: enabled,
                   onChanged: onToggle,
                 );
-                if (narrow && !transcription) {
+                if (narrow && toggleable) {
                   return Wrap(
                     alignment: WrapAlignment.spaceBetween,
                     crossAxisAlignment: WrapCrossAlignment.center,
@@ -57,16 +59,18 @@ class ModelTaskHeader extends ConsumerWidget {
                   children: [
                     if (!narrow) ...[
                       Icon(
-                        transcription
-                            ? Icons.graphic_eq_rounded
-                            : Icons.subject_rounded,
+                        switch (stage) {
+                          RemoteStage.transcription => Icons.graphic_eq_rounded,
+                          RemoteStage.summary => Icons.subject_rounded,
+                          RemoteStage.cleanup => Icons.spellcheck_rounded,
+                        },
                         color: context.palette.accentDeep,
                         size: 23,
                       ),
                       const SizedBox(width: 12),
                     ],
                     Expanded(child: label),
-                    if (!transcription) toggle,
+                    if (toggleable) toggle,
                   ],
                 );
               },

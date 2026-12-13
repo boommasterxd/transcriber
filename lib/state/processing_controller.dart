@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/models/app_settings.dart';
+import '../data/models/speech_preferences.dart';
 import '../data/models/transcript_note.dart';
 import '../services/processing/processing_pipeline.dart';
 import '../services/remote/remote_cancellation.dart';
@@ -201,12 +202,19 @@ class ProcessingController extends Notifier<ProcessingState> {
     _processingSettings = settings;
     _retainAudio = !settings.autoDeleteAudio;
     state = state.copyWith(settings: settings);
-    final credentials = await _credentialsFor(settings, cancellation);
+    final speech =
+        (input.approvedSpeech ??
+                await ref.read(settingsRepositoryProvider).speechPreferences())
+            .forProvider(settings.asrProvider);
     cancellation.throwIfCancelled();
-    final speech = await ref
-        .read(settingsRepositoryProvider)
-        .speechPreferences();
+    final editor = speech.recordings == CleanupMode.advanced
+        ? speech.editor
+        : null;
+    final credentials = await _credentialsFor(settings, editor, cancellation);
     cancellation.throwIfCancelled();
+    if (editor != null && credentials.editorApiKey.trim().isNotEmpty) {
+      state = state.copyWith(editor: editor);
+    }
     return ref
         .read(processingPipelineProvider)
         .process(
@@ -282,6 +290,7 @@ class ProcessingController extends Notifier<ProcessingState> {
 
   Future<ProcessingCredentials> _credentialsFor(
     AppSettings settings,
+    CleanupEditor? editor,
     RemoteCancellation cancellation,
   ) async {
     final connections = ref.read(connectionsControllerProvider.notifier);
@@ -290,9 +299,20 @@ class ProcessingController extends Notifier<ProcessingState> {
     final summaryApiKey = settings.summarizeEnabled
         ? await connections.apiKey(settings.summaryProvider)
         : '';
+    cancellation.throwIfCancelled();
+    final editorApiKey = switch (editor?.provider) {
+      null => '',
+      final provider when provider == settings.asrProvider => asrApiKey,
+      final provider
+          when settings.summarizeEnabled &&
+              provider == settings.summaryProvider =>
+        summaryApiKey,
+      final provider => await connections.apiKey(provider),
+    };
     return ProcessingCredentials(
       asrApiKey: asrApiKey,
       summaryApiKey: summaryApiKey,
+      editorApiKey: editorApiKey,
     );
   }
 

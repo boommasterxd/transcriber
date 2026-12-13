@@ -6,6 +6,7 @@ import '../../../core/toast.dart';
 import '../../../data/models/app_settings.dart';
 import '../../../data/models/audio_import_selection.dart';
 import '../../../data/models/transcript_note.dart';
+import '../../../data/models/speech_preferences.dart';
 import '../../../services/storage/audio_cache_manager.dart';
 import '../../../services/storage/managed_audio_file.dart';
 import '../../../state/providers.dart';
@@ -91,8 +92,21 @@ Future<void> _processImport(
     if (!context.mounted || !canContinue()) return;
     final settings = await readSettings();
     if (!context.mounted || !canContinue()) return;
+    SpeechPreferences? approvedSpeech;
     if (recoveryIsCurrent != null) {
-      final resume = await confirmRecoveredAudio(context, settings);
+      final repository = ProviderScope.containerOf(
+        context,
+        listen: false,
+      ).read(settingsRepositoryProvider);
+      approvedSpeech = (await repository.speechPreferences()).forProvider(
+        settings.asrProvider,
+      );
+      if (!context.mounted || !canContinue()) return;
+      final resume = await confirmRecoveredAudio(
+        context,
+        settings,
+        approvedSpeech,
+      );
       if (!resume || !context.mounted || !canContinue()) return;
     }
     await starter(
@@ -101,6 +115,7 @@ Future<void> _processImport(
         audio: imported,
         source: NoteSource.file,
         settings: settings,
+        approvedSpeech: approvedSpeech,
         fileName: selection.fileName,
       ),
     );

@@ -29,7 +29,10 @@ class ProcessingStatusContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final second = state.step == ProcessingStep.summarizing;
+    final summarizing = state.step == ProcessingStep.summarizing;
+    final cleaning = state.step == ProcessingStep.cleaning;
+    final transcribing = state.step == ProcessingStep.transcribing;
+    final editor = state.editor;
     final type = Theme.of(context).textTheme;
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -40,7 +43,11 @@ class ProcessingStatusContent extends StatelessWidget {
           header: true,
           liveRegion: true,
           child: Text(
-            second ? strings.shSummarize : strings.shTranscribe,
+            switch (state.step) {
+              ProcessingStep.transcribing => strings.shTranscribe,
+              ProcessingStep.cleaning => strings.cleanupTitle,
+              ProcessingStep.summarizing => strings.shSummarize,
+            },
             style: type.headlineMedium,
             textAlign: TextAlign.center,
           ),
@@ -67,15 +74,27 @@ class ProcessingStatusContent extends StatelessWidget {
               _Stage(
                 label: strings.shStep1,
                 info: profile.asr,
-                active: !second,
-                completed: second,
+                active: transcribing,
+                completed: !transcribing,
               ),
+              if (editor != null) ...[
+                Divider(height: 1, color: context.palette.line),
+                _Stage(
+                  label: strings.cleanupTitle,
+                  info: StageInfo(
+                    name: editor.modelId,
+                    provider: editor.provider,
+                  ),
+                  active: cleaning,
+                  completed: summarizing,
+                ),
+              ],
               if (summarize) ...[
                 Divider(height: 1, color: context.palette.line),
                 _Stage(
                   label: strings.shStep2,
                   info: profile.summary,
-                  active: second,
+                  active: summarizing,
                 ),
               ],
             ],

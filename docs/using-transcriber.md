@@ -8,6 +8,14 @@ Open **Settings → Model selection** before your first import. The provider und
 
 Tap a model row, choose a connected provider and tap a model to save it. To use a second provider, connect its key under **Settings → Providers & API keys** first. If a model is missing, use **Refresh models**. Availability depends on your account.
 
+Tap the **speed label** beside a model to choose **Standard**, **Fast** or **Ultra Fast** where supported. Faster modes can cost more. The choice applies to that task, provider, and model.
+
+## Text and dictionary
+
+Open **Settings → Text & dictionary → Dictionary** to add names or specialist terms. To add several at once, paste one per line. Tap a saved term to edit it or the minus icon to remove it. Compatible transcription models receive these terms as spelling hints.
+
+Under **Cleanup → Recordings & files**, choose **Off**, **Auto** for local cleanup, or **Advanced** to let a second AI model edit the transcript. In Advanced mode, **Model selection** lets you change the cleanup model. The selected provider receives the transcript and your dictionary. Longer recordings can require several paid requests.
+
 ## Get audio into the app
 
 | Source | How to start | Where the result goes |
@@ -16,7 +24,7 @@ Tap a model row, choose a connected provider and tap a model to save it. To use 
 | File on your device | Tap **Import** and select one audio file. Processing starts immediately. | The app saves the note and opens it. |
 | Voice message or external file | In the other app, share one audio file to **Transcriber** or choose Transcriber in Android’s **Open with** menu. Processing starts immediately. | Tap **Save** to keep the result. Swipe the panel down or use Android Back to leave without saving. |
 
-Only recording and dictation need microphone access. If Android interrupted the file picker and Transcriber recovers your selection, check the recipients and tap **Process audio** to continue. Cancelling leaves the original file alone.
+Only recording and dictation need microphone access. If Android interrupted the file picker and Transcriber recovers your selection, check who receives the audio and, when enabled, who handles cleanup and summarization. Tap **Process audio** to continue. Cancelling leaves the original file alone.
 
 If a recording reaches its limit, tap **Transcribe** to process what you captured or **Discard** to remove it. Closing a processing view can stop further work, but cannot recall audio already sent to a provider.
 
