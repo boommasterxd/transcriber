@@ -5,7 +5,10 @@ import 'package:transcriber/data/database/app_database.dart';
 import 'package:transcriber/data/models/app_settings.dart';
 import 'package:transcriber/data/models/audio_ownership.dart';
 import 'package:transcriber/data/models/transcript_note.dart';
+import 'package:transcriber/data/models/note_history.dart';
 import 'package:transcriber/data/repositories/notes_repository.dart';
+import 'package:transcriber/state/history_controller.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:transcriber/ui/screens/detail/transcript_detail_screen.dart';
 import 'package:transcriber/ui/screens/home/home_screen.dart';
 import 'package:transcriber/ui/screens/home/widgets/history_scroll.dart';
@@ -27,6 +30,7 @@ void main() {
   _registerRevokedMicrophoneTest(() => permissions);
   _registerResumeRefreshTest();
   _registerContinuousHistoryTests();
+  _registerBoundedHistoryTest();
 }
 
 void _registerRevokedMicrophoneTest(
@@ -112,19 +116,74 @@ void _registerContinuousHistoryTests() {
 }
 
 Future<void> _scrollThroughHistory(WidgetTester tester) async {
-  final scrollable = find.descendant(
-    of: find.byType(HistoryScroll),
-    matching: find.byWidgetPredicate(
-      (widget) =>
-          widget is Scrollable && widget.axisDirection == AxisDirection.down,
-    ),
-  );
+  final scrollable = _historyScrollable();
   for (final (title, delta) in [('Sample 0', 500.0), ('Sample 51', -500.0)]) {
     final note = find.text(title);
     await tester.scrollUntilVisible(note, delta, scrollable: scrollable);
     await tester.pumpAndSettle();
     expect(note.hitTestable(), findsOneWidget);
   }
+}
+
+Finder _historyScrollable() => find.descendant(
+  of: find.byType(HistoryScroll),
+  matching: find.byWidgetPredicate(
+    (widget) =>
+        widget is Scrollable && widget.axisDirection == AxisDirection.down,
+  ),
+);
+
+void _registerBoundedHistoryTest() {
+  testWidgets('history recovers both ends of a bounded window', (tester) async {
+    final database = testDatabase();
+    final notes = List.generate(
+      253,
+      (index) =>
+          _sharedNote(id: 'note-$index', title: 'Sample $index', offset: index),
+    );
+    addTearDown(database.close);
+    final repository = _FailPreviousOnce(database);
+    await repository.saveAll(notes);
+    await tester.pumpWidget(
+      appScope(
+        database: database,
+        repository: repository,
+        settings: AppSettings.initial().copyWith(onboarded: true),
+        child: const TranscriberApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final scope = ProviderScope.containerOf(
+      tester.element(find.byType(HistoryScroll)),
+    );
+    for (final (title, delta, offset) in [
+      ('Sample 0', 550.0, 53),
+      ('Sample 252', -550.0, 0),
+    ]) {
+      if (offset == 0) {
+        tester.state<ScrollableState>(_historyScrollable()).position.jumpTo(0);
+        await tester.pumpAndSettle();
+        final retry = find.byIcon(Icons.refresh_rounded).hitTestable();
+        expect(retry, findsOneWidget);
+        await tester.tap(retry);
+        await tester.pumpAndSettle();
+        expect(retry, findsNothing);
+      }
+      final note = find.text(title);
+      await tester.scrollUntilVisible(
+        note,
+        delta,
+        scrollable: _historyScrollable(),
+        maxScrolls: 85,
+      );
+      await tester.pumpAndSettle();
+      expect(note.hitTestable(), findsOneWidget);
+      final feed = scope.read(historyControllerProvider).requireValue;
+      expect(feed.entries, hasLength(200));
+      expect(feed.offset, offset);
+      expect(feed.totalCount, 253);
+    }
+  });
 }
 
 Future<void> _pumpApp(
@@ -183,3 +242,28 @@ TranscriptNote _sharedNote({
   ),
   audioOwnership: AudioOwnership.external,
 );
+
+class _FailPreviousOnce extends NotesRepository {
+  _FailPreviousOnce(super.database);
+
+  bool _failed = false;
+
+  @override
+  Future<HistoryPage> loadHistoryPage({
+    String query = '',
+    HistoryCursor? cursor,
+    bool previous = false,
+    int limit = 50,
+  }) async {
+    if (previous && !_failed) {
+      _failed = true;
+      throw StateError('Previous page unavailable');
+    }
+    return super.loadHistoryPage(
+      query: query,
+      cursor: cursor,
+      previous: previous,
+      limit: limit,
+    );
+  }
+}
