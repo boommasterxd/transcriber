@@ -73,8 +73,6 @@ if (( ${#packages[@]} )); then
   fi
   "$cmdline_tools/sdkmanager" --sdk_root="$sdk_root" "${packages[@]}"
 fi
-"$emulator" -accel-check
-"$emulator" -version | awk 'NR == 1'
 printf 'Android emulator SDK preparation took %d seconds.\n' "$((SECONDS - setup_started))"
 
 ANDROID_AVD_HOME=$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/transcriber-avd.XXXXXX")
@@ -153,6 +151,8 @@ if hosted_runner; then
   prepare_host_runtime
   printf 'Android host graphics preparation took %d seconds.\n' "$((SECONDS - host_started))"
 fi
+"$emulator" -accel-check
+"$emulator" -version | awk 'NR == 1'
 export LIBGL_ALWAYS_SOFTWARE=1
 graphics_log="$ANDROID_AVD_HOME/graphics.log"
 graphics_xvfb_log="$ANDROID_AVD_HOME/graphics-xvfb.log"
