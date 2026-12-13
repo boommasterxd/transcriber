@@ -72,10 +72,6 @@
     "prefer-named-capture-group": "error",
     "unicorn/no-array-sort": "error",
     "sort-imports": "error",
-    "max-statements": [
-      "warn",
-      20
-    ],
     "typescript/no-unsafe-type-assertion": "error",
     "typescript/no-unnecessary-type-conversion": "error",
     "typescript/no-floating-promises": "error",

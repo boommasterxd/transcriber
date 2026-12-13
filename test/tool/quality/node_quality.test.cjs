@@ -55,19 +55,6 @@ test('Oxlint accepts both module formats and exact complexity limits', (context)
   }
 });
 
-test('Oxlint warns above 20 statements without blocking CI', (context) => {
-  for (const count of [20, 21]) {
-    const result = check(context, fixture('input.trim();\n'.repeat(count - 1)));
-    assert.equal(result.status, 0, result.stdout + result.stderr);
-    const { diagnostics } = JSON.parse(result.stdout);
-    const warnings = diagnostics.filter(({ code }) => code === 'eslint(max-statements)');
-    assert.deepEqual(
-      warnings.map(({ severity }) => severity),
-      count === 20 ? [] : ['warning'],
-    );
-  }
-});
-
 const violations = [
   ['max-lines', 'module.exports = 1;\n' + '\n'.repeat(500)],
   ['max-lines-per-function', fixture('\n'.repeat(98))],
