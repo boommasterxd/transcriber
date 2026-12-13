@@ -85,8 +85,8 @@ void _expectInlineAudioJson(
           {
             'type': 'text',
             'text':
-                'Transcribe the attached audio verbatim. Return only the '
-                'transcript as plain text. The spoken language is $languageCode.',
+                'Transcribe verbatim in the original language. Plain transcript '
+                'only. Language: $languageCode.',
           },
           {
             'type': 'input_audio',

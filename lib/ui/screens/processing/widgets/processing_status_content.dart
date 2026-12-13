@@ -122,6 +122,7 @@ class _Stage extends StatelessWidget {
   Widget build(BuildContext context) {
     final type = Theme.of(context).textTheme;
     final size = MediaQuery.textScalerOf(context).scale(17);
+    final model = info.displayName;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 17),
       child: LayoutBuilder(
@@ -147,7 +148,7 @@ class _Stage extends StatelessWidget {
                     TextSpan(
                       text: [
                         info.providerName,
-                        if (info.name.isNotEmpty) info.name,
+                        if (model.isNotEmpty) model,
                       ].join(' · '),
                     ),
                   ],

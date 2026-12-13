@@ -123,7 +123,7 @@ class _ShareHostState extends ConsumerState<_ShareHost> {
       await presentShareSheet(
         context: context,
         audio: audio,
-        fileName: path.split('/').last,
+        fileName: audio.displayName,
       );
     } catch (_) {
       // The source may disappear before the processing sheet is presented.
