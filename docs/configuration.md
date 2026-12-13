@@ -84,6 +84,8 @@ Provider marks are bundled locally and are never loaded from a remote host at ru
 
 ## Persistence
 
+Feature-tip preferences and the weekly rotation state are stored locally under `home.feature_tips.v1` in SharedPreferences.
+
 Drift with SQLite is the active persistence layer. SharedPreferences supplies legacy `app_settings` and `notes` values for one-time migration. The `shared_preferences_v1` marker prevents repeated imports. For a mixed note list, the app stores rejected records in a private JSON array under `legacy_unimported_notes_v1` before removing the original list. Recovery records remain in app storage for authorized inspection. See [persistence architecture](architecture.md#persistence).
 
 The database file contains transcript content and may contain personal information. API keys are explicitly excluded.

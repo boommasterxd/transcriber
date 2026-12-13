@@ -10,6 +10,7 @@ import '../../navigation.dart';
 import '../../widgets/app_scaffold.dart';
 import '../../widgets/buttons.dart';
 import 'audio_import.dart';
+import 'widgets/feature_tip_card.dart';
 import 'widgets/history_scroll.dart';
 import 'widgets/home_actions.dart';
 import 'widgets/home_search_bar.dart';
@@ -73,6 +74,15 @@ class TranscriptLibrary extends ConsumerWidget {
                 query: history.query,
                 search: history.search,
                 split: split,
+              ),
+            ),
+            SliverToBoxAdapter(
+              child: FeatureTipCard(
+                visible:
+                    !search &&
+                    !keyboardVisible &&
+                    !page.hasError &&
+                    feed != null,
               ),
             ),
             TranscriptHistory(
