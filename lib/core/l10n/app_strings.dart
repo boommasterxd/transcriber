@@ -163,6 +163,56 @@ class AppStrings {
   String get recoveredAudioBody => _string(_StringKey.recoveredAudioBody);
   String get recoveredAudioContinue =>
       _string(_StringKey.recoveredAudioContinue);
+  String get updates => _string(_StringKey.updates);
+  String get updateDisable => _string(_StringKey.updateDisable);
+  String get updateIntro => _string(_StringKey.updateIntro);
+  String get updateOnLaunch => _string(_StringKey.updateOnLaunch);
+  String get updateOnLaunchHint => _string(_StringKey.updateOnLaunchHint);
+  String get updateCheck => _string(_StringKey.updateCheck);
+  String get updateChecking => _string(_StringKey.updateChecking);
+  String get updateCurrent => _string(_StringKey.updateCurrent);
+  String updateAvailable(String version) =>
+      _string(_StringKey.updateAvailable).replaceAll('{version}', version);
+  String updateNotice(String version) =>
+      _string(_StringKey.updateNotice).replaceAll('{version}', version);
+  String get updateShow => _string(_StringKey.updateShow);
+  String get updateDownload => _string(_StringKey.updateDownload);
+  String get updateNotes => _string(_StringKey.updateNotes);
+  String get updateNotesEmpty => _string(_StringKey.updateNotesEmpty);
+  String get updateGithub => _string(_StringKey.updateGithub);
+  String get updateBackground => _string(_StringKey.updateBackground);
+  String get updateResume => _string(_StringKey.updateResume);
+  String get updatePaused => _string(_StringKey.updatePaused);
+  String get updateDownloadBlocked => _string(_StringKey.updateDownloadBlocked);
+  String updateSaved(String version) =>
+      _string(_StringKey.updateSaved).replaceAll('{version}', version);
+  String get updateDownloading => _string(_StringKey.updateDownloading);
+  String get updateVerifying => _string(_StringKey.updateVerifying);
+  String get updateSource => _string(_StringKey.updateSource);
+  String get updateSourceHint => _string(_StringKey.updateSourceHint);
+  String get updateSourceOpen => _string(_StringKey.updateSourceOpen);
+  String get updateReady => _string(_StringKey.updateReady);
+  String get updateInstall => _string(_StringKey.updateInstall);
+  String get updateConfirm => _string(_StringKey.updateConfirm);
+  String get updateRestart => _string(_StringKey.updateRestart);
+  String get updateHistory => _string(_StringKey.updateHistory);
+  String get updateMore => _string(_StringKey.updateMore);
+  String get updateInstalled => _string(_StringKey.updateInstalled);
+  String get updateLatest => _string(_StringKey.updateLatest);
+  String get updateOffline => _string(_StringKey.updateOffline);
+  String get updateLimited => _string(_StringKey.updateLimited);
+  String get updateInvalid => _string(_StringKey.updateInvalid);
+  String get updateStorage => _string(_StringKey.updateStorage);
+  String get updateBlocked => _string(_StringKey.updateBlocked);
+  String get updateFailed => _string(_StringKey.updateFailed);
+  String get updateCancelled => _string(_StringKey.updateCancelled);
+  String get updateUnsupported => _string(_StringKey.updateUnsupported);
+  String get updateMissing => _string(_StringKey.updateMissing);
+  String get updateLinkFailed => _string(_StringKey.updateLinkFailed);
+  String get updateSaveFailed => _string(_StringKey.updateSaveFailed);
+  String updateProgress(String version) =>
+      _string(_StringKey.updateProgress).replaceAll('{version}', version);
+  String get updateReadFailed => _string(_StringKey.updateReadFailed);
   String get retry => _string(_StringKey.retry);
   String get dismiss => _string(_StringKey.dismiss);
   String get goToSettings => _string(_StringKey.goToSettings);

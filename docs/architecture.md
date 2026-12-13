@@ -146,6 +146,14 @@ Both live providers share an eight-minute session limit and a PCM byte budget th
 
 The WebSocket connector resolves omitted ports before the HTTP upgrade so the custom dialer and same-origin check use the same port. Live WebSocket compression is disabled. The transport reads at most 5 MiB plus 64 KiB of protocol overhead between completed messages and feeds the parser in slices of at most 16 KiB. Message payloads have a separate 5 MiB limit before JSON decoding and schema validation. The controller caps the complete session transcript at 250,000 characters and coalesces waiting composition writes while preserving serialized final commits.
 
+## App updates
+
+The onboarded main entry point schedules one update check after the first frame of a launcher start. The switch is available before the first check on the preferences step. Returning from system settings rechecks access to the installer without starting another download or installation.
+
+`UpdateController` shares a release list between the launch notice and the Updates screen. `GitHubReleases` fetches metadata and release notes together using a separate unauthenticated client. The release sheet renders plain text and opens only a link built from the repository and version.
+
+After a download request, the main activity starts the private `UpdateDownloadService` with the Android data sync foreground service type. Its worker streams one APK independently of the Flutter engine. The Updates screen reads progress while visible. On return it can recover the transfer, public release details and a completed APK from `UpdateCache` even if an online check fails or is disabled. A stopped service requires an explicit resume. Only `UpdateChannel` can verify and stage an APK for Android’s confirmation dialog. See [update verification](security.md#update-verification).
+
 ## Persistence
 
 Drift tables store singleton settings, notes, ordered key points, ordered to-dos, ordered transcript text segments, and migration markers. Transcript segments store text and order. Settings updates apply the user's change to the current row in a write transaction. The main app refreshes persisted settings on resume, and the controllers read current settings at processing boundaries. API keys remain exclusively in `FlutterSecureStorage`.

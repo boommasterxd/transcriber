@@ -203,6 +203,10 @@ class ProcessingController extends Notifier<ProcessingState> {
     state = state.copyWith(settings: settings);
     final credentials = await _credentialsFor(settings, cancellation);
     cancellation.throwIfCancelled();
+    final speech = await ref
+        .read(settingsRepositoryProvider)
+        .speechPreferences();
+    cancellation.throwIfCancelled();
     return ref
         .read(processingPipelineProvider)
         .process(
@@ -210,6 +214,7 @@ class ProcessingController extends Notifier<ProcessingState> {
             input: input,
             settings: settings,
             credentials: credentials,
+            speech: speech,
           ),
           callbacks: ProcessingCallbacks(
             onStep: _updateStep,

@@ -90,6 +90,16 @@ Für direkte Übermittlungen und Weiterübermittlungen in Länder außerhalb des
 
 Die App überträgt Verbindungsdaten bei der Nutzung der Cloud-Funktionen direkt an die gewählten API-Anbieter. Informationen zu inhaltlichen Missbrauchsprotokollen und zu den Datenschutzregeln der Anbieter finden Sie im Abschnitt [KI-Anbieter](#ki-anbieter). BoomApps betreibt für diese Cloud-Funktionen keinen eigenen Anwendungsserver.
 
+### Updates über GitHub
+
+Beim Start der Haupt-App fragt Transcriber standardmäßig bei GitHub nach neuen Versionen. Vor der ersten automatischen Prüfung können Sie diese in der Einrichtung ausschalten. Ist die App bereits eingerichtet und noch keine Einstellung zur Update-Prüfung gespeichert, können Sie die Prüfung in einem Hinweis vor der ersten automatischen Anfrage ausschalten. Sie können die automatische Prüfung unter „Einstellungen → Updates“ ausschalten und jederzeit manuell prüfen. GitHub erhält dabei technische Verbindungsdaten wie Ihre IP-Adresse und den Zeitpunkt der Anfrage. Der Versionsvergleich erfolgt auf Ihrem Gerät. Aufnahmen, Transkripte und API-Schlüssel werden dabei nicht übertragen. Rechtsgrundlage ist unser berechtigtes Interesse, Sie über verfügbare Aktualisierungen und Sicherheitskorrekturen zu informieren (Art. 6 Abs. 1 Buchst. f DSGVO).
+
+Erst auf Ihre Anforderung lädt die App die Installationsdatei von GitHub in den lokalen Zwischenspeicher. Die Installation bestätigen Sie in Android. Beim angeforderten Download dient die Übermittlung der Verbindungsdaten der Bereitstellung des Updates. Sie beruht auf unserem berechtigten Interesse, Ihnen die ausgewählte Aktualisierung sicher bereitzustellen (Art. 6 Abs. 1 Buchst. f DSGVO).
+
+Bei der Versionsprüfung und beim Download verarbeitet GitHub (GitHub B.V. oder GitHub, Inc.) die Verbindungsdaten in eigener Verantwortung. Die von GitHub veröffentlichten [Aufbewahrungskriterien](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement#security-and-retention) gelten auch dafür. GitHub verarbeitet Daten unter anderem in den USA und nennt für [internationale Übermittlungen](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement#international-data-transfers) je nach Fall das [EU-US Data Privacy Framework](https://www.dataprivacyframework.gov/participant/6174) oder die EU-Standardvertragsklauseln.
+
+### Öffentliche Seiten auf GitHub
+
 Beim Aufruf des öffentlichen Repositorys, beim Download oder beim Öffnen dieser Erklärung auf GitHub verarbeitet GitHub als Plattformanbieter technische Daten wie IP-Adresse, Zeitpunkt und abgerufene Seiten. GitHub verwendet solche Daten unter anderem, um die Plattform bereitzustellen, zuverlässig zu betreiben, abzusichern und Missbrauch zu erkennen. Nach den [GitHub-Datenschutzinformationen zur Aufbewahrung](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement#security-and-retention) richtet sich die Speicherdauer nach dem Zweck und den gesetzlichen Pflichten. GitHub bewahrt Daten auch auf, soweit dies zur Erfüllung vertraglicher Pflichten, zur Beilegung von Streitigkeiten oder zur Durchsetzung von Vereinbarungen erforderlich ist.
 
 ## Öffentliche Fehlerberichte

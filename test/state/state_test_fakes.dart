@@ -4,6 +4,7 @@ import 'package:drift/native.dart';
 import 'package:record/record.dart';
 import 'package:transcriber/data/database/app_database.dart';
 import 'package:transcriber/data/models/remote_provider.dart';
+import 'package:transcriber/data/models/speech_preferences.dart';
 import 'package:transcriber/data/repositories/settings_repository.dart';
 import 'package:transcriber/services/audio/audio_recorder_service.dart';
 import 'package:transcriber/services/storage/audio_cache_manager.dart';
@@ -13,6 +14,10 @@ class FakeSettingsRepository extends SettingsRepository {
 
   final Map<RemoteProviderId, String> keys = {};
   final List<RemoteProviderId> requestedProviders = [];
+  SpeechPreferences speech = const SpeechPreferences();
+
+  @override
+  Future<SpeechPreferences> speechPreferences() async => speech;
 
   @override
   Future<String?> apiKey(RemoteProviderId provider) async {

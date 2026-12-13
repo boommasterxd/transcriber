@@ -5,7 +5,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:transcriber/data/database/app_database.dart';
 import 'package:transcriber/data/models/app_settings.dart';
+import 'package:transcriber/data/models/processing_speed.dart'
+    show ProcessingSpeeds, RemoteStage;
 import 'package:transcriber/data/models/remote_provider.dart';
+import 'package:transcriber/data/models/speech_preferences.dart';
 import 'package:transcriber/data/models/transcript_note.dart';
 import 'package:transcriber/data/models/transcription_result.dart';
 import 'package:transcriber/data/repositories/notes_repository.dart';
@@ -38,6 +41,7 @@ void main() {
   _registerSummaryFailureTests();
   _registerRunningDiscardTests();
   _registerReplacementTests();
+  _registerSpeechPreferenceTests();
 
   test(
     'rejects audio just over the Gemini Transcribe limit before upload',
@@ -55,6 +59,104 @@ void main() {
       expect(harness.state.error, isA<RemoteApiException>());
       expect(harness.clientFactory.calls, isEmpty);
       expect(await harness.notesRepository.load(), isEmpty);
+    },
+  );
+}
+
+void _registerSpeechPreferenceTests() {
+  test('uses the speech snapshot for transcription and summary', () async {
+    final harness = await _Harness.create();
+    addTearDown(harness.dispose);
+    final settings = await harness.settingsRepository.load();
+    final model = (
+      provider: settings.summaryProvider,
+      modelId: settings.summaryModelId(settings.summaryProvider),
+    );
+    harness.settingsRepository.speech = SpeechPreferences(
+      words: const ['Nordlicht'],
+      recordings: CleanupMode.automatic,
+      speeds: const ProcessingSpeeds().select(
+        RemoteStage.summary,
+        model,
+        ProcessingSpeed.fast,
+      ),
+    );
+    harness.clientFactory.transcript = 'Ähm, ähm, Nordlicht .';
+
+    await harness.run(save: true);
+
+    expect(harness.clientFactory.upload!.speech.words, ['Nordlicht']);
+    expect(harness.clientFactory.summarySpeed, ProcessingSpeed.fast);
+    expect(harness.clientFactory.summaryInput, 'Nordlicht.');
+    expect(
+      (await harness.notesRepository.load()).single.fullTranscriptText,
+      'Nordlicht.',
+    );
+  });
+
+  test('a stored editor alone cannot start a cloud edit', () async {
+    final harness = await _Harness.create();
+    addTearDown(harness.dispose);
+    harness.settingsRepository.speech = const SpeechPreferences(
+      recordings: CleanupMode.advanced,
+      editor: (provider: RemoteProviderId.openai, modelId: 'gpt-6-luna'),
+    );
+    final settings = await harness.settingsRepository.load();
+
+    await harness.run(
+      save: false,
+      settings: settings.copyWith(
+        summary: settings.summary.copyWith(enabled: false),
+      ),
+    );
+
+    expect(harness.state.result!.fullTranscriptText, 'Transcript');
+    expect(harness.clientFactory.calls, [(RemoteProviderId.openai, 'asr-key')]);
+    expect(harness.clientFactory.summaryInput, isNull);
+  });
+
+  test(
+    'an authorized edit uses its own model and reuses the transport',
+    () async {
+      final harness = await _Harness.create();
+      addTearDown(harness.dispose);
+      final settings = await harness.settingsRepository.load();
+      harness.clientFactory.summaryResponse = '{"text":"Edited transcript."}';
+      const editor = (provider: RemoteProviderId.openai, modelId: 'gpt-6-luna');
+
+      final note = await harness.container
+          .read(processingPipelineProvider)
+          .process(
+            ProcessingRequest(
+              input: ProcessingInput(
+                audio: ManagedAudioFile(
+                  path: harness.staging.path,
+                  ownership: AudioOwnership.temporary,
+                ),
+                source: NoteSource.file,
+                knownDurationSec: 1,
+              ),
+              settings: settings.copyWith(
+                summary: settings.summary.copyWith(enabled: false),
+              ),
+              credentials: const ProcessingCredentials(
+                asrApiKey: 'asr-key',
+                summaryApiKey: '',
+                editorApiKey: 'asr-key',
+              ),
+              speech: const SpeechPreferences(
+                recordings: CleanupMode.advanced,
+                editor: editor,
+              ),
+            ),
+          );
+
+      expect(note.fullTranscriptText, 'Edited transcript.');
+      expect(harness.clientFactory.summaryModel, editor.modelId);
+      expect(harness.clientFactory.calls, [
+        (RemoteProviderId.openai, 'asr-key'),
+      ]);
+      expect(harness.clientFactory.closes, 1);
     },
   );
 }
@@ -285,9 +387,14 @@ final class _ObservingNotesRepository extends NotesRepository {
 
 final class _ClientFactory {
   final List<(RemoteProviderId, String)> calls = [];
+  AudioUpload? upload;
+  String transcript = 'Transcript';
   Object? summaryError;
   String? summaryResponse;
   String? summaryInput;
+  String? summaryModel;
+  ProcessingSpeed? summarySpeed;
+  var closes = 0;
   Future<void> Function(ProcessingStep, RemoteCancellation?)? beforeStage;
 
   RemoteProviderClient create(RemoteProviderId provider, String apiKey) {
@@ -296,25 +403,28 @@ final class _ClientFactory {
   }
 }
 
-final class _RemoteClient implements RemoteProviderClient {
+final class _RemoteClient
+    with TranscriptionProviderClient
+    implements RemoteProviderClient {
   const _RemoteClient(this.factory);
 
   final _ClientFactory factory;
 
   @override
-  void close() {}
+  void close() => factory.closes++;
 
   @override
-  Future<TranscriptionResult> transcribe(
-    String audioPath, {
+  Future<TranscriptionResult> transcribeAudio(
+    AudioUpload audio, {
     required String modelId,
     String? languageCode,
     RemoteCancellation? cancellation,
   }) async {
     await factory.beforeStage?.call(ProcessingStep.transcribing, cancellation);
-    return const TranscriptionResult(
-      text: 'Transcript',
-      segments: [TranscriptLine(text: 'Transcript')],
+    factory.upload = audio;
+    return TranscriptionResult(
+      text: factory.transcript,
+      segments: [TranscriptLine(text: factory.transcript)],
     );
   }
 
@@ -323,12 +433,16 @@ final class _RemoteClient implements RemoteProviderClient {
     required String systemPrompt,
     required String userPrompt,
     required String modelId,
+    int? outputTokens,
+    ProcessingSpeed speed = ProcessingSpeed.standard,
     RemoteCancellation? cancellation,
   }) async {
     await factory.beforeStage?.call(ProcessingStep.summarizing, cancellation);
     final failure = factory.summaryError;
     if (failure != null) throw failure;
     factory.summaryInput = userPrompt;
+    factory.summaryModel = modelId;
+    factory.summarySpeed = speed;
     return factory.summaryResponse ??
         '{"title":"Summary","gist":"Gist","points":[],"todos":[]}';
   }

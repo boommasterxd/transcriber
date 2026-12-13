@@ -1,5 +1,6 @@
 import '../../core/l10n/app_strings.dart';
 import '../../data/models/app_settings.dart';
+import '../../data/models/speech_preferences.dart';
 import '../../data/models/transcript_note.dart';
 import '../remote/remote_cancellation.dart';
 import '../storage/managed_audio_file.dart';
@@ -40,10 +41,14 @@ final class ProcessingCredentials {
   const ProcessingCredentials({
     required this.asrApiKey,
     required this.summaryApiKey,
+    this.editorApiKey = '',
   });
 
   final String asrApiKey;
   final String summaryApiKey;
+
+  /// Supplied only by callers authorized to send text to the cleanup editor.
+  final String editorApiKey;
 }
 
 /// Immutable input for one cloud-processing run.
@@ -52,11 +57,13 @@ final class ProcessingRequest {
     required this.input,
     required this.settings,
     required this.credentials,
+    this.speech = const SpeechPreferences(),
   });
 
   final ProcessingInput input;
   final AppSettings settings;
   final ProcessingCredentials credentials;
+  final SpeechPreferences speech;
 
   AppStrings get strings => AppStrings.of(settings.language);
 
@@ -64,6 +71,7 @@ final class ProcessingRequest {
     input: input.withKnownDuration(durationSec),
     settings: settings,
     credentials: credentials,
+    speech: speech,
   );
 }
 

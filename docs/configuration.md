@@ -20,12 +20,12 @@ Built-in Kotlin and the Android DSL are configured independently. `android.newDs
 
 Transcription and summarization are independent settings.
 
-New installations default to Google Gemini for both stages. Existing provider and model choices are preserved.
+New installations default to Google Gemini for both stages. Saved provider and model choices take precedence over the catalog defaults.
 
 | Stage | OpenAI default | Google Gemini default |
 |---|---|---|
 | Transcription | `gpt-transcribe` | `gemini-transcribe-1` |
-| Summary | `gpt-5.6-luna` | `gemini-3.8-flash` |
+| Summary | `gpt-6-luna` | `gemini-4-hydrogen` |
 
 Live keyboard dictation resolves a streaming model from the saved transcription selection:
 
@@ -41,7 +41,7 @@ A model picker loads the catalog for a connected provider on demand. One shared 
 
 The [OpenAI model-list API](https://developers.openai.com/api/reference/resources/models/methods/list) exposes identifiers but no task, modality, or endpoint capabilities. Purpose filtering therefore uses token-based naming rules rather than fixed model versions. Dedicated transcription models use the Audio Transcriptions API. General audio models use Chat Completions with inline WAV or MP3 audio. The app streams Base64 encoding into the JSON body and limits input to 20 MiB. Summary selection excludes audio, image, live, embedding, moderation, and other specialized or incompatible roles.
 
-The [Gemini model-list API](https://ai.google.dev/api/models?hl=en) supplies names, descriptions, and supported generation methods, with incomplete modality and purpose metadata. The app requests up to ten pages and rejects invalid or repeated page tokens. Dedicated Transcribe models use `smart` transcription mode through the Files and Interactions APIs. This produces readable text without requesting timestamps or speaker diarization. General models must advertise `generateContent`, and their identifiers, display names, and descriptions are checked for specialist roles. Image generation, TTS, embeddings, live audio, robotics, and other recognized incompatible roles are excluded from both selectors. Native transcription models are excluded from summary selection, and text-only models are excluded from transcription selection.
+The [Gemini model-list API](https://ai.google.dev/api/models?hl=en) supplies names, descriptions, and supported generation methods, with incomplete modality and purpose metadata. The app requests up to ten pages and rejects invalid or repeated page tokens. Dedicated Transcribe models use `smart` transcription mode by default. This produces readable text without requesting timestamps or speaker diarization. General models must advertise `generateContent`, and their identifiers, display names, and descriptions are checked for specialist roles. Image generation, TTS, embeddings, live audio, robotics, and other recognized incompatible roles are excluded from both selectors. Native transcription models are excluded from summary selection, and text-only models are excluded from transcription selection.
 
 Gemini also excludes managed-agent and harness roles, Deep Research, and computer/browser-use specialists from both tasks. [Antigravity](https://ai.google.dev/gemini-api/docs/antigravity-agent) and [Deep Research](https://ai.google.dev/gemini-api/docs/deep-research) use agent workflows, while [Computer Use](https://ai.google.dev/gemini-api/docs/computer-use) requires an execution loop that the application does not implement. Role checks use identifiers, display names, and explicit purpose descriptions; general models mentioning research or agentic capabilities remain eligible. Recognizable saved specialist IDs are rejected before any provider request.
 
@@ -50,6 +50,16 @@ The purpose heuristics live in `ProviderModelCapabilities`. There are no positiv
 When updating these rules, check the official [Gemini model catalog](https://ai.google.dev/gemini-api/docs/models), [Gemini audio guide](https://ai.google.dev/gemini-api/docs/audio), [OpenAI endpoint support](https://developers.openai.com/api/docs/guides/your-data), [OpenAI audio chat guide](https://developers.openai.com/api/docs/guides/audio-chat-completions), and [OpenAI transcription reference](https://developers.openai.com/api/reference/resources/audio/subresources/transcriptions/methods/create). Match the application's request format as well as the model's input and output modalities.
 
 Fine-tuned OpenAI summary models use the documented `ft:<base-model>:<organization>:<suffix>:<identifier>` form, including an empty optional suffix. The full ID is validated and passed unchanged to Chat Completions; purpose filtering examines only the base model, so user-assigned names do not accidentally trigger specialist exclusions. See the [supervised fine-tuning guide](https://developers.openai.com/api/docs/guides/supervised-fine-tuning#try-using-your-fine-tuned-model).
+
+## Completed audio and text requests
+
+Gemini sends files of at most 1 MiB inline to Interactions, streaming their Base64 encoding. Larger files use a resumable Files upload with best-effort deletion, up to the 100 MiB provider limit. Inline payloads avoid creating a remote Files resource and skip the upload and polling requests. The [Gemini audio guide](https://aistudio.google.com/docs/audio#inline-audio) describes the inline format.
+
+The processing services read optional speech preferences from the secure storage key `speech_preferences_v1`. Standard speed omits the service tier override. A configured paid tier applies only to its exact task, provider, and model ID. OpenAI sends Fast on Chat Completions and Ultrafast on Responses. Gemini sends Priority on supported Interactions or text generation calls. The [capability table](../lib/data/models/processing_speed.dart) follows [OpenAI Fast](https://developers.openai.com/api/docs/guides/fast-mode), [OpenAI Ultrafast](https://developers.openai.com/api/docs/guides/ultrafast-mode), and [Gemini Priority](https://aistudio.google.com/docs/priority-inference). The app does not retry failed inference at another tier.
+
+Optional dictionary entries accompany the audio request to its selected provider. The default dictionary is empty. GPT Transcribe takes repeated `keywords[]` parts and sends a language hint as `languages[]`. Gemini Transcribe takes `custom_vocabulary`. Compatible older OpenAI transcription models and general multimodal models receive spelling hints as part of their prompts. See the [OpenAI speech-to-text guide](https://developers.openai.com/api/docs/guides/speech-to-text) and [Gemini transcription guide](https://aistudio.google.com/docs/transcribe).
+
+Recording cleanup defaults to Off. Automatic cleanup removes filler words and adjusts punctuation locally. General multimodal models also receive a cleaner transcription prompt in Automatic mode. The processing service can use an explicitly authorized text editor and retains the original transcript if editing fails. The current settings screens expose provider and model selection. Setting the new options and authorizing an editor require UI integration.
 
 ## Personal API Keys
 
@@ -72,6 +82,12 @@ Drift with SQLite is the active persistence layer. SharedPreferences supplies le
 The database file contains transcript content and may contain personal information. API keys are explicitly excluded.
 
 Transcript segments preserve text and ordering only. Provider timestamps are neither requested nor persisted, and legacy timestamp values are discarded during database migration without changing the transcript text.
+
+## Release checks
+
+`updates.check_on_launch` in private preferences defaults to enabled. The main app reads the 30 most recent releases from [the public GitHub API](https://api.github.com/repos/boommasterxd/transcriber/releases?per_page=30) and shows up to five stable versions plus a link to the full history. The in-app release notes come from the GitHub release body. The sheet displays up to 8,192 UTF-16 code units and 100 entries. The app can restore a local download even when automatic checks are off.
+
+Tags must be numeric `vMAJOR.MINOR.PATCH` releases. Drafts and prereleases are ignored. Each installable release needs `transcriber-<version>-android.apk` and `SHA256SUMS`. Debug builds and preview packages cannot install an official update. See [update verification](security.md#update-verification).
 
 ## Audio Formats and Limits
 
