@@ -37,7 +37,9 @@ Settings use framework-independent `AppearanceSettings`, `TranscriptionSettings`
 - `keyboardMain` delegates to `lib/keyboard_entrypoint.dart` for the Android input method.
 - `pillMain` uses the same lightweight entry point for the optional Android 13+ accessibility overlay.
 
-The main and share entry points mount a startup view before loading dependencies. `loadAppBootstrap`:
+The main and share entry points mount a startup view before loading dependencies. On the main entry point, Android 12 and later animate a waveform on the system splash screen. Earlier versions show the same artwork as a static drawable. Flutter continues the artwork in the system light or dark appearance while dependencies load. The ready app mounts immediately and the startup artwork fades over it. With system animations disabled, the artwork stays static and disappears as soon as the app is ready.
+
+`loadAppBootstrap`:
 
 1. opens the Drift database;
 2. atomically imports legacy SharedPreferences data once;
