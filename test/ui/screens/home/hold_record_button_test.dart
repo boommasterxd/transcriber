@@ -225,7 +225,7 @@ Future<_Recorder> _pumpRecorder(
               width: AppTheme.dockWidth,
               child: CaptureDock(
                 strings: AppStrings.of(AppLanguage.de),
-                onPickFile: () {},
+                onPickFile: () async {},
               ),
             ),
           ),

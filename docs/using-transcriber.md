@@ -32,7 +32,7 @@ If a recording reaches its limit, tap **Transcribe** to process what you capture
 
 ## Read, replay and share
 
-Search **Transcripts** by title. On a wide tablet, select a note on the left to read it alongside the list.
+Tap the magnifying glass in **Transcripts** to search by title. Use **Clear search** to restore the full list and keep the search field open. Tap **×** to close the field. On a wide tablet, select a note on the left to read it alongside the list.
 
 ![Dark tablet layout with the transcript library beside a saved note](assets/split.png)
 
@@ -84,7 +84,7 @@ Under **Language & region**, choose English or German for **App language**. **Au
 
 ## Manage feature tips
 
-The library can suggest one feature per week. Use the tip’s action to open the corresponding setting, or use its three-dot menu to choose **Later** or **Never show again**. In Settings, use **Feature tips** to control all suggestions or individual topics. On tablets, **Feature tips** is in the **General** pane. These switches only control suggestions.
+The library can suggest one feature per week. Tap the tip to open the corresponding setting, or use its three-dot menu to choose **Later** or **Never show again**. In Settings, use **Feature tips** to control all suggestions or individual topics. On tablets, **Feature tips** is in the **General** pane. These switches only control suggestions.
 
 ## Update Transcriber
 
