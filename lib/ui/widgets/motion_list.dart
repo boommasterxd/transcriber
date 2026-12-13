@@ -90,7 +90,12 @@ class _MotionListState<T> extends State<MotionList<T>>
     }
     if (index == old.length && delta == 0) return;
     if (old.isEmpty || delta.abs() != 1 || !_sameTail(old, next, index)) {
-      _replace(oldWidget);
+      if (index == old.length && index > 0) {
+        // Pagination must preserve the viewport and existing row state.
+        state.insertAllItems(index, delta, duration: Duration.zero);
+      } else {
+        _replace(oldWidget);
+      }
       return;
     }
 

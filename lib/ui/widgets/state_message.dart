@@ -146,6 +146,31 @@ class StateMark extends StatelessWidget {
   }
 }
 
+class StateAction extends StatelessWidget {
+  const StateAction({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.icon = Icons.refresh_rounded,
+  });
+
+  final String label;
+  final VoidCallback onPressed;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) => FilledButton.tonalIcon(
+    style: FilledButton.styleFrom(
+      foregroundColor: context.palette.accentDeep,
+      backgroundColor: context.palette.accentSoft,
+      minimumSize: const Size(48, 48),
+    ),
+    onPressed: onPressed,
+    icon: Icon(icon, size: 19),
+    label: Text(label, textAlign: TextAlign.center),
+  );
+}
+
 /// Keep a recoverable problem next to the control it concerns.
 class InlineNotice extends StatelessWidget {
   const InlineNotice(this.message, {super.key, this.info = false, this.icon});

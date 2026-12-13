@@ -5,8 +5,8 @@ import '../../data/models/transcript_note.dart';
 import '../remote/remote_cancellation.dart';
 import '../storage/managed_audio_file.dart';
 
-/// The two visible steps of the processing flow.
-enum ProcessingStep { transcribing, summarizing }
+/// The visible stages of the processing flow.
+enum ProcessingStep { transcribing, cleaning, summarizing }
 
 typedef ProcessingStepCallback = void Function(ProcessingStep step);
 
@@ -17,6 +17,7 @@ final class ProcessingInput {
     required this.source,
     this.knownDurationSec,
     this.settings,
+    this.approvedSpeech,
   });
 
   final ManagedAudioFile audio;
@@ -26,6 +27,9 @@ final class ProcessingInput {
   /// A snapshot for this run. The share engine reads current settings on start.
   final AppSettings? settings;
 
+  /// A recovered upload uses the speech options shown at confirmation.
+  final SpeechPreferences? approvedSpeech;
+
   String get audioPath => audio.path;
 
   ProcessingInput withKnownDuration(int durationSec) => ProcessingInput(
@@ -33,6 +37,7 @@ final class ProcessingInput {
     source: source,
     knownDurationSec: durationSec,
     settings: settings,
+    approvedSpeech: approvedSpeech,
   );
 }
 

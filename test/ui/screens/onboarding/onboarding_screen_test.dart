@@ -52,8 +52,7 @@ void main() {
             .first,
       );
       await _tap(tester, chapter);
-      final paragraph = source!.split('## $chapter\n\n').last.split('\n').first;
-      expect(find.text(paragraph), findsOneWidget);
+      await _expectPolicyContents(tester, strings, source!, chapter);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(find.text(chapter), findsOneWidget);
@@ -117,6 +116,28 @@ void main() {
     expect(await repository.apiKey(saved.asrProvider), 'accepted');
     expect(await UpdatePreferences().automatic(), isFalse);
   });
+}
+
+Future<void> _expectPolicyContents(
+  WidgetTester tester,
+  AppStrings strings,
+  String source,
+  String chapter,
+) async {
+  final chapterSource = source.split('## $chapter\n\n').last;
+  final paragraph = chapterSource
+      .split('\n')
+      .firstWhere((line) => line.isNotEmpty && !line.startsWith('### '));
+  expect(find.text(paragraph), findsOneWidget);
+  final dictionary = strings.isDe
+      ? 'Wörterbuch und Textbereinigung'
+      : 'Dictionary and text cleanup';
+  await tester.scrollUntilVisible(
+    find.text(dictionary),
+    200,
+    scrollable: find.byType(Scrollable).last,
+  );
+  expect(find.text(dictionary), findsOneWidget);
 }
 
 Future<void> _openSetup(

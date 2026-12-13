@@ -44,7 +44,13 @@ What the receiving app does with this data is governed by its settings and priva
 
 ## AI providers
 
+### Transcription and summaries
+
 The app sends audio and language or model settings to your transcription provider. When summaries are enabled, it sends the transcript text and the settings selected for summarization to your summary provider. Summaries are enabled by default and can be turned off in the settings. Even when automatic summaries are off, you can request a summary for an individual transcript. Only when you select this action does the app send the transcript text and selected settings to the displayed summary provider.
+
+### Dictionary and text cleanup
+
+The app stores your personal dictionary on your device. If the selected model supports it, the app sends the entries to your transcription provider during transcription. With advanced text cleanup, the provider you select for cleanup receives the recognized text and dictionary entries. You can choose a different provider for cleanup than for transcription or summarization. Text cleanup may incur additional charges.
 
 ### When processing starts
 
@@ -60,7 +66,7 @@ Your agreement with your provider determines the roles and conditions for its pr
 
 Under its standard API terms, the contracting party for API customers based in the European Economic Area or Switzerland is OpenAI Ireland Ltd., 1st Floor, The Liffey Trust Centre, 117–126 Sheriff Street Upper, Dublin 1, D01 YC43, Ireland. The [Data Processing Addendum](https://openai.com/policies/data-processing-addendum/) applies to customer data that OpenAI processes on behalf of the API customer.
 
-By default, OpenAI does not use API data to train its models. This may change if you opt in to sharing in your provider account. OpenAI says that its standard audio file transcription endpoint does not retain data in abuse monitoring logs. For live dictation and requests to the chat endpoint, which is also used for summaries or certain audio models, the default abuse monitoring retention period can be up to 30 days. Account settings, legal requirements and specific safety cases can affect retention.
+By default, OpenAI does not use API data to train its models. This may change if you opt in to sharing in your provider account. OpenAI says that its standard audio file transcription endpoint does not retain data in abuse monitoring logs. For live dictation and requests to the Chat Completions and Responses endpoints, OpenAI may keep abuse monitoring logs for up to 30 days by default. For certain audio models, the app also sends audio files for transcription through the Chat Completions endpoint. The same logging policy applies to these requests. For summaries and advanced text cleanup, the app uses the Chat Completions or Responses endpoint depending on the selected speed. Account settings, legal requirements and specific safety cases can affect retention.
 
 The app connects to the global API address. This means that processing may take place outside the European Economic Area, particularly in the United States. [OpenAI's privacy policy](https://openai.com/policies/eu-privacy-policy/) and [OpenAI's API data controls](https://developers.openai.com/api/docs/guides/your-data) explain account data, processing and retention. The international safeguards under the API agreement include the standard contractual clauses incorporated in that agreement.
 
@@ -72,7 +78,7 @@ Under the [Gemini API terms](https://ai.google.dev/gemini-api/terms), Google pro
 
 Google says its [Gemini file service](https://aistudio.google.com/docs/files#delete-uploaded) automatically deletes uploaded audio files after 48 hours. Transcriber attempts to delete these files once processing has finished.
 
-For audio file transcription and summary requests, the app turns off additional logging in the Google Cloud project. This does not affect the abuse monitoring described above. Under [Google's project logging policy](https://aistudio.google.com/docs/logs-policy), entries stored in your project are marked for deletion after a maximum of 55 days, depending on the setting. Entries saved in datasets have no fixed retention period.
+The app disables additional logging for each individual request for audio file transcription, summarization and advanced text cleanup. This does not change your Google Cloud project settings. Google’s [abuse monitoring](https://aistudio.google.com/docs/usage-policies#how-we-handle-data) is unaffected. Under [Google's project logging policy](https://aistudio.google.com/docs/logs-policy), entries stored in your project are marked for deletion after a maximum of 55 days, depending on the setting. Entries saved in datasets have no fixed retention period.
 
 If you share such datasets with Google through your project, Google may use their content to improve its products and train its models. Google prohibits sharing personal, sensitive or confidential data, as well as data from apps available to users in the European Economic Area, Switzerland or the United Kingdom.
 

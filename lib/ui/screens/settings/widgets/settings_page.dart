@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../widgets/app_scaffold.dart';
 import '../../../widgets/buttons.dart';
+import '../../../widgets/navigation_title.dart';
 import '../../../widgets/surfaces.dart';
 
 /// Settings can be pushed on a phone or occupy the secondary tablet pane.
@@ -12,12 +13,14 @@ class SettingsPage extends StatelessWidget {
     required this.title,
     required this.children,
     this.footer,
+    this.list,
     this.isMenu = false,
   });
 
   final String title;
   final List<Widget> children;
   final Widget? footer;
+  final Widget? list;
   final bool isMenu;
 
   @override
@@ -31,39 +34,57 @@ class SettingsPage extends StatelessWidget {
           constraints: const BoxConstraints(maxWidth: AppTheme.readingWidth),
           child: Column(
             children: [
-              if (!embedded)
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(18, 8, 18, 4),
-                    child: IconCircleButton(
-                      icon: Icons.arrow_back_ios_new_rounded,
-                      onTap: () => Navigator.of(context).maybePop(),
-                    ),
-                  ),
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  embedded ? 22 : 18,
+                  embedded ? 16 : 8,
+                  18,
+                  5,
                 ),
+                child: Row(
+                  children: [
+                    if (!embedded) ...[
+                      IconCircleButton(
+                        icon: Icons.arrow_back_ios_new_rounded,
+                        onTap: () => Navigator.of(context).maybePop(),
+                      ),
+                      const SizedBox(width: 14),
+                    ],
+                    Expanded(child: NavigationTitle(title)),
+                  ],
+                ),
+              ),
               Expanded(
                 child: FadeEdges(
-                  builder: (context, controller) => ListView(
+                  builder: (context, controller) => CustomScrollView(
                     keyboardDismissBehavior:
                         ScrollViewKeyboardDismissBehavior.onDrag,
                     controller: controller,
-                    padding: EdgeInsets.fromLTRB(
-                      20,
-                      embedded ? 26 : 10,
-                      20,
-                      32,
-                    ),
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(2, 0, 2, 18),
-                        child: ScreenTitle(title),
+                    slivers: [
+                      SliverPadding(
+                        padding: EdgeInsets.fromLTRB(
+                          20,
+                          14,
+                          20,
+                          footer == null && list == null ? 32 : 0,
+                        ),
+                        sliver: SliverList.list(children: children),
                       ),
-                      ...children,
+                      if (list != null)
+                        SliverPadding(
+                          padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
+                          sliver: list,
+                        ),
                       if (footer != null)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 28),
-                          child: footer,
+                        SliverFillRemaining(
+                          hasScrollBody: false,
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(20, 28, 20, 18),
+                            child: Align(
+                              alignment: Alignment.bottomCenter,
+                              child: footer,
+                            ),
+                          ),
                         ),
                     ],
                   ),
