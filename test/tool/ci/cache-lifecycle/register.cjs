@@ -58,22 +58,35 @@ function fixture() {
     },
     /** @param {string} route @returns {unknown} */
     read(route) {
-      if (route === "repos/example/project")
+      if (route === "repos/example/project") {
         return { full_name: "example/project", default_branch: "main" };
-      if (route.includes("/git/ref/")) return { object: { sha: state.main } };
-      if (route.includes("/actions/runs?")) return { workflow_runs: [] };
-      const pr = /\/pulls\/(\d+)$/.exec(route);
-      if (pr) return state.prs[Number(pr[1])];
-      const match = /\/actions\/runs\/(\d+)$/.exec(route);
-      if (match && state.runs[Number(match[1])]) return state.runs[Number(match[1])];
+      }
+      if (route.includes("/git/ref/")) {
+        return { object: { sha: state.main } };
+      }
+      if (route.includes("/actions/runs?")) {
+        return { workflow_runs: [] };
+      }
+      const pr = /\/pulls\/(?<id>\d+)$/.exec(route);
+      if (pr) {
+        return state.prs[Number(pr.groups.id)];
+      }
+      const match = /\/actions\/runs\/(?<id>\d+)$/.exec(route);
+      if (match && state.runs[Number(match.groups.id)]) {
+        return state.runs[Number(match.groups.id)];
+      }
       throw new Error(`Unexpected fixture read ${route}`);
     },
     /** @param {string} route */
     list(route) {
-      if (route.includes("/jobs?")) return structuredClone(state.jobs);
+      if (route.includes("/jobs?")) {
+        return structuredClone(state.jobs);
+      }
       if (route.includes("/actions/caches?")) {
         state.inventoryReads += 1;
-        if (state.inventoryReads === 2) state.beforeRefresh?.();
+        if (state.inventoryReads === 2) {
+          state.beforeRefresh?.();
+        }
         return structuredClone(state.caches);
       }
       if (route.includes("/actions/runs?")) {
@@ -85,7 +98,9 @@ function fixture() {
     /** @param {number} id */
     remove(id) {
       state.removed.push(id);
-      if (state.removeWorks) state.caches = state.caches.filter((c) => c.id !== id);
+      if (state.removeWorks) {
+        state.caches = state.caches.filter((entry) => entry.id !== id);
+      }
     },
   };
   const options = {
@@ -144,9 +159,15 @@ function registerProducerTests(test, assert, directory) {
   test("missing, empty or ambiguous replacement caches preserve old entries", () => {
     for (const mode of ["missing", "empty", "ambiguous"]) {
       const { state, options } = fixture();
-      if (mode === "missing") state.caches.splice(1, 1);
-      if (mode === "empty") state.caches[1].size_in_bytes = 0;
-      if (mode === "ambiguous") state.caches.push(cache(3, options.replacements[0].key));
+      if (mode === "missing") {
+        state.caches.splice(1, 1);
+      }
+      if (mode === "empty") {
+        state.caches[1].size_in_bytes = 0;
+      }
+      if (mode === "ambiguous") {
+        state.caches.push(cache(3, options.replacements[0].key));
+      }
       runLifecycle(options);
       assert.deepEqual(state.removed, []);
     }
@@ -154,12 +175,24 @@ function registerProducerTests(test, assert, directory) {
   test("failed producer jobs, wrong workflows and stale checkout contexts fail closed", () => {
     for (const change of ["job", "path", "sha", "repository", "ref", "checkout"]) {
       const { state, options } = fixture();
-      if (change === "job") state.jobs[0].conclusion = "failure";
-      if (change === "path") state.runs[99].path = ".github/workflows/other.yml";
-      if (change === "sha") options.sha = OLD;
-      if (change === "repository") options.repository = "untrusted/fork";
-      if (change === "ref") options.ref = "refs/pull/1/merge";
-      if (change === "checkout") options.checkoutSha = OLD;
+      if (change === "job") {
+        state.jobs[0].conclusion = "failure";
+      }
+      if (change === "path") {
+        state.runs[99].path = ".github/workflows/other.yml";
+      }
+      if (change === "sha") {
+        options.sha = OLD;
+      }
+      if (change === "repository") {
+        options.repository = "untrusted/fork";
+      }
+      if (change === "ref") {
+        options.ref = "refs/pull/1/merge";
+      }
+      if (change === "checkout") {
+        options.checkoutSha = OLD;
+      }
       assert.throws(() => runLifecycle(options));
       assert.deepEqual(state.removed, []);
     }
@@ -221,8 +254,11 @@ function registerPrTests(test, assert, directory) {
       state.caches = [cache(3, "pr", { ref: "refs/pull/7/merge" })];
       state.prs[7] = { state: "closed", head: { sha: OLD, ref: "feature" } };
       state.beforeRefresh = () => {
-        if (mode === "reopen") state.prs[7].state = "open";
-        else state.active = [run(10, { head_sha: OLD })];
+        if (mode === "reopen") {
+          state.prs[7].state = "open";
+        } else {
+          state.active = [run(10, { head_sha: OLD })];
+        }
       };
       runLifecycle(options);
       assert.deepEqual(state.removed, []);
@@ -253,7 +289,7 @@ function registerRotationTests(test, assert, directory) {
     options.eventName = "workflow_run";
     options.event = { action: "completed", workflow_run: { id: 10 } };
     options.api.readReceipts = () => options.replacements;
-    const read = options.api.read;
+    const read = options.api.read.bind(options.api);
     options.api.read = (route) =>
       route.includes("status=success") ? { workflow_runs: [state.runs[10]] } : read(route);
     runLifecycle(options);
@@ -263,12 +299,21 @@ function registerRotationTests(test, assert, directory) {
     for (const mode of ["replacement", "access", "main"]) {
       const { state, options } = fixture();
       state.beforeRefresh = () => {
-        if (mode === "replacement") state.caches.pop();
-        if (mode === "access") state.caches[0].last_accessed_at = "2026-11-16T11:00:00Z";
-        if (mode === "main") state.main = OLD;
+        if (mode === "replacement") {
+          state.caches.pop();
+        }
+        if (mode === "access") {
+          state.caches[0].last_accessed_at = "2026-11-16T11:00:00Z";
+        }
+        if (mode === "main") {
+          state.main = OLD;
+        }
       };
-      if (mode === "main") assert.throws(() => runLifecycle(options));
-      else runLifecycle(options);
+      if (mode === "main") {
+        assert.throws(() => runLifecycle(options));
+      } else {
+        runLifecycle(options);
+      }
       assert.deepEqual(state.removed, []);
     }
   });
@@ -322,11 +367,13 @@ function registerSafetyTests(test, assert, directory) {
   test("API failures and malformed inventories delete nothing", () => {
     for (const mode of ["failure", "shape"]) {
       const { state, options } = fixture();
-      if (mode === "failure")
+      if (mode === "failure") {
         options.api.list = () => {
           throw new Error("API unavailable");
         };
-      else state.caches[0].last_accessed_at = "invalid";
+      } else {
+        state.caches[0].last_accessed_at = "invalid";
+      }
       assert.throws(() => runLifecycle(options));
       assert.deepEqual(state.removed, []);
     }
@@ -343,11 +390,18 @@ function registerSafetyTests(test, assert, directory) {
   test("malformed policy and broad replacement prefixes fail closed", () => {
     for (const mode of ["repository", "mapping", "prefix", "duplicate"]) {
       const { state, options } = fixture();
-      if (mode === "repository") options.policy.repository = "../other";
-      if (mode === "mapping")
+      if (mode === "repository") {
+        options.policy.repository = "../other";
+      }
+      if (mode === "mapping") {
         options.policy.retiredPrefixes = [{ prefix: "legacy-npm-", replacement: "missing" }];
-      if (mode === "prefix") options.replacements[0].prefix = "npm-v1-";
-      if (mode === "duplicate") options.replacements.push(options.replacements[0]);
+      }
+      if (mode === "prefix") {
+        options.replacements[0].prefix = "npm-v1-";
+      }
+      if (mode === "duplicate") {
+        options.replacements.push(options.replacements[0]);
+      }
       assert.throws(() => runLifecycle(options));
       assert.deepEqual(state.removed, []);
     }
@@ -371,10 +425,7 @@ function registerTransportTests(test, assert, directory) {
     try {
       const api = createGhApi("example/project");
       assert.deepEqual(api.read("repos/example/project"), {});
-      assert.equal(
-        api.list("repos/example/project/actions/caches?per_page=100", "actions_caches").length,
-        2,
-      );
+      assert.equal(api.list("repos/example/project/actions/caches?per_page=100", "actions_caches").length, 2);
       api.remove(5);
       assert.throws(() => api.read("repos/example/project-evil/actions/caches"));
       assert.throws(() => api.remove(0));
@@ -414,14 +465,11 @@ function registerCodeqlIsolationTests(test, assert, directory) {
   test("each CodeQL cache version retains its own verified replacement", () => {
     const { state, options } = codeqlFixture({});
     const [old, replacement] = state.caches;
-    state.caches.push(
-      { ...old, id: 3, version: "format-2" },
-      { ...replacement, id: 4, version: "format-2" },
-    );
+    state.caches.push({ ...old, id: 3, version: "format-2" }, { ...replacement, id: 4, version: "format-2" });
     runLifecycle(options);
     assert.deepEqual(state.removed, [1, 3]);
     assert.deepEqual(
-      state.caches.map((c) => c.id),
+      state.caches.map((entry) => entry.id),
       [2, 4],
     );
   });
@@ -436,8 +484,9 @@ function registerTests(test, assert, directory) {
     registerCodeqlTests,
     registerCodeqlIsolationTests,
     registerSafetyTests,
-  ])
+  ]) {
     register(test, assert, directory);
+  }
 }
 
 module.exports = { registerTests, registerTransportTests };

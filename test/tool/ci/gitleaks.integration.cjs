@@ -12,12 +12,28 @@ const config = path.resolve(__dirname, '../../../.gitleaks.toml');
 const repositoryIgnore = path.resolve(__dirname, '../../../.gitleaksignore');
 const historyFlags = '--diff-merges=first-parent --no-ext-diff --no-textconv --text';
 
-function scan(arguments_, cwd, ignorePath = repositoryIgnore) {
-  const result = childProcess.spawnSync(scanner, [...arguments_, '--no-banner', '--redact',
-    '--exit-code', '1', '--ignore-gitleaks-allow',
-    '--config', config, '--gitleaks-ignore-path', ignorePath], {
-    cwd, encoding: 'utf8', timeout: 10000, maxBuffer: 1024 * 1024,
-  });
+function scan(args, cwd, ignorePath = repositoryIgnore) {
+  const result = childProcess.spawnSync(
+    scanner,
+    [
+      ...args,
+      '--no-banner',
+      '--redact',
+      '--exit-code',
+      '1',
+      '--ignore-gitleaks-allow',
+      '--config',
+      config,
+      '--gitleaks-ignore-path',
+      ignorePath,
+    ],
+    {
+      cwd,
+      encoding: 'utf8',
+      timeout: 10000,
+      maxBuffer: 1024 * 1024,
+    },
+  );
   // Scanner output remains private even when a synthetic fixture fails.
   assert.equal(result.error, undefined, 'Scanner must start successfully.');
   assert.equal(result.signal, null, 'Scanner must finish without interruption.');
@@ -37,11 +53,15 @@ function fixture(context) {
 
 function repositoryFixture(context) {
   const directory = fixture(context);
-  function git(...arguments_) {
-    return childProcess.execFileSync('git', arguments_, {
-      cwd: directory, encoding: 'utf8', timeout: 5000,
-      stdio: ['ignore', 'pipe', 'pipe'],
-    }).trim();
+  function git(...args) {
+    return childProcess
+      .execFileSync('git', args, {
+        cwd: directory,
+        encoding: 'utf8',
+        timeout: 5000,
+        stdio: ['ignore', 'pipe', 'pipe'],
+      })
+      .trim();
   }
   git('init', '-q', '--initial-branch=fixture');
   git('config', 'user.name', 'Scanner Fixture');
@@ -55,15 +75,18 @@ function repositoryFixture(context) {
 
 test('the pinned scanner detects synthetic credentials in every previously excluded path', (context) => {
   const root = fixture(context);
-  const candidates = ['test/fixture.txt', 'nested/test/fixture.txt',
-    'google-services.json', 'android/app/google-services.json'];
+  const candidates = [
+    'test/fixture.txt',
+    'nested/test/fixture.txt',
+    'google-services.json',
+    'android/app/google-services.json',
+  ];
   for (const [index, candidate] of ['clean.txt', ...candidates].entries()) {
     const directory = path.join(root, String(index));
     const target = path.join(directory, candidate);
     fs.mkdirSync(path.dirname(target), { recursive: true });
     // Construct a detector-shaped, nonfunctional credential only in an isolated fixture.
-    const content = index === 0 ? 'No credential here.\n'
-      : syntheticCredential();
+    const content = index === 0 ? 'No credential here.\n' : syntheticCredential();
     fs.writeFileSync(target, content);
     assert.equal(scan(['dir', directory], root), index === 0 ? 0 : 1, candidate);
   }
@@ -83,8 +106,11 @@ test('introduced history still fails after synthetic test credentials are delete
   git('commit', '-qm', 'test: remove synthetic detector fixture');
   const head = git('rev-parse', 'HEAD');
   assert.equal(scan(['dir', directory], directory), 0, 'Clean merge tree must pass.');
-  assert.equal(scan(['git', '--log-opts', `${historyFlags} ${base}..${head}`, directory], directory), 1,
-    'Introduced history must still reject a deleted synthetic credential.');
+  assert.equal(
+    scan(['git', '--log-opts', `${historyFlags} ${base}..${head}`, directory], directory),
+    1,
+    'Introduced history must still reject a deleted synthetic credential.',
+  );
 });
 
 test('an exact historical fingerprint does not exempt later identical credentials', (context) => {
@@ -96,18 +122,23 @@ test('an exact historical fingerprint does not exempt later identical credential
   git('commit', '-qm', 'test: introduce historical synthetic fixture');
   const historical = git('rev-parse', 'HEAD');
   const report = path.join(directory, 'report.json');
-  const arguments_ = ['git', '--log-opts', base + '..' + historical, directory];
-  assert.equal(scan([...arguments_, '--report-format', 'json', '--report-path', report],
-    directory), 1, 'The historical synthetic credential must initially be detected.');
+  const args = ['git', '--log-opts', base + '..' + historical, directory];
+  assert.equal(
+    scan([...args, '--report-format', 'json', '--report-path', report], directory),
+    1,
+    'The historical synthetic credential must initially be detected.',
+  );
   const findings = JSON.parse(fs.readFileSync(report, 'utf8'));
   assert.equal(findings.length, 1, 'Exactly one synthetic finding is expected.');
   const fingerprint = findings[0].Fingerprint;
-  assert.equal(fingerprint, historical + ':fixture.txt:github-pat:1',
-    'The exemption must bind the commit, path, rule and line.');
+  assert.equal(
+    fingerprint,
+    historical + ':fixture.txt:github-pat:1',
+    'The exemption must bind the commit, path, rule and line.',
+  );
   const ignorePath = path.join(directory, '.gitleaksignore');
   fs.writeFileSync(ignorePath, fingerprint + '\n');
-  assert.equal(scan(arguments_, directory, ignorePath), 0,
-    'The exact historical fingerprint must be ignored.');
+  assert.equal(scan(args, directory, ignorePath), 0, 'The exact historical fingerprint must be ignored.');
   fs.rmSync(target);
   git('add', '-u');
   git('commit', '-qm', 'test: remove historical synthetic fixture');
@@ -115,7 +146,9 @@ test('an exact historical fingerprint does not exempt later identical credential
   git('add', 'fixture.txt');
   git('commit', '-qm', 'test: reintroduce identical synthetic fixture');
   const head = git('rev-parse', 'HEAD');
-  assert.equal(scan(['git', '--log-opts', historical + '..' + head, directory],
-    directory, ignorePath), 1,
-  'The same credential at the same path and line in a later commit must fail.');
+  assert.equal(
+    scan(['git', '--log-opts', historical + '..' + head, directory], directory, ignorePath),
+    1,
+    'The same credential at the same path and line in a later commit must fail.',
+  );
 });

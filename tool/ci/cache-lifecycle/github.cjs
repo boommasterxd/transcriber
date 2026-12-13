@@ -1,17 +1,23 @@
 "use strict";
 
 const { execFileSync } = require("node:child_process");
-const { identifier } = require("./planner.cjs");
+const { identifier, object } = require("./planner.cjs");
 const fs = require("node:fs");
 const os = require("node:os");
-const path = require("node:path");
+const nodePath = require("node:path");
+
+const API_TIMEOUT_MS = 30_000;
+const MAX_PAGES = 50;
+const MAX_ARTIFACT_BYTES = 131_072;
+const MAX_RECEIPT_BYTES = 65_536;
+const MAX_RECEIPTS = 20;
 
 /** @param {string[]} args @returns {string} */
 function invoke(args) {
   try {
     return execFileSync("gh", args, {
       encoding: "utf8",
-      timeout: 30000,
+      timeout: API_TIMEOUT_MS,
       maxBuffer: 16 * 1024 * 1024,
       stdio: ["ignore", "pipe", "pipe"],
     });
@@ -22,7 +28,9 @@ function invoke(args) {
 
 /** @param {string} repository @returns {import('./types').Api} */
 function createGhApi(repository) {
-  if (!/^[\w.-]+\/[\w.-]+$/.test(repository)) throw new Error("Invalid repository");
+  if (!/^[\w.-]+\/[\w.-]+$/.test(repository)) {
+    throw new Error("Invalid repository");
+  }
   const base = `repos/${repository}/`;
   /** @param {string} path @param {string[]} flags */
   const request = (path, flags) => {
@@ -36,11 +44,14 @@ function createGhApi(repository) {
     read: (path) => JSON.parse(request(path, ["--method", "GET"])),
     list: (path, field) => {
       const pages = JSON.parse(request(path, ["--method", "GET", "--paginate", "--slurp"]));
-      if (!Array.isArray(pages) || pages.length > 50)
+      if (!Array.isArray(pages) || pages.length > MAX_PAGES) {
         throw new Error("Incomplete or oversized GitHub inventory");
+      }
       return pages.flatMap((page) => {
         const rows = Array.isArray(page) ? page : page[field];
-        if (!Array.isArray(rows)) throw new Error("Malformed paginated GitHub inventory");
+        if (!Array.isArray(rows)) {
+          throw new Error("Malformed paginated GitHub inventory");
+        }
         return rows;
       });
     },
@@ -56,38 +67,31 @@ function createGhApi(repository) {
 function downloadReceipts(api, repository, runId, attempt) {
   const name = `cache-lifecycle-receipts-${identifier(attempt)}`;
   const artifacts = api
-    .list(
-      `repos/${repository}/actions/runs/${identifier(runId)}/artifacts?per_page=100`,
-      "artifacts",
-    )
-    .map((item) => /** @type {Record<string, unknown>} */ (item))
+    .list(`repos/${repository}/actions/runs/${identifier(runId)}/artifacts?per_page=100`, "artifacts")
+    .map(object)
     .filter((item) => item.name === name);
-  if (!artifacts.length) return [];
+  if (!artifacts.length) {
+    return [];
+  }
   if (
     artifacts.length !== 1 ||
     artifacts[0].expired !== false ||
     !Number.isSafeInteger(artifacts[0].size_in_bytes) ||
-    Number(artifacts[0].size_in_bytes) > 131072
+    Number(artifacts[0].size_in_bytes) > MAX_ARTIFACT_BYTES
   ) {
     throw new Error("Invalid or ambiguous producer receipt artifact");
   }
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "cache-lifecycle-receipts-"));
+  const directory = fs.mkdtempSync(nodePath.join(os.tmpdir(), "cache-lifecycle-receipts-"));
   try {
-    invoke([
-      "run",
-      "download",
-      String(runId),
-      "--name",
-      name,
-      "--dir",
-      directory,
-      "--repo",
-      repository,
-    ]);
-    const file = path.join(directory, "replacements.json");
-    if (fs.statSync(file).size > 65536) throw new Error("Producer receipt exceeds size budget");
+    invoke(["run", "download", String(runId), "--name", name, "--dir", directory, "--repo", repository]);
+    const file = nodePath.join(directory, "replacements.json");
+    if (fs.statSync(file).size > MAX_RECEIPT_BYTES) {
+      throw new Error("Producer receipt exceeds size budget");
+    }
     const value = JSON.parse(fs.readFileSync(file, "utf8"));
-    if (!Array.isArray(value) || value.length > 20) throw new Error("Invalid producer receipts");
+    if (!Array.isArray(value) || value.length > MAX_RECEIPTS) {
+      throw new Error("Invalid producer receipts");
+    }
     return value;
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });

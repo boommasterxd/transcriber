@@ -22,9 +22,13 @@ function connectDevice() {
   const avd = process.env.TRANSCRIBER_TEST_AVD;
   assert.match(serial ?? '', /^emulator-\d+$/);
   assert.match(avd ?? '', /^(?:codex-)?transcriber-[a-z0-9-]+$/);
-  const adb = (args, input) => execFileSync('adb', ['-s', serial, ...args], {
-    encoding: 'utf8', input, timeout: 20_000, maxBuffer: 1024 * 1024,
-  }).trim();
+  const adb = (args, input) =>
+    execFileSync('adb', ['-s', serial, ...args], {
+      encoding: 'utf8',
+      input,
+      timeout: 20_000,
+      maxBuffer: 1024 * 1024,
+    }).trim();
   assert.equal(adb(['shell', 'getprop ro.kernel.qemu']), '1');
   assert.equal(adb(['emu', 'avd', 'name']).split('\n')[0].trim(), avd);
   const shell = (command, input) => adb(['shell', '-T', command], input);
@@ -41,10 +45,13 @@ function installFixtureApp(adb, shell) {
   assert.match(adb(['install', '-r', apk]), /Success$/);
   shell(`run-as ${app} id`);
   clearFixtureApp(shell);
-  shell(`run-as ${app} sh -c 'mkdir -p shared_prefs && cat > shared_prefs/FlutterSharedPreferences.xml'`, [
-    '<?xml version="1.0" encoding="utf-8" standalone="yes"?>',
-    '<map><string name="flutter.app_settings">{"onboarded":true,"language":"en","summarizeEnabled":false}</string></map>',
-  ].join('\n'));
+  shell(
+    `run-as ${app} sh -c 'mkdir -p shared_prefs && cat > shared_prefs/FlutterSharedPreferences.xml'`,
+    [
+      '<?xml version="1.0" encoding="utf-8" standalone="yes"?>',
+      '<map><string name="flutter.app_settings">{"onboarded":true,"language":"en","summarizeEnabled":false}</string></map>',
+    ].join('\n'),
+  );
 }
 
 function silentWave() {
@@ -80,12 +87,17 @@ function scanFixtureAudio(shell) {
 function readNodes(adb, shell) {
   try {
     const report = shell(`uiautomator dump ${dumpPath}`);
-    if (!report.includes(dumpPath)) return [];
+    if (!report.includes(dumpPath)) {
+      return [];
+    }
     const xml = adb(['exec-out', 'cat', dumpPath]);
     return Array.from(xml.matchAll(/<node\b[^>]+>/g), ([node]) => {
-      const bounds = node.match(/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/);
-      const labels = Array.from(node.matchAll(/\b(?:text|content-desc)="([^"]+)"/g), (match) => match[1]);
-      const resourceId = node.match(/\bresource-id="([^"]+)"/)?.[1];
+      const bounds = node.match(/bounds="\[(?<left>\d+),(?<top>\d+)\]\[(?<right>\d+),(?<bottom>\d+)\]"/);
+      const labels = Array.from(
+        node.matchAll(/\b(?:text|content-desc)="(?<label>[^"]+)"/g),
+        (match) => match.groups.label,
+      );
+      const resourceId = node.match(/\bresource-id="(?<label>[^"]+)"/)?.groups.label;
       return { bounds, labels, resourceId };
     });
   } finally {
@@ -94,18 +106,25 @@ function readNodes(adb, shell) {
 }
 
 function findNode(nodes, labels) {
-  return nodes.find(({ bounds, labels: names }) => bounds && names.some((name) =>
-    labels.some((label) => name.split('&#10;').includes(label) || name.startsWith(`${label}. `))));
+  return nodes.find(
+    ({ bounds, labels: names }) =>
+      bounds &&
+      names.some((name) =>
+        labels.some((label) => name.split('&#10;').includes(label) || name.startsWith(`${label}. `)),
+      ),
+  );
 }
 
-async function awaitCondition(description, query) {
-  const deadline = Date.now() + 25_000;
-  while (Date.now() < deadline) {
+async function awaitCondition(description, query, deadline = Date.now() + 25_000) {
+  if (Date.now() < deadline) {
     const result = query();
-    if (result) return result;
+    if (result) {
+      return result;
+    }
     await waitForNextRead(150);
+    return awaitCondition(description, query, deadline);
   }
-  assert.fail(`Timed out waiting for ${description}`);
+  return assert.fail(`Timed out waiting for ${description}`);
 }
 
 function tapNode(shell, node) {
@@ -123,7 +142,10 @@ function privateAudioFiles(shell) {
 }
 
 function downloadsRoot(nodes) {
-  return findNode(nodes.filter(({ resourceId }) => resourceId === 'android:id/title'), ['Downloads']);
+  return findNode(
+    nodes.filter(({ resourceId }) => resourceId === 'android:id/title'),
+    ['Downloads'],
+  );
 }
 
 async function openDownloads(nodes, shell) {
@@ -134,9 +156,14 @@ async function openDownloads(nodes, shell) {
     const menu = findNode(current, ['Show roots', 'Wurzeln anzeigen']);
     return file || root || menu ? { file, root, menu } : null;
   });
-  if (picker.file) return;
-  if (!picker.root) tapNode(shell, picker.menu);
-  const root = picker.root ?? await awaitCondition('Downloads in the root drawer', () => downloadsRoot(nodes()));
+  if (picker.file) {
+    return;
+  }
+  if (!picker.root) {
+    tapNode(shell, picker.menu);
+  }
+  const root =
+    picker.root ?? (await awaitCondition('Downloads in the root drawer', () => downloadsRoot(nodes())));
   tapNode(shell, root);
   await awaitCondition('Downloads drawer closing', () => {
     const current = nodes();
@@ -158,7 +185,11 @@ async function recoverSelection(adb, shell) {
   await label(recovery);
   assert.notEqual(processId(shell), originalPid, 'Android created a fresh app process');
   assert.ok(processId(shell), 'Android restarted the app');
-  assert.equal(privateAudioFiles(shell).split('\n').filter(Boolean).length, 1, 'The picker imports one private copy');
+  assert.equal(
+    privateAudioFiles(shell).split('\n').filter(Boolean).length,
+    1,
+    'The picker imports one private copy',
+  );
   tapNode(shell, await label(['Cancel', 'Abbrechen']));
   await awaitCondition('home after cancellation', () => {
     const current = nodes();
@@ -187,10 +218,16 @@ test('the Android picker delivers a selection after process recreation', { timeo
     try {
       shell(`rm -f ${deviceAudio} ${dumpPath}`);
       scanFixtureAudio(shell);
-      if (installed) clearFixtureApp(shell);
+      if (installed) {
+        clearFixtureApp(shell);
+      }
     } finally {
-      if (airplaneMode !== '1') shell('cmd connectivity airplane-mode disable');
-      if (wifi === '1') shell('svc wifi enable');
+      if (airplaneMode !== '1') {
+        shell('cmd connectivity airplane-mode disable');
+      }
+      if (wifi === '1') {
+        shell('svc wifi enable');
+      }
     }
   }
 });

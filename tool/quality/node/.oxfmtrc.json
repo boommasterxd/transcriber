@@ -1,0 +1,12 @@
+{
+  "singleQuote": true,
+  "semi": true,
+  "tabWidth": 2,
+  "printWidth": 110,
+  "overrides": [
+    {
+      "files": ["**/tool/ci/cache-lifecycle/{core,github,planner,recovery,run}.cjs", "**/test/tool/ci/cache-lifecycle/{register,recovery,io}.cjs"],
+      "options": { "singleQuote": false }
+    }
+  ]
+}

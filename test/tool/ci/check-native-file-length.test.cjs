@@ -34,9 +34,12 @@ test('the native gate covers tracked and untracked Kotlin, Gradle and shell file
 test('CLI rejects an over-limit file and unavailable source enumeration', (context) => {
   const cwd = fixture(context);
   const script = path.join(__dirname, '../../../tool/ci/check-native-file-length.cjs');
-  const run = () => childProcess.spawnSync(process.execPath, [script], {
-    cwd, encoding: 'utf8', timeout: 5000,
-  });
+  const run = () =>
+    childProcess.spawnSync(process.execPath, [script], {
+      cwd,
+      encoding: 'utf8',
+      timeout: 5000,
+    });
   assert.equal(run().status, 0);
   fs.writeFileSync(path.join(cwd, 'oversized.kt'), 'line\n'.repeat(501));
   fs.writeFileSync(path.join(cwd, 'fixture.java'), 'line\n'.repeat(501));

@@ -18,7 +18,9 @@ function fixture(context) {
   const bin = path.join(root, 'bin');
   fs.mkdirSync(path.dirname(manager), { recursive: true });
   fs.mkdirSync(bin);
-  fs.writeFileSync(manager, `#!/usr/bin/env bash
+  fs.writeFileSync(
+    manager,
+    `#!/usr/bin/env bash
 set -euo pipefail
 sdk=\${ANDROID_SDK_ROOT:-$ANDROID_HOME}
 [[ "$1" == "--sdk_root=$sdk" ]]
@@ -36,13 +38,27 @@ mkdir -p "$sdk/ndk/$version"
 revision=$version
 if [[ "\${MOCK_INVALID:-}" == true ]]; then revision=0.0.0; fi
 printf 'Pkg.Revision = %s\\n' "$revision" > "$sdk/ndk/$version/source.properties"
-`, { mode: 0o755 });
-  fs.writeFileSync(path.join(bin, 'sleep'), '#!/usr/bin/env bash\nprintf \'%s\\n\' "$1" >> "$MOCK_SLEEP_LOG"\n', { mode: 0o755 });
-  return { root, sdk, manager, env: {
-    ...process.env, ANDROID_SDK_ROOT: sdk, ANDROID_HOME: sdk,
-    PATH: `${bin}:${process.env.PATH}`, MOCK_LOG: path.join(root, 'install.log'),
-    MOCK_SLEEP_LOG: path.join(root, 'sleep.log'),
-  } };
+`,
+    { mode: 0o755 },
+  );
+  fs.writeFileSync(
+    path.join(bin, 'sleep'),
+    '#!/usr/bin/env bash\nprintf \'%s\\n\' "$1" >> "$MOCK_SLEEP_LOG"\n',
+    { mode: 0o755 },
+  );
+  return {
+    root,
+    sdk,
+    manager,
+    env: {
+      ...process.env,
+      ANDROID_SDK_ROOT: sdk,
+      ANDROID_HOME: sdk,
+      PATH: `${bin}:${process.env.PATH}`,
+      MOCK_LOG: path.join(root, 'install.log'),
+      MOCK_SLEEP_LOG: path.join(root, 'sleep.log'),
+    },
+  };
 }
 
 function install(setup, version, revision = version) {
@@ -55,7 +71,9 @@ function install(setup, version, revision = version) {
 
 function run(setup, overrides = {}) {
   return childProcess.spawnSync('bash', [script], {
-    env: { ...setup.env, ...overrides }, encoding: 'utf8', timeout: 10000,
+    env: { ...setup.env, ...overrides },
+    encoding: 'utf8',
+    timeout: 10000,
   });
 }
 
