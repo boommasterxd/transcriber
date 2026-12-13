@@ -25,7 +25,10 @@ env:
 
 jobs:
   android:
-    name: Build unsigned Android APK
+    name: Build unsigned Android APK (${{ matrix.edition }})
+    strategy:
+      matrix:
+        edition: [standard, full]
     # GitHub keeps the original actor on reruns, so also check who requested the rerun.
     if: &owner_dispatch >-
       github.repository == 'boommasterxd/transcriber' &&
@@ -87,14 +90,14 @@ jobs:
           BUILD_NUMBER: ${{ steps.ver.outputs.build-number }}
         run: |
           flutter pub get --enforce-lockfile
-          flutter build apk --release \
+          flutter build apk --release --dart-define=STANDARD_EDITION=${{ matrix.edition == 'standard' }} \
             --no-pub \
             --build-name="$BUILD_VERSION" \
             --build-number="$BUILD_NUMBER"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: android-unsigned
+          name: android-unsigned-${{ matrix.edition }}
           path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
           retention-days: 3
@@ -113,7 +116,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: android-unsigned
+          pattern: android-unsigned-*
           path: unsigned
 
       - name: Sign and verify APK
@@ -126,8 +129,14 @@ jobs:
           RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
         run: |
           export ANDROID_BUILD_TOOLS="$ANDROID_HOME/build-tools/36.0.0"
-          bash tool/package/sign_release_apk.sh \
-            "$BUILD_VERSION" unsigned/app-release.apk signed "$RELEASE_SIGNER_SHA256"
+          mkdir signed
+          for edition in standard full; do
+            bash tool/package/sign_release_apk.sh \
+              "$BUILD_VERSION" "unsigned/android-unsigned-$edition/app-release.apk" \
+              "verified-$edition" "$RELEASE_SIGNER_SHA256" "$edition"
+            mv "verified-$edition"/* signed/
+          done
+          bash tool/package/verify_release_assets.sh "$BUILD_VERSION" signed
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -182,10 +191,11 @@ jobs:
           BUILT_COMMIT: ${{ needs.android.outputs.commit }}
           BUILD_VERSION: ${{ needs.android.outputs.version }}
         run: |
-          # With assets, gh creates a draft and publishes only after both uploads.
+          # With assets, gh creates a draft and publishes only after all uploads.
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TAG" \
             --target "$BUILT_COMMIT" --generate-notes \
-            "dist/transcriber-$BUILD_VERSION-android.apk" dist/SHA256SUMS
+            "dist/transcriber-$BUILD_VERSION-android.apk" dist/SHA256SUMS \
+            "dist/transcriber-$BUILD_VERSION-standard-android.apk" dist/SHA256SUMS-standard
 
       - name: Delete build artifacts (now published on the release)
         # Retention removes any artifacts left after a cleanup error.

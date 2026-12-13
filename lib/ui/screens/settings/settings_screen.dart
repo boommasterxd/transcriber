@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/edition.dart';
 import '../../../core/theme/app_palette.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../state/settings_controller.dart';
@@ -68,7 +69,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             const ApiKeysScreen(),
           ),
           (strings.keyboardSection, Icons.keyboard_outlined, _keyboard),
-          (strings.pillSection, Icons.mic_none_rounded, _pill),
+          if (!standardEdition)
+            (strings.pillSection, Icons.mic_none_rounded, _pill),
           if (widget.showUpdates)
             (
               strings.updates,

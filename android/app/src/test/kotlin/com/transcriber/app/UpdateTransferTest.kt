@@ -35,7 +35,7 @@ class UpdateTransferTest {
         assertFalse(cache.part(digest).exists())
         assertEquals("complete", cache.snapshot()?.get("phase"))
         val source = AssetSource { name, _, read ->
-            assertEquals("SHA256SUMS", name)
+            assertEquals(target.checksums, name)
             read(response(sum))
         }
         UpdateTransfer(cache, source, target) {}.run()
@@ -70,7 +70,7 @@ class UpdateTransferTest {
         val different = sum.replaceFirst('a', 'b')
         for (text in listOf("$digest  ../$filename\n", sum + sum, different, "a".repeat(tooLarge))) {
             val source = AssetSource { name, _, read ->
-                assertEquals("SHA256SUMS", name)
+                assertEquals(target.checksums, name)
                 read(response(text))
             }
             assertThrows(IllegalArgumentException::class.java) {
@@ -100,7 +100,7 @@ class UpdateTransferTest {
 
     private fun attempt(text: String, range: String? = null, expectedOffset: Long = 0): UpdateTransfer {
         val source = AssetSource { name, offset, read ->
-            if (name == "SHA256SUMS") {
+            if (name == target.checksums) {
                 assertEquals(0L, offset)
                 read(response(sum))
             } else {

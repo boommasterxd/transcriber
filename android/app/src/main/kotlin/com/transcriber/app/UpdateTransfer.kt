@@ -46,7 +46,7 @@ internal class UpdateTransfer(
 
     private fun checksum(): String {
         val bytes = ByteArrayOutputStream()
-        source.get("SHA256SUMS", 0) { response ->
+        source.get(target.checksums, 0) { response ->
             require(response.status == HttpURLConnection.HTTP_OK && response.range == null)
             require(response.length <= maxChecksum)
             val chunk = ByteArray(maxChecksum)

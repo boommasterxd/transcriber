@@ -20,6 +20,10 @@ class KeyboardSettingsChannel(
 
     fun register() {
         channel.setMethodCallHandler { call, result ->
+            if (BuildConfig.STANDARD_EDITION && call.method in pillActions) {
+                result.notImplemented()
+                return@setMethodCallHandler
+            }
             when (call.method) {
                 "getStatus" -> result.success(status())
                 "positionPill" -> result.success(positionPill(call.arguments as? Int))
@@ -72,7 +76,7 @@ class KeyboardSettingsChannel(
             "selected" to selected,
             "keyboardLabel" to context.applicationInfo.loadLabel(context.packageManager).toString(),
         )
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        if (!BuildConfig.STANDARD_EDITION && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             state["pillLabel"] = context.getString(R.string.pill_label)
             val pill = ComponentName(context, DictationPillService::class.java)
             val services = Settings.Secure.getString(
@@ -107,6 +111,7 @@ class KeyboardSettingsChannel(
     }
 
     private companion object {
+        val pillActions = setOf("positionPill", "openPillSettings", "disablePill")
         const val resetPosition = 3
         const val channelName = "app/keyboard/settings"
     }

@@ -70,7 +70,7 @@ Open **Settings** on a phone or **Settings → General** on a tablet. Under **Pr
 
 ## Dictate into another app
 
-Choose either method or enable both. The pill appears with other software keyboards. The Transcriber keyboard has its own controls. Only the pill requires Android Accessibility.
+Both [editions](../README.md#choose-your-apk) include the Transcriber keyboard. Full also offers the floating pill. The pill appears with other software keyboards. The Transcriber keyboard has its own controls. Only the pill requires Android Accessibility.
 
 Both settings pages show **Default transcription model**. Tap the model to change it across the app, including recordings, imports and shares. The change applies to the next dictation. With **GPT Transcribe** selected, the keyboard and pill show and use **GPT Live Transcribe**. Recordings and files still use **GPT Transcribe**. Long-press a name in the picker to see its exact identifier.
 
@@ -82,6 +82,8 @@ Both settings pages show **Default transcription model**. Tap the model to chang
 Dictation ends after eight minutes, one minute paused or one minute without microphone data. No local audio file or summary is created. Passwords and other protected fields block dictation.
 
 ### Keep your current keyboard
+
+This option requires **Full** on Android 13 or later. If Google Play Protect blocks Full, use Standard with the Transcriber keyboard.
 
 <img src="assets/pill.png" width="300" alt="Dictation pill setup with microphone permission granted and Accessibility still to enable">
 
@@ -113,7 +115,7 @@ The app saves your list on the device. Supported models receive it as a spelling
 
 ## Choose how to clean up speech
 
-Under **Settings → Text & dictionary → Cleanup**, choose a mode for **Recordings & files** (including shared audio) and one for **Keyboard & pill**. Changes apply to the next session. Existing notes keep their text.
+Under **Settings → Text & dictionary → Cleanup**, choose a mode for **Recordings & files** (including shared audio) and one for **Dictation keyboard** (**Keyboard & pill** in Full). Changes apply to the next session. Existing notes keep their text.
 
 | Mode | What happens |
 | --- | --- |
@@ -149,6 +151,8 @@ Under **Settings** on phones or **Settings → General** on tablets, choose **Sy
 Under **Language & region**, choose English or German for **App language**. **Audio language** is a separate setting for the speech you want to transcribe. Leave it on **Auto** for automatic detection.
 
 ## Update Transcriber
+
+Updates keep your installed edition. To switch editions, see [Choose your APK](../README.md#choose-your-apk).
 
 After setup, opening the main app checks GitHub for stable releases by default. Tap **View update** on the notice, or open **Settings → Updates**. Your installed version appears below the app name. Tap **What’s new?** or a version in the list to read its release notes in Transcriber before downloading. **View on GitHub** opens the full release in your browser.
 

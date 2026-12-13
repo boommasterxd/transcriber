@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/edition.dart';
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -95,7 +96,7 @@ class _FeatureTipCardState extends ConsumerState<FeatureTipCard> {
   ) => {
     if (!summary) FeatureTip.summary,
     if (status?.enabled == false) FeatureTip.keyboard,
-    if (status?.pill == false) FeatureTip.pill,
+    if (!standardEdition && status?.pill == false) FeatureTip.pill,
     if (preferences?.words.isEmpty == true) FeatureTip.dictionary,
     if (preferences?.recordings == CleanupMode.off ||
         preferences?.dictation == CleanupMode.off)

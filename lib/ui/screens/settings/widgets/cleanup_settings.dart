@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/edition.dart';
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/toast.dart';
@@ -39,7 +40,7 @@ class CleanupSettings extends ConsumerWidget {
         ),
         const SizedBox(height: 14),
         _ModeCard(
-          title: s.cleanupDictation,
+          title: standardEdition ? s.keyboardSection : s.cleanupDictation,
           icon: Icons.keyboard_alt_outlined,
           mode: active.dictation,
           editor: active.selection(provider),

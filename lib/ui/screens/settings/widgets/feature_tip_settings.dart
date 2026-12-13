@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/edition.dart';
 import '../../../../data/models/feature_tips.dart';
 import '../../../../state/feature_tips_controller.dart';
 import '../../../../state/settings_controller.dart';
@@ -50,14 +51,15 @@ class FeatureTipSettings extends ConsumerWidget {
                       children: [
                         const Divider(height: 1, indent: 16, endIndent: 16),
                         for (final tip in FeatureTip.values)
-                          SwitchListTile.adaptive(
-                            title: Text(
-                              strings.featureTipTitle(tip),
-                              style: Theme.of(context).textTheme.bodyMedium,
+                          if (!standardEdition || tip != FeatureTip.pill)
+                            SwitchListTile.adaptive(
+                              title: Text(
+                                strings.featureTipTitle(tip),
+                                style: Theme.of(context).textTheme.bodyMedium,
+                              ),
+                              value: !tips.hidden.contains(tip),
+                              onChanged: (v) => controller.toggle(v, tip),
                             ),
-                            value: !tips.hidden.contains(tip),
-                            onChanged: (v) => controller.toggle(v, tip),
-                          ),
                       ],
                     )
                   : null,

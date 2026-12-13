@@ -1,3 +1,5 @@
+import '../../core/edition.dart';
+
 /// A stable GitHub tag. Version codes and signatures are checked by Android.
 class AppRelease {
   const AppRelease({
@@ -105,10 +107,12 @@ class AppRelease {
               .where((a) => a['state'] == 'uploaded')
               .toList()
         : <Map<String, dynamic>>[];
+    const suffix = standardEdition ? 'standard-android.apk' : 'android.apk';
+    const checksum = standardEdition ? 'SHA256SUMS-standard' : 'SHA256SUMS';
     final apks = entries.where(
-      (a) => a['name'] == 'transcriber-$version-android.apk',
+      (a) => a['name'] == 'transcriber-$version-$suffix',
     );
-    final sums = entries.where((a) => a['name'] == 'SHA256SUMS');
+    final sums = entries.where((a) => a['name'] == checksum);
     final apk = apks.length == 1 ? apks.single : null;
     final size = apk?['size'];
     final hash = apk?['digest'];

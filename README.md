@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/boommasterxd/transcriber/releases/latest"><strong>Download the Android APK</strong></a> ·
+  <a href="https://github.com/boommasterxd/transcriber/releases/latest"><strong>Download for Android</strong></a> ·
   <a href="#get-started">Get started</a> ·
   <a href="docs/using-transcriber.md">User guide</a> ·
   <a href="#development">Build from source</a>
@@ -20,6 +20,18 @@
   Android 8.0+ · ARM64 · English &amp; German · <a href="LICENSE">MIT license</a><br>
   Bring your own OpenAI or Google Gemini API key. Provider charges may apply.
 </p>
+
+> [!WARNING]
+> **Google Play Protect may block Full when you install it from GitHub.** The floating dictation pill uses an Android Accessibility service. [Google may block apps that declare this access](https://developers.google.com/android/play-protect/warning-dev-guidance) when downloaded via a browser, messaging app or file manager. If installation is blocked, keep Play Protect on and choose **Standard**. You can still dictate with the Transcriber keyboard.
+
+### Choose your APK
+
+| [Release assets](https://github.com/boommasterxd/transcriber/releases/latest) | Which one should I install? |
+| --- | --- |
+| **Standard** · `transcriber-<version>-standard-android.apk` | Recommended for most people. Record, import, summarize and dictate with the Transcriber keyboard. No Accessibility service. |
+| **Full** · `transcriber-<version>-android.apk` | Everything in Standard plus the floating microphone for your usual keyboard on Android 13+. Enable it under **Settings → Dictation pill**. |
+
+Full keeps the original APK filename so earlier installations keep the floating pill when updating. Install **one** edition. Both official APKs share the same app ID and signing key. In-app updates keep your edition. To switch, install the other signed APK at the same or a newer version over the existing app. Uninstalling deletes local notes.
 
 <p align="center">
   <img src="docs/assets/record.png" width="31%" alt="Recording with a live waveform, timer and pause button">
@@ -32,7 +44,7 @@
 | Feature | Try it |
 | --- | --- |
 | **[Share directly from a chat](#share-a-voice-message)** | Choose **Share → Transcriber** in WhatsApp or another app. Read the message without playing it aloud. |
-| **[Floating dictation pill](#dictate-where-you-type)** | Keep your usual keyboard and drag the mic within thumb’s reach. Available on Android 13+. |
+| **[Floating dictation pill](#dictate-where-you-type)** | Keep your usual keyboard and drag the mic within thumb’s reach. Full edition on Android 13+. |
 | **[Transcriber keyboard](#dictate-where-you-type)** | Dictate a longer reply, pause to think and switch back to typing in the same field. |
 | **[Recording and import](docs/using-transcriber.md#get-audio-into-the-app)** | Record an interview or import an audio file. Replay a passage by dragging across the waveform. |
 | **[Summaries on demand](docs/using-transcriber.md#read-replay-and-share)** | Turn a saved transcript into key points and tasks, even after deleting the audio. |
@@ -52,7 +64,7 @@ Can’t play a voice message right now? Share it to **Transcriber**. Start readi
 
 ## Dictate where you type
 
-**Keep your keyboard** with the movable pill, or **switch to Transcriber** for a larger recording surface. You can enable both. The pill steps aside while the Transcriber keyboard is open.
+**Keep your keyboard** with the movable pill in Full, or **switch to Transcriber** for a larger recording surface. You can enable both. The pill steps aside while the Transcriber keyboard is open.
 
 <table>
   <tr>
@@ -98,7 +110,7 @@ Choose a light or dark theme, or follow Android. Pick one of five accent colors 
 
 You need an ARM64 Android phone or tablet, internet access and an [OpenAI or Gemini API key](docs/provider-setup.md). API billing is separate from ChatGPT and Gemini subscriptions.
 
-1. Open the [latest GitHub release](https://github.com/boommasterxd/transcriber/releases/latest). Under **Assets**, download and open the file ending in `-android.apk`. Allow installation from your browser or file manager if Android asks.
+1. Open the [latest GitHub release](https://github.com/boommasterxd/transcriber/releases/latest). Under **Assets**, open the [APK you chose](#choose-your-apk). Allow installation from your browser or file manager if Android asks.
 2. On **Connect a provider**, choose your provider, paste your key and tap **Connect**.
 3. Tap **Next** and choose a **Speech to text** model. Choose a **Summary** model or turn summaries off. Tap **Next**, customize the app and tap **Done**.
 4. Tap **Record**, allow microphone access and say a few words. Tap **Transcribe** to create your first note.
@@ -123,6 +135,8 @@ cd transcriber
 flutter pub get --enforce-lockfile
 flutter run
 ```
+
+Local builds use Full by default. Run `flutter run --dart-define=STANDARD_EDITION=true` to test Standard.
 
 Run the core checks from the repository root.
 

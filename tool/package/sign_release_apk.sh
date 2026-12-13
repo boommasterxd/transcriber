@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-version="${1:?usage: sign_release_apk.sh <version> <unsigned-apk> <output-directory> <signer-sha256>}"
+version="${1:?usage: sign_release_apk.sh <version> <unsigned-apk> <output-directory> <signer-sha256> [standard|full]}"
 input="${2:?missing unsigned APK}"
 output="${3:?missing signed artifact directory}"
 signer="${4:?missing expected certificate SHA-256}"
@@ -18,13 +18,21 @@ if [[ ! -s "$input" || ! -f "$input" || -L "$input" ]] \
   exit 1
 fi
 
+apk="transcriber-$version-android.apk"
+sums=SHA256SUMS
+case "${5:-full}" in
+  full) ;;
+  standard) apk="transcriber-$version-standard-android.apk"; sums=SHA256SUMS-standard ;;
+  *) exit 1 ;;
+esac
+bash "$scripts/verify_apk_edition.sh" "$input" "${5:-full}"
+
 umask 077
 scratch=$(mktemp -d)
 trap 'rm -f -- "$scratch/keystore" "$scratch/aligned.apk"; rmdir -- "$scratch"' EXIT
 printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$scratch/keystore"
 unset RELEASE_KEYSTORE_BASE64
 
-apk="transcriber-$version-android.apk"
 mkdir "$output"
 "$ANDROID_BUILD_TOOLS/zipalign" -P 16 -f 4 "$input" "$scratch/aligned.apk"
 "$ANDROID_BUILD_TOOLS/apksigner" sign --ks "$scratch/keystore" \
@@ -35,5 +43,5 @@ unset RELEASE_KEYSTORE_PASSWORD RELEASE_KEY_PASSWORD RELEASE_KEY_ALIAS
 bash "$scripts/verify_apk_identity.sh" "$output/$apk" com.transcriber.app "$signer"
 (
   cd "$output"
-  sha256sum "$apk" > SHA256SUMS
+  sha256sum "$apk" > "$sums"
 )

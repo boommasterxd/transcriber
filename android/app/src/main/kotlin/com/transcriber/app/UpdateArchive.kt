@@ -31,7 +31,11 @@ internal data class UpdateArchive(val version: String, val digest: String, val b
 
     private fun verifyPackage(context: Context, file: File) {
         val manager = context.packageManager
-        val archive = requireNotNull(manager.getPackageArchiveInfo(file.path, flags))
+        // The pill is declared but disabled on Full below Android 13.
+        val archiveFlags = flags or PackageManager.GET_SERVICES or PackageManager.MATCH_DISABLED_COMPONENTS
+        val archive = requireNotNull(manager.getPackageArchiveInfo(file.path, archiveFlags))
+        val hasPill = archive.services.orEmpty().any { it.name == DictationPillService::class.java.name }
+        require(hasPill != BuildConfig.STANDARD_EDITION)
         val current = manager.getPackageInfo(context.packageName, flags)
         require(official(current) && official(archive))
         require(archive.versionName == version && isUpgrade(current, archive))
