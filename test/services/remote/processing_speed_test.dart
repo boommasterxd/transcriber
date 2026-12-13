@@ -1,7 +1,7 @@
 import 'dart:convert';
 
+import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:test/test.dart';
 import 'package:transcriber/data/models/processing_speed.dart';
 import 'package:transcriber/data/models/remote_provider.dart';
 import 'package:transcriber/data/models/speech_preferences.dart';

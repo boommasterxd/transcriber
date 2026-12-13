@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:test/test.dart';
 import 'package:transcriber/services/remote/remote_http.dart';
 import 'package:transcriber/services/service_exceptions.dart';
 
