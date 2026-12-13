@@ -6,6 +6,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'data/database/app_database.dart';
+import 'data/database/legacy_audio_repair.dart';
 import 'data/database/legacy_preferences_migrator.dart';
 import 'data/models/app_settings.dart';
 import 'data/models/remote_provider.dart';
@@ -248,6 +249,10 @@ Future<AppBootstrapData> loadAppBootstrap({
       secureStorage: secureStorage,
     );
     final resolvedCacheManager = cacheManager ?? AudioCacheManager();
+    await repairLegacyRecordings(
+      resolvedDatabase,
+      resolvedCacheManager.ownsLegacyRecording,
+    );
     return AppBootstrapData(
       database: resolvedDatabase,
       settings: await settingsRepository.load(),

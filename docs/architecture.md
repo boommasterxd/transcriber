@@ -40,8 +40,9 @@ The main and share entry points mount a startup view before loading dependencies
 
 1. opens the Drift database;
 2. atomically imports legacy SharedPreferences data once;
-3. loads settings and provider connection state without historical transcripts;
-4. supplies the initialized dependencies to the startup gate, which injects them into Riverpod and mounts the app surface.
+3. checks ownership of [legacy recordings](cache-lifecycle.md#lifecycle) in batches after the import;
+4. loads settings and provider connection state without historical transcripts;
+5. supplies the initialized dependencies to the startup gate, which injects them into Riverpod and mounts the app surface.
 
 A startup failure closes any database opened by that attempt and shows a retry action. The share startup view also supports dismissal. Orderly share shutdown drains current processing, waits for startup maintenance, closes the owned database and then finishes the native activity. Detachment requests cleanup without waiting for another native finish call.
 
