@@ -2879,8 +2879,19 @@ class $PendingAudioDeletionsTableTable extends PendingAudioDeletionsTable
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _reservedUntilMeta = const VerificationMeta(
+    'reservedUntil',
+  );
   @override
-  List<GeneratedColumn> get $columns => [path];
+  late final GeneratedColumn<int> reservedUntil = GeneratedColumn<int>(
+    'reserved_until',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [path, reservedUntil];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -2901,6 +2912,15 @@ class $PendingAudioDeletionsTableTable extends PendingAudioDeletionsTable
     } else if (isInserting) {
       context.missing(_pathMeta);
     }
+    if (data.containsKey('reserved_until')) {
+      context.handle(
+        _reservedUntilMeta,
+        reservedUntil.isAcceptableOrUnknown(
+          data['reserved_until']!,
+          _reservedUntilMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -2917,6 +2937,10 @@ class $PendingAudioDeletionsTableTable extends PendingAudioDeletionsTable
         DriftSqlType.string,
         data['${effectivePrefix}path'],
       )!,
+      reservedUntil: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}reserved_until'],
+      ),
     );
   }
 
@@ -2929,16 +2953,28 @@ class $PendingAudioDeletionsTableTable extends PendingAudioDeletionsTable
 class PendingAudioDeletionsTableData extends DataClass
     implements Insertable<PendingAudioDeletionsTableData> {
   final String path;
-  const PendingAudioDeletionsTableData({required this.path});
+  final int? reservedUntil;
+  const PendingAudioDeletionsTableData({
+    required this.path,
+    this.reservedUntil,
+  });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['path'] = Variable<String>(path);
+    if (!nullToAbsent || reservedUntil != null) {
+      map['reserved_until'] = Variable<int>(reservedUntil);
+    }
     return map;
   }
 
   PendingAudioDeletionsTableCompanion toCompanion(bool nullToAbsent) {
-    return PendingAudioDeletionsTableCompanion(path: Value(path));
+    return PendingAudioDeletionsTableCompanion(
+      path: Value(path),
+      reservedUntil: reservedUntil == null && nullToAbsent
+          ? const Value.absent()
+          : Value(reservedUntil),
+    );
   }
 
   factory PendingAudioDeletionsTableData.fromJson(
@@ -2948,68 +2984,92 @@ class PendingAudioDeletionsTableData extends DataClass
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return PendingAudioDeletionsTableData(
       path: serializer.fromJson<String>(json['path']),
+      reservedUntil: serializer.fromJson<int?>(json['reservedUntil']),
     );
   }
   @override
   Map<String, dynamic> toJson({ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
-    return <String, dynamic>{'path': serializer.toJson<String>(path)};
+    return <String, dynamic>{
+      'path': serializer.toJson<String>(path),
+      'reservedUntil': serializer.toJson<int?>(reservedUntil),
+    };
   }
 
-  PendingAudioDeletionsTableData copyWith({String? path}) =>
-      PendingAudioDeletionsTableData(path: path ?? this.path);
+  PendingAudioDeletionsTableData copyWith({
+    String? path,
+    Value<int?> reservedUntil = const Value.absent(),
+  }) => PendingAudioDeletionsTableData(
+    path: path ?? this.path,
+    reservedUntil: reservedUntil.present
+        ? reservedUntil.value
+        : this.reservedUntil,
+  );
   PendingAudioDeletionsTableData copyWithCompanion(
     PendingAudioDeletionsTableCompanion data,
   ) {
     return PendingAudioDeletionsTableData(
       path: data.path.present ? data.path.value : this.path,
+      reservedUntil: data.reservedUntil.present
+          ? data.reservedUntil.value
+          : this.reservedUntil,
     );
   }
 
   @override
   String toString() {
     return (StringBuffer('PendingAudioDeletionsTableData(')
-          ..write('path: $path')
+          ..write('path: $path, ')
+          ..write('reservedUntil: $reservedUntil')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => path.hashCode;
+  int get hashCode => Object.hash(path, reservedUntil);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      (other is PendingAudioDeletionsTableData && other.path == this.path);
+      (other is PendingAudioDeletionsTableData &&
+          other.path == this.path &&
+          other.reservedUntil == this.reservedUntil);
 }
 
 class PendingAudioDeletionsTableCompanion
     extends UpdateCompanion<PendingAudioDeletionsTableData> {
   final Value<String> path;
+  final Value<int?> reservedUntil;
   final Value<int> rowid;
   const PendingAudioDeletionsTableCompanion({
     this.path = const Value.absent(),
+    this.reservedUntil = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   PendingAudioDeletionsTableCompanion.insert({
     required String path,
+    this.reservedUntil = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : path = Value(path);
   static Insertable<PendingAudioDeletionsTableData> custom({
     Expression<String>? path,
+    Expression<int>? reservedUntil,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
       if (path != null) 'path': path,
+      if (reservedUntil != null) 'reserved_until': reservedUntil,
       if (rowid != null) 'rowid': rowid,
     });
   }
 
   PendingAudioDeletionsTableCompanion copyWith({
     Value<String>? path,
+    Value<int?>? reservedUntil,
     Value<int>? rowid,
   }) {
     return PendingAudioDeletionsTableCompanion(
       path: path ?? this.path,
+      reservedUntil: reservedUntil ?? this.reservedUntil,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -3019,6 +3079,9 @@ class PendingAudioDeletionsTableCompanion
     final map = <String, Expression>{};
     if (path.present) {
       map['path'] = Variable<String>(path.value);
+    }
+    if (reservedUntil.present) {
+      map['reserved_until'] = Variable<int>(reservedUntil.value);
     }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
@@ -3030,6 +3093,7 @@ class PendingAudioDeletionsTableCompanion
   String toString() {
     return (StringBuffer('PendingAudioDeletionsTableCompanion(')
           ..write('path: $path, ')
+          ..write('reservedUntil: $reservedUntil, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -5306,11 +5370,13 @@ typedef $$MigrationStateTableTableProcessedTableManager =
 typedef $$PendingAudioDeletionsTableTableCreateCompanionBuilder =
     PendingAudioDeletionsTableCompanion Function({
       required String path,
+      Value<int?> reservedUntil,
       Value<int> rowid,
     });
 typedef $$PendingAudioDeletionsTableTableUpdateCompanionBuilder =
     PendingAudioDeletionsTableCompanion Function({
       Value<String> path,
+      Value<int?> reservedUntil,
       Value<int> rowid,
     });
 
@@ -5325,6 +5391,11 @@ class $$PendingAudioDeletionsTableTableFilterComposer
   });
   ColumnFilters<String> get path => $composableBuilder(
     column: $table.path,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get reservedUntil => $composableBuilder(
+    column: $table.reservedUntil,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -5342,6 +5413,11 @@ class $$PendingAudioDeletionsTableTableOrderingComposer
     column: $table.path,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<int> get reservedUntil => $composableBuilder(
+    column: $table.reservedUntil,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$PendingAudioDeletionsTableTableAnnotationComposer
@@ -5355,6 +5431,11 @@ class $$PendingAudioDeletionsTableTableAnnotationComposer
   });
   GeneratedColumn<String> get path =>
       $composableBuilder(column: $table.path, builder: (column) => column);
+
+  GeneratedColumn<int> get reservedUntil => $composableBuilder(
+    column: $table.reservedUntil,
+    builder: (column) => column,
+  );
 }
 
 class $$PendingAudioDeletionsTableTableTableManager
@@ -5401,16 +5482,24 @@ class $$PendingAudioDeletionsTableTableTableManager
                 $db: db,
                 $table: table,
               ),
-          updateCompanionCallback: ({
-            Value<String> path = const Value.absent(),
-            Value<int> rowid = const Value.absent(),
-          }) => PendingAudioDeletionsTableCompanion(path: path, rowid: rowid),
+          updateCompanionCallback:
+              ({
+                Value<String> path = const Value.absent(),
+                Value<int?> reservedUntil = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => PendingAudioDeletionsTableCompanion(
+                path: path,
+                reservedUntil: reservedUntil,
+                rowid: rowid,
+              ),
           createCompanionCallback:
               ({
                 required String path,
+                Value<int?> reservedUntil = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => PendingAudioDeletionsTableCompanion.insert(
                 path: path,
+                reservedUntil: reservedUntil,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

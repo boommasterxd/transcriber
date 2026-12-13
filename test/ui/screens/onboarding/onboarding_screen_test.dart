@@ -155,6 +155,7 @@ Future<void> _openSetup(
         settingsRepositoryProvider.overrideWithValue(repository),
         providerCredentialTesterProvider.overrideWithValue((_, key) async {
           if (key != 'accepted') throw StateError('Rejected by fixture');
+          return null;
         }),
         remoteModelsProvider.overrideWith(
           (_, query) => query.forTranscription

@@ -5,8 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/catalog/model_name.dart';
 import '../data/models/remote_provider.dart';
 import '../services/remote/remote_api_client.dart';
-import '../services/remote/remote_client_factory.dart';
 import 'connections_controller.dart';
+import 'providers.dart';
 
 /// Identifies which provider + stage a model list is for.
 typedef RemoteModelsQuery = ({
@@ -14,7 +14,6 @@ typedef RemoteModelsQuery = ({
   bool forTranscription,
 });
 
-const _catalogFreshness = Duration(minutes: 5);
 const _catalogRetention = Duration(minutes: 15);
 
 /// One compact listing per provider and active credential revision.
@@ -29,15 +28,22 @@ Future<_CatalogSnapshot?> _loadCatalog(
   RemoteProviderId provider,
 ) async {
   final controller = ref.watch(connectionsControllerProvider.notifier);
-  final (connected, _) = ref.watch(
+  final (connected, revision, _) = ref.watch(
     connectionsControllerProvider.select(
       (connections) => (
         connections[provider] ?? false,
         controller.catalogRevision(provider),
+        controller.catalogVerification(provider),
       ),
     ),
   );
   if (!connected) return null;
+
+  final verified = controller.takeVerifiedCatalog(provider, revision);
+  if (verified != null) {
+    final snapshot = _CatalogSnapshot(verified.catalog, verified.loadedAt);
+    if (!snapshot.isStale) return _keepCatalog(ref, snapshot);
+  }
 
   var disposed = false;
   RemoteProviderClient? pendingClient;
@@ -48,19 +54,23 @@ Future<_CatalogSnapshot?> _loadCatalog(
 
   final key = await controller.apiKey(provider);
   if (disposed || key.isEmpty) return null;
-  final client = RemoteClientFactory.create(provider, key);
+  final client = ref.read(modelCatalogClientBuilderProvider)(provider, key);
   pendingClient = client;
   try {
     final catalog = await client.loadModelCatalog();
     if (disposed) return null;
-    final link = ref.keepAlive();
-    final expiration = Timer(_catalogRetention, link.close);
-    ref.onDispose(expiration.cancel);
-    return _CatalogSnapshot(catalog);
+    return _keepCatalog(ref, _CatalogSnapshot(catalog, DateTime.now()));
   } finally {
     pendingClient = null;
     client.close();
   }
+}
+
+_CatalogSnapshot _keepCatalog(Ref ref, _CatalogSnapshot snapshot) {
+  final link = ref.keepAlive();
+  final expiration = Timer(_catalogRetention, link.close);
+  ref.onDispose(expiration.cancel);
+  return snapshot;
 }
 
 /// Revalidates on picker entry or explicit refresh, without starting a second
@@ -108,14 +118,14 @@ List<RemoteModelInfo> _modelsFor(
     const [];
 
 class _CatalogSnapshot {
-  _CatalogSnapshot(this.catalog);
+  _CatalogSnapshot(this.catalog, this._loadedAt);
 
   final ProviderModelCatalog catalog;
-  final _loadedAt = DateTime.now();
+  final DateTime _loadedAt;
 
   bool get isStale {
     final age = DateTime.now().difference(_loadedAt);
-    return age.isNegative || age >= _catalogFreshness;
+    return age.isNegative || age >= modelCatalogFreshness;
   }
 }
 

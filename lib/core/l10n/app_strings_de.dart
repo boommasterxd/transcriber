@@ -293,6 +293,7 @@ const Map<_StringKey, Object> _deStrings = {
   _StringKey.deleteNoteTitle: 'Transkript löschen?',
   _StringKey.deleteNoteBody: 'Du hast danach ein paar Sekunden Zeit, das Löschen rückgängig zu machen.',
   _StringKey.noteDeleted: 'Transkript gelöscht',
+  _StringKey.notesDeleted: '{n} Transkripte gelöscht',
   _StringKey.undo: 'Rückgängig',
   _StringKey.summarizeNote: 'Text zusammenfassen',
   _StringKey.retrySummary: 'Erneut zusammenfassen',
@@ -396,6 +397,7 @@ const Map<_StringKey, Object> _deStrings = {
   _StringKey.keyboardRecording: 'Diktat läuft',
   _StringKey.keyboardCorrecting: 'Textvorschau',
   _StringKey.keyboardReconnect: 'Verbindung wird wiederhergestellt',
+  _StringKey.keyboardGap: 'Tonlücke · Pausiert',
   _StringKey.keyboardStopping: 'Diktat wird abgeschlossen',
   _StringKey.keyboardSensitiveField:
       'In diesem geschützten Feld kannst du nicht diktieren.',

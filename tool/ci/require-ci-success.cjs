@@ -1,5 +1,7 @@
 'use strict';
 
+const { createChangePlan } = require('./detect-change-scope.cjs');
+
 const REQUIRED_JOBS = ['workflow-lint', 'dart-quality', 'jvm-quality', 'kotlin-quality', 'dependency-audit'];
 const FLAGS = [
   'docs_only',
@@ -8,6 +10,7 @@ const FLAGS = [
   'jvm',
   'native',
   'build',
+  'editions',
   'dependency_audit',
   'gitleaks_updater_only',
 ];
@@ -45,9 +48,12 @@ function jobPlan(outputs) {
   if (flags.native && !flags.jvm) {
     throw new Error('Android checks must include the JVM test scope.');
   }
+  if (flags.editions && (!flags.dart || !flags.native || !flags.build)) {
+    throw new Error('Edition checks require Dart, Android and bundle verification.');
+  }
   if (
     flags.gitleaks_updater_only &&
-    (!flags.workflow || ['dart', 'jvm', 'native', 'build'].some((flag) => flags[flag]))
+    (!flags.workflow || ['dart', 'jvm', 'native', 'build', 'editions'].some((flag) => flags[flag]))
   ) {
     throw new Error('The Gitleaks updater test-only plan requires only workflow lint and dependency audit.');
   }
@@ -61,15 +67,23 @@ function jobPlan(outputs) {
 }
 
 /** Validate each prerequisite, including intentional documentation-only skips. */
-function requireCiSuccess(needs, revisions) {
+function requireCiSuccess(needs, revisions, recompute) {
   if (needs?.changes?.result !== 'success') {
     throw new Error('Change classification must succeed.');
   }
   if (Object.keys(needs).length !== REQUIRED_JOBS.length + 1) {
     throw new Error('CI prerequisites must match the complete expected job set.');
   }
-  validateRevisionBinding(needs.changes.outputs, revisions);
-  const plan = jobPlan(needs.changes.outputs);
+  const { outputs } = needs.changes;
+  validateRevisionBinding(outputs, revisions);
+  const plan = jobPlan(outputs);
+  const recomputed = recompute();
+  validateRevisionBinding(recomputed, revisions);
+  for (const flag of FLAGS) {
+    if (outputs[flag] !== String(recomputed[flag])) {
+      throw new Error(`CI plan flag ${flag} differs from the recomputed change scope.`);
+    }
+  }
   for (const job of REQUIRED_JOBS) {
     const expected = plan[job] ? 'success' : 'skipped';
     if (needs[job]?.result !== expected) {
@@ -77,18 +91,39 @@ function requireCiSuccess(needs, revisions) {
     }
   }
   if (plan['workflow-lint']) {
-    const updaterOnly = needs.changes.outputs.gitleaks_updater_only === 'true';
-    const updater = updaterOnly ? 'success' : 'skipped';
-    const integration = updaterOnly ? 'skipped' : 'success';
-    if (needs['workflow-lint'].outputs?.gitleaks_updater_tests !== updater) {
-      throw new Error(`The dedicated Gitleaks updater test step must be ${updater}.`);
-    }
-    if (needs['workflow-lint'].outputs?.gitleaks_integration !== integration) {
-      throw new Error(`The proposed Gitleaks integration test step must be ${integration}.`);
-    }
+    requireGitleaksTests(needs['workflow-lint'].outputs, outputs.gitleaks_updater_only === 'true');
   }
   if (plan['kotlin-quality'] && needs['kotlin-quality'].outputs?.native_tests !== 'success') {
     throw new Error('Android unit tests must succeed.');
+  }
+  requireBuildAndEditionChecks(needs, outputs);
+}
+
+function requireGitleaksTests(outputs, updaterOnly) {
+  const updater = updaterOnly ? 'success' : 'skipped';
+  const integration = updaterOnly ? 'skipped' : 'success';
+  if (outputs?.gitleaks_updater_tests !== updater) {
+    throw new Error(`The dedicated Gitleaks updater test step must be ${updater}.`);
+  }
+  if (outputs?.gitleaks_integration !== integration) {
+    throw new Error(`The proposed Gitleaks integration test step must be ${integration}.`);
+  }
+}
+
+function requireBuildAndEditionChecks(needs, outputs) {
+  if (outputs.build === 'true') {
+    const bundleJob = outputs.native === 'true' ? 'kotlin-quality' : 'dart-quality';
+    if (needs[bundleJob].outputs?.bundle !== 'success') {
+      throw new Error('Flutter bundle verification must succeed.');
+    }
+  }
+  if (outputs.editions === 'true') {
+    if (needs['kotlin-quality'].outputs?.edition_apks !== 'success') {
+      throw new Error('Both Android edition APK and manifest checks must succeed.');
+    }
+    if (needs['dart-quality'].outputs?.edition_updates !== 'success') {
+      throw new Error('Both update-selection edition checks must succeed.');
+    }
   }
 }
 
@@ -96,11 +131,14 @@ module.exports = { requireCiSuccess, jobPlan };
 
 if (require.main === module) {
   try {
-    requireCiSuccess(JSON.parse(process.env.CI_NEEDS ?? 'null'), {
+    const revisions = {
       base_sha: process.env.CI_BASE_SHA,
       head_sha: process.env.CI_HEAD_SHA,
       merge_sha: process.env.CI_MERGE_SHA,
-    });
+    };
+    requireCiSuccess(JSON.parse(process.env.CI_NEEDS ?? 'null'), revisions, () =>
+      createChangePlan(process.env.CI_EVENT, revisions.base_sha, revisions.head_sha),
+    );
     console.log('Every applicable CI job succeeded.');
   } catch (error) {
     console.error(error.message);

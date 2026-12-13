@@ -4,7 +4,7 @@
 
 The required `CI` workflow runs on pull requests to `main`. It compares the complete pull-request head with its merge base, rather than the latest commit or a truncated changed-files API response. Disabling rename detection exposes both endpoints as additions/deletions. A nonempty diff entirely under root `docs/` that excludes bundled policies skips application checks and still runs the final `CI` gate. Empty, unknown, incomplete, or unreadable changes require full checks.
 
-The final gate validates the change plan, required job results, and the expected outcomes of the Android unit and Gitleaks test steps. The outer job plan includes `base_sha`, `head_sha`, and the actual checkout's `merge_sha`. The final gate compares all three with the current GitHub event. Manual runs bind all three to the dispatched checkout and select full checks. Failures, cancellations, missing outputs, malformed or stale plans, and unexpected skips fail the gate. The required `gitleaks` workflow, PR-title validation, branch freshness, and squash-only merge protection apply independently. Required CI runs against the simulated merge on the PR.
+The final gate checks out the simulated merge with complete history and independently recomputes the change plan from the event's base and head. It compares all plan flags and the `base_sha`, `head_sha`, and actual checkout's `merge_sha` bindings before accepting the required job results. Manual runs bind all three to the dispatched checkout and select full checks. The gate also verifies the expected outcomes of bundle, Android unit, edition APK, update selection, and Gitleaks steps. Failures, cancellations, missing outputs, altered or stale plans, and unexpected skips fail the gate. The required `gitleaks` workflow, PR-title validation, branch freshness, and squash-only merge protection apply independently.
 
 Dependency vulnerability scanning remains mandatory on every non-documentation PR because advisory databases can change independently of lockfiles. The final gate rejects a plan that omits this check. The audit uses the [pinned OSV binary and input validation](code-quality.md#ci-jobs).
 
@@ -55,7 +55,8 @@ The conservative mappings intentionally include broader suites when a reliable n
 | Package dependencies, SDK selectors, global analysis/test configuration | Full affected language checks and tests. |
 | Ordinary Dart production changes | Dart quality checks, affected tests, and asset-bundle verification. |
 | Ordinary Dart test changes | Dart quality checks and affected tests. |
-| Native Android channels, resources, manifests, and Gradle inputs | Native unit tests and Flutter checks for cross-language contracts. Unknown native impact retains the complete native suite. |
+| Native Android channels and resources | Native unit tests and Flutter checks for cross-language contracts. Unknown native impact retains the complete native suite. |
+| Android build manifests, Gradle configuration, edition and update code, and update regressions | Native unit tests, Flutter bundle verification, both debug APKs with edition manifest checks, and update selection in both editions. |
 | Pure Kotlin test changes | Tests corresponding to classes in the [JVM source manifest](../tool/ci/jvm/sources.txt) require only the independent JVM quality/test job and dependency audit. |
 | Pure Kotlin production changes | Classes in the [JVM source manifest](../tool/ci/jvm/sources.txt) select Android compilation and JVM tests for transitive consumers. |
 | Android instrumentation source changes | Native static checks and unit tests. |
@@ -72,6 +73,8 @@ Android instrumentation and picker recovery run [locally](operations.md#validati
 Change classification, final `CI`, title validation, Gitleaks, Dependabot metadata and merge, version updaters, and release publication use `ubuntu-slim` with explicit five- or ten-minute timeouts. The narrow Gitleaks updater test plan also uses `ubuntu-slim` for workflow lint. Broader workflow lint, Dart and native checks, APK builds, and the direct OSV scan use regular runners.
 
 Formatting, analysis, size and complexity checks, dead-code detection, duplication, critical tests, and applicable asset-bundle builds share a runner and one locked dependency resolution. Dart static checks keep their complete source scope. A production Dart change builds the bundle even when no critical test is affected. When native checks assemble the Flutter debug bundle, CI verifies its nonempty kernel and asset manifest on the native runner.
+
+When the plan selects edition checks, the native runner builds Full and Standard arm64 debug APKs and verifies whether each packaged manifest declares the accessibility service and its binding permission. The Dart runner exercises release asset selection once per edition. It reuses the Full result when the normal test plan already validated that suite. Both runs use synthetic release metadata.
 
 Native tests, Detekt settings, and changes exclusively to manifest-listed Kotlin helpers, `EditorFieldPolicy.kt`, or `ImeNavigationBarAppearance.kt` use native checks. The JVM or Android job runs Detekt for Kotlin and the dependency-free Node gate for the 500-line Kotlin, Gradle, Java, and shell limit.
 
@@ -126,4 +129,4 @@ Graph snapshots read Git blobs in a single bounded `git cat-file --batch -z` pro
 
 Signed APK builds and releases use their own [workflows and signing requirements](operations.md#release).
 
-When evaluating a CI change, compare equivalent source scopes and cache states. Track elapsed time from workflow creation to completion, and record each job's setup, execution and cleanup time to compare total runner occupancy. Use the applicable billing rules to estimate costs. Report local Git or test-runtime timings separately from hosted workflow timings.
+When evaluating a CI change, compare equivalent source scopes and cache states. The final job summarizes completed prerequisite jobs from the current GitHub run attempt. It reports job creation to start as the queue estimate and start to completion as runner execution. Missing or invalid timestamps are marked unavailable, and timing availability has no effect on the gate. Track overall workflow elapsed time separately from the sum of runner execution times and apply billing rules when estimating costs. Report local Git or test-runtime timings separately from hosted workflow timings.

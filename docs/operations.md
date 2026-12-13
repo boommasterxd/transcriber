@@ -10,18 +10,36 @@ For device verification, open the system picker with synthetic audio and simulat
 
 ## Prerequisites
 
-- Flutter from `.fvmrc`
+- Flutter from `.fvmrc` and `jq` for the local SDK launcher
 - Android SDK and a supported Java runtime
 - an arm64 Android device or emulator
 - personal OpenAI and/or Gemini API keys for the selected stages
 
 Device-level verification is required for secure storage, recording, file selection, Android share intents, and release signing.
 
+## Local Flutter SDK
+
+From the repository root, run Flutter and its bundled Dart through `bash tool/sdk/run.sh`. The launcher reads the exact Flutter version from `.fvmrc`. It selects the SDK in this order:
+
+1. The project SDK link at `.fvm/flutter_sdk`, including links managed by Flutter Version Management (FVM).
+2. The SDK directory set in `FLUTTER_ROOT`.
+3. The SDK that provides the Flutter executable on `PATH`.
+
+The selected SDK must report the pinned version before either command runs. To use an existing installation, point `FLUTTER_ROOT` at its SDK directory, which contains `bin/flutter`.
+
+```bash
+export FLUTTER_ROOT=/path/to/flutter
+bash tool/sdk/run.sh flutter --version
+bash tool/sdk/run.sh dart --version
+```
+
+With an existing FVM installation, leave `FLUTTER_ROOT` unset and run `fvm use "$(jq -r .flutter .fvmrc)"` to create the project SDK link. See the [FVM command reference](https://fvm.app/documentation/guides/basic-commands).
+
 ## Setup
 
 ```bash
-flutter pub get --enforce-lockfile
-flutter run
+bash tool/sdk/run.sh flutter pub get --enforce-lockfile
+bash tool/sdk/run.sh flutter run
 ```
 
 1. On **Connect a provider**, expand OpenAI or Google Gemini. The question mark in the key field opens instructions for that provider. See [provider setup](provider-setup.md) for billing and permissions. Tap **Connect** to validate the key with a model-list request. After a successful connection, tap **Next**.
@@ -45,10 +63,10 @@ Check the audio and transcript recipients under **Model selection**. Selecting a
 Run the static and build checks in [code quality](code-quality.md). Run the affected critical tests and exercise each changed app flow on a supported Android device or emulator with `flutter run`. For a complete Dart run after locked dependency resolution:
 
 ```bash
-dart format --output=none --set-exit-if-changed lib test tool
-flutter analyze --fatal-infos
-dart run tool/ci/run_test_plan.dart
-flutter build bundle --debug
+bash tool/sdk/run.sh dart format --output=none --set-exit-if-changed lib test tool
+bash tool/sdk/run.sh flutter analyze --fatal-infos
+bash tool/sdk/run.sh dart run tool/ci/run_test_plan.dart
+bash tool/sdk/run.sh flutter build bundle --debug
 ```
 
 Use synthetic notes and audio on an isolated test installation. Exercise the relevant phone or tablet layouts, touch or keyboard input, TalkBack, reduced motion, and error recovery for the changed flow. Measure performance when the change can affect it. Record the observed results and any gaps.

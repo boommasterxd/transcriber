@@ -51,6 +51,8 @@ You can read the message while the summary is in progress. If you scroll or sele
 
 ## Read, replay and share
 
+**Undo** restores up to 20 consecutive transcript deletions together. Closing the notice finalizes the deletions. If you delete more than 20 transcripts in a row, the oldest deletion becomes permanent.
+
 Tap the magnifying glass in **Transcripts** to search by title. Use **Clear search** to restore the full list and keep the search field open. Tap **×** to close the field. On a wide tablet, select a note on the left to read it alongside the list.
 
 ![Dark tablet layout with the transcript library beside a saved note](assets/split.png)
@@ -106,6 +108,8 @@ The service checks the keyboard and field type locally. It never reads the exist
 </p>
 
 If microphone access is blocked, open **App settings → Permissions → Microphone** and allow access while using the app. You can still read saved notes and import audio without microphone access.
+
+With TalkBack and a hardware keyboard, focus the dictation pill and use the Actions menu to pause, resume or discard. If live dictation loses its connection and the audio buffer fills, recording pauses. After reconnection, resume and repeat any missing words.
 
 ## Add names and technical terms
 

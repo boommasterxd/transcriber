@@ -78,41 +78,64 @@ class AudioRecorderService {
       throw StateError('Recording was cancelled.');
     }
     _currentPath = startedPath;
-    _poller = _periodicTimer(
-      const Duration(milliseconds: 120),
-      (_) => _pollProgress(),
-    );
+    _startPolling();
     return startedPath;
   }
 
-  Future<void> pause() => _changeCapture('pause');
-  Future<void> resume() => _changeCapture('resume');
+  void _startPolling() {
+    if (_poller != null) return;
+    _poller = _periodicTimer(
+      const Duration(milliseconds: 120),
+      (timer) => unawaited(_pollProgress(timer)),
+    );
+  }
 
-  Future<void> _changeCapture(String method) async {
+  void _stopPolling() {
+    _poller?.cancel();
+    _poller = null;
+  }
+
+  Future<void> pause() => _changeCapture(pausing: true);
+  Future<void> resume() => _changeCapture(pausing: false);
+
+  Future<void> _changeCapture({required bool pausing}) async {
+    final generation = _generation;
+    final method = pausing ? 'pause' : 'resume';
     if (await _channel.invokeMethod<bool>(method) != true) {
       throw StateError('Unable to change recording state.');
     }
+    if (generation != _generation || _currentPath == null) return;
+    if (pausing) {
+      _stopPolling();
+    } else {
+      _startPolling();
+    }
   }
 
-  Future<void> _pollProgress() async {
-    if (_polling) return;
+  Future<void> _pollProgress(Timer timer) async {
+    if (_polling || !identical(timer, _poller)) return;
+    final generation = _generation;
     _polling = true;
     try {
       final values = await _channel.invokeMapMethod<String, dynamic>(
         'progress',
       );
-      if (values == null || _currentPath == null) return;
+      if (values == null || generation != _generation || _currentPath == null) {
+        return;
+      }
+      final stopped = values['stopped'] == true;
+      if (!stopped && !identical(timer, _poller)) return;
       _progress.add(
         RecordingProgress(
           dataBytes: values['bytes'] as int,
-          stopped: values['stopped'] == true,
+          stopped: stopped,
           limited: values['limited'] == true,
           failed: values['failed'] == true,
         ),
       );
       final level = values['level'] as double;
       _amplitudes.add(Amplitude(current: level * 45 - 45, max: 0));
-      if (values['stopped'] == true) _poller?.cancel();
+      if (stopped) _stopPolling();
     } catch (_) {
       // Native capture remains bounded even if the channel is unavailable.
     } finally {
@@ -122,9 +145,12 @@ class AudioRecorderService {
 
   /// Stops recording and returns the finished file path (or null on failure).
   Future<String?> stop() async {
+    final generation = _generation;
     final path = await _channel.invokeMethod<String>('stop');
+    if (generation != _generation) return path;
     final resolved = path ?? _currentPath;
-    _poller?.cancel();
+    _generation++;
+    _stopPolling();
     _currentPath = null;
     return resolved;
   }
@@ -134,7 +160,7 @@ class AudioRecorderService {
     _generation++;
     final path = _currentPath;
     await _channel.invokeMethod<void>('cancel');
-    _poller?.cancel();
+    _stopPolling();
     _currentPath = null;
     if (path != null) {
       await _cacheManager.discard(
@@ -148,7 +174,7 @@ class AudioRecorderService {
 
   Future<void> dispose() async {
     _generation++;
-    _poller?.cancel();
+    _stopPolling();
     try {
       if (_currentPath != null) await _channel.invokeMethod<void>('dispose');
     } on PlatformException {

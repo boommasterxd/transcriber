@@ -77,6 +77,33 @@ class NoteReaderState extends ConsumerState<NoteReader>
 
   bool get _hasOverview => _note.hasOverview;
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!MediaQuery.disableAnimationsOf(context) || !_reveal.isAnimating) {
+      return;
+    }
+    _reveal.value = 1;
+    if (_transcript == _requestedTranscript) return;
+    _transcript = _requestedTranscript;
+    if (!_transcript) _overviewReady = false;
+    final scroll = _reader;
+    if (scroll == null || !scroll.hasClients || _pinnedOffset <= 0) return;
+    final target = (scroll.offset - _pinnedOffset).clamp(0.0, double.infinity);
+    final id = _note.id;
+    final tab = _transcript;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted &&
+          _note.id == id &&
+          _requestedTranscript == tab &&
+          _reader == scroll &&
+          scroll.hasClients &&
+          !widget.split) {
+        scroll.jumpTo(target.clamp(0.0, scroll.position.maxScrollExtent));
+      }
+    });
+  }
+
   // User intent outlives a clipboard confirmation or a scroll back to the top.
   // There is nothing to repaint until the overview actually becomes available.
   void markReading() {

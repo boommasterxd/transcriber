@@ -9,7 +9,9 @@ import '../../core/toast.dart';
 import '../../data/models/transcript_note.dart';
 import '../../state/notes_controller.dart';
 
-Future<void> Function()? _dismissOpenUndo;
+const _maxUndoNotes = 20;
+List<TranscriptNote> _pendingUndo = const [];
+NotesController? _undoOwner;
 
 /// Offers undo for the version that was actually removed from storage.
 Future<bool> deleteNoteWithUndo(
@@ -44,27 +46,38 @@ void _offerUndo(
   TranscriptNote note,
   AppStrings strings,
 ) {
-  unawaited(_dismissOpenUndo?.call());
+  final batch = [if (identical(_undoOwner, controller)) ..._pendingUndo, note];
+  if (batch.length > _maxUndoNotes) {
+    unawaited(_finalizeDeletion(controller, batch.removeAt(0)));
+  }
+  _undoOwner = controller;
+  _pendingUndo = batch;
   messenger.clearSnackBars();
-  var resolved = false;
 
   Future<void> resolveUndo({required bool restore}) async {
-    if (resolved) return;
-    resolved = true;
-    _dismissOpenUndo = null;
-    if (restore) {
-      await _restoreOrRetry(controller, note, navigator, strings);
-    } else {
-      await _finalizeDeletion(controller, note);
+    // Closing a superseded notice must not finalize the new batch.
+    if (!identical(_pendingUndo, batch)) return;
+    _pendingUndo = const [];
+    _undoOwner = null;
+    for (final deleted in batch.reversed) {
+      if (restore) {
+        await _restoreOrRetry(controller, deleted, navigator, strings);
+      } else {
+        await _finalizeDeletion(controller, deleted);
+      }
     }
   }
 
-  _dismissOpenUndo = () => resolveUndo(restore: false);
   final snackbar = messenger.showNotice(
     SnackBar(
-      content: Text(strings.noteDeleted),
+      content: Text(
+        batch.length == 1
+            ? strings.noteDeleted
+            : strings.notesDeleted(batch.length),
+      ),
       behavior: SnackBarBehavior.floating,
-      duration: const Duration(seconds: 4),
+      persist: true,
+      showCloseIcon: true,
       action: SnackBarAction(
         label: strings.undo,
         onPressed: () => unawaited(resolveUndo(restore: true)),

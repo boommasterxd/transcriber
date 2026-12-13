@@ -295,6 +295,9 @@ class _Timer extends StatelessWidget {
 }
 
 String dictationStatusText(DictationState state, AppStrings strings) {
+  if (state.errorCode == 'audio_gap' && state.isActive) {
+    return strings.keyboardGap;
+  }
   return switch (state.phase) {
     DictationPhase.loading => strings.loading,
     DictationPhase.ready => strings.keyboardReady,

@@ -39,24 +39,56 @@ class AppDatabase extends _$AppDatabase {
       );
 
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
+
+  // Detect both local and external writes without opening a manual transaction
+  // on the shared isolate. Retry once under Drift's lock on contention.
+  Future<T> readSnapshot<T>(Future<T> Function() read) async {
+    final before = await _revision();
+    final result = await read();
+    if (before == await _revision()) return result;
+    return transaction(read);
+  }
+
+  Future<(int, int)> _revision() async {
+    final row = await customSelect(
+      'SELECT total_changes() AS writes, data_version FROM pragma_data_version',
+    ).getSingle();
+    return (row.read<int>('writes'), row.read<int>('data_version'));
+  }
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
-    onCreate: (migrator) => transaction(() async {
-      await migrator.createAll();
-      await createHistorySearchSchema(this);
-      await customStatement('PRAGMA user_version = $schemaVersion');
-    }),
+    onCreate: _migrate,
     onUpgrade: (migrator, from, to) async {
       if (from > to) throw StateError('Unsupported newer database version');
-      // SQLite ignores this pragma inside a transaction. The v1 table rebuild
-      // must run with foreign keys disabled, including preconfigured connections.
-      await customStatement('PRAGMA foreign_keys = OFF');
-      await transaction(() => _upgradeSchema(migrator, from));
+      await _migrate(migrator);
     },
     beforeOpen: (_) => customStatement('PRAGMA foreign_keys = ON'),
   );
+
+  // Another engine can finish opening the file before we acquire the writer.
+  Future<void> _migrate(Migrator migrator) async {
+    // SQLite ignores this pragma inside a transaction during the v1 rebuild.
+    await customStatement('PRAGMA foreign_keys = OFF');
+    await transaction(() => _migrateLocked(migrator));
+  }
+
+  Future<void> _migrateLocked(Migrator migrator) async {
+    final row = await customSelect('PRAGMA user_version').getSingle();
+    final from = row.read<int>('user_version');
+    if (from > schemaVersion) {
+      throw StateError('Unsupported newer database version');
+    }
+    if (from == schemaVersion) return;
+    if (from == 0) {
+      await migrator.createAll();
+      await createHistorySearchSchema(this);
+    } else {
+      await _upgradeSchema(migrator, from);
+    }
+    await customStatement('PRAGMA user_version = $schemaVersion');
+  }
 
   Future<void> _upgradeSchema(Migrator migrator, int from) async {
     if (from < 2) {
@@ -87,9 +119,15 @@ class AppDatabase extends _$AppDatabase {
     if (from < 7) {
       await migrator.addColumn(notesTable, notesTable.titleIsAiGenerated);
     }
-    // Drift writes this again after onUpgrade returns. Keeping it inside the
-    // transaction makes schema changes and the version marker atomic.
-    await customStatement('PRAGMA user_version = $schemaVersion');
+    final lease = await customSelect(
+      "SELECT 1 FROM pragma_table_info('pending_audio_deletions') WHERE name = 'reserved_until'",
+    ).getSingleOrNull();
+    if (lease == null) {
+      await migrator.addColumn(
+        pendingAudioDeletionsTable,
+        pendingAudioDeletionsTable.reservedUntil,
+      );
+    }
   }
 
   Future<bool> _notesColumnExists(String name) async {

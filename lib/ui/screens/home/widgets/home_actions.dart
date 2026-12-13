@@ -87,7 +87,7 @@ class _ImportButtonState extends State<_ImportButton> {
       child: PressableScale(
         liveRegion: _busy,
         action: (
-          label: _busy ? strings.loading : strings.pickTitle,
+          label: _busy ? strings.loading : strings.importAudio,
           onActivate: _busy ? null : _pick,
           focusBorderRadius: BorderRadius.circular(28),
           selected: null,

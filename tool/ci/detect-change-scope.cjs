@@ -9,7 +9,7 @@ function isCommitSha(value) {
   return typeof value === 'string' && /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i.test(value) && !/^0+$/.test(value);
 }
 
-const CHECKS = ['workflow', 'dart', 'jvm', 'native', 'build', 'dependency_audit'];
+const CHECKS = ['workflow', 'dart', 'jvm', 'native', 'build', 'editions', 'dependency_audit'];
 const GITLEAKS_UPDATER_TEST = 'test/tool/ci/gitleaks-release.test.cjs';
 
 function parseJvmClasses(source) {
@@ -69,6 +69,7 @@ function checksForPath(path) {
       'test/tool/ci/detect-change-scope.test.cjs',
       'tool/ci/require-ci-success.cjs',
       'test/tool/ci/require-ci-success.test.cjs',
+      'tool/package/verify_apk_edition.sh',
       'tool/ci/run_gitleaks_integration.sh',
       'test/tool/ci/gitleaks.integration.cjs',
       '.github/actions/setup-flutter/action.yml',
@@ -100,6 +101,9 @@ function checksForPath(path) {
   if (/^(?:tool|test\/tool)\/ci\/[^/]+\.cjs$/.test(path)) {
     return ['workflow'];
   }
+  if (affectsEditionChecks(path)) {
+    return ['dart', 'native', 'build', 'editions'];
+  }
   const native = nativeChecksForPath(path);
   if (native) {
     return native;
@@ -111,6 +115,32 @@ function checksForPath(path) {
     return ['workflow', 'dart', 'build'];
   }
   return appChecksForPath(path);
+}
+
+function affectsEditionChecks(path) {
+  if (
+    [
+      'lib/core/edition.dart',
+      'lib/data/models/app_release.dart',
+      'lib/state/update_controller.dart',
+      'test/state/update_controller_test.dart',
+      'android/gradlew',
+      'android/gradlew.bat',
+      'android/gradle/wrapper/gradle-wrapper.jar',
+    ].includes(path) ||
+    /^(?:lib|test)\/services\/updates\/[^/]+\.dart$/.test(path)
+  ) {
+    return true;
+  }
+  return (
+    /^android\/(?:[^/]+\/)*(?:[^/]+\.gradle(?:\.kts)?|gradle(?:-wrapper)?\.properties|libs\.versions\.toml)$/.test(
+      path,
+    ) ||
+    /^android\/app\/src\/(?:main|standard|debug|profile|release)\/AndroidManifest\.xml$/.test(path) ||
+    /^android\/app\/src\/(?:main|test)\/kotlin\/com\/transcriber\/app\/(?:Update\w*|DictationPillService)\.kt$/.test(
+      path,
+    )
+  );
 }
 
 function appChecksForPath(path) {

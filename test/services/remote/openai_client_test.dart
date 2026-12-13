@@ -77,6 +77,7 @@ void _expectInlineAudioJson(
 ) {
   expect(jsonDecode(utf8.decode(body)), {
     'model': _audioChatModel,
+    'store': false,
     'modalities': ['text'],
     'messages': [
       {
@@ -132,6 +133,7 @@ Future<void> _testSummary() async {
   expect(captured.url.toString(), 'https://api.openai.com/v1/chat/completions');
   final body = jsonDecode(captured.body) as Map;
   expect(body['model'], 'gpt-6-luna');
+  expect(body['store'], isFalse);
   expect(body['messages'], [
     {
       'role': 'system',

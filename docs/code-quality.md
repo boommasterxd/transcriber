@@ -23,6 +23,10 @@ The parameter gate walks every analyzer `FormalParameterList`, including constru
 
 Maintained Node sources and tests under `tool/` and `test/tool/` use Oxlint and Oxfmt. The shared lint command checks JavaScript and the cache lifecycle type declarations. Correctness, performance, unused code, selected style rules and formatting block CI. The limits remain 500 lines per file, 100 lines per function including immediately invoked functions, cyclomatic complexity 20, cognitive complexity 25, six parameters and four nesting levels. The complexity plugin checks even short functions. Type-aware linting uses `oxlint-tsgolint` and does not replace compiler checks. Suspicious patterns require review unless an explicit error rule already blocks them.
 
+The same command runs dependency-cruiser, which rejects unresolved imports, cycles, and imports from production tooling into tests. Its inventory includes JavaScript, TypeScript declarations, and type-only imports. The gate rejects an empty inventory or a dependency graph that omits an inventoried source file. Use `npm --prefix tool/quality/node run architecture` to run just this gate.
+
+The Dart quality command checks the application dependency graph under `lib/`. Entrypoints compose application layers. UI and state can use lower layers, services may use shared core and data code, and core and persistence may use domain types. Models and catalogs form the domain layer, with access to the shared edition flag. The gate rejects dependencies in the reverse direction, cycles, and missing application targets. It follows imports, exports, conditional branches and the owning library's `part` declarations.
+
 Nested configurations cannot override the central checks. The command rejects native lint and formatter suppression directives and ignores legacy lint directives. Node duplication uses at least 50 tokens and the general 5% limit; the existing Dart duplication limit remains zero.
 
 The sole generated Dart source exception is `lib/data/database/app_database.g.dart`. The checked-in adapter lets builds run without generation and remains compiled through `app_database.dart`. Analyzer and Dart duplication exclusions name its exact path. The quality gate requires that file to be regular and to carry the generated header and the `app_database.dart` part declaration before omitting it from direct metrics. Maintained database declarations, queries, repositories, and migrations remain fully subject to the gates.
@@ -31,45 +35,46 @@ The pinned Flutter SDK requires `test_api` 0.7.14, compatible with the `test` 1.
 
 ## Local Commands
 
-Resolve the exact locked dependency graph:
+Use the [pinned Flutter and Dart SDK](operations.md#local-flutter-sdk) and resolve the exact locked dependency graph:
 
 ```bash
-flutter pub get --enforce-lockfile
+bash tool/sdk/run.sh flutter pub get --enforce-lockfile
 ```
 
 Check formatting and static analysis:
 
 ```bash
-dart format --output=none --set-exit-if-changed lib test tool
-flutter analyze --fatal-infos
+bash tool/sdk/run.sh dart format --output=none --set-exit-if-changed lib test tool
+bash tool/sdk/run.sh flutter analyze --fatal-infos
 ```
 
 Run the complete Dart suite, including app and CI-tool tests, from the installed checkout:
 
 ```bash
-dart run tool/ci/run_test_plan.dart
+bash tool/sdk/run.sh dart run tool/ci/run_test_plan.dart
 ```
 
-For targeted local runs, pass the affected test files to `flutter test --no-pub`. See [CI test selection](ci-test-selection.md) to calculate the same plan as CI.
+For targeted local runs, pass the affected test files to `bash tool/sdk/run.sh flutter test --no-pub`. See [CI test selection](ci-test-selection.md) to calculate the same plan as CI.
 
-Collect and enforce size and complexity metrics:
+Collect size and complexity metrics, then enforce them alongside the Dart architecture rules:
 
 ```bash
 quality_dir="$(mktemp -d)"
-dart run dart_code_linter:metrics analyze lib test tool \
+trap 'rm -rf -- "$quality_dir"' EXIT
+bash tool/sdk/run.sh dart run dart_code_linter:metrics analyze lib test tool \
   --reporter=json \
   --json-path="$quality_dir/metrics.json" \
   --no-fatal-warnings >/dev/null
-dart run tool/quality/check_code_quality.dart \
+bash tool/sdk/run.sh dart run tool/quality/check_code_quality.dart \
   --metrics "$quality_dir/metrics.json"
 ```
 
 Check unused declarations and files:
 
 ```bash
-dart run dart_code_linter:metrics check-unused-code \
+bash tool/sdk/run.sh dart run dart_code_linter:metrics check-unused-code \
   lib test tool --analyze-private-members
-dart run dart_code_linter:metrics check-unused-files lib test tool
+bash tool/sdk/run.sh dart run dart_code_linter:metrics check-unused-files lib test tool
 ```
 
 Check Node tooling using its isolated, private npm package and generated lockfile:
@@ -80,7 +85,7 @@ npm --prefix tool/quality/node run check
 npm --prefix tool/quality/node run audit -- --package-lock-only
 ```
 
-The package requires Node.js 26.x. Oxlint, oxlint-tsgolint, oxlint-plugin-complexity, Oxfmt and jscpd are MIT-licensed development tools. None is bundled into the Android application. The check runs real CLI regressions for blocking metrics, formatting, unused code, suppression resistance, and duplication. OSV checks the production npm graph and excludes development-only packages; Dependabot maintains this package separately. CI restores the shared npm content store before every locked installation, including Dart duplication tooling; the independent blocking audit remains enabled. See [shared dependency stores](ci-test-selection.md#shared-dependency-stores).
+The package requires Node.js 26.x. Oxlint, oxlint-tsgolint, oxlint-plugin-complexity, Oxfmt, jscpd and dependency-cruiser are MIT-licensed development tools. The isolated package uses Apache-2.0-licensed TypeScript to let dependency-cruiser inspect type-only imports. These tools run during development and CI. The check runs real CLI regressions for architecture, blocking metrics, formatting, unused code, suppression resistance, and duplication. OSV checks the production npm graph and excludes development-only packages. Dependabot maintains this package separately. CI restores the shared npm content store before every locked installation, including Dart duplication tooling. The independent audit remains blocking. See [shared dependency stores](ci-test-selection.md#shared-dependency-stores).
 
 Check maintained Kotlin with the pinned, checksum-verified Detekt CLI and formatting plugin:
 
@@ -129,7 +134,7 @@ npm --prefix tool/quality/node run duplicates:dart
 Build and verify the Flutter asset bundle:
 
 ```bash
-flutter build bundle --debug
+bash tool/sdk/run.sh flutter build bundle --debug
 test -s build/flutter_assets/kernel_blob.bin
 test -s build/flutter_assets/AssetManifest.bin
 ```

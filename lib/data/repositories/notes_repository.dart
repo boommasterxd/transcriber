@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 
 import '../database/app_database.dart';
 import '../database/database_error_boundary.dart';
+import '../database/tables.dart';
 import '../models/audio_ownership.dart';
 import '../models/note_history.dart';
 import '../models/transcript_note.dart';
@@ -25,7 +26,7 @@ class NotesRepository {
     HistoryCursor? cursor,
     bool previous = false,
     int limit = 50,
-  }) => _database.transaction(
+  }) => _database.readSnapshot(
     () => _history.load(
       query: query,
       cursor: cursor,
@@ -51,10 +52,16 @@ class NotesRepository {
   }
 
   /// Explicit complete snapshots for imports and test fixtures only.
-  Future<List<TranscriptNote>> load() => _database.transaction(_load);
+  Future<List<TranscriptNote>> load() => _database.readSnapshot(_load);
 
   Future<TranscriptNote?> findById(String id) =>
-      _database.transaction(() => _findById(id));
+      _database.readSnapshot(() => _findById(id));
+
+  Expression<bool> _available(PendingAudioDeletionsTable row) =>
+      row.reservedUntil.isNull() |
+      row.reservedUntil.isSmallerOrEqualValue(
+        DateTime.now().millisecondsSinceEpoch,
+      );
 
   /// Returns the oldest queued retained audio deletion candidates first.
   Future<List<String>> pendingAudioDeletionPaths({int limit = 128}) async {
@@ -63,6 +70,7 @@ class NotesRepository {
     }
     final query = _database.select(_database.pendingAudioDeletionsTable);
     query
+      ..where(_available)
       ..orderBy([(table) => OrderingTerm.asc(table.rowId)])
       ..limit(limit);
     final rows = await query.get();
@@ -93,13 +101,16 @@ class NotesRepository {
   Future<void> _queuePendingAudioDeletion(String path) => _database
       .into(_database.pendingAudioDeletionsTable)
       .insertOnConflictUpdate(
-        PendingAudioDeletionsTableCompanion.insert(path: path),
+        PendingAudioDeletionsTableCompanion.insert(
+          path: path,
+          reservedUntil: const Value(null),
+        ),
       );
 
   Future<bool> _claimPendingAudioDeletion(String path) async {
     final removed = await (_database.delete(
       _database.pendingAudioDeletionsTable,
-    )..where((table) => table.path.equals(path))).go();
+    )..where((table) => table.path.equals(path) & _available(table))).go();
     return removed != 0;
   }
 
@@ -132,16 +143,46 @@ class NotesRepository {
     if (note.audioOwnership != AudioOwnership.retained || path == null) {
       throw ArgumentError('Staged audio requires a retained path.');
     }
-    await _queuePendingAudioDeletion(path);
-    return _database.transaction(() async {
-      // Promotion may only run while the claim transaction owns the writer.
-      // On rollback the durable candidate becomes visible to recovery again.
-      if (!await _claimPendingAudioDeletion(path)) {
-        throw const DatabaseOperationException();
+    // Cover the gap before the writer transaction. A crashed owner leaves a
+    // recoverable candidate, never an untracked retained file.
+    final table = _database.pendingAudioDeletionsTable;
+    final until = DateTime.now()
+        .add(const Duration(minutes: 2))
+        .millisecondsSinceEpoch;
+    final reserved = await _database
+        .into(table)
+        .insertReturningOrNull(
+          PendingAudioDeletionsTableCompanion.insert(
+            path: path,
+            reservedUntil: Value(until),
+          ),
+          onConflict: DoUpdate(
+            (_) => PendingAudioDeletionsTableCompanion(
+              reservedUntil: Value(until),
+            ),
+            where: _available,
+          ),
+        );
+    if (reserved == null) throw const DatabaseOperationException();
+    Expression<bool> owned(PendingAudioDeletionsTable row) =>
+        row.path.equals(path) & row.reservedUntil.equals(until);
+    try {
+      return await _database.transaction(() async {
+        final removed = await (_database.delete(table)..where(owned)).go();
+        if (removed != 1) throw const DatabaseOperationException();
+        await promoteAudio();
+        return _storeNote(note);
+      });
+    } catch (_) {
+      try {
+        await (_database.update(table)..where(owned)).write(
+          const PendingAudioDeletionsTableCompanion(reservedUntil: Value(null)),
+        );
+      } catch (_) {
+        // The lease expires independently if the connection is unavailable.
       }
-      await promoteAudio();
-      return _storeNote(note);
-    });
+      rethrow;
+    }
   }
 
   Future<TranscriptNote> _storeNote(TranscriptNote note) async {

@@ -23,6 +23,31 @@ void main() {
     _registerDeletionQueueTests(() => repository);
     _registerCrossConnectionRaceTest();
 
+    test(
+      'recovery skips active promotions even with a stale candidate',
+      () async {
+        const path = '/fixture/retained.wav';
+        await database.customStatement(
+          'INSERT INTO pending_audio_deletions (path, reserved_until) VALUES (?, ?)',
+          [
+            path,
+            DateTime.now()
+                .add(const Duration(minutes: 1))
+                .millisecondsSinceEpoch,
+          ],
+        );
+        expect(await repository.pendingAudioDeletionPaths(), isEmpty);
+        await repository.tryProcessPendingAudioDeletion(
+          path,
+          (_) async => fail('active promotion'),
+        );
+        await database.customStatement(
+          'UPDATE pending_audio_deletions SET reserved_until = 0',
+        );
+        expect(await repository.pendingAudioDeletionPaths(), [path]);
+      },
+    );
+
     test('detail reads keep each ordered collection separate', () async {
       final time = DateTime(2026, 6, 10);
       await repository.add(_note('other', time));
