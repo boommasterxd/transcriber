@@ -44,7 +44,7 @@ function fixture(body) {
   return 'module.exports = (input) => {\n' + body + 'return input;\n};\n';
 }
 
-test('Oxlint accepts both module formats, warnings and exact complexity limits', (context) => {
+test('Oxlint accepts both module formats and exact complexity limits', (context) => {
   for (const [source, extension] of [
     ['export default (value) => value;\n', 'mjs'],
     [fixture(branches(19, 'return input;')), 'cjs'],
@@ -52,9 +52,19 @@ test('Oxlint accepts both module formats, warnings and exact complexity limits',
   ]) {
     const result = check(context, source, 'oxlint', extension);
     assert.equal(result.status, 0, result.stdout + result.stderr);
-    if (extension === 'cjs') {
-      assert.match(result.stdout, /no-magic-numbers/);
-    }
+  }
+});
+
+test('Oxlint warns above 20 statements without blocking CI', (context) => {
+  for (const count of [20, 21]) {
+    const result = check(context, fixture('input.trim();\n'.repeat(count - 1)));
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    const { diagnostics } = JSON.parse(result.stdout);
+    const warnings = diagnostics.filter(({ code }) => code === 'eslint(max-statements)');
+    assert.deepEqual(
+      warnings.map(({ severity }) => severity),
+      count === 20 ? [] : ['warning'],
+    );
   }
 });
 
