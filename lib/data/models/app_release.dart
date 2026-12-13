@@ -107,8 +107,8 @@ class AppRelease {
               .where((a) => a['state'] == 'uploaded')
               .toList()
         : <Map<String, dynamic>>[];
-    const suffix = standardEdition ? 'android.apk' : 'full-android.apk';
-    const checksum = standardEdition ? 'SHA256SUMS' : 'SHA256SUMS-full';
+    const suffix = standardEdition ? 'standard-android.apk' : 'android.apk';
+    const checksum = standardEdition ? 'SHA256SUMS-standard' : 'SHA256SUMS';
     final apks = entries.where(
       (a) => a['name'] == 'transcriber-$version-$suffix',
     );

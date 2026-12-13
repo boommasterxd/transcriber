@@ -21,4 +21,4 @@ verify_pair() {
 }
 
 verify_pair "transcriber-$version-android.apk" SHA256SUMS
-verify_pair "transcriber-$version-full-android.apk" SHA256SUMS-full
+verify_pair "transcriber-$version-standard-android.apk" SHA256SUMS-standard

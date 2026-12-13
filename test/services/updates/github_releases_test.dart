@@ -17,18 +17,18 @@ Map<String, Object> _tag(String version) => {
   'assets': [
     {
       'state': 'uploaded',
-      'name': 'transcriber-$version-android.apk',
+      'name': 'transcriber-$version-standard-android.apk',
       'size': 3,
       'digest': 'sha256:$_hash',
       'browser_download_url': 'https://example.invalid/ignore',
     },
-    {'state': 'uploaded', 'name': 'SHA256SUMS'},
+    {'state': 'uploaded', 'name': 'SHA256SUMS-standard'},
     {
       'state': 'uploaded',
-      'name': 'transcriber-$version-full-android.apk',
+      'name': 'transcriber-$version-android.apk',
       'size': 5,
     },
-    {'state': 'uploaded', 'name': 'SHA256SUMS-full'},
+    {'state': 'uploaded', 'name': 'SHA256SUMS'},
   ],
 };
 

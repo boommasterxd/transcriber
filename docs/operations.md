@@ -197,10 +197,10 @@ Publication jobs are serialized by the normalized version without interrupting a
 
 The matrix produces `android-unsigned-standard` and `android-unsigned-full`. Standard sets `--dart-define=STANDARD_EDITION=true` to remove the pill service from the merged manifest and hide its controls. Full sets it to false. The signing job checks both manifests and signs each APK with the established key. The publisher requires exactly the [two APKs](../README.md#choose-your-apk) and both matching checksum files in `android-signed`. The GitHub CLI then creates a draft with generated release notes, uploads all four files, and publishes GitHub Release `v<version>`. This order also supports [immutable releases](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases). An already published version is rejected. The workflow attempts to delete the intermediate Actions artifacts after publication. Any remaining artifacts expire after three days.
 
-Download your APK and its checksum file (`SHA256SUMS` for Standard or `SHA256SUMS-full` for Full) from the same release into one directory. From that directory, verify the download before installing:
+Download your APK and its checksum file (`SHA256SUMS-standard` for Standard or `SHA256SUMS` for Full) from the same release into one directory. From that directory, verify the download before installing:
 
 ```bash
-sha256sum --check SHA256SUMS  # for Full use SHA256SUMS-full
+sha256sum --check SHA256SUMS-standard  # for Full use SHA256SUMS
 ```
 
 The checksum verifies the downloaded file. The protected signing job verifies the APK's package and certificate. Before release acceptance, install or upgrade on an arm64 Android device and complete the device checks above.
@@ -216,7 +216,7 @@ ANDROID_BUILD_TOOLS="$ANDROID_HOME/build-tools/36.0.0" \
 
 The manual [Build APK workflow](../.github/workflows/build-apk.yml) builds Standard and Full previews in parallel on separate runners with `TRANSCRIBER_TEST_APK=true`. Like Release, it checks the original `boommasterxd` account ID and the account requesting any rerun. Download `transcriber-preview-standard-android` or `transcriber-preview-full-android` within three days. Each contains the matching APK. It installs alongside the public app as `Transcriber Test` with the separate package ID `com.transcriber.app.preview` and its own local data. It is signed with the runner's debug key. The workflow checks the package ID and validates the APK signature. The runners may use different debug keys. Switching previews can require uninstalling the previous preview, which deletes its local data. Use the protected Release workflow for public releases.
 
-For the historical Full-only candidate, run **Build APK** on protected `main` with **Sign 47677ed** selected. The build checks out only commit `47677edcd7f40f547da7a8f75d5a2ddafd29a38c`. A separate runner uses the signing scripts from the protected workflow revision and the `release-signing` environment. Download the APK and `SHA256SUMS-full` from `transcriber-signed-47677ed` within one day. The workflow creates no tag or release. Anyone signed into GitHub with repository read access can download the artifacts.
+For the historical Full-only candidate, run **Build APK** on protected `main` with **Sign 47677ed** selected. The build checks out only commit `47677edcd7f40f547da7a8f75d5a2ddafd29a38c`. A separate runner uses the signing scripts from the protected workflow revision and the `release-signing` environment. Download the APK and `SHA256SUMS` from `transcriber-signed-47677ed` within one day. The workflow creates no tag or release. Anyone signed into GitHub with repository read access can download the artifacts.
 
 This candidate uses the production identity and shares the installed app’s data. Use a test device or profile. Version `1.7.2-rc.1` reuses build number 1017 from 1.7.1 so the next stable release can still increase the build number.
 

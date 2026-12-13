@@ -195,7 +195,7 @@ jobs:
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TAG" \
             --target "$BUILT_COMMIT" --generate-notes \
             "dist/transcriber-$BUILD_VERSION-android.apk" dist/SHA256SUMS \
-            "dist/transcriber-$BUILD_VERSION-full-android.apk" dist/SHA256SUMS-full
+            "dist/transcriber-$BUILD_VERSION-standard-android.apk" dist/SHA256SUMS-standard
 
       - name: Delete build artifacts (now published on the release)
         # Retention removes any artifacts left after a cleanup error.

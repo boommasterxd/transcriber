@@ -28,10 +28,10 @@
 
 | [Release assets](https://github.com/boommasterxd/transcriber/releases/latest) | Which one should I install? |
 | --- | --- |
-| **Standard** · `transcriber-<version>-android.apk` | Recommended for most people. Record, import, summarize and dictate with the Transcriber keyboard. No Accessibility service. |
-| **Full** · `transcriber-<version>-full-android.apk` | Everything in Standard plus the floating microphone for your usual keyboard on Android 13+. Enable it under **Settings → Dictation pill**. |
+| **Standard** · `transcriber-<version>-standard-android.apk` | Recommended for most people. Record, import, summarize and dictate with the Transcriber keyboard. No Accessibility service. |
+| **Full** · `transcriber-<version>-android.apk` | Everything in Standard plus the floating microphone for your usual keyboard on Android 13+. Enable it under **Settings → Dictation pill**. |
 
-Install **one** edition. Both official APKs share the same app ID and signing key. In-app updates keep your edition. To switch, install the other signed APK at the same or a newer version over the existing app. Uninstalling deletes local notes.
+Full keeps the original APK filename so earlier installations keep the floating pill when updating. Install **one** edition. Both official APKs share the same app ID and signing key. In-app updates keep your edition. To switch, install the other signed APK at the same or a newer version over the existing app. Uninstalling deletes local notes.
 
 <p align="center">
   <img src="docs/assets/record.png" width="31%" alt="Recording with a live waveform, timer and pause button">

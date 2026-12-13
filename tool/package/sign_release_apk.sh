@@ -20,12 +20,12 @@ fi
 
 apk="transcriber-$version-android.apk"
 sums=SHA256SUMS
-case "${5:-standard}" in
-  standard) ;;
-  full) apk="transcriber-$version-full-android.apk"; sums=SHA256SUMS-full ;;
+case "${5:-full}" in
+  full) ;;
+  standard) apk="transcriber-$version-standard-android.apk"; sums=SHA256SUMS-standard ;;
   *) exit 1 ;;
 esac
-bash "$scripts/verify_apk_edition.sh" "$input" "${5:-standard}"
+bash "$scripts/verify_apk_edition.sh" "$input" "${5:-full}"
 
 umask 077
 scratch=$(mktemp -d)

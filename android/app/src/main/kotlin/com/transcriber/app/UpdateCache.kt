@@ -26,11 +26,11 @@ internal data class UpdateTarget(
     }
 
     val filename get() = if (BuildConfig.STANDARD_EDITION) {
-        "transcriber-$version-android.apk"
+        "transcriber-$version-standard-android.apk"
     } else {
-        "transcriber-$version-full-android.apk"
+        "transcriber-$version-android.apk"
     }
-    val checksums get() = if (BuildConfig.STANDARD_EDITION) "SHA256SUMS" else "SHA256SUMS-full"
+    val checksums get() = if (BuildConfig.STANDARD_EDITION) "SHA256SUMS-standard" else "SHA256SUMS"
 
     fun checksum(text: String): String {
         val hash = text.take(DIGEST_LENGTH)
@@ -53,7 +53,7 @@ internal data class UpdateTarget(
 /** A single resumable artifact, addressed by the checksum of the exact signed package. */
 internal class UpdateCache(root: File) {
     private val directory = File(root.canonicalFile, "updates")
-    private val record = File(directory, if (BuildConfig.STANDARD_EDITION) "release" else "release-full")
+    private val record = File(directory, if (BuildConfig.STANDARD_EDITION) "release-standard" else "release")
     private val temporary = File(directory, "release.tmp")
 
     init {
