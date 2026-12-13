@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:test/test.dart';
+import 'package:transcriber/data/models/speech_preferences.dart';
 import 'package:transcriber/services/dictation/live_transcription.dart';
 import 'package:transcriber/services/dictation/openai_live_transcription_client.dart';
 
@@ -13,7 +14,9 @@ late LiveClientTestHarness<OpenAiLiveTranscriptionClient> harness;
 
 void main() {
   setUp(() async {
-    harness = createOpenAiHarness();
+    harness = createOpenAiHarness(
+      speech: const SpeechPreferences(words: ['Lübeck']),
+    );
     await connectLiveClient(harness.client, harness.socket, {
       'type': 'session.updated',
     });
@@ -64,6 +67,7 @@ void _registerLateTurnTests() {
               'model': 'gpt-live-transcribe',
               'delay': 'low',
               'languages': ['de'],
+              'keywords': ['Lübeck'],
             },
             'turn_detection': null,
           },

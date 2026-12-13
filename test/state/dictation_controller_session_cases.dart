@@ -1,5 +1,34 @@
 part of 'dictation_controller_test.dart';
 
+void _registerSpeechConfigurationTest() {
+  test('reloads dictionary and uses only the approved cleanup key', () async {
+    const speech = SpeechPreferences(
+      dictation: CleanupMode.advanced,
+      words: ['Lübeck'],
+      editor: (provider: RemoteProviderId.google, modelId: 'gemini-3.8-flash'),
+    );
+    await repository.saveSpeechPreferences(speech);
+    await controller.start();
+    final first = configurations.single;
+    expect(first.speech.dictation, CleanupMode.off);
+    expect(first.speech.words, speech.words);
+    expect(first.credentials.cleanup, isEmpty);
+    await controller.stop();
+
+    await repository.setApiKey(RemoteProviderId.google, 'synthetic-editor-key');
+    await repository.saveSpeechPreferences(speech.copyWith(words: ['Kiel']));
+    await controller.start();
+    final next = configurations.last;
+    expect(next.speech.dictation, CleanupMode.advanced);
+    expect(next.speech.editor, speech.editor);
+    expect(next.speech.words, ['Kiel']);
+    expect(next.credentials.cleanup, 'synthetic-editor-key');
+    expect(next.apiKey, 'test-key');
+    expect(first.speech.words, ['Lübeck']);
+    await controller.stop();
+  });
+}
+
 void _registerSessionLifecycleTests() {
   _registerLiveModelSelectionTest();
   test(

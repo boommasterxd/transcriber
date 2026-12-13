@@ -50,7 +50,7 @@ The app sends audio and language or model settings to your transcription provide
 
 ### Dictionary and text cleanup
 
-The app stores your personal dictionary on your device. If the selected model supports it, the app sends the entries to your transcription provider during transcription. With advanced text cleanup, the provider you select for cleanup receives the recognized text and dictionary entries. You can choose a different provider for cleanup than for transcription or summarization. Text cleanup may incur additional charges.
+The app stores your personal dictionary on your device. If the selected model supports it, the app sends the entries to your transcription provider during transcription. With advanced text cleanup, the provider you select for cleanup receives the recognized text and dictionary entries. You can choose a different provider for cleanup than for transcription or summarization. During live dictation, this may happen in segments. Text cleanup may incur additional charges.
 
 ### When processing starts
 

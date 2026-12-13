@@ -9,6 +9,7 @@ import 'package:http/testing.dart';
 import 'package:transcriber/data/database/app_database.dart';
 import 'package:transcriber/data/models/app_settings.dart';
 import 'package:transcriber/data/models/remote_provider.dart';
+import 'package:transcriber/data/models/speech_preferences.dart';
 import 'package:transcriber/data/models/transcription_language.dart';
 import 'package:transcriber/data/repositories/settings_repository.dart';
 import 'package:transcriber/services/dictation/dictation_platform.dart';
@@ -60,6 +61,7 @@ void main() {
     setUp(() => _initializeController(pill: false));
     _registerStartupAndEditingTests();
     _registerSessionLifecycleTests();
+    _registerSpeechConfigurationTest();
     _registerPauseTests();
     _registerSafetyTests();
     _registerSessionRaceTests();
@@ -67,6 +69,7 @@ void main() {
   group('pill', () {
     setUp(() => _initializeController(pill: true));
     _registerPillTests();
+    _registerSpeechConfigurationTest();
   });
 }
 

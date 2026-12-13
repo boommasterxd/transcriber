@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 import 'package:test/test.dart';
+import 'package:transcriber/data/models/speech_preferences.dart';
 import 'package:transcriber/data/models/remote_provider.dart';
 import 'package:transcriber/services/dictation/buffered_dictation_client.dart';
 import 'package:transcriber/services/dictation/live_transcription.dart';
@@ -18,8 +19,9 @@ import 'live_test_support.dart';
 const _google = LiveTranscriptionConfig(
   provider: RemoteProviderId.google,
   modelId: 'gemini-transcribe-1',
-  apiKey: 'fixture',
+  credentials: DictationCredentials('fixture'),
   languageCode: 'de-DE',
+  speech: SpeechPreferences(words: ['Lübeck']),
 );
 const _pageBytes = 64 * 1024;
 
@@ -35,6 +37,7 @@ void main() {
     }, () => fail('Discard must not create an HTTP client.'));
   });
   test('one finish uploads one WAV to the exact Gemini model', _gemini);
+  test('advanced cleanup uses its own provider after upload', _advanced);
   test(
     'discarding during upload stops more PCM and blocks late text',
     _cancelUpload,
@@ -99,6 +102,7 @@ Future<void> _gemini() async {
   expect(request['store'], isFalse);
   expect(request['generation_config']['transcription_config'], {
     'language_codes': ['de-DE'],
+    'custom_vocabulary': ['Lübeck'],
     'mode': {'type': 'smart'},
   });
   expect(transport.requests.single.contentLength, bodies.single.length);
@@ -110,12 +114,63 @@ Future<http.StreamedResponse> _googleResponse(http.BaseRequest request) async {
     'steps': [
       {
         'content': [
-          {'type': 'text', 'text': 'Example'},
+          {'type': 'text', 'text': 'Ähm, Example'},
         ],
       },
     ],
     'status': 'completed',
   });
+}
+
+Future<void> _advanced() async {
+  final audioTransport = RecordingHttpClient(_googleResponse);
+  final editorTransport = RecordingHttpClient(
+    (_) async => jsonResponse({
+      'choices': [
+        {
+          'message': {'content': '{"text":"Example."}'},
+        },
+      ],
+    }),
+  );
+  final client = BufferedDictationClient(
+    LiveTranscriptionConfig(
+      provider: _google.provider,
+      modelId: _google.modelId,
+      credentials: const DictationCredentials('asr', cleanup: 'editor'),
+      languageCode: _google.languageCode,
+      speech: _google.speech.copyWith(
+        dictation: CleanupMode.advanced,
+        editor: (provider: RemoteProviderId.openai, modelId: 'gpt-4.1-mini'),
+      ),
+    ),
+    createClient: (provider, key) => switch (provider) {
+      RemoteProviderId.google => GoogleClient(
+        apiKey: key,
+        httpClient: audioTransport,
+      ),
+      RemoteProviderId.openai => OpenAiClient(
+        apiKey: key,
+        httpClient: editorTransport,
+      ),
+    },
+  );
+  addTearDown(client.close);
+  final events = collectEvents(client);
+  await client.connect();
+  client.addAudio(Uint8List(2));
+  expect(editorTransport.requests, isEmpty);
+  await client.finish();
+
+  final request = editorTransport.requests.single as http.Request;
+  expect(request.headers['authorization'], 'Bearer editor');
+  final body = jsonDecode(request.body);
+  expect(body['model'], 'gpt-4.1-mini');
+  expect(jsonDecode(body['messages'].last['content'] as String), {
+    'text': 'Ähm, Example',
+    'spellings': ['Lübeck'],
+  });
+  expect((events.single as LiveTranscriptionFinal).text, 'Example.');
 }
 
 Future<void> _cancelUpload() async {
@@ -132,7 +187,7 @@ Future<void> _cancelUpload() async {
     const LiveTranscriptionConfig(
       provider: RemoteProviderId.openai,
       modelId: 'gpt-4o-transcribe-diarize',
-      apiKey: 'fixture',
+      credentials: DictationCredentials('fixture'),
       languageCode: null,
     ),
     createClient: (_, key) => OpenAiClient(apiKey: key, httpClient: transport),

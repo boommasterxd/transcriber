@@ -35,6 +35,15 @@ class CleanupSettings extends ConsumerWidget {
           icon: Icons.audio_file_outlined,
           mode: active.recordings,
           editor: active.selection(provider),
+          dictation: false,
+        ),
+        const SizedBox(height: 14),
+        _ModeCard(
+          title: s.cleanupDictation,
+          icon: Icons.keyboard_alt_outlined,
+          mode: active.dictation,
+          editor: active.selection(provider),
+          dictation: true,
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(6, 18, 6, 4),
@@ -69,11 +78,13 @@ class _ModeCard extends ConsumerWidget {
     required this.icon,
     required this.mode,
     required this.editor,
+    required this.dictation,
   });
   final String title;
   final IconData icon;
   final CleanupMode mode;
   final CleanupEditor editor;
+  final bool dictation;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -133,15 +144,24 @@ class _ModeCard extends ConsumerWidget {
     if (mode == next) return;
     final s = ref.read(stringsProvider);
     if (next == CleanupMode.advanced) {
-      final confirmed = await confirmEditor(context, s, editor);
+      final confirmed = await confirmEditor(
+        context,
+        s,
+        editor,
+        dictation: dictation,
+      );
       if (!context.mounted || !confirmed) return;
     }
     final saved = await ref
         .read(speechPreferencesProvider.notifier)
-        .select(next, confirmed: next == CleanupMode.advanced ? editor : null);
+        .select(
+          next,
+          dictation: dictation,
+          confirmed: next == CleanupMode.advanced ? editor : null,
+        );
     if (!saved && context.mounted) {
       showAppToast(
-        s.wordSaveError,
+        s.modelLoadFailed,
         isError: true,
         messenger: ScaffoldMessenger.maybeOf(context),
       );
@@ -153,19 +173,21 @@ Future<bool> confirmEditor(
   BuildContext context,
   AppStrings s,
   CleanupEditor editor, {
+  required bool dictation,
   bool changing = false,
 }) async =>
     await showAppBottomSheet<bool>(
       context,
       useSafeArea: true,
-      builder: (_) => _AdvancedSheet(s, editor, changing),
+      builder: (_) => _AdvancedSheet(s, editor, dictation, changing),
     ) ??
     false;
 
 class _AdvancedSheet extends StatelessWidget {
-  const _AdvancedSheet(this.s, this.editor, this.changing);
+  const _AdvancedSheet(this.s, this.editor, this.dictation, this.changing);
   final AppStrings s;
   final CleanupEditor editor;
+  final bool dictation;
   final bool changing;
 
   @override
@@ -196,14 +218,19 @@ class _AdvancedSheet extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 10),
-            Text(s.cleanupCost),
+            Text(dictation ? s.cleanupCostLive : s.cleanupCost),
             const SizedBox(height: 12),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Icon(Icons.schedule_rounded, size: 18, color: p.accentDeep),
                 const SizedBox(width: 8),
-                Expanded(child: Text(s.cleanupDelay, style: t.bodyMedium)),
+                Expanded(
+                  child: Text(
+                    dictation ? s.cleanupDelayLive : s.cleanupDelay,
+                    style: t.bodyMedium,
+                  ),
+                ),
               ],
             ),
             const SizedBox(height: 18),

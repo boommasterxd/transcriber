@@ -36,7 +36,7 @@ class RemoteStageSettings extends ConsumerWidget {
     final cleanup = stage == RemoteStage.cleanup;
     final speech = cleanup ? ref.watch(speechPreferencesProvider) : null;
     final preferences = speech?.asData?.value.forProvider(settings.asrProvider);
-    final inactive = cleanup && preferences?.recordings != CleanupMode.advanced;
+    final inactive = cleanup && preferences?.advanced != true;
     final card = inactive
         ? _inactive(context, ref, speech!)
         : _card(context, ref, preferences?.editor);
@@ -191,10 +191,16 @@ Future<void> chooseRemoteModel(
     (_, _) {},
   );
   try {
+    final settings = ref.read(settingsControllerProvider);
+    final speech = ref
+        .read(speechPreferencesProvider)
+        .value
+        ?.forProvider(settings.asrProvider);
     final confirmed = await confirmEditor(
       context,
       ref.read(stringsProvider),
       editor,
+      dictation: speech?.dictation == CleanupMode.advanced,
       changing: true,
     );
     if (!context.mounted || !confirmed) return;
