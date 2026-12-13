@@ -6,6 +6,7 @@ import '../../../../services/processing/processing_pipeline.dart';
 import '../../../../services/processing/processing_profile.dart';
 import '../../../../state/processing_controller.dart';
 import '../../../widgets/motion.dart';
+import '../../../widgets/motion_transition.dart';
 import '../../../widgets/provider_logo.dart';
 import '../../../widgets/surfaces.dart';
 import '../../../widgets/voice_ribbon.dart';
@@ -42,26 +43,36 @@ class ProcessingStatusContent extends StatelessWidget {
         Semantics(
           header: true,
           liveRegion: true,
-          child: Text(
-            switch (state.step) {
-              ProcessingStep.transcribing => strings.shTranscribe,
-              ProcessingStep.cleaning => strings.cleanupTitle,
-              ProcessingStep.summarizing => strings.shSummarize,
-            },
-            style: type.headlineMedium,
-            textAlign: TextAlign.center,
+          child: MotionSize(
+            alignment: Alignment.center,
+            child: MotionSwap(
+              value: state.step,
+              child: Text(
+                switch (state.step) {
+                  ProcessingStep.transcribing => strings.shTranscribe,
+                  ProcessingStep.cleaning => strings.cleanupTitle,
+                  ProcessingStep.summarizing => strings.shSummarize,
+                },
+                style: type.headlineMedium,
+                textAlign: TextAlign.center,
+              ),
+            ),
           ),
         ),
-        if (fileName?.isNotEmpty ?? false) ...[
-          const SizedBox(height: 8),
-          Text(
-            fileName!,
-            style: type.bodySmall,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
-          ),
-        ],
+        MotionReveal(
+          child: fileName?.isNotEmpty == true
+              ? Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    fileName!,
+                    style: type.bodySmall,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                  ),
+                )
+              : null,
+        ),
         const SizedBox(height: 28),
         SurfaceCard(
           padding: EdgeInsets.symmetric(
@@ -77,18 +88,24 @@ class ProcessingStatusContent extends StatelessWidget {
                 active: transcribing,
                 completed: !transcribing,
               ),
-              if (editor != null) ...[
-                Divider(height: 1, color: context.palette.line),
-                _Stage(
-                  label: strings.cleanupTitle,
-                  info: StageInfo(
-                    name: editor.modelId,
-                    provider: editor.provider,
-                  ),
-                  active: cleaning,
-                  completed: summarizing,
-                ),
-              ],
+              MotionReveal(
+                child: editor == null
+                    ? null
+                    : Column(
+                        children: [
+                          Divider(height: 1, color: context.palette.line),
+                          _Stage(
+                            label: strings.cleanupTitle,
+                            info: StageInfo(
+                              name: editor.modelId,
+                              provider: editor.provider,
+                            ),
+                            active: cleaning,
+                            completed: summarizing,
+                          ),
+                        ],
+                      ),
+              ),
               if (summarize) ...[
                 Divider(height: 1, color: context.palette.line),
                 _Stage(
@@ -179,13 +196,16 @@ class _Stage extends StatelessWidget {
   Widget _marker(AppPalette palette) => ExcludeSemantics(
     child: SizedBox.square(
       dimension: 24,
-      child: active
-          ? const Center(child: BusyDots(width: 24))
-          : Icon(
-              completed ? Icons.check_circle_rounded : Icons.circle_outlined,
-              size: 23,
-              color: completed ? palette.accentDeep : palette.muted,
-            ),
+      child: MotionSwap(
+        value: (active, completed),
+        child: active
+            ? const Center(child: BusyDots(width: 24))
+            : Icon(
+                completed ? Icons.check_circle_rounded : Icons.circle_outlined,
+                size: 23,
+                color: completed ? palette.accentDeep : palette.muted,
+              ),
+      ),
     ),
   );
 }

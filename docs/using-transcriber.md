@@ -26,6 +26,8 @@ Under **Cleanup**, choose a mode for **Recordings & files** and a separate mode 
 
 Only recording and dictation need microphone access. If Android interrupted the file picker and Transcriber recovers your selection, check who receives the audio and, when enabled, who handles cleanup and summarization. Tap **Process audio** to continue. Cancelling leaves the original file alone.
 
+While Transcriber is opening audio from another app, tap the close icon to cancel. If the file cannot be opened, close the message, check the file and share it again from the source app.
+
 Tap **Pause** while recording or slide to the pause icon while holding. While paused, tap **Resume** to keep recording or hold **Resume** and release to transcribe. You can slide to pause again while holding **Resume**.
 
 If a recording reaches its limit, tap **Transcribe** to process what you captured or **Discard** to remove it. Closing a processing view can stop further work, but cannot recall audio already sent to a provider.

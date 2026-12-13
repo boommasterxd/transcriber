@@ -12,6 +12,7 @@ import 'state/processing_controller.dart';
 import 'state/providers.dart';
 import 'state/settings_controller.dart';
 import 'ui/screens/share/share_overlay_sheet.dart';
+import 'ui/screens/share/widgets/share_preparation.dart';
 import 'ui/screens/share/widgets/transcriber_app_shell.dart';
 
 /// Channel shared with the native [ShareActivity] (translucent): hands over the
@@ -96,6 +97,7 @@ class _ShareHost extends ConsumerStatefulWidget {
 class _ShareHostState extends ConsumerState<_ShareHost> {
   late final Future<void> Function() _close;
   bool _closing = false;
+  bool _preparing = true;
 
   @override
   void initState() {
@@ -115,9 +117,14 @@ class _ShareHostState extends ConsumerState<_ShareHost> {
     var handedOff = false;
     try {
       path = await _channel.invokeMethod<String>('getInitialSharedPath');
-      if (path == null || path.trim().isEmpty || !_canPresent) return;
+      if (!_canPresent) return;
+      if (path == null || path.trim().isEmpty) {
+        await _showImportFailure();
+        return;
+      }
       final audio = await cacheManager.registerShared(path);
       if (!mounted || _closing || _isDetached) return;
+      setState(() => _preparing = false);
       widget.onHandoff(audio);
       handedOff = true;
       await presentShareSheet(
@@ -126,7 +133,7 @@ class _ShareHostState extends ConsumerState<_ShareHost> {
         fileName: audio.displayName,
       );
     } catch (_) {
-      // The source may disappear before the processing sheet is presented.
+      if (_preparing && _canPresent) await _showImportFailure();
     } finally {
       if (!handedOff && path != null && path.trim().isNotEmpty) {
         await _discardAudio(
@@ -138,6 +145,11 @@ class _ShareHostState extends ConsumerState<_ShareHost> {
     }
   }
 
+  Future<void> _showImportFailure() async {
+    setState(() => _preparing = false);
+    await showAudioImportFailure(context, ref.read(stringsProvider));
+  }
+
   bool get _canPresent => mounted && !_closing && !_isDetached;
 
   bool get _isDetached =>
@@ -145,7 +157,7 @@ class _ShareHostState extends ConsumerState<_ShareHost> {
 
   Future<void> _finish() async {
     if (_closing) return;
-    _closing = true;
+    setState(() => _closing = true);
     await _close();
   }
 
@@ -166,7 +178,15 @@ class _ShareHostState extends ConsumerState<_ShareHost> {
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) unawaited(_finish());
       },
-      child: const Scaffold(backgroundColor: Colors.transparent),
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        body: _preparing && !_closing
+            ? SharePreparation(
+                strings: ref.watch(stringsProvider),
+                onCancel: _finish,
+              )
+            : null,
+      ),
     );
   }
 }

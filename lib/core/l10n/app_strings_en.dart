@@ -201,6 +201,12 @@ const Map<_StringKey, Object> _enStrings = {
   _StringKey.recordingLabel: 'Recording',
   _StringKey.justNow: 'just now',
   _StringKey.errorTitle: 'Something went wrong',
+  _StringKey.startupFailed: 'Transcriber could not start',
+  _StringKey.audioPreparing: 'Opening audio',
+  _StringKey.transcribeFailed: 'Transcription failed',
+  _StringKey.saveNoteFailed: 'Transcript not saved',
+  _StringKey.retrySaveHint:
+      'You can save the transcript without sending the audio again.',
   _StringKey.processingFailedBody: 'Audio processing could not be completed.',
   _StringKey.geminiAudioDurationUnknown:
       'The audio duration is unknown. Choose another file.',

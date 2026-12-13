@@ -234,6 +234,11 @@ class AppStrings {
   String get recordingLabel => _string(_StringKey.recordingLabel);
   String get justNow => _string(_StringKey.justNow);
   String get errorTitle => _string(_StringKey.errorTitle);
+  String get startupFailed => _string(_StringKey.startupFailed);
+  String get audioPreparing => _string(_StringKey.audioPreparing);
+  String get transcribeFailed => _string(_StringKey.transcribeFailed);
+  String get saveNoteFailed => _string(_StringKey.saveNoteFailed);
+  String get retrySaveHint => _string(_StringKey.retrySaveHint);
   String get processingFailedBody => _string(_StringKey.processingFailedBody);
   String get geminiAudioDurationUnknown =>
       _string(_StringKey.geminiAudioDurationUnknown);

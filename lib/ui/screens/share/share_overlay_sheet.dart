@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/theme/app_palette.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../data/models/app_settings.dart';
 import '../../../data/models/transcript_note.dart';
@@ -13,6 +12,7 @@ import '../../../state/processing_controller.dart';
 import '../../../state/settings_controller.dart';
 import '../../navigation.dart';
 import '../../widgets/app_bottom_sheet.dart';
+import '../../widgets/motion_transition.dart';
 import '../detail/widgets/reader_layout.dart';
 import '../processing/widgets/processing_error_view.dart';
 import '../processing/widgets/processing_controller_lifecycle.dart';
@@ -80,7 +80,11 @@ class _ShareSheetContentState extends ConsumerState<ShareSheetContent>
   }
 
   Future<void> _save() async {
-    if (_saving || _finishing) return;
+    if (_saving ||
+        _finishing ||
+        !processingController.isOwnedBy(processingOwner)) {
+      return;
+    }
     final note = ref.read(processingControllerProvider).result;
     if (note == null || ref.read(noteSummaryProvider(note.id)).busy) return;
     setState(() {
@@ -145,27 +149,9 @@ class _ShareSheetContentState extends ConsumerState<ShareSheetContent>
       padding: EdgeInsets.only(bottom: media.viewInsets.bottom),
       child: AppBottomSheetFrame(
         expand: body.fill,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (_issue case final message?)
-              Semantics(
-                liveRegion: true,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(22, 8, 22, 4),
-                  child: Text(
-                    message,
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.bodyMedium
-                        ?.copyWith(color: context.palette.coralInk),
-                  ),
-                ),
-              ),
-            Flexible(
-              fit: body.fill ? FlexFit.tight : FlexFit.loose,
-              child: body.content,
-            ),
-          ],
+        child: MotionPane(
+          value: (state.hasError, body.fill),
+          child: body.content,
         ),
       ),
     );
@@ -186,6 +172,7 @@ class _ShareSheetContentState extends ConsumerState<ShareSheetContent>
               ),
               actions: ProcessingErrorActions(
                 onRetry: startProcessing,
+                onClose: widget.onFinished,
                 onOpenSettings: _openSettings,
               ),
               layout: ProcessingErrorLayout.sheet,
@@ -206,6 +193,7 @@ class _ShareSheetContentState extends ConsumerState<ShareSheetContent>
               ? ProcessingProfile.resolve(settings).summary
               : null,
           saving: _saving,
+          issue: _issue,
           onSave: _save,
         ),
       );

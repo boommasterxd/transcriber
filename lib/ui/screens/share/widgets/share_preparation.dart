@@ -1,0 +1,92 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../../../widgets/app_bottom_sheet.dart';
+import '../../../widgets/glass.dart';
+import '../../../widgets/state_message.dart';
+import '../../../widgets/voice_ribbon.dart';
+
+/// Show feedback on a slow share handoff while leaving fast imports quiet.
+class SharePreparation extends StatelessWidget {
+  const SharePreparation({
+    super.key,
+    required this.strings,
+    required this.onCancel,
+  });
+
+  final AppStrings strings;
+  final VoidCallback onCancel;
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    minimum: const EdgeInsets.all(AppTheme.dockInset),
+    child: Align(
+      alignment: Alignment.bottomCenter,
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: 1),
+        duration: AppTheme.motion(context, 390),
+        curve: const Interval(.48, 1, curve: Curves.easeOutCubic),
+        builder: (_, value, child) => value == 0
+            ? const SizedBox.shrink()
+            : Transform.translate(
+                offset: Offset(0, 10 * (1 - value)),
+                child: Opacity(opacity: value, child: child),
+              ),
+        child: _panel(context),
+      ),
+    ),
+  );
+
+  Widget _panel(BuildContext context) => ConstrainedBox(
+    constraints: const BoxConstraints(maxWidth: 420),
+    child: SingleChildScrollView(
+      child: GlassSurface(
+        radius: AppTheme.radiusSheet,
+        padding: const EdgeInsets.fromLTRB(17, 7, 7, 7),
+        child: Row(
+          children: [
+            const SizedBox(
+              width: 58,
+              child: VoiceRibbon(height: 37, moving: true),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Semantics(
+                liveRegion: true,
+                child: Text(
+                  strings.audioPreparing,
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+              ),
+            ),
+            IconButton(
+              onPressed: onCancel,
+              icon: const Icon(Icons.close_rounded),
+              tooltip: strings.cancel,
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+Future<void> showAudioImportFailure(BuildContext context, AppStrings strings) =>
+    showAppBottomSheet<void>(
+      context,
+      builder: (context) => AppBottomSheetFrame(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
+          child: StateMessage(
+            icon: Icons.audio_file_outlined,
+            title: strings.audioUnavailable,
+            detail: strings.audioImportFailed,
+            action: TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text(strings.actionClose),
+            ),
+          ),
+        ),
+      ),
+    );

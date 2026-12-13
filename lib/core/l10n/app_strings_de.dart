@@ -196,6 +196,11 @@ const Map<_StringKey, Object> _deStrings = {
   _StringKey.recordingLabel: 'Aufnahme',
   _StringKey.justNow: 'gerade eben',
   _StringKey.errorTitle: 'Etwas ist schiefgelaufen',
+  _StringKey.startupFailed: 'Transcriber konnte nicht starten',
+  _StringKey.audioPreparing: 'Audio wird geöffnet',
+  _StringKey.transcribeFailed: 'Transkription fehlgeschlagen',
+  _StringKey.saveNoteFailed: 'Transkript nicht gespeichert',
+  _StringKey.retrySaveHint: 'Du kannst das Transkript speichern, ohne die Audiodatei erneut zu senden.',
   _StringKey.processingFailedBody:
       'Die Audioverarbeitung konnte nicht abgeschlossen werden.',
   _StringKey.geminiAudioDurationUnknown:
