@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/app_palette.dart';
+import '../../core/theme/app_theme.dart';
 import 'voice_ribbon.dart';
 
 /// Seekable track with a stationary ribbon and a moving progress boundary.
@@ -13,11 +14,13 @@ class PlayerWave extends StatelessWidget {
     required this.label,
     required this.semanticFormatterCallback,
     this.onSeek,
+    this.playing = false,
   });
 
-  static const progressSteps = 160;
+  static const progressSteps = 1024;
 
   final double progress;
+  final bool playing;
   final String label;
   final SemanticFormatterCallback semanticFormatterCallback;
   final ValueChanged<double>? onSeek;
@@ -32,20 +35,24 @@ class PlayerWave extends StatelessWidget {
   Widget _track(BuildContext context) {
     const inset = EdgeInsets.symmetric(horizontal: 10);
     final focused = Focus.of(context).hasFocus;
+    final duration = AppTheme.motion(context, 180);
     return Container(
       height: 48,
-      foregroundDecoration: focused
-          ? BoxDecoration(
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: context.palette.action, width: 2),
-            )
-          : null,
+      // An absent decoration changes the Slider's ancestor tree on focus.
+      foregroundDecoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(14),
+        border: focused
+            ? Border.all(color: context.palette.action, width: 2)
+            : null,
+      ),
       child: Stack(
         fit: StackFit.expand,
         children: [
           Padding(
             padding: inset,
-            child: VoiceRibbon.track(progress: progress),
+            child: playing && duration > Duration.zero
+                ? _PlaybackFill(progress: progress, duration: duration)
+                : VoiceRibbon.track(progress: AlwaysStoppedAnimation(progress)),
           ),
           SliderTheme(
             data: SliderTheme.of(context).copyWith(
@@ -68,6 +75,34 @@ class PlayerWave extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Interpolate the visual fill while the native slider exposes the real time.
+class _PlaybackFill extends ImplicitlyAnimatedWidget {
+  const _PlaybackFill({required this.progress, required super.duration});
+
+  final double progress;
+
+  @override
+  ImplicitlyAnimatedWidgetState<_PlaybackFill> createState() =>
+      _PlaybackFillState();
+}
+
+class _PlaybackFillState extends ImplicitlyAnimatedWidgetState<_PlaybackFill> {
+  Tween<double>? _value;
+  late final _progress = animation.drive(_value!);
+
+  @override
+  void forEachTween(TweenVisitor<dynamic> visitor) {
+    _value = visitor(
+      _value,
+      widget.progress,
+      (value) => Tween<double>(begin: value as double),
+    ) as Tween<double>?;
+  }
+
+  @override
+  Widget build(BuildContext context) => VoiceRibbon.track(progress: _progress);
 }
 
 enum WaveStandby { idle, waiting }
