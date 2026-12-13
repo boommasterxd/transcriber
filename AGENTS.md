@@ -75,7 +75,7 @@ Commit `pubspec.lock` and update it only through Flutter or Dart package-manager
 
 Keep permanent tests focused on critical outcomes. Add or update deterministic tests when a change affects one of these outcomes:
 
-- Audio capture respects permissions and byte limits. The system picker can recover an interrupted import. Shared audio reaches the selected providers only after confirmation.
+- Audio capture respects permissions and byte limits. The system picker can recover an interrupted import. Choosing, opening or sharing audio starts processing automatically. Only a recovered picker result requires confirmation of all applicable recipients before processing.
 - Transcription and optional summarization use the configured providers. A summary failure preserves the transcript. Credentials stay in secure storage and out of errors.
 - Note writes, retries, deletions, and legacy migrations preserve data integrity. File cleanup respects ownership and preserves external originals.
 - Live dictation delivers text to the active editor, clears discarded text, and blocks input in sensitive fields.
