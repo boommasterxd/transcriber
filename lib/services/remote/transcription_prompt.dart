@@ -9,12 +9,11 @@ String buildTranscriptionPrompt(String? languageCode, AudioUpload audio) {
       ? 'Transcribe in the original language. Punctuate, omit fillers and false '
             'starts, follow spoken corrections. Preserve meaning, names and '
             'numbers. Plain transcript only.'
-      : 'Transcribe the attached audio verbatim. Return only the transcript '
-            'as plain text.';
+      : 'Transcribe verbatim in the original language. Plain transcript only.';
   final language =
       languageCode == null || languageCode.isEmpty || languageCode == 'auto'
       ? ''
-      : ' The spoken language is $languageCode.';
+      : ' Language: $languageCode.';
   final words = audio.speech.words;
   final hints = words.isEmpty
       ? ''
@@ -57,7 +56,9 @@ Map<String, Object> geminiTranscriptionConfig(
   };
   return {
     'transcription_config': {
-      'mode': {'type': file.smartTranscription ? 'smart' : 'verbatim'},
+      'mode': {
+        'type': file.cleanup == CleanupMode.automatic ? 'smart' : 'verbatim',
+      },
       if (file.speech.words.isNotEmpty) 'custom_vocabulary': file.speech.words,
       if (code != null) 'language_codes': [code],
     },

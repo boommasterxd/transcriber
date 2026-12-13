@@ -22,10 +22,6 @@ final class AudioUpload {
   CleanupMode get cleanup =>
       _wave == null ? speech.recordings : speech.dictation;
 
-  bool get smartTranscription => _wave == null
-      ? cleanup != CleanupMode.advanced
-      : cleanup == CleanupMode.automatic;
-
   final String path;
   final Stream<List<int>>? _wave;
   final int? _bytes;

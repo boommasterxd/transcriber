@@ -31,14 +31,6 @@ final class ProcessingInput {
   final SpeechPreferences? approvedSpeech;
 
   String get audioPath => audio.path;
-
-  ProcessingInput withKnownDuration(int durationSec) => ProcessingInput(
-    audio: audio,
-    source: source,
-    knownDurationSec: durationSec,
-    settings: settings,
-    approvedSpeech: approvedSpeech,
-  );
 }
 
 /// Credentials required by the independently configured cloud stages.
@@ -71,13 +63,6 @@ final class ProcessingRequest {
   final SpeechPreferences speech;
 
   AppStrings get strings => AppStrings.of(settings.language);
-
-  ProcessingRequest withKnownDuration(int durationSec) => ProcessingRequest(
-    input: input.withKnownDuration(durationSec),
-    settings: settings,
-    credentials: credentials,
-    speech: speech,
-  );
 }
 
 /// Optional observer callbacks for the visible cloud processing stages.
@@ -89,6 +74,8 @@ final class ProcessingCallbacks {
   });
 
   final ProcessingStepCallback? onStep;
+
+  /// Read-only, in-memory preview. Only the pipeline result may be committed.
   final void Function(TranscriptNote note)? onTranscript;
   final RemoteCancellation? cancellation;
 
