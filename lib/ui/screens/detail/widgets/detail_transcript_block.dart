@@ -1,13 +1,21 @@
+import 'package:flutter/foundation.dart' show precisionErrorTolerance;
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_palette.dart';
 import '../../../../data/models/transcript_note.dart';
 
 class TranscriptRows extends StatefulWidget {
-  const TranscriptRows({super.key, required this.lines, this.heading});
+  const TranscriptRows({
+    super.key,
+    required this.lines,
+    this.heading,
+    this.onInteraction,
+  });
 
   final List<TranscriptLine> lines;
   final String? heading;
+  final VoidCallback? onInteraction;
 
   @override
   State<TranscriptRows> createState() => _TranscriptRowsState();
@@ -63,7 +71,7 @@ class _TranscriptRowsState extends State<TranscriptRows> {
                 ),
               ),
             ),
-            _paragraphs(context),
+            _ReadingAnchor(child: _paragraphs(context)),
           ],
         ),
       ),
@@ -80,18 +88,51 @@ class _TranscriptRowsState extends State<TranscriptRows> {
       itemCount: _segments.length,
       itemBuilder: (context, index) {
         final segment = _segments[index];
-        return Padding(
-          padding: EdgeInsets.only(bottom: segment.endsLine ? 16 : 0),
-          child: Text(
-            widget.lines[segment.line].text.substring(
-              segment.start,
-              segment.end,
+        return Listener(
+          behavior: HitTestBehavior.translucent,
+          onPointerDown: widget.onInteraction == null
+              ? null
+              : (_) => widget.onInteraction!(),
+          child: Padding(
+            padding: EdgeInsets.only(bottom: segment.endsLine ? 16 : 0),
+            child: Text(
+              widget.lines[segment.line].text.substring(
+                segment.start,
+                segment.end,
+              ),
+              style: style,
             ),
-            style: style,
           ),
         );
       },
     );
+  }
+}
+
+/// Keep the same paragraph in view when preceding reader controls resize.
+class _ReadingAnchor extends SingleChildRenderObjectWidget {
+  const _ReadingAnchor({required super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _AnchoredParagraphs();
+}
+
+class _AnchoredParagraphs extends RenderProxySliver {
+  double? _previousExtent;
+  bool _reading = false;
+
+  @override
+  void performLayout() {
+    final extent = constraints.precedingScrollExtent;
+    final delta = extent - (_previousExtent ?? extent);
+    _previousExtent = extent;
+    if (_reading && delta.abs() > precisionErrorTolerance) {
+      geometry = SliverGeometry(scrollOffsetCorrection: delta);
+      return;
+    }
+    _reading = constraints.scrollOffset > 0;
+    super.performLayout();
   }
 }
 

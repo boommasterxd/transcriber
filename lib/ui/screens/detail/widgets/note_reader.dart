@@ -5,6 +5,7 @@ import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../data/models/transcript_note.dart';
+import '../../../../services/processing/processing_profile.dart';
 import '../../../../state/note_summary_controller.dart';
 import '../../../widgets/segmented_control.dart';
 import '../../../widgets/surfaces.dart';
@@ -23,20 +24,32 @@ class NoteReader extends ConsumerStatefulWidget {
     super.key,
     required this.note,
     required this.strings,
-    this.onToggle,
-    this.saving = false,
-  });
+    required this.onToggle,
+    this.split = false,
+    this.automaticSummary,
+  }) : saving = false;
+
+  const NoteReader.preview({
+    super.key,
+    required this.note,
+    required this.strings,
+    required this.saving,
+    this.split = false,
+    this.automaticSummary,
+  }) : onToggle = null;
 
   final TranscriptNote note;
   final bool saving;
+  final bool split;
+  final StageInfo? automaticSummary;
   final AppStrings strings;
   final ValueChanged<int>? onToggle;
 
   @override
-  ConsumerState<NoteReader> createState() => _NoteReaderState();
+  NoteReaderState createState() => NoteReaderState();
 }
 
-class _NoteReaderState extends ConsumerState<NoteReader>
+class NoteReaderState extends ConsumerState<NoteReader>
     with SingleTickerProviderStateMixin {
   late final _reveal = AnimationController(
     vsync: this,
@@ -51,62 +64,110 @@ class _NoteReaderState extends ConsumerState<NoteReader>
   }
 
   bool _transcript = false;
+  bool _reading = false;
+  bool _overviewReady = false;
   TranscriptNote get _note => widget.note;
   AppStrings get _strings => widget.strings;
 
   bool get _hasOverview => _note.hasOverview;
 
+  void markReading() {
+    if (!_hasOverview) _reading = true;
+  }
+
   @override
   void didUpdateWidget(NoteReader oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (_note.id != oldWidget.note.id) {
-      _transcript = false;
+      _transcript = _reading = _overviewReady = false;
       _reveal.value = 1;
     } else if (_hasOverview && !oldWidget.note.hasOverview) {
-      _transcript = false;
+      _transcript = _overviewReady = _reading;
       if (!MediaQuery.disableAnimationsOf(context)) _reveal.forward(from: 0);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final phase = ref.watch(noteSummaryProvider(_note.id));
-    return FadeEdges(
-      key: ValueKey(_note.id),
-      topHeight: 8,
-      builder: (context, controller) => CustomScrollView(
-        controller: controller,
-        slivers: [
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(
-              AppTheme.gutter,
-              11,
-              AppTheme.gutter,
-              24,
-            ),
-            sliver: SliverMainAxisGroup(
-              slivers: [
-                SliverList.list(children: _intro(phase)),
-                if (_hasOverview) _switcher(context, controller),
-                if (_transcript || !_hasOverview)
-                  TranscriptRows(
-                    lines: _note.transcript,
-                    heading: _hasOverview ? null : _strings.shTranscript,
-                  )
-                else
-                  ..._overview(),
-                if (widget.onToggle != null)
-                  SliverToBoxAdapter(child: _models(context)),
-              ],
-            ),
-          ),
-        ],
-      ),
+    final phase = widget.automaticSummary == null
+        ? ref.watch(noteSummaryProvider(_note.id))
+        : SummaryPhase.requesting;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(child: _pane(phase)),
+        if (widget.split) Expanded(child: _pane(phase, fullText: true)),
+      ],
     );
   }
 
+  Widget _pane(SummaryPhase phase, {bool fullText = false}) {
+    return FadeEdges(
+      key: ValueKey(_note.id),
+      topHeight: 8,
+      builder: (context, controller) =>
+          NotificationListener<ScrollNotification>(
+            onNotification: (event) {
+              if (event.depth == 0 &&
+                  (event is ScrollUpdateNotification ||
+                      event is ScrollStartNotification &&
+                          event.dragDetails != null)) {
+                markReading();
+              }
+              return false;
+            },
+            child: CustomScrollView(
+              controller: controller,
+              slivers: [
+                SliverPadding(
+                  padding: EdgeInsets.fromLTRB(
+                    fullText ? AppTheme.gutter / 2 : AppTheme.gutter,
+                    11,
+                    widget.split && !fullText
+                        ? AppTheme.gutter / 2
+                        : AppTheme.gutter,
+                    24,
+                  ),
+                  sliver: fullText
+                      ? _transcriptRows(fullText: true)
+                      : SliverMainAxisGroup(
+                          slivers: _primarySections(context, controller, phase),
+                        ),
+                ),
+              ],
+            ),
+          ),
+    );
+  }
+
+  List<Widget> _primarySections(
+    BuildContext context,
+    ScrollController controller,
+    SummaryPhase phase,
+  ) => [
+    SliverList.list(children: _intro(phase)),
+    _sectionControl(context, controller, phase),
+    if (!widget.split && (_transcript || !_hasOverview))
+      _transcriptRows()
+    else if (_hasOverview)
+      ..._overview(),
+    if (widget.onToggle != null && widget.automaticSummary == null)
+      SliverToBoxAdapter(child: _models(context)),
+  ];
+
+  Widget _transcriptRows({bool fullText = false}) => TranscriptRows(
+    key: ValueKey(_note.id),
+    lines: _note.transcript,
+    heading: fullText || !_hasOverview ? _strings.shTranscript : null,
+    onInteraction: markReading,
+  );
+
   List<Widget> _intro(SummaryPhase phase) => [
-    NoteTitle(note: _note, strings: _strings, preview: widget.onToggle == null),
+    NoteTitle(
+      note: _note,
+      strings: _strings,
+      preview: widget.onToggle == null || widget.automaticSummary != null,
+    ),
     if (_note.audioPath case final path?) ...[
       const SizedBox(height: 16),
       DetailAudioPlayer(audioPath: path, durationSec: _note.durationSec),
@@ -116,18 +177,33 @@ class _NoteReaderState extends ConsumerState<NoteReader>
       const SizedBox(height: 18),
       SummaryFailureNotice(error: error, strings: _strings),
     ],
-    if (!_hasOverview &&
-        !widget.saving &&
-        _note.transcript.any((line) => line.text.trim().isNotEmpty)) ...[
-      const SizedBox(height: 14),
-      SummaryAction(
-        note: _note,
-        phase: phase,
-        preview: widget.onToggle == null,
-      ),
-    ],
-    SizedBox(height: _hasOverview ? 10 : 24),
   ];
+
+  Widget _sectionControl(
+    BuildContext context,
+    ScrollController controller,
+    SummaryPhase phase,
+  ) {
+    if (_hasOverview && !widget.split) return _switcher(context, controller);
+    final hasAction =
+        !widget.saving &&
+        !_hasOverview &&
+        (widget.automaticSummary != null ||
+            _note.transcript.any((line) => line.text.trim().isNotEmpty));
+    return SliverToBoxAdapter(
+      child: Padding(
+        padding: EdgeInsets.only(top: hasAction ? 14 : 0, bottom: 24),
+        child: hasAction
+            ? SummaryAction(
+                note: _note,
+                phase: phase,
+                preview: widget.onToggle == null,
+                automaticTarget: widget.automaticSummary,
+              )
+            : null,
+      ),
+    );
+  }
 
   /// Keep the switch in reach on long notes. Each tab starts at its first
   /// paragraph without jumping the whole reader back to the title.
@@ -141,11 +217,13 @@ class _NoteReaderState extends ConsumerState<NoteReader>
         final control = ColoredBox(
           color: pin && offset > 0 ? context.palette.bg : Colors.transparent,
           child: Padding(
-            padding: const EdgeInsets.only(top: 8, bottom: 16),
+            padding: const EdgeInsets.only(top: 18, bottom: 16),
             child: AnimatedSegmentedControl(
               options: [
                 SegmentOption(
                   _strings.overview,
+                  hasUpdate: _overviewReady,
+                  semanticLabel: _overviewReady ? _strings.overviewReady : null,
                   icon: const Icon(Icons.view_agenda_outlined),
                 ),
                 SegmentOption(
@@ -155,12 +233,17 @@ class _NoteReaderState extends ConsumerState<NoteReader>
               ],
               selectedIndex: _transcript ? 1 : 0,
               onChanged: (index) {
+                final transcript = index == 1;
+                if (_transcript == transcript) return;
                 if (offset > 0) {
                   controller.jumpTo(
                     (controller.offset - offset).clamp(0, double.infinity),
                   );
                 }
-                setState(() => _transcript = index == 1);
+                setState(() {
+                  _transcript = transcript;
+                  if (!_transcript) _overviewReady = false;
+                });
               },
             ),
           ),

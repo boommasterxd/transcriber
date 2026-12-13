@@ -26,6 +26,7 @@ class SpeechPreferencesController extends AsyncNotifier<SpeechPreferences> {
     ProcessingSpeed speed,
   ) => _save((current) {
     final settings = ref.read(settingsControllerProvider);
+    final active = current.forProvider(settings.asrProvider);
     final selected = switch (stage) {
       RemoteStage.transcription => (
         provider: settings.asrProvider,
@@ -38,11 +39,7 @@ class SpeechPreferencesController extends AsyncNotifier<SpeechPreferences> {
                 modelId: settings.summaryModelId(settings.summaryProvider),
               )
             : null,
-      RemoteStage.cleanup =>
-        current.forProvider(settings.asrProvider).recordings ==
-                CleanupMode.advanced
-            ? current.forProvider(settings.asrProvider).editor
-            : null,
+      RemoteStage.cleanup => active.advanced ? active.editor : null,
     };
     if (model != selected ||
         !supportsSpeed(stage, model.provider, model.modelId, speed)) {
@@ -57,7 +54,7 @@ class SpeechPreferencesController extends AsyncNotifier<SpeechPreferences> {
         final active = current.forProvider(
           ref.read(settingsControllerProvider).asrProvider,
         );
-        if (active.recordings != CleanupMode.advanced ||
+        if (!active.advanced ||
             !connections.isConnected(editor.provider) ||
             connections.catalogRevision(editor.provider) != revision) {
           return null;
@@ -65,19 +62,27 @@ class SpeechPreferencesController extends AsyncNotifier<SpeechPreferences> {
         return current.copyWith(editor: editor);
       });
 
-  Future<bool> select(CleanupMode mode, {CleanupEditor? confirmed}) =>
-      _save((current) {
-        final provider = ref.read(settingsControllerProvider).asrProvider;
-        final active = current.forProvider(provider);
-        if (mode == CleanupMode.advanced &&
-            (confirmed != active.selection(provider) ||
-                !ref
-                    .read(connectionsControllerProvider.notifier)
-                    .isConnected(confirmed!.provider))) {
-          return null;
-        }
-        return current.copyWith(recordings: mode, editor: confirmed);
-      });
+  Future<bool> select(
+    CleanupMode mode, {
+    bool dictation = false,
+    CleanupEditor? confirmed,
+  }) => _save((current) {
+    final provider = ref.read(settingsControllerProvider).asrProvider;
+    final active = current.forProvider(provider);
+    if (mode == CleanupMode.advanced &&
+        (confirmed != active.selection(provider) ||
+            !ref
+                .read(connectionsControllerProvider.notifier)
+                .isConnected(confirmed!.provider))) {
+      return null;
+    }
+    final base = mode == CleanupMode.advanced ? active : current;
+    return base.copyWith(
+      recordings: dictation ? null : mode,
+      dictation: dictation ? mode : null,
+      editor: mode == CleanupMode.advanced ? confirmed : null,
+    );
+  });
 
   Future<bool> changeWord({String? previous, String? next}) => _save((current) {
     final words = [...current.words];

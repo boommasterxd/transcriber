@@ -2,6 +2,7 @@ part of 'app_strings.dart';
 
 const Map<_StringKey, Object> _enStrings = {
   _StringKey.overview: 'Overview',
+  _StringKey.overviewReady: 'Overview ready',
   _StringKey.copyTranscript: 'Copy transcript',
   _StringKey.discardRecording: 'Discard recording?',
   _StringKey.cloudNotice: 'Your providers receive the audio for transcription and, if enabled, the text for summarization.',
@@ -14,6 +15,7 @@ const Map<_StringKey, Object> _enStrings = {
   _StringKey.cleanupTab: 'Cleanup',
   _StringKey.dictionaryTitle: 'Dictionary',
   _StringKey.cleanupRecordings: 'Recordings & files',
+  _StringKey.cleanupDictation: 'Keyboard & pill',
   _StringKey.cleanupOff: 'Off',
   _StringKey.cleanupAuto: 'Auto',
   _StringKey.cleanupAdvanced: 'Advanced',
@@ -28,8 +30,11 @@ const Map<_StringKey, Object> _enStrings = {
   _StringKey.cleanupInactive: 'Choose Advanced in Text & dictionary.',
   _StringKey.cleanupDelay:
       'Cleanup takes extra time. If enabled, the summary starts afterwards.',
+  _StringKey.cleanupDelayLive:
+      'Cleanup takes extra time, so dictated text appears later in the field.',
   _StringKey.cleanupConfirm: 'Enable advanced cleanup',
   _StringKey.cleanupCost: 'This model receives the transcribed text and your dictionary. Longer recordings may require several paid requests.',
+  _StringKey.cleanupCostLive: 'This model receives the transcribed text and your dictionary. Each live segment may incur a charge.',
   _StringKey.cleanupExample: 'Example',
   _StringKey.cleanupBefore: 'Um, see you Tuesday, no, Wednesday at three.',
   _StringKey.cleanupAfter: 'See you Wednesday at three.',

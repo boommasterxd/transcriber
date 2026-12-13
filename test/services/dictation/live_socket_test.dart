@@ -159,7 +159,7 @@ void _registerBacklogTest() {
         const LiveTranscriptionConfig(
           provider: RemoteProviderId.openai,
           modelId: 'gpt-live-transcribe',
-          apiKey: 'synthetic-key',
+          credentials: DictationCredentials('synthetic-key'),
           languageCode: null,
         ),
         connector: (_, _, _) async => socket,
@@ -277,7 +277,7 @@ GoogleLiveTranscriptionClient _googleClient(LiveSocket socket) =>
       const LiveTranscriptionConfig(
         provider: RemoteProviderId.google,
         modelId: 'gemini-transcribe-live-1',
-        apiKey: 'synthetic-key',
+        credentials: DictationCredentials('synthetic-key'),
         languageCode: null,
       ),
       connector: (_, _, _) async => socket,

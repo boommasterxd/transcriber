@@ -4,11 +4,13 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import '../../data/models/remote_provider.dart';
+import '../../data/models/speech_preferences.dart';
 import '../audio/recording_limits.dart';
 import '../remote/provider_model_capabilities.dart';
 import '../remote/remote_api_client.dart';
 import '../remote/remote_client_factory.dart';
 import '../service_exceptions.dart';
+import '../transcription/text_cleanup.dart';
 import 'live_failure_classifier.dart';
 import 'live_transcription.dart';
 
@@ -87,6 +89,7 @@ final class BufferedDictationClient implements LiveTranscriptionClient {
       final audio = AudioUpload.wave(
         _wave(),
         _length + RecordingLimits.headerBytes,
+        speech: _config.speech,
       );
       final result = await client.transcribeAudio(
         audio,
@@ -100,7 +103,8 @@ final class BufferedDictationClient implements LiveTranscriptionClient {
           text.length > LiveTranscriptionLimits.maximumTranscriptCharacters) {
         throw const LiveConnectionException('provider_rejected');
       }
-      _events.add(LiveTranscriptionFinal(text));
+      final cleaned = await _clean(text, clients);
+      if (!_closed) _events.add(LiveTranscriptionFinal(cleaned));
     } on RemoteApiException catch (error) {
       throw LiveConnectionException(
         classifyProviderFailure(code: error.statusCode),
@@ -115,6 +119,25 @@ final class BufferedDictationClient implements LiveTranscriptionClient {
       _pages.clear();
       clients.close();
     }
+  }
+
+  Future<String> _clean(String text, RemoteClientScope clients) async {
+    final speech = _config.speech;
+    if (speech.dictation == CleanupMode.automatic) {
+      final cleaned = await TextCleanup.cleanRecording(text);
+      return cleaned.isEmpty ? text : cleaned;
+    }
+    final editor = speech.editor;
+    final key = _config.credentials.cleanup;
+    if (speech.dictation != CleanupMode.advanced ||
+        editor == null ||
+        key.isEmpty) {
+      return text;
+    }
+    return TextCleanup(
+      speech,
+      clients.open(editor.provider, key),
+    ).refine(text, _cancellation);
   }
 
   Stream<List<int>> _wave() async* {

@@ -2,6 +2,7 @@ part of 'app_strings.dart';
 
 const Map<_StringKey, Object> _deStrings = {
   _StringKey.overview: 'Überblick',
+  _StringKey.overviewReady: 'Überblick verfügbar',
   _StringKey.copyTranscript: 'Transkript kopieren',
   _StringKey.discardRecording: 'Aufnahme verwerfen?',
   _StringKey.cloudNotice: 'Deine Anbieter erhalten das Audio zur Transkription und auf Wunsch den Text zur Zusammenfassung.',
@@ -14,6 +15,7 @@ const Map<_StringKey, Object> _deStrings = {
   _StringKey.cleanupTab: 'Bereinigung',
   _StringKey.dictionaryTitle: 'Wörterbuch',
   _StringKey.cleanupRecordings: 'Aufnahmen & Dateien',
+  _StringKey.cleanupDictation: 'Tastatur & Pille',
   _StringKey.cleanupOff: 'Aus',
   _StringKey.cleanupAuto: 'Auto',
   _StringKey.cleanupAdvanced: 'Erweitert',
@@ -25,8 +27,10 @@ const Map<_StringKey, Object> _deStrings = {
   _StringKey.cleanupModel: 'Modell für die Bereinigung',
   _StringKey.cleanupInactive: '„Erweitert“ in „Text & Wörterbuch“ aktivieren.',
   _StringKey.cleanupDelay: 'Die Bereinigung braucht zusätzliche Zeit. Eine Zusammenfassung startet erst danach.',
+  _StringKey.cleanupDelayLive: 'Die Bereinigung dauert etwas. Diktierter Text erscheint deshalb später im Textfeld.',
   _StringKey.cleanupConfirm: 'Erweitert aktivieren',
   _StringKey.cleanupCost: 'Dieses Modell erhält den erkannten Text und dein Wörterbuch. Je nach Länge können mehrere kostenpflichtige Anfragen entstehen.',
+  _StringKey.cleanupCostLive: 'Dieses Modell erhält den erkannten Text und dein Wörterbuch. Beim Live-Diktat kann jeder Abschnitt extra kosten.',
   _StringKey.cleanupExample: 'Beispiel',
   _StringKey.cleanupBefore:
       'Ähm, wir sehen uns Dienstag, nein, Mittwoch um drei.',

@@ -6,7 +6,7 @@ import '../../data/models/processing_speed.dart' show RemoteStage;
 import '../../data/models/speech_preferences.dart';
 import '../remote/remote_api_client.dart';
 
-/// One cleanup budget per recording. Never resend a
+/// One cleanup budget per recording or dictation connection. Never resend a
 /// failed request, and keep the original text if a model cannot edit it.
 final class TextCleanup {
   TextCleanup(this.preferences, this.client);
@@ -79,14 +79,18 @@ final class TextCleanup {
     return result.toString().trim();
   }
 
-  Future<String> refine(String source, RemoteCancellation? cancellation) async {
+  Future<String> refine(
+    String source,
+    RemoteCancellation? cancellation, {
+    bool live = false,
+  }) async {
     final editor = preferences.editor;
     if (editor == null || source.isEmpty) return source;
     cancellation?.throwIfCancelled();
     final budget = _remaining;
     if (budget == 0) return source;
     final timer = Stopwatch()..start();
-    const deadline = Duration(seconds: 90);
+    final deadline = Duration(seconds: live ? 6 : 90);
     final chunks = source.length < _workerThreshold
         ? _plan(source, budget)
         : await _planInWorker(source, budget);

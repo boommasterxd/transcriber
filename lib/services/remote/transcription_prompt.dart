@@ -5,7 +5,7 @@ import 'audio_upload.dart';
 
 /// Multimodal requests carry dictionary data separately from instructions.
 String buildTranscriptionPrompt(String? languageCode, AudioUpload audio) {
-  final instruction = audio.speech.recordings == CleanupMode.automatic
+  final instruction = audio.cleanup == CleanupMode.automatic
       ? 'Transcribe in the original language. Punctuate, omit fillers and false '
             'starts, follow spoken corrections. Preserve meaning, names and '
             'numbers. Plain transcript only.'
@@ -57,11 +57,7 @@ Map<String, Object> geminiTranscriptionConfig(
   };
   return {
     'transcription_config': {
-      'mode': {
-        'type': file.speech.recordings == CleanupMode.advanced
-            ? 'verbatim'
-            : 'smart',
-      },
+      'mode': {'type': file.smartTranscription ? 'smart' : 'verbatim'},
       if (file.speech.words.isNotEmpty) 'custom_vocabulary': file.speech.words,
       if (code != null) 'language_codes': [code],
     },

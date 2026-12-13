@@ -112,34 +112,30 @@ final class ProcessingPipeline {
     required ProcessingCallbacks callbacks,
     required RemoteClientScope clients,
   }) async {
-    final fallbackTitle = _fallbackTitle(request);
     callbacks.onStep?.call(ProcessingStep.transcribing);
     callbacks.throwIfCancelled();
     final transcription = await _transcribe(request, clients, callbacks);
     callbacks.throwIfCancelled();
-    late SummaryResult summary;
-    String? summaryError;
+    final draft = _assembleTranscript(request, transcription);
+    if (!request.settings.summarizeEnabled) return draft;
+
+    callbacks.onTranscript?.call(draft);
+    callbacks.onStep?.call(ProcessingStep.summarizing);
+    callbacks.throwIfCancelled();
     try {
-      summary = await _summarizeIfEnabled(
+      final summary = await _summarize(
         request,
         transcription.text,
-        fallbackTitle,
+        draft.title,
         callbacks,
         clients,
       );
+      callbacks.throwIfCancelled();
+      return _complete(draft, summary);
     } catch (error) {
       callbacks.throwIfCancelled();
-      summary = SummaryResult(
-        title: fallbackTitle,
-        gist: '',
-        points: const [],
-        todos: const [],
-      );
-      summaryError = _summaryError(error, request);
+      return draft.copyWith(summaryError: _summaryError(error, request));
     }
-    callbacks.throwIfCancelled();
-    final note = _assembleNote(request, transcription, summary, fallbackTitle);
-    return note.copyWith(summaryError: summaryError);
   }
 
   String _summaryError(Object error, ProcessingRequest request) {
@@ -217,25 +213,13 @@ final class ProcessingPipeline {
     ).refine(text, cancellation);
   }
 
-  Future<SummaryResult> _summarizeIfEnabled(
+  Future<SummaryResult> _summarize(
     ProcessingRequest request,
     String transcript,
     String fallbackTitle,
     ProcessingCallbacks callbacks,
     RemoteClientScope clients,
   ) {
-    if (!request.settings.summarizeEnabled) {
-      return Future.value(
-        SummaryResult(
-          title: fallbackTitle,
-          gist: '',
-          points: const [],
-          todos: const [],
-        ),
-      );
-    }
-    callbacks.onStep?.call(ProcessingStep.summarizing);
-    callbacks.throwIfCancelled();
     final settings = request.settings;
     final client = clients.open(
       settings.summaryProvider,
@@ -258,11 +242,29 @@ final class ProcessingPipeline {
     );
   }
 
-  TranscriptNote _assembleNote(
+  TranscriptNote _complete(TranscriptNote draft, SummaryResult summary) =>
+      TranscriptNote(
+        metadata: NoteMetadata(
+          id: draft.id,
+          title: summary.title.isEmpty ? draft.title : summary.title,
+          speaker: draft.speaker,
+          source: draft.source,
+          durationSec: draft.durationSec,
+          createdAt: draft.createdAt,
+        ),
+        origins: draft.origins,
+        content: NoteContent(
+          gist: summary.gist,
+          points: summary.points,
+          todos: summary.todos.map((text) => TodoItem(text: text)).toList(),
+          transcript: draft.transcript,
+        ),
+        titleIsAiGenerated: summary.titleIsAiGenerated,
+      );
+
+  TranscriptNote _assembleTranscript(
     ProcessingRequest request,
     TranscriptionResult transcription,
-    SummaryResult summary,
-    String fallbackTitle,
   ) {
     final settings = request.settings;
     final profile = ProcessingProfile.resolve(settings);
@@ -270,7 +272,7 @@ final class ProcessingPipeline {
     return TranscriptNote(
       metadata: NoteMetadata(
         id: _uuid.v4(),
-        title: summary.title.isEmpty ? fallbackTitle : summary.title,
+        title: _fallbackTitle(request),
         speaker: _speaker(request.input.source, request.strings),
         source: request.input.source,
         durationSec: request.input.knownDurationSec ?? 0,
@@ -285,12 +287,12 @@ final class ProcessingPipeline {
         llmSub: noSummary ? '' : profile.summary.providerName,
       ),
       content: NoteContent(
-        gist: summary.gist,
-        points: summary.points,
-        todos: summary.todos.map((text) => TodoItem(text: text)).toList(),
+        gist: '',
+        points: const [],
+        todos: const [],
         transcript: transcription.segments,
       ),
-      titleIsAiGenerated: summary.titleIsAiGenerated,
+      titleIsAiGenerated: false,
     );
   }
 

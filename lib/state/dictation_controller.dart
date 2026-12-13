@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../data/models/app_settings.dart';
+import '../data/models/speech_preferences.dart';
 import '../data/repositories/settings_repository.dart';
 import '../services/dictation/dictation_platform.dart';
 import '../services/dictation/live_transcription.dart';

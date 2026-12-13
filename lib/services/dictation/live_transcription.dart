@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import '../../data/catalog/dictation_mode.dart';
 import '../../data/models/app_settings.dart';
 import '../../data/models/remote_provider.dart';
+import '../../data/models/speech_preferences.dart';
 import '../../data/models/transcription_language.dart';
 
 abstract final class LiveTranscriptionLimits {
@@ -50,20 +51,29 @@ final class LiveConnectionException implements Exception {
   final String code;
 }
 
+final class DictationCredentials {
+  const DictationCredentials(this.transcription, {this.cleanup = ''});
+  final String transcription;
+  final String cleanup;
+}
+
 class LiveTranscriptionConfig {
   const LiveTranscriptionConfig({
     required this.provider,
     required this.modelId,
-    required this.apiKey,
+    required this.credentials,
     required this.languageCode,
     this.requireFinalSegments = false,
+    this.speech = const SpeechPreferences(),
   });
 
   final RemoteProviderId provider;
   final String modelId;
-  final String apiKey;
+  final DictationCredentials credentials;
+  String get apiKey => credentials.transcription;
   final String? languageCode;
   final bool requireFinalSegments;
+  final SpeechPreferences speech;
 
   DictationMode get mode => DictationMode.forModel(provider, modelId);
 

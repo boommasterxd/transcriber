@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import '../../data/catalog/dictation_mode.dart';
+import '../remote/transcription_prompt.dart';
 import 'live_failure_classifier.dart';
 import 'live_socket.dart';
 import 'live_transcription.dart';
@@ -111,16 +112,15 @@ final class OpenAiLiveTranscriptionClient
   Map<String, Object> _sessionUpdate() {
     final continuous = _config.mode == DictationMode.live;
     final language = _config.languageCode;
-    final supportsLanguageList =
-        continuous || _config.modelId == 'gpt-transcribe';
+    final keywords = continuous || _config.modelId == 'gpt-transcribe';
+    final words = _config.speech.words;
     final transcription = <String, Object>{
       'model': _config.modelId,
       if (continuous) 'delay': 'low',
       if (language != null)
-        if (supportsLanguageList)
-          'languages': [language]
-        else
-          'language': language,
+        if (keywords) 'languages': [language] else 'language': language,
+      if (keywords && words.isNotEmpty) 'keywords': words,
+      'prompt': ?spellingPrompt(_config.modelId, words),
     };
     return {
       'type': 'session.update',

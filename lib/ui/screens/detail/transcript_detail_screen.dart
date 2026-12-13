@@ -2,7 +2,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/l10n/app_strings.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../data/models/transcript_note.dart';
+import '../../../services/processing/processing_profile.dart';
 import '../../../state/note_detail_provider.dart';
 import '../../../state/settings_controller.dart';
 import '../../widgets/app_scaffold.dart';
@@ -10,6 +12,7 @@ import 'widgets/detail_header.dart';
 import 'widgets/note_detail_interactions.dart';
 import 'widgets/note_detail_status.dart';
 import 'widgets/note_reader.dart';
+import 'widgets/reader_layout.dart';
 
 /// Both a standalone route and the reading pane of the tablet library.
 class TranscriptDetailScreen extends ConsumerStatefulWidget {
@@ -17,10 +20,14 @@ class TranscriptDetailScreen extends ConsumerStatefulWidget {
     super.key,
     required this.noteId,
     this.emptyPane,
+    this.pending,
+    this.initialNote,
   });
 
   final String noteId;
   final Widget? emptyPane;
+  final ({TranscriptNote note, StageInfo summary})? pending;
+  final TranscriptNote? initialNote;
 
   @override
   ConsumerState<TranscriptDetailScreen> createState() =>
@@ -29,6 +36,8 @@ class TranscriptDetailScreen extends ConsumerStatefulWidget {
 
 class _TranscriptDetailScreenState extends ConsumerState<TranscriptDetailScreen>
     with NoteDetailInteractionState<TranscriptDetailScreen> {
+  final _reader = GlobalKey<NoteReaderState>();
+
   bool get _embedded => widget.emptyPane != null;
 
   Future<void> _delete(TranscriptNote note) async {
@@ -39,8 +48,13 @@ class _TranscriptDetailScreenState extends ConsumerState<TranscriptDetailScreen>
   @override
   Widget build(BuildContext context) {
     final provider = noteDetailProvider(widget.noteId);
-    final detail = ref.watch(provider);
-    final note = detail.value;
+    final pending = widget.pending;
+    final detail = pending == null
+        ? ref.watch(provider)
+        : AsyncData<TranscriptNote?>(pending.note);
+    final note =
+        detail.value ??
+        (detail.isLoading && !detail.hasValue ? widget.initialNote : null);
     final strings = ref.watch(stringsProvider);
     Widget status() => NoteDetailStatus(
       loading: detail.isLoading,
@@ -52,24 +66,24 @@ class _TranscriptDetailScreenState extends ConsumerState<TranscriptDetailScreen>
       if (_embedded) return missing ? widget.emptyPane! : status();
       return AppScaffold(appBar: AppBar(), body: status());
     }
-    final content = Align(
-      alignment: Alignment.topCenter,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 744),
-        child: Column(
-          children: [
-            _toolbar(note, strings),
-            if (detail.hasError && !detail.isLoading) status(),
-            Expanded(
-              child: NoteReader(
-                note: note,
-                strings: strings,
-                onToggle: (index) =>
-                    ref.read(provider.notifier).toggleTodo(index),
-              ),
+    final content = ReaderLayout(
+      singleColumnWidth: _embedded ? AppTheme.readingWidth : 744,
+      builder: (_, split) => Column(
+        children: [
+          _toolbar(note, strings),
+          if (detail.hasError && !detail.isLoading) status(),
+          Expanded(
+            child: NoteReader(
+              key: _reader,
+              split: split,
+              note: note,
+              strings: strings,
+              automaticSummary: pending?.summary,
+              onToggle: (index) =>
+                  ref.read(provider.notifier).toggleTodo(index),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
     return _embedded ? content : AppScaffold(body: SafeArea(child: content));
@@ -80,9 +94,15 @@ class _TranscriptDetailScreenState extends ConsumerState<TranscriptDetailScreen>
     copied: copied,
     actions: (
       back: _embedded ? null : () => Navigator.of(context).pop(),
-      share: () => shareNote(note),
-      copy: () => copyNote(note),
-      delete: () => _delete(note),
+      share: () {
+        _reader.currentState?.markReading();
+        shareNote(note);
+      },
+      copy: () {
+        _reader.currentState?.markReading();
+        copyNote(note);
+      },
+      delete: widget.pending == null ? () => _delete(note) : null,
     ),
   );
 }

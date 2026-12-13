@@ -2,6 +2,7 @@ part of 'app_strings.dart';
 
 enum _StringKey {
   overview,
+  overviewReady,
   copyTranscript,
   discardRecording,
   cloudNotice,
@@ -14,6 +15,7 @@ enum _StringKey {
   cleanupTab,
   dictionaryTitle,
   cleanupRecordings,
+  cleanupDictation,
   cleanupOff,
   cleanupAuto,
   cleanupAdvanced,
@@ -24,8 +26,10 @@ enum _StringKey {
   cleanupModel,
   cleanupInactive,
   cleanupDelay,
+  cleanupDelayLive,
   cleanupConfirm,
   cleanupCost,
+  cleanupCostLive,
   cleanupExample,
   cleanupBefore,
   cleanupAfter,
