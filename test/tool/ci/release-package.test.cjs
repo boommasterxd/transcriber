@@ -191,7 +191,7 @@ test('release version code supersedes old APKs and stays within Android bounds',
   }
 });
 
-test('publisher accepts exactly the expected APK and its verified checksum', (context) => {
+test('publisher accepts both editions with their own verified checksums', (context) => {
   const artifact = fs.mkdtempSync(path.join(os.tmpdir(), 'transcriber-artifact-'));
   context.after(() => fs.rmSync(artifact, { recursive: true, force: true }));
   const apk = 'transcriber-2.0.0-android.apk';
@@ -204,6 +204,13 @@ test('publisher accepts exactly the expected APK and its verified checksum', (co
   fs.writeFileSync(path.join(artifact, apk), 'different bytes');
   assert.notEqual(verify().status, 0, 'reject checksum mismatch');
   fs.writeFileSync(path.join(artifact, apk), contents);
+  assert.notEqual(verify().status, 0, 'reject missing Full edition');
+  const full = 'transcriber-2.0.0-full-android.apk';
+  const fullChecksum = createHash('sha256').update('Full').digest('hex');
+  fs.writeFileSync(path.join(artifact, 'SHA256SUMS-full'), `${fullChecksum}  ${full}\n`);
+  fs.writeFileSync(path.join(artifact, full), contents);
+  assert.notEqual(verify().status, 0, 'reject swapped editions');
+  fs.writeFileSync(path.join(artifact, full), 'Full');
   const correct = verify();
   assert.equal(correct.status, 0, correct.stderr);
 

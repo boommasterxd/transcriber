@@ -42,16 +42,18 @@ function createKey(root, alias) {
   };
 }
 
-function createUnsignedApk(root, buildTools, androidJar) {
+function createUnsignedApk(root, buildTools, androidJar, full = false) {
   const manifest = path.join(root, 'AndroidManifest.xml');
-  const apk = path.join(root, 'unsigned.apk');
+  const apk = path.join(root, full ? 'full.apk' : 'unsigned.apk');
   fs.writeFileSync(
     manifest,
     `
     <manifest xmlns:android="http://schemas.android.com/apk/res/android"
         package="com.transcriber.app" android:versionCode="1001" android:versionName="2.0.0">
       <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36" />
-      <application />
+      <application>
+        ${full ? '<service android:name="com.transcriber.app.DictationPillService" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE" />' : ''}
+      </application>
     </manifest>
   `,
   );
@@ -93,6 +95,13 @@ test('release packaging requires the established signer and an unsigned Android 
   const wrongDirectory = path.join(root, 'rejected');
   const correct = runSigning(buildTools, ['2.0.0', apk, correctDirectory, expected.fingerprint], expected);
   assert.equal(correct.status, 0, correct.stderr);
+  const full = createUnsignedApk(root, buildTools, androidJar, true);
+  const fullDirectory = path.join(root, 'full');
+  const args = ['2.0.0', full, fullDirectory, expected.fingerprint];
+  assert.notEqual(runSigning(buildTools, args, expected).status, 0);
+  const signed = runSigning(buildTools, [...args, 'full'], expected);
+  assert.equal(signed.status, 0, signed.stderr);
+  fs.cpSync(fullDirectory, correctDirectory, { recursive: true });
   const verified = spawnSync(
     'bash',
     [path.join(scripts, 'verify_release_assets.sh'), '2.0.0', correctDirectory],

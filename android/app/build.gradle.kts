@@ -1,11 +1,16 @@
 import org.gradle.api.artifacts.component.ModuleComponentIdentifier
 import org.gradle.api.artifacts.dsl.LockMode
+import java.util.Base64
 import java.util.Properties
 
 plugins {
     id("com.android.application")
     id("dev.flutter.flutter-gradle-plugin")
 }
+
+// Flutter passes --dart-define values as comma-separated Base64 strings.
+val standardEdition = providers.gradleProperty("dart-defines").orNull.orEmpty()
+    .split(",").any { String(Base64.getDecoder().decode(it)) == "STANDARD_EDITION=true" }
 
 val testApk = providers.environmentVariable("TRANSCRIBER_TEST_APK").orNull == "true"
 val androidTestResults = layout.buildDirectory.dir("outputs/androidTest-results").get().asFile
@@ -26,6 +31,13 @@ android {
     // CI can pre-install exactly this version reliably.
     ndkVersion = "28.2.13676358"
 
+    buildFeatures { buildConfig = true }
+    if (standardEdition) {
+        for (type in listOf("debug", "profile", "release")) {
+            sourceSets.maybeCreate(type).manifest.srcFile("src/standard/AndroidManifest.xml")
+        }
+    }
+
     testOptions {
         unitTests.isIncludeAndroidResources = true
         resultsDir = androidTestResults.absolutePath
@@ -37,6 +49,7 @@ android {
     }
 
     defaultConfig {
+        buildConfigField("boolean", "STANDARD_EDITION", standardEdition.toString())
         applicationId = "com.transcriber.app"
         manifestPlaceholders["transcriberLabel"] = "Transcriber"
         // minSdk 26 for adaptive icons and the supported Android plugins.

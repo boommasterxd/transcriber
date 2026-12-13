@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:transcriber/core/edition.dart';
 import 'package:transcriber/data/models/app_release.dart';
 import 'package:transcriber/services/updates/github_releases.dart';
 
@@ -22,6 +23,12 @@ Map<String, Object> _tag(String version) => {
       'browser_download_url': 'https://example.invalid/ignore',
     },
     {'state': 'uploaded', 'name': 'SHA256SUMS'},
+    {
+      'state': 'uploaded',
+      'name': 'transcriber-$version-full-android.apk',
+      'size': 5,
+    },
+    {'state': 'uploaded', 'name': 'SHA256SUMS-full'},
   ],
 };
 
@@ -31,7 +38,7 @@ void main() {
     () {
       final duplicate = _tag('1.9.9');
       final assets = duplicate['assets']! as List;
-      assets.add(assets.first);
+      assets.add(assets[standardEdition ? 0 : 2]);
       final list = AppRelease.parse([
         _tag('1.10.0'),
         duplicate,
@@ -43,6 +50,7 @@ void main() {
       ]);
       expect(list.map((r) => r.version), ['1.10.0', '1.9.9']);
       expect(list.last.bytes, 0);
+      expect(list.first.bytes, standardEdition ? 3 : 5);
       expect(list.first.newerThan('1.9.9+900'), isTrue);
       expect(list.first.newerThan('1.10.0-rc.3+901'), isTrue);
       expect(list.first.newerThan('1.10.0+902'), isFalse);

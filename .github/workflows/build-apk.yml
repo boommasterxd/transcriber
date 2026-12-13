@@ -14,7 +14,10 @@ permissions:
 
 jobs:
   android:
-    name: Build Android APK
+    name: Build Android APK (${{ matrix.edition }})
+    strategy:
+      matrix:
+        edition: ${{ fromJSON(inputs.sign_47677ed && '["full"]' || '["standard","full"]') }}
     # GitHub keeps the original actor on reruns, so also check who requested the rerun.
     if: >-
       github.repository == 'boommasterxd/transcriber' &&
@@ -66,7 +69,8 @@ jobs:
           TRANSCRIBER_TEST_APK: 'true'
         run: |
           flutter pub get --enforce-lockfile
-          flutter build apk --release --no-pub --build-number="$GITHUB_RUN_NUMBER"
+          flutter build apk --release --no-pub --build-number="$GITHUB_RUN_NUMBER" \
+            --dart-define=STANDARD_EDITION=${{ matrix.edition == 'standard' }}
 
       - name: Verify preview package and signature
         if: ${{ !inputs.sign_47677ed }}
@@ -74,13 +78,14 @@ jobs:
           export ANDROID_BUILD_TOOLS="$ANDROID_HOME/build-tools/36.0.0"
           bash tool/package/verify_apk_identity.sh \
             build/app/outputs/flutter-apk/app-release.apk com.transcriber.app.preview
-          mv build/app/outputs/flutter-apk/app-release.apk transcriber-preview-android.apk
+          bash tool/package/verify_apk_edition.sh build/app/outputs/flutter-apk/app-release.apk "${{ matrix.edition }}"
+          mv build/app/outputs/flutter-apk/app-release.apk transcriber-preview-${{ matrix.edition }}-android.apk
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !inputs.sign_47677ed }}
         with:
-          name: transcriber-preview-android
-          path: transcriber-preview-android.apk
+          name: transcriber-preview-${{ matrix.edition }}-android
+          path: transcriber-preview-${{ matrix.edition }}-android.apk
           if-no-files-found: error
           retention-days: 3
 
@@ -125,7 +130,7 @@ jobs:
         run: |
           export ANDROID_BUILD_TOOLS="$ANDROID_HOME/build-tools/36.0.0"
           bash tool/package/sign_release_apk.sh \
-            "$BUILD_VERSION" unsigned/app-release.apk signed "$RELEASE_SIGNER_SHA256"
+            "$BUILD_VERSION" unsigned/app-release.apk signed "$RELEASE_SIGNER_SHA256" full
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

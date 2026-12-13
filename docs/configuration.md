@@ -95,7 +95,7 @@ Transcript segments preserve text and ordering only. Provider timestamps are nei
 
 `updates.check_on_launch` in private preferences defaults to enabled. The main app reads the 30 most recent releases from [the public GitHub API](https://api.github.com/repos/boommasterxd/transcriber/releases?per_page=30) and shows up to five stable versions plus a link to the full history. The in-app release notes come from the GitHub release body. The sheet displays up to 8,192 UTF-16 code units and 100 entries. The app can restore a local download even when automatic checks are off.
 
-Tags must be numeric `vMAJOR.MINOR.PATCH` releases. Drafts and prereleases are ignored. Each installable release needs `transcriber-<version>-android.apk` and `SHA256SUMS`. Debug builds and preview packages cannot install an official update. See [update verification](security.md#update-verification).
+Tags must be numeric `vMAJOR.MINOR.PATCH` releases. Drafts and prereleases are ignored. Each release needs Standard (`transcriber-<version>-android.apk`, `SHA256SUMS`) and Full (`transcriber-<version>-full-android.apk`, `SHA256SUMS-full`). The updater selects only its own pair. Debug builds and preview packages cannot install an official update. See [update verification](security.md#update-verification).
 
 ## Audio Formats and Limits
 
