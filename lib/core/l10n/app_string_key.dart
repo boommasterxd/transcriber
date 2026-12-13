@@ -86,6 +86,7 @@ enum _StringKey {
   historyLoading,
   historyLoadFailed,
   noteLoadFailed,
+  noteGone,
   recResume,
   recPause,
   recStopShort,
@@ -349,6 +350,7 @@ enum _StringKey {
   keyboardSetupChooseTitle,
   audioPlay,
   audioPause,
+  audioUnavailable,
   audioPosition,
   audioPositionValue,
 }

@@ -10,6 +10,8 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/formatting.dart';
 import '../../../widgets/glass.dart';
 import '../../../widgets/motion.dart';
+import '../../../widgets/motion_transition.dart';
+import '../../../widgets/state_message.dart';
 import '../../../widgets/waveforms.dart';
 
 typedef DetailAudioPlayerFactory = DetailAudioPlayerPort Function();
@@ -73,8 +75,7 @@ class _JustAudioPlayerPort implements DetailAudioPlayerPort {
   Future<void> dispose() => _player.dispose();
 }
 
-/// Audio player card with a seekable waveform. Falls back to a disabled state
-/// when the source audio was auto-deleted after processing.
+/// Audio player with a seekable waveform and recovery for inaccessible audio.
 class DetailAudioPlayer extends StatefulWidget {
   const DetailAudioPlayer({
     super.key,
@@ -102,7 +103,7 @@ class _DetailAudioPlayerState extends State<DetailAudioPlayer> {
   Future<void>? _seekOperation;
   double? _pendingSeek;
   int _sourceGeneration = 0;
-  bool _sourceAvailable = false;
+  bool? _sourceAvailable;
   bool _preparingPlayback = false;
   bool _playing = false;
   Duration _position = Duration.zero;
@@ -130,7 +131,7 @@ class _DetailAudioPlayerState extends State<DetailAudioPlayer> {
     if (oldWidget.audioPath == widget.audioPath) return;
     _sourceGeneration++;
     _releasePlayer();
-    _sourceAvailable = false;
+    _sourceAvailable = null;
     _preparingPlayback = false;
     _seekOperation = null;
     _pendingSeek = null;
@@ -143,13 +144,13 @@ class _DetailAudioPlayerState extends State<DetailAudioPlayer> {
 
   Future<void> _checkSource() async {
     final generation = _sourceGeneration;
+    var present = false;
     try {
-      if (await File(widget.audioPath).exists() && _isCurrent(generation)) {
-        setState(() => _sourceAvailable = true);
-      }
+      present = await File(widget.audioPath).exists();
     } on FileSystemException {
-      // An inaccessible file leaves playback disabled.
+      // The note remains readable even when its audio is no longer accessible.
     }
+    if (_isCurrent(generation)) setState(() => _sourceAvailable = present);
   }
 
   bool _isCurrent(int generation) => mounted && _sourceGeneration == generation;
@@ -256,7 +257,7 @@ class _DetailAudioPlayerState extends State<DetailAudioPlayer> {
   }
 
   Future<void> _toggle() async {
-    if (!_sourceAvailable || _preparingPlayback) return;
+    if (_sourceAvailable != true || _preparingPlayback) return;
     final generation = _sourceGeneration;
     final player = await _preparePlayback(generation);
     if (!_isCurrent(generation) || player == null) return;
@@ -291,8 +292,9 @@ class _DetailAudioPlayerState extends State<DetailAudioPlayer> {
   }
 
   void _seek(double fraction) {
-    if (!_sourceAvailable) return;
-    _pendingSeek = fraction.clamp(0.0, 1.0);
+    if (_sourceAvailable != true) return;
+    // Follow the finger while the platform is still applying the previous seek.
+    setState(() => _pendingSeek = fraction.clamp(0.0, 1.0));
     _seekOperation ??= _applySeeks(_sourceGeneration);
   }
 
@@ -303,24 +305,26 @@ class _DetailAudioPlayerState extends State<DetailAudioPlayer> {
       if (player == null) return;
       while (_isCurrent(generation) && _pendingSeek != null) {
         final fraction = _pendingSeek!;
-        _pendingSeek = null;
+        final target = _effectiveTotal * fraction;
         try {
-          await player.seek(_effectiveTotal * fraction);
+          await player.seek(target);
+          if (_isCurrent(generation)) _position = target;
         } catch (_) {
           // A later input can still be applied if this seek was interrupted.
         }
+        if (_pendingSeek == fraction) break;
       }
     } finally {
       if (_isCurrent(generation)) {
         _seekOperation = null;
-        _pendingSeek = null;
+        setState(() => _pendingSeek = null);
       }
     }
   }
 
   Widget _playButton(AppPalette palette, AppStrings strings) {
     return IconButton.filled(
-      onPressed: _sourceAvailable ? _toggle : null,
+      onPressed: _sourceAvailable == true ? _toggle : null,
       tooltip: _playing ? strings.audioPause : strings.audioPlay,
       style:
           IconButton.styleFrom(
@@ -335,9 +339,16 @@ class _DetailAudioPlayerState extends State<DetailAudioPlayer> {
                   : null,
             ),
           ),
-      icon: _preparingPlayback
-          ? BusyDots(color: palette.onAction, width: 22, label: strings.loading)
-          : Icon(_playing ? Icons.pause_rounded : Icons.play_arrow_rounded),
+      icon: MotionSwap(
+        value: (_preparingPlayback, _playing),
+        child: _preparingPlayback
+            ? BusyDots(
+                color: palette.onAction,
+                width: 22,
+                label: strings.loading,
+              )
+            : Icon(_playing ? Icons.pause_rounded : Icons.play_arrow_rounded),
+      ),
     );
   }
 
@@ -350,9 +361,14 @@ class _DetailAudioPlayerState extends State<DetailAudioPlayer> {
           : AppLanguage.en,
     );
     final total = _effectiveTotal;
-    final progress = total == Duration.zero
-        ? 0.0
-        : (_position.inMicroseconds / total.inMicroseconds).clamp(0.0, 1.0);
+    final progress =
+        _pendingSeek ??
+        (total == Duration.zero
+            ? 0.0
+            : (_position.inMicroseconds / total.inMicroseconds).clamp(
+                0.0,
+                1.0,
+              ));
     String positionLabel(double fraction) => formatDuration(
       (fraction * total.inMicroseconds / Duration.microsecondsPerSecond)
           .round(),
@@ -362,26 +378,53 @@ class _DetailAudioPlayerState extends State<DetailAudioPlayer> {
     return GlassSurface(
       radius: 35,
       padding: const EdgeInsets.fromLTRB(10, 10, 18, 10),
-      child: Row(
-        children: [
-          _playButton(palette, strings),
-          const SizedBox(width: 14),
-          Expanded(
-            child: _Timeline(
-              position: positionLabel(progress),
-              total: totalLabel,
-              track: PlayerWave(
-                progress: progress,
-                label: strings.audioPosition,
-                semanticFormatterCallback: (fraction) => strings
-                    .audioPositionValue(positionLabel(fraction), totalLabel),
-                onSeek: _sourceAvailable && total > Duration.zero
-                    ? _seek
-                    : null,
-              ),
-            ),
-          ),
-        ],
+      child: MotionSize(
+        alignment: Alignment.center,
+        child: MotionPane(
+          value: _sourceAvailable == false,
+          child: _sourceAvailable == false
+              ? Row(
+                  children: [
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: InlineNotice(strings.audioUnavailable, info: true),
+                    ),
+                    IconButton(
+                      tooltip: strings.retry,
+                      icon: const Icon(Icons.refresh_rounded),
+                      onPressed: () {
+                        setState(() => _sourceAvailable = null);
+                        unawaited(_checkSource());
+                      },
+                    ),
+                  ],
+                )
+              : Row(
+                  children: [
+                    _playButton(palette, strings),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: _Timeline(
+                        position: positionLabel(progress),
+                        total: totalLabel,
+                        track: PlayerWave(
+                          progress: progress,
+                          label: strings.audioPosition,
+                          semanticFormatterCallback: (fraction) =>
+                              strings.audioPositionValue(
+                                positionLabel(fraction),
+                                totalLabel,
+                              ),
+                          onSeek:
+                              _sourceAvailable == true && total > Duration.zero
+                              ? _seek
+                              : null,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+        ),
       ),
     );
   }
