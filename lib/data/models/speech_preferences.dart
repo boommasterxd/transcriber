@@ -8,7 +8,7 @@ typedef CleanupEditor = ({RemoteProviderId provider, String modelId});
 
 enum CleanupMode { off, automatic, advanced }
 
-/// Speech options for completed audio and transcript requests.
+/// Settings shared by the main, share, keyboard and accessibility engines.
 final class SpeechPreferences {
   const SpeechPreferences({
     this.speeds = const ProcessingSpeeds(),
@@ -25,6 +25,9 @@ final class SpeechPreferences {
   final List<String> words;
   final CleanupEditor? editor;
   final bool legacyProviderLock;
+
+  bool get advanced =>
+      recordings == CleanupMode.advanced || dictation == CleanupMode.advanced;
 
   CleanupEditor selection(RemoteProviderId provider) =>
       editor ??

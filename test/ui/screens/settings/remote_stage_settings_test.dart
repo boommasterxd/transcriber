@@ -64,7 +64,11 @@ void main() {
 
   testWidgets(
     'cleanup keeps the other provider available through confirmation',
-    _confirmCleanupProvider,
+    (tester) => _confirmCleanupProvider(tester, dictation: false),
+  );
+  testWidgets(
+    'dictation-only cleanup can change its provider after confirmation',
+    (tester) => _confirmCleanupProvider(tester, dictation: true),
   );
 
   testWidgets('catalog traversal saves the pair only after activation', (
@@ -102,7 +106,10 @@ void main() {
   });
 }
 
-Future<void> _confirmCleanupProvider(WidgetTester tester) async {
+Future<void> _confirmCleanupProvider(
+  WidgetTester tester, {
+  required bool dictation,
+}) async {
   final database = testDatabase();
   addTearDown(database.close);
   final repo = SettingsRepository(database);
@@ -111,7 +118,11 @@ Future<void> _confirmCleanupProvider(WidgetTester tester) async {
     summary: SummarySettings(enabled: false),
   );
   await repo.saveSpeechPreferences(
-    const SpeechPreferences(recordings: CleanupMode.advanced, editor: _initial),
+    SpeechPreferences(
+      recordings: dictation ? CleanupMode.off : CleanupMode.advanced,
+      dictation: dictation ? CleanupMode.advanced : CleanupMode.automatic,
+      editor: _initial,
+    ),
   );
   final container = _testContainer(repo, settings);
   await _mountStage(tester, container, settings, stage: RemoteStage.cleanup);

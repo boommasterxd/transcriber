@@ -50,7 +50,7 @@ Die App übermittelt Audio und Sprach- oder Modelleinstellungen an Ihren Transkr
 
 ### Wörterbuch und Textbereinigung
 
-Die App speichert Ihr persönliches Wörterbuch auf dem Gerät. Wenn das gewählte Modell es unterstützt, übermittelt sie die Einträge bei der Transkription an Ihren Transkriptionsanbieter. Bei der erweiterten Textbereinigung erhält der von Ihnen für die Bereinigung ausgewählte Anbieter den erkannten Text und die Wörterbucheinträge. Sie können dafür einen anderen Anbieter als für die Transkription oder Zusammenfassung wählen. Für die Textbereinigung können zusätzliche Kosten entstehen.
+Die App speichert Ihr persönliches Wörterbuch auf dem Gerät. Wenn das gewählte Modell es unterstützt, übermittelt sie die Einträge bei der Transkription an Ihren Transkriptionsanbieter. Bei der erweiterten Textbereinigung erhält der von Ihnen für die Bereinigung ausgewählte Anbieter den erkannten Text und die Wörterbucheinträge. Sie können dafür einen anderen Anbieter als für die Transkription oder Zusammenfassung wählen. Beim Live-Diktat kann dies abschnittsweise geschehen. Für die Textbereinigung können zusätzliche Kosten entstehen.
 
 ### Beginn der Verarbeitung
 

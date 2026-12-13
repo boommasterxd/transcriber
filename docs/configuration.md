@@ -38,6 +38,8 @@ The dictation keyboard and pill resolve the saved transcription selection on eac
 
 An active dictation keeps its original configuration across reconnects. Automatic language detection omits the language hint. OpenAI and file transcription receive `de` or `en`; Gemini Live receives `de-DE` or `en-US`. Gemini Live uses [Verbatim mode](https://aistudio.google.com/docs/live-api/live-transcribe#interim-transcriptions) to append each finalized speech segment once.
 
+Dictation reads the dictionary and cleanup settings at session start. Supported OpenAI Realtime models receive spelling hints as [keywords or prompt context](https://developers.openai.com/api/docs/guides/realtime-transcription#add-transcription-context). Gemini Live receives [custom vocabulary](https://aistudio.google.com/docs/live-api/live-transcribe#custom-vocabulary-biasing). Buffered models use the same request formats for spelling hints as file transcription.
+
 A model picker loads the catalog for a connected provider on demand. One shared load per provider and credential revision builds compact transcription and summary lists. Gemini classifies each fetched page in turn. A successful snapshot is fresh for five minutes and can stay cached until 15 minutes after loading if the picker closes. Opening the picker revalidates stale data and retries errors. Explicit refresh reloads the shared catalog, and credential changes invalidate it. Picker entries come from eligible API results. A saved model absent from those results is shown as unavailable.
 
 The [OpenAI model-list API](https://developers.openai.com/api/reference/resources/models/methods/list) exposes identifiers but no task, modality, or endpoint capabilities. Purpose filtering therefore uses token-based naming rules rather than fixed model versions. Dedicated transcription models use the Audio Transcriptions API. General audio models use Chat Completions with inline WAV or MP3 audio. The app streams Base64 encoding into the JSON body and limits input to 20 MiB. Summary selection excludes audio, image, live, embedding, moderation, and other specialized or incompatible roles.
@@ -63,6 +65,8 @@ Optional dictionary entries accompany the audio request to its selected provider
 Manage spelling hints and cleanup in **Settings → Text & dictionary**. The app stores the dictionary, cleanup choice, and speed settings together in secure storage. It accepts up to 200 unique spellings of up to 48 UTF-16 code units each. A new processing run uses one snapshot of these options. Recovered picker results use the snapshot shown at confirmation.
 
 Recording cleanup defaults to Off. Auto removes filler words and adjusts punctuation locally. General multimodal models also receive a cleaner transcription prompt in Auto. Advanced requires confirmation before it sends the recognized text and dictionary to the selected cleanup provider. Choose the independent cleanup model and its speed in **Model selection** while Advanced is active. When the editor is unavailable or editing fails, processing keeps the transcript and can still summarize it.
+
+The keyboard and pill default to Auto and share a mode setting. Both groups share the selected cleanup model and its speed when Advanced is enabled. Live audio retains its normal streaming behavior and the cleanup speed applies to the separate text request. With a missing cleanup key or a failed edit, the original recognized text remains available.
 
 ## Personal API Keys
 

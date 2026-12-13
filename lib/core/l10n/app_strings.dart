@@ -38,6 +38,7 @@ class AppStrings {
   String get cleanupTab => _string(_StringKey.cleanupTab);
   String get dictionaryTitle => _string(_StringKey.dictionaryTitle);
   String get cleanupRecordings => _string(_StringKey.cleanupRecordings);
+  String get cleanupDictation => _string(_StringKey.cleanupDictation);
   String get cleanupOff => _string(_StringKey.cleanupOff);
   String get cleanupAuto => _string(_StringKey.cleanupAuto);
   String get cleanupAdvanced => _string(_StringKey.cleanupAdvanced);
@@ -48,8 +49,10 @@ class AppStrings {
   String get cleanupModel => _string(_StringKey.cleanupModel);
   String get cleanupInactive => _string(_StringKey.cleanupInactive);
   String get cleanupDelay => _string(_StringKey.cleanupDelay);
+  String get cleanupDelayLive => _string(_StringKey.cleanupDelayLive);
   String get cleanupConfirm => _string(_StringKey.cleanupConfirm);
   String get cleanupCost => _string(_StringKey.cleanupCost);
+  String get cleanupCostLive => _string(_StringKey.cleanupCostLive);
   String get cleanupExample => _string(_StringKey.cleanupExample);
   String get cleanupBefore => _string(_StringKey.cleanupBefore);
   String get cleanupAfter => _string(_StringKey.cleanupAfter);
