@@ -1,51 +1,89 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
+import '../../../core/theme/app_palette.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../state/settings_controller.dart';
+import '../../widgets/app_scaffold.dart';
+import 'api_keys_screen.dart';
 import 'model_settings_screen.dart';
 import 'settings_section_screen.dart';
 import 'widgets/settings_navigation_tile.dart';
 import 'widgets/settings_page.dart';
 import 'widgets/settings_version_footer.dart';
 
-/// Settings overview with focused pages for each category.
-class SettingsScreen extends ConsumerWidget {
+/// Direct access to credentials, models and dictation, with inline phone preferences.
+class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends ConsumerState<SettingsScreen> {
+  static const _general = SettingsSectionScreen(
+    category: SettingsCategory.general,
+  );
+  static const _keyboard = SettingsSectionScreen(
+    category: SettingsCategory.keyboard,
+  );
+  Widget _selected = _general;
+
+  @override
+  Widget build(BuildContext context) {
     final strings = ref.watch(stringsProvider);
-    final destinations = [
-      (
-        title: strings.keyboardSection,
-        icon: Icons.keyboard_outlined,
-        page: const SettingsSectionScreen(category: SettingsCategory.keyboard),
-      ),
-      (
-        title: strings.setModels,
-        icon: Icons.tune_rounded,
-        page: const ModelSettingsScreen(),
-      ),
-      (
-        title: strings.setGeneral,
-        icon: Icons.settings_outlined,
-        page: const SettingsSectionScreen(category: SettingsCategory.general),
-      ),
-    ];
-    return SettingsPage(
-      title: strings.setTitle,
-      footer: const SettingsVersionFooter(),
-      children: [
-        for (final destination in destinations)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: SettingsNavigationTile(
-              title: destination.title,
-              icon: destination.icon,
-              page: destination.page,
+    return LayoutBuilder(
+      builder: (context, bounds) {
+        final split = bounds.maxWidth >= AppTheme.tabletMinWidth;
+        final destinations = [
+          if (split) (strings.setGeneral, Icons.tune_rounded, _general),
+          (
+            strings.setModels,
+            Icons.graphic_eq_rounded,
+            const ModelSettingsScreen(),
+          ),
+          (
+            strings.providerConnectionsTitle,
+            Icons.key_rounded,
+            const ApiKeysScreen(),
+          ),
+          (strings.keyboardSection, Icons.keyboard_outlined, _keyboard),
+        ];
+        final menu = SettingsPage(
+          title: strings.setTitle,
+          isMenu: true,
+          footer: const SettingsVersionFooter(),
+          children: [
+            for (final (label, icon, page) in destinations)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: SettingsNavigationTile(
+                  title: label,
+                  icon: icon,
+                  page: page,
+                  selected: split && page == _selected,
+                ),
+              ),
+            if (!split) ...generalPreferences(strings),
+          ],
+        );
+        if (!split) return menu;
+        return AppScaffold(
+          body: SettingsPane(
+            open: (page) => setState(() => _selected = page),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: (bounds.maxWidth * 0.34).clamp(300, 372),
+                  child: menu,
+                ),
+                VerticalDivider(width: 1, color: context.palette.line),
+                Expanded(child: _selected),
+              ],
             ),
           ),
-      ],
+        );
+      },
     );
   }
 }

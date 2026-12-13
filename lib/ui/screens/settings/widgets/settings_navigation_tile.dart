@@ -1,81 +1,52 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_palette.dart';
-import '../../../../core/theme/color_utils.dart';
-import '../../../widgets/surfaces.dart';
+import '../../../navigation_routes.dart';
+import 'settings_page.dart';
 
-/// Accessible destination row used by the settings overview and subpages.
+/// A destination can replace the adjacent pane or open as its own route.
 class SettingsNavigationTile extends StatelessWidget {
   const SettingsNavigationTile({
     super.key,
     required this.title,
     required this.icon,
     required this.page,
-    this.subtitle,
+    this.selected = false,
   });
 
   final String title;
   final IconData icon;
   final Widget page;
-  final String? subtitle;
-
-  @override
-  Widget build(BuildContext context) => SurfaceCard(
-    clip: true,
-    child: Material(
-      type: MaterialType.transparency,
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        leading: _NavigationIcon(icon: icon),
-        title: Text(
-          title,
-          style: TextStyle(
-            color: context.palette.ink,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        subtitle: subtitle == null
-            ? null
-            : Text(subtitle!, style: TextStyle(color: context.palette.muted)),
-        trailing: Icon(
-          Icons.chevron_right_rounded,
-          color: context.palette.muted,
-        ),
-        onTap: () {
-          Navigator.of(context)
-              .push<void>(MaterialPageRoute(builder: (_) => page));
-        },
-      ),
-    ),
-  );
-}
-
-class _NavigationIcon extends StatelessWidget {
-  const _NavigationIcon({required this.icon});
-
-  final IconData icon;
+  final bool selected;
 
   @override
   Widget build(BuildContext context) {
-    final palette = context.palette;
-    final (foreground, background) = switch (icon) {
-      Icons.keyboard_outlined => (palette.accent, palette.accentSoft),
-      Icons.tune_rounded => (palette.mint, palette.mintSoft),
-      Icons.settings_outlined => (palette.coralInk, palette.coralSoft),
-      _ => (palette.accent, null),
-    };
-    if (background == null) return Icon(icon, color: foreground);
-    return Container(
-      width: 42,
-      height: 42,
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(13),
-      ),
-      child: Icon(
-        icon,
-        color: mixSrgb(foreground, palette.ink, palette.isDark ? 0.8 : 0.7),
-        size: 22,
+    final p = context.palette;
+    final pane = SettingsPane.maybeOf(context);
+    return Material(
+      color: selected ? p.accentSoft : p.surface,
+      borderRadius: BorderRadius.circular(20),
+      clipBehavior: Clip.antiAlias,
+      child: ListTile(
+        selected: selected,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
+        leading: MediaQuery.textScalerOf(context).scale(17) > 22
+            ? null
+            : Icon(icon, color: selected ? p.accentDeep : p.body, size: 23),
+        title: Text(title, style: Theme.of(context).textTheme.titleMedium),
+        trailing: Icon(
+          selected ? Icons.check_rounded : Icons.chevron_right_rounded,
+          color: selected ? p.accentDeep : p.muted,
+          size: 21,
+        ),
+        onTap: () {
+          FocusScope.of(context).unfocus();
+          if (pane != null) {
+            pane.open(page);
+          } else {
+            Navigator.of(context).push<void>(fadeSlideRoute(page));
+          }
+        },
       ),
     );
   }

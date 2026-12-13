@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/app_palette.dart';
 
-/// Checkable action-item tile (coral background, mint check when done).
+/// A whole-row target that exposes its checked state to screen readers.
 class TodoTile extends StatefulWidget {
   const TodoTile({
     super.key,
@@ -48,11 +48,11 @@ class _TodoTileState extends State<TodoTile>
             ? Duration.zero
             : const Duration(milliseconds: 200),
         decoration: BoxDecoration(
-          color: widget.done ? palette.mintSoft : palette.coralSoft,
+          color: widget.done ? palette.accentSoft : palette.surface,
           borderRadius: radius,
         ),
         foregroundDecoration: BoxDecoration(
-          border: _focused ? Border.all(color: palette.ink, width: 2) : null,
+          border: _focused ? Border.all(color: palette.action, width: 2) : null,
           borderRadius: radius,
         ),
         child: Material(
@@ -88,8 +88,8 @@ class _TodoTileState extends State<TodoTile>
             child: Text(
               widget.text,
               style: TextStyle(
-                fontSize: 14.5,
-                fontWeight: FontWeight.w600,
+                fontSize: 15.5,
+                fontWeight: FontWeight.w500,
                 color: palette.body,
                 decoration: widget.done ? TextDecoration.lineThrough : null,
                 decorationColor: palette.muted,
@@ -114,11 +114,11 @@ class _TodoMark extends StatelessWidget {
       width: 24,
       height: 24,
       decoration: BoxDecoration(
-        color: done ? palette.mintInk : null,
-        borderRadius: BorderRadius.circular(8),
-        border: done ? null : Border.all(color: palette.coralInk, width: 2),
+        color: done ? palette.action : null,
+        shape: BoxShape.circle,
+        border: done ? null : Border.all(color: palette.muted, width: 1.5),
       ),
-      child: done ? Icon(Icons.check, color: palette.mintSoft, size: 13) : null,
+      child: done ? Icon(Icons.check, color: palette.onAction, size: 16) : null,
     );
   }
 }

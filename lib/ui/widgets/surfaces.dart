@@ -1,14 +1,40 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/app_palette.dart';
+import '../../core/theme/app_theme.dart';
 
-/// Rounded surface container with the design's soft shadow.
+/// Keep large headings legible on narrow panes without constraining body text.
+class ScreenTitle extends StatelessWidget {
+  const ScreenTitle(this.title, {super.key, this.large = false});
+  final String title;
+  final bool large;
+
+  @override
+  Widget build(BuildContext context) {
+    final type = Theme.of(context).textTheme;
+    final preferred = large ? type.headlineLarge : type.headlineMedium;
+    final scaled = MediaQuery.textScalerOf(context).scale(large ? 34 : 28);
+    return Semantics(
+      header: true,
+      child: LayoutBuilder(
+        builder: (context, bounds) {
+          final style = bounds.maxWidth < scaled * 6.2
+              ? type.titleLarge
+              : preferred;
+          return Text(title, style: style);
+        },
+      ),
+    );
+  }
+}
+
+/// A quiet group for related controls, with no elevation over the canvas.
 class SurfaceCard extends StatelessWidget {
   const SurfaceCard({
     super.key,
     required this.child,
     this.padding,
-    this.radius = 22,
+    this.radius = AppTheme.radiusCard,
     this.clip = false,
   });
 
@@ -26,20 +52,13 @@ class SurfaceCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: palette.surface,
         borderRadius: BorderRadius.circular(radius),
-        boxShadow: [
-          BoxShadow(
-            color: palette.shadow,
-            blurRadius: 12,
-            offset: const Offset(0, 2),
-          ),
-        ],
       ),
       child: child,
     );
   }
 }
 
-/// Uppercase, letter-spaced section header in the faint color.
+/// A section heading in the same reading order as its contents.
 class SectionLabel extends StatelessWidget {
   const SectionLabel(this.text, {super.key, this.padding});
 
@@ -49,19 +68,11 @@ class SectionLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: padding ?? const EdgeInsets.fromLTRB(6, 22, 6, 9),
+      padding: padding ?? const EdgeInsets.fromLTRB(4, 24, 4, 10),
       child: Semantics(
         container: true,
         header: true,
-        child: Text(
-          text.toUpperCase(),
-          style: TextStyle(
-            fontSize: 12.5,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0.5,
-            color: context.palette.faint,
-          ),
-        ),
+        child: Text(text, style: Theme.of(context).textTheme.titleMedium),
       ),
     );
   }
@@ -187,7 +198,7 @@ class _Fade extends StatelessWidget {
       child: IgnorePointer(
         child: AnimatedOpacity(
           opacity: visible ? 1 : 0,
-          duration: const Duration(milliseconds: 180),
+          duration: AppTheme.motion(context, 180),
           child: DecoratedBox(
             decoration: BoxDecoration(
               gradient: LinearGradient(

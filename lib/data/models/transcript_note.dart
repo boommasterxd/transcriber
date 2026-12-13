@@ -120,6 +120,15 @@ mixin NoteDisplayMetadata {
       '${origins.asrName} · ${origins.llmName.split(' · ').first}';
 }
 
+/// An optional overview for an existing note. Its title and audio stay intact.
+typedef SavedOverview = ({
+  String gist,
+  List<String> points,
+  List<TodoItem> todos,
+  String model,
+  String provider,
+});
+
 /// A transcribed audio note with optional summary and retained source audio.
 class TranscriptNote with NoteDisplayMetadata {
   TranscriptNote({
@@ -152,6 +161,10 @@ class TranscriptNote with NoteDisplayMetadata {
   /// Null when the original title source was not recorded.
   final bool? titleIsAiGenerated;
 
+  bool get hasOverview =>
+      summaryError == null &&
+      (gist.trim().isNotEmpty || points.isNotEmpty || todos.isNotEmpty);
+
   bool get hasAiGeneratedSummary {
     if (summaryError != null) return false;
     if (titleIsAiGenerated == true) return true;
@@ -168,6 +181,27 @@ class TranscriptNote with NoteDisplayMetadata {
 
   String get fullTranscriptText =>
       transcript.map((line) => line.text).join('\n');
+
+  TranscriptNote withOverview(SavedOverview overview) => TranscriptNote(
+    metadata: metadata,
+    origins: NoteOrigins(
+      asrIsLocal: asrIsLocal,
+      asrName: asrName,
+      asrSub: asrSub,
+      summaryIsLocal: false,
+      llmName: overview.model,
+      llmSub: overview.provider,
+    ),
+    content: NoteContent(
+      gist: overview.gist,
+      points: overview.points,
+      todos: overview.todos,
+      transcript: transcript,
+    ),
+    audioPath: audioPath,
+    audioOwnership: audioOwnership,
+    titleIsAiGenerated: titleIsAiGenerated,
+  );
 
   TranscriptNote copyWith({
     List<TodoItem>? todos,

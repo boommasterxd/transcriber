@@ -1,11 +1,11 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_palette.dart';
 import '../../../../state/settings_controller.dart';
 import 'remote_stage.dart';
 
-/// Gives a task its own hierarchy and keeps the optional switch inside its card.
+/// The optional stage can be switched on or off from its entire heading.
 class ModelTaskHeader extends ConsumerWidget {
   const ModelTaskHeader({
     super.key,
@@ -25,60 +25,54 @@ class ModelTaskHeader extends ConsumerWidget {
     final title = transcription
         ? strings.transcriptionTaskTitle
         : strings.setLlm;
-    return Padding(
-      padding: const EdgeInsets.all(18),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(top: 3),
-            child: Icon(
-              transcription ? Icons.graphic_eq_rounded : Icons.list_alt_rounded,
-              color: context.palette.accent,
-              size: 22,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Semantics(
+    final style = Theme.of(context).textTheme.titleMedium;
+    return MergeSemantics(
+      child: InkWell(
+        onTap: transcription ? null : () => onToggle(!enabled),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final narrow =
+                    constraints.maxWidth <
+                    MediaQuery.textScalerOf(context).scale(17) * 15.4;
+                final label = Semantics(
                   header: true,
-                  child: Text(
-                    title,
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                      color: context.palette.ink,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  transcription
-                      ? strings.transcriptionTaskDescription
-                      : strings.summaryTaskDescription,
-                  style: TextStyle(
-                    fontSize: 13,
-                    height: 1.45,
-                    color: context.palette.body,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  transcription ? strings.alwaysActive : strings.optionalTask,
-                  style: TextStyle(fontSize: 11.5, color: context.palette.body),
-                ),
-              ],
+                  child: Text(title, style: style),
+                );
+                final toggle = Switch.adaptive(
+                  value: enabled,
+                  onChanged: onToggle,
+                );
+                if (narrow && !transcription) {
+                  return Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [label, toggle],
+                  );
+                }
+                return Row(
+                  children: [
+                    if (!narrow) ...[
+                      Icon(
+                        transcription
+                            ? Icons.graphic_eq_rounded
+                            : Icons.subject_rounded,
+                        color: context.palette.accentDeep,
+                        size: 23,
+                      ),
+                      const SizedBox(width: 12),
+                    ],
+                    Expanded(child: label),
+                    if (!transcription) toggle,
+                  ],
+                );
+              },
             ),
           ),
-          if (!transcription)
-            Semantics(
-              label: title,
-              child: Switch(value: enabled, onChanged: onToggle),
-            ),
-        ],
+        ),
       ),
     );
   }

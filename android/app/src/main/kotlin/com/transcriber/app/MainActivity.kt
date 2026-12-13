@@ -7,6 +7,7 @@ import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 
 class MainActivity : FlutterActivity() {
+    private var launcherIconChannel: LauncherIconChannel? = null
     private var recordingChannel: BoundedRecordingChannel? = null
     private var sensitiveClipboardChannel: SensitiveClipboardChannel? = null
     private var audioDocumentPickerChannel: AudioDocumentPickerChannel? = null
@@ -28,7 +29,8 @@ class MainActivity : FlutterActivity() {
             setIntent(Intent())
         }
         super.onCreate(savedInstanceState)
-        if (shareIntent != null) startActivity(shareIntent)
+        // A restored main task must not recreate a fresh share and upload again.
+        if (shareIntent != null && savedInstanceState == null) startActivity(shareIntent)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -78,6 +80,7 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
+        launcherIconChannel = LauncherIconChannel(applicationContext, messenger)
         KeyboardSettingsChannel(this, messenger).register()
         val owner = AudioCacheQuota.shared.owner(cacheDir)
         audioCacheChannel = AudioCacheChannel(messenger, owner).also { it.register() }
@@ -87,6 +90,8 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        launcherIconChannel?.dispose()
+        launcherIconChannel = null
         audioDocumentPickerChannel?.dispose()
         audioDocumentPickerChannel = null
         sensitiveClipboardChannel?.dispose()

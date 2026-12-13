@@ -8,6 +8,7 @@ import '../models/transcript_note.dart';
 import 'notes_history_query.dart';
 
 part 'note_queries.dart';
+part 'note_summary_store.dart';
 
 /// Persists notes and their ordered child collections in Drift.
 class NotesRepository {
@@ -77,7 +78,7 @@ class NotesRepository {
     // writer lock, including across the share engine's separate connection.
     if (!await _claimPendingAudioDeletion(path)) return true;
 
-    if (await _hasAudioReference(path)) {
+    if (await _hasRetainedAudioReference(path)) {
       return true;
     }
 
@@ -102,7 +103,7 @@ class NotesRepository {
     return removed != 0;
   }
 
-  Future<bool> _hasAudioReference(String path) async {
+  Future<bool> _hasRetainedAudioReference(String path) async {
     final row =
         await (_database.selectOnly(_database.notesTable)
               ..addColumns([_database.notesTable.id])
@@ -158,13 +159,10 @@ class NotesRepository {
         );
     // Snapshot mutable inputs once. RETURNING supplies normalized timestamps,
     // while child rows have no generated columns to read back.
-    final todos = [
-      for (final item in note.todos) TodoItem(text: item.text, done: item.done),
-    ];
     final saved = _fromRow(
       row,
       note.points.toList(),
-      todos,
+      _snapshotTodos(note.todos),
       note.transcript.toList(),
     );
     await _database.batch((batch) {
@@ -320,27 +318,10 @@ class NotesRepository {
       );
 
   Iterable<NotePointsTableCompanion> _pointRows(List<TranscriptNote> notes) =>
-      notes.expand(
-        (note) => note.points.indexed.map(
-          (point) => NotePointsTableCompanion.insert(
-            noteId: note.id,
-            position: point.$1,
-            content: point.$2,
-          ),
-        ),
-      );
+      notes.expand((note) => _points(note.id, note.points));
 
   Iterable<NoteTodosTableCompanion> _todoRows(List<TranscriptNote> notes) =>
-      notes.expand(
-        (note) => note.todos.indexed.map(
-          (todo) => NoteTodosTableCompanion.insert(
-            noteId: note.id,
-            position: todo.$1,
-            content: todo.$2.text,
-            done: todo.$2.done,
-          ),
-        ),
-      );
+      notes.expand((note) => _todos(note.id, note.todos));
 
   Iterable<TranscriptSegmentsTableCompanion> _segmentRows(
     List<TranscriptNote> notes,

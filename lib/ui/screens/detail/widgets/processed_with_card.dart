@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/app_palette.dart';
-import '../../../../core/theme/app_theme.dart';
 import '../../../../data/catalog/remote_catalog.dart';
 import '../../../../data/models/remote_provider.dart';
 import '../../../../data/models/transcript_note.dart';
@@ -33,14 +32,14 @@ class ProcessedWithCard extends StatelessWidget {
             label: strings.shStep1,
             isLocal: note.asrIsLocal,
             name: note.asrName,
-            chip: note.asrSub,
+            providerLabel: note.asrSub,
           ),
           Divider(height: 1, color: palette.line),
           _StageRow(
             label: strings.shStep2,
             isLocal: note.summaryIsLocal,
             name: note.llmName,
-            chip: note.llmSub,
+            providerLabel: note.llmSub,
           ),
         ],
       ),
@@ -53,13 +52,13 @@ class _StageRow extends StatelessWidget {
     required this.label,
     required this.isLocal,
     required this.name,
-    required this.chip,
+    required this.providerLabel,
   });
 
   final String label;
   final bool isLocal;
   final String name;
-  final String chip;
+  final String providerLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -67,12 +66,20 @@ class _StageRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 13),
       child: Row(
         children: [
-          _StageBadge(isLocal: isLocal, providerLabel: chip),
+          _StageBadge(isLocal: isLocal, providerLabel: providerLabel),
           const SizedBox(width: 13),
           Expanded(
-            child: _StageText(label: label, name: name),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label, style: Theme.of(context).textTheme.bodySmall),
+                Text(
+                  [providerLabel, name].where((s) => s.isNotEmpty).join(' · '),
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+              ],
+            ),
           ),
-          _StageChip(label: chip),
         ],
       ),
     );
@@ -117,64 +124,5 @@ class _StageBadge extends StatelessWidget {
       }
     }
     return null;
-  }
-}
-
-class _StageText extends StatelessWidget {
-  const _StageText({required this.label, required this.name});
-
-  final String label;
-  final String name;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
-            color: palette.muted,
-          ),
-        ),
-        Text(
-          name,
-          style: TextStyle(
-            fontSize: 14.5,
-            fontWeight: FontWeight.w700,
-            color: palette.ink,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _StageChip extends StatelessWidget {
-  const _StageChip({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: palette.chip,
-        borderRadius: BorderRadius.circular(AppTheme.radiusPill),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontSize: 11.5,
-          fontWeight: FontWeight.w600,
-          color: palette.muted,
-        ),
-      ),
-    );
   }
 }

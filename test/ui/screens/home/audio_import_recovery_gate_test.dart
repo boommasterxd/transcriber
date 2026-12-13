@@ -60,6 +60,7 @@ void _registerDialogTests() {
   testWidgets('confirmation imports recovered audio without another pick', (
     tester,
   ) async {
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     final root = await tester.runAsync(
       () => Directory.systemTemp.createTemp('recovery-test-'),
     );

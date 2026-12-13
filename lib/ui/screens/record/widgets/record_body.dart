@@ -11,26 +11,36 @@ import 'record_limit_hint.dart';
 
 /// Main recording content, including status, timer, waveform, and limits.
 class RecordBody extends StatelessWidget {
-  const RecordBody({super.key, required this.paused, required this.strings});
+  const RecordBody({
+    super.key,
+    required this.active,
+    required this.paused,
+    required this.strings,
+  });
 
+  final bool active;
   final bool paused;
   final AppStrings strings;
 
   @override
   Widget build(BuildContext context) {
-    return Center(
+    final short = MediaQuery.sizeOf(context).height < 480;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 620),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 8),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            RecordStatusPill(paused: paused, strings: strings),
-            const SizedBox(height: 26),
+            if (active) ...[
+              RecordStatusPill(paused: paused, strings: strings),
+              SizedBox(height: short ? 6 : 16),
+            ],
             const _RecordTimer(),
-            const SizedBox(height: 26),
-            _RecordWaveform(paused: paused),
-            const SizedBox(height: 24),
+            const SizedBox(height: 6),
             RecordLimitHint(strings: strings),
+            SizedBox(height: short ? 10 : 42),
+            _RecordWaveform(paused: paused || !active, short: short),
           ],
         ),
       ),
@@ -96,19 +106,23 @@ class _RecordTimer extends ConsumerWidget {
     final seconds = ref.watch(
       recordingControllerProvider.select((state) => state.elapsedSec),
     );
-    return Text(
-      formatDuration(seconds),
-      style: AppTheme.mono(
-        color: context.palette.ink,
-        size: 54,
-        weight: FontWeight.w800,
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(
+        formatDuration(seconds),
+        style: AppTheme.mono(
+          color: context.palette.ink,
+          size: MediaQuery.sizeOf(context).height < 480 ? 42 : 76,
+          weight: FontWeight.w500,
+        ).copyWith(letterSpacing: -2.6, height: 1.1),
       ),
     );
   }
 }
 
 class _RecordWaveform extends ConsumerWidget {
-  const _RecordWaveform({required this.paused});
+  const _RecordWaveform({required this.paused, required this.short});
+  final bool short;
 
   final bool paused;
 
@@ -117,6 +131,6 @@ class _RecordWaveform extends ConsumerWidget {
     final levels = ref.watch(
       recordingControllerProvider.select((state) => state.levels),
     );
-    return RecordWave(levels: levels, paused: paused);
+    return RecordWave(levels: levels, paused: paused, height: short ? 62 : 148);
   }
 }

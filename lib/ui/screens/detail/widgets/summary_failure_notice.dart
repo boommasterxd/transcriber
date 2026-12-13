@@ -3,7 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/app_palette.dart';
 
-/// Explains a partial processing result and exposes its persisted diagnostic.
+/// The transcript remains readable. Keep the provider's safe reason available
+/// without implying that an unsaved preview has already been stored.
 class SummaryFailureNotice extends StatelessWidget {
   const SummaryFailureNotice({
     super.key,
@@ -16,29 +17,50 @@ class SummaryFailureNotice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = context.palette;
+    final p = context.palette;
+    final type = Theme.of(context).textTheme;
     return Semantics(
       liveRegion: true,
+      container: true,
       child: Container(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(15),
         decoration: BoxDecoration(
-          color: palette.coralSoft,
-          borderRadius: BorderRadius.circular(18),
+          color: p.surface,
+          borderRadius: BorderRadius.circular(20),
         ),
-        child: Column(
+        child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              strings.summaryFailedTitle,
-              style: TextStyle(fontWeight: FontWeight.w700, color: palette.ink),
+            DecoratedBox(
+              decoration: BoxDecoration(shape: BoxShape.circle, color: p.bg),
+              child: Padding(
+                padding: const EdgeInsets.all(8),
+                child: Icon(
+                  Icons.info_outline_rounded,
+                  color: p.coralInk,
+                  size: 19,
+                ),
+              ),
             ),
-            const SizedBox(height: 8),
-            Text(
-              strings.summaryFailedBody,
-              style: TextStyle(color: palette.ink),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    strings.summaryFailedTitle,
+                    style: type.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  SelectableText(
+                    error.trim().isEmpty ? strings.summaryFailedBody : error,
+                    style: type.bodySmall,
+                  ),
+                ],
+              ),
             ),
-            const SizedBox(height: 12),
-            SelectableText(error, style: TextStyle(color: palette.ink)),
           ],
         ),
       ),
