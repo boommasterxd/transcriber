@@ -20,11 +20,13 @@ Under **Cleanup → Recordings & files**, choose **Off**, **Auto** for local cle
 
 | Source | How to start | Where the result goes |
 | --- | --- | --- |
-| Microphone | Tap **Record** and allow microphone access. Use **Pause** and **Resume** as needed. Tap **Transcribe** to finish and send the recording. | The app saves the note and opens it. |
+| Microphone | Tap **Record** and allow microphone access. Tap **Transcribe** when you are done, or hold **Record** and release to transcribe. | The app saves the note and opens it. |
 | File on your device | Tap **Import** and select one audio file. Processing starts immediately. | The app saves the note and opens it. |
 | Voice message or external file | In the other app, share one audio file to **Transcriber** or choose Transcriber in Android’s **Open with** menu. Processing starts immediately. | Tap **Save** to keep the result. Swipe the panel down or use Android Back to leave without saving. |
 
 Only recording and dictation need microphone access. If Android interrupted the file picker and Transcriber recovers your selection, check who receives the audio and, when enabled, who handles cleanup and summarization. Tap **Process audio** to continue. Cancelling leaves the original file alone.
+
+Tap **Pause** while recording or slide to the pause icon while holding. While paused, tap **Resume** to keep recording or hold **Resume** and release to transcribe. You can slide to pause again while holding **Resume**.
 
 If a recording reaches its limit, tap **Transcribe** to process what you captured or **Discard** to remove it. Closing a processing view can stop further work, but cannot recall audio already sent to a provider.
 

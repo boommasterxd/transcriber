@@ -299,6 +299,8 @@ const Map<_StringKey, Object> _deStrings = {
   _StringKey.weekdaysShort: ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'],
   _StringKey.dateMonthDayTemplate: '{d}.{m}.',
   _StringKey.recRelease: 'Zum Stoppen loslassen',
+  _StringKey.recReleaseTranscribe: 'Zum Transkribieren loslassen',
+  _StringKey.recFinished: 'Aufgenommen',
   _StringKey.permissionChangeFailed: 'Berechtigung konnte nicht geändert werden. Prüfe die Android-Einstellungen.',
   _StringKey.setupReadFailed: 'Berechtigungen nicht abrufbar',
   _StringKey.pillSection: 'Diktier-Pille',
@@ -327,6 +329,7 @@ const Map<_StringKey, Object> _deStrings = {
   _StringKey.micNotGranted: 'Mikrofonzugriff fehlt',
   _StringKey.micBlockedHelp:
       'Unter „Berechtigungen“ das Mikrofon während der Nutzung erlauben.',
+  _StringKey.recordMicHelp: 'Die Aufnahme startet nach der Freigabe. Erst mit „Transkribieren“ sendest du sie an deinen Anbieter.',
   _StringKey.dictationDefault: 'Standardmodell',
   _StringKey.dictationLive: 'Live-Diktat',
   _StringKey.dictationTurns: '{provider} erhält die Aufnahme live. Text erscheint meist in Sprechpausen.',

@@ -54,7 +54,7 @@ The app stores your personal dictionary on your device. If the selected model su
 
 ### When processing starts
 
-When you record in the app, processing starts when you tap ‘Transcribe’. When you select an audio file, open it with Transcriber or share it to Transcriber, processing starts automatically. You can see the selected recipients in Model selection. If an interrupted file selection is recovered, processing starts only after you confirm.
+When you record in the app, processing starts when you tap ‘Transcribe’ or release after holding the record or resume button. Sliding to the pause icon only pauses the recording. When you select an audio file, open it with Transcriber or share it to Transcriber, processing starts automatically. You can see the selected recipients in Model selection. If an interrupted file selection is recovered, processing starts only after you confirm.
 
 ### API keys and connections
 

@@ -28,11 +28,13 @@ class RecordingSlide extends ValueNotifier<double> {
 class HoldRecordingRow extends StatelessWidget {
   const HoldRecordingRow({
     required this.strings,
+    this.transcribe = false,
     required this.slide,
     super.key,
   });
 
   final AppStrings strings;
+  final bool transcribe;
   final RecordingSlide slide;
 
   @override
@@ -52,7 +54,7 @@ class HoldRecordingRow extends StatelessWidget {
           child: FittedBox(
             fit: BoxFit.scaleDown,
             child: Text(
-              strings.recRelease,
+              transcribe ? strings.recReleaseTranscribe : strings.recRelease,
               style: Theme.of(context).textTheme.titleMedium
                   ?.copyWith(color: colors.accentDeep),
             ),

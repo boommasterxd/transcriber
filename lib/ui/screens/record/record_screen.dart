@@ -1,23 +1,41 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+import '../../../core/l10n/app_strings.dart';
+import '../../../core/toast.dart';
 import '../../../data/models/transcript_note.dart';
 import '../../../services/storage/managed_audio_file.dart';
 import '../../../state/providers.dart';
 import '../../../state/recording_controller.dart';
 import '../../../state/settings_controller.dart';
 import '../../processing_navigation.dart';
-import '../../widgets/app_scaffold.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/recording_controls.dart';
+import '../../widgets/recording_slide.dart';
+import '../../widgets/record_hold.dart';
+import '../../widgets/state_message.dart';
+import 'record_transition.dart';
 import 'widgets/record_body.dart';
 import 'widgets/record_header.dart';
 
 /// In-app recording screen with a live timer + waveform. Stopping flows into the
 /// same processing → detail pipeline as file import and share.
 class RecordScreen extends ConsumerStatefulWidget {
-  const RecordScreen({super.key});
+  const RecordScreen({
+    required this.origin,
+    required this.animation,
+    super.key,
+    this.onHoldCancel,
+    this.slide,
+  });
+
+  final RecordOrigin origin;
+  final Animation<double> animation;
+  final VoidCallback? onHoldCancel;
+  final RecordingSlide? slide;
 
   @override
   ConsumerState<RecordScreen> createState() => _RecordScreenState();
@@ -26,24 +44,58 @@ class RecordScreen extends ConsumerStatefulWidget {
 class _RecordScreenState extends ConsumerState<RecordScreen> {
   bool _starting = false;
   bool _startFailed = false;
+  bool _needsMicrophone = false;
   bool _busy = false;
   bool _cancelling = false;
+  RecordingState? _closing;
+  GlobalKey _resumeKey = GlobalKey();
+  RecordingSlide? _held;
+  Future<void>? _changing;
+  bool _settling = false;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _begin());
+    _checkRelease();
+    if (widget.onHoldCancel == null &&
+        widget.slide == null &&
+        ref.read(recordingControllerProvider).path == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _begin());
+    }
   }
 
-  Future<void> _begin() async {
+  @override
+  void didUpdateWidget(RecordScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.onHoldCancel != null) _checkRelease();
+  }
+
+  // The overlay can move into navigation before its first frame. Handle both
+  // a fresh route and a reparented preview, after the navigator unlocks.
+  void _checkRelease() {
+    if (widget.onHoldCancel != null || widget.slide == null) return;
+    _held = widget.slide;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      await _stop();
+      if (mounted) setState(() => _held = null);
+    });
+  }
+
+  Future<void> _begin({bool request = false}) async {
     if (!mounted || _starting || _cancelling) return;
     setState(() => _starting = true);
     var startFailed = false;
     try {
-      final permission = await Permission.microphone.request();
+      final permission = request
+          ? await Permission.microphone.request()
+          : await Permission.microphone.status;
       if (!mounted || _cancelling) return;
-      if (!permission.isGranted) {
-        _showPermissionError(openSettings: permission.isPermanentlyDenied);
+      _needsMicrophone = !permission.isGranted;
+      if (_needsMicrophone) {
+        if (request) {
+          _showPermissionError(openSettings: permission.isPermanentlyDenied);
+        }
         return;
       }
       final ok = await ref.read(recordingControllerProvider.notifier).start();
@@ -63,10 +115,10 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
   void _showRecordingError() {
     final strings = ref.read(stringsProvider);
     final hasAudio = ref.read(recordingControllerProvider).path != null;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(hasAudio ? strings.recFailure : strings.errorTitle),
-      ),
+    showAppToast(
+      hasAudio ? strings.recFailure : strings.errorTitle,
+      isError: true,
+      messenger: ScaffoldMessenger.of(context),
     );
   }
 
@@ -89,11 +141,17 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
 
   Future<void> _stop() async {
     if (_busy || _cancelling) return;
-    setState(() => _busy = true);
+    setState(() {
+      _busy = true;
+      _closing = ref.read(recordingControllerProvider);
+    });
     try {
       await _finishRecording();
     } catch (_) {
-      if (mounted) _showRecordingError();
+      if (mounted) {
+        _closing = null;
+        _showRecordingError();
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -154,80 +212,177 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
         return;
       }
       if (!mounted) return;
+      if (captured) _closing = ref.read(recordingControllerProvider);
       await ref.read(recordingControllerProvider.notifier).cancel();
       if (mounted) Navigator.of(context).pop();
     } catch (_) {
       if (!mounted) return;
       setState(() => _cancelling = false);
+      _closing = null;
       _showRecordingError();
     }
   }
 
-  Future<void> _togglePause() async {
-    if (_cancelling) return;
+  void _togglePause() {
+    if (_cancelling || _busy || _changing != null || _settling) return;
+    _changing = _changePause();
+  }
+
+  Future<void> _changePause() async {
     try {
       await ref.read(recordingControllerProvider.notifier).togglePause();
+      if (mounted && !ref.read(recordingControllerProvider).paused) {
+        // The outgoing Resume button can still be fading out on a quick retap.
+        _resumeKey = GlobalKey();
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _held = null);
+        _showRecordingError();
+      }
+    } finally {
+      _changing = null;
+    }
+  }
+
+  void _resumeHeld() {
+    final state = ref.read(recordingControllerProvider);
+    if (!state.active ||
+        !state.paused ||
+        _changing != null ||
+        _settling ||
+        _busy ||
+        _cancelling) {
+      return;
+    }
+    setState(() => _held = RecordingSlide(pauseOnRight: true));
+    _togglePause();
+  }
+
+  void _slideToPause(Offset position) {
+    if (_held?.reach(position) ?? false) unawaited(_endHeld(pause: true));
+  }
+
+  Future<void> _endHeld({bool pause = false}) async {
+    if (_held == null || _settling) return;
+    _settling = true;
+    try {
+      // A quick lift may arrive while Android is still resuming the mic.
+      await _changing;
+      if (!mounted || _held == null) return;
+      final capture = ref.read(recordingControllerProvider.notifier);
+      if (pause) {
+        if (!await capture.pauseHold() && mounted) _showRecordingError();
+      } else if (ref.read(recordingControllerProvider).active) {
+        await _stop();
+      } else {
+        await capture.finishHold();
+      }
     } catch (_) {
       if (mounted) _showRecordingError();
+    } finally {
+      _settling = false;
+      if (mounted) setState(() => _held = null);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final strings = ref.watch(stringsProvider);
-    final paused = ref.watch(
-      recordingControllerProvider.select((state) => state.paused),
+    final holding = widget.onHoldCancel != null || _held != null;
+    final current = ref.watch(
+      recordingControllerProvider.select(
+        (state) => (state.paused, state.active, state.path != null),
+      ),
     );
-    final active = ref.watch(
-      recordingControllerProvider.select((state) => state.active),
-    );
-    final captured = ref.watch(
-      recordingControllerProvider.select((state) => state.path != null),
-    );
+    // Keep the last recording frame during discard and processing handoff.
+    // Clearing the capture must not flash the microphone-start UI again.
+    final handingOff = _held != null && widget.slide == _held;
+    final paused = !handingOff && (_closing?.paused ?? current.$1);
+    final active = handingOff || (_closing?.active ?? current.$2);
+    final captured = _closing != null || current.$3;
     final body = captured
-        ? RecordBody(active: active, paused: paused, strings: strings)
-        : _startFailed
-        ? _RecordingStartFailure(
-            message: strings.recStartFailure,
-            retryLabel: strings.retry,
-            onRetry: _starting || _cancelling ? null : _begin,
+        ? RecordBody(
+            active: active,
+            paused: paused,
+            strings: strings,
+            closing: _closing,
           )
-        : BusyDots(label: strings.loading, width: 36);
+        : _startupBody(strings);
 
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _cancel();
+        if (didPop) return;
+        if (_held != null) {
+          unawaited(_endHeld(pause: true));
+        } else {
+          (widget.onHoldCancel ?? _cancel)();
+        }
       },
-      child: AppScaffold(
-        body: SafeArea(
-          child: Column(
-            children: [
-              RecordHeader(
-                strings: strings,
-                captured: captured,
-                onCancel: _busy || _cancelling ? null : _cancel,
-              ),
-              Expanded(
-                child: Center(child: SingleChildScrollView(child: body)),
-              ),
-              if (captured)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 8, 18, 22),
-                  child: RecordControls(
-                    paused: paused,
-                    finished: !active,
-                    strings: strings,
-                    actions: RecordingActions(
-                      stop: _busy || _cancelling ? null : _stop,
-                      togglePause: active && !_busy && !_cancelling
-                          ? _togglePause
-                          : null,
-                    ),
-                  ),
-                ),
-            ],
-          ),
+      child: RecordTransition(
+        animation: widget.animation,
+        origin: widget.origin,
+        controls: _controls(strings, active, paused, captured),
+        header: RecordHeader(
+          strings: strings,
+          captured: captured,
+          onCancel: holding || _busy || _cancelling ? null : _cancel,
+          holding: holding,
+        ),
+        body: Center(child: SingleChildScrollView(child: body)),
+      ),
+    );
+  }
+
+  Widget _startupBody(AppStrings strings) {
+    if (_needsMicrophone) {
+      return _MicrophoneRequest(
+        strings: strings,
+        onRequest: _starting || _cancelling
+            ? null
+            : () => _begin(request: true),
+      );
+    }
+    if (_startFailed && !_starting) {
+      return _RecordingStartFailure(
+        message: strings.recStartFailure,
+        retryLabel: strings.retry,
+        onRetry: _begin,
+      );
+    }
+    return BusyDots(label: strings.loading, width: 32);
+  }
+
+  Widget _controls(
+    AppStrings strings,
+    bool active,
+    bool paused,
+    bool captured,
+  ) {
+    final slide = widget.onHoldCancel != null ? widget.slide : _held;
+    final enabled = captured && !_busy && !_cancelling && slide == null;
+    final mode = !captured
+        ? RecordControlMode.preparing
+        : slide != null
+        ? RecordControlMode.holding
+        : active
+        ? RecordControlMode.normal
+        : RecordControlMode.review;
+    return RecordHold(
+      start: enabled && active && paused ? _resumeHeld : null,
+      slide: (startArea: _resumeKey, onMove: _slideToPause),
+      stop: _endHeld,
+      cancel: () => _endHeld(pause: true),
+      child: RecordControls(
+        paused: paused,
+        mode: mode,
+        strings: strings,
+        actions: RecordingActions(
+          resumeKey: _resumeKey,
+          slide: slide,
+          stop: enabled ? _stop : null,
+          togglePause: active && enabled ? _togglePause : null,
         ),
       ),
     );
@@ -243,22 +398,41 @@ class _RecordingStartFailure extends StatelessWidget {
 
   final String message;
   final String retryLabel;
-  final VoidCallback? onRetry;
+  final VoidCallback onRetry;
 
   @override
-  Widget build(BuildContext context) => Center(
+  Widget build(BuildContext context) => StateMessage(
+    icon: Icons.mic_off_outlined,
+    title: message,
+    action: FilledButton(onPressed: onRetry, child: Text(retryLabel)),
+  );
+}
+
+class _MicrophoneRequest extends StatelessWidget {
+  const _MicrophoneRequest({required this.strings, required this.onRequest});
+
+  final AppStrings strings;
+  final VoidCallback? onRequest;
+
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(
+    constraints: const BoxConstraints(maxWidth: 430),
     child: Padding(
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.all(28),
       child: Column(
-        mainAxisSize: MainAxisSize.min,
         children: [
-          Semantics(
-            container: true,
-            liveRegion: true,
-            child: Text(message, textAlign: TextAlign.center),
+          const StateMark(Icons.mic_none_rounded),
+          const SizedBox(height: 16),
+          Text(
+            strings.recordMicHelp,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodyLarge,
           ),
-          const SizedBox(height: 12),
-          FilledButton(onPressed: onRetry, child: Text(retryLabel)),
+          const SizedBox(height: 20),
+          FilledButton(
+            onPressed: onRequest,
+            child: Text(strings.keyboardMicEnable),
+          ),
         ],
       ),
     ),
