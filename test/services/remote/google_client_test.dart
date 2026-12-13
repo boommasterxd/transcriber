@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:test/test.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:transcriber/data/catalog/remote_catalog.dart';
 import 'package:transcriber/data/models/app_settings.dart';

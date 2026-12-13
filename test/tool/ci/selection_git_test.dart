@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:test/test.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 import '../../../tool/ci/selection_git.dart';
 import '../../../tool/ci/selection_git_objects.dart';
