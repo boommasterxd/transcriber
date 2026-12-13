@@ -1,13 +1,16 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
+import '../../data/models/processing_speed.dart'
+    show RemoteStage, supportsSpeed;
+import '../../data/models/remote_provider.dart';
 import '../../data/models/transcription_result.dart';
 import '../service_exceptions.dart';
 import 'gemini_interaction.dart';
 import 'gemini_upload_uri.dart';
 import 'gemini_uploaded_file_cleanup.dart';
+import 'inline_audio_request.dart';
 import 'mime_utils.dart';
 import 'model_catalog_listing.dart';
 import 'provider_model_capabilities.dart';
@@ -15,7 +18,9 @@ import 'remote_api_client.dart';
 import 'remote_http.dart';
 
 /// Direct REST client for Gemini generation, files, and interactions APIs.
-class GoogleClient with ModelCatalogListing implements RemoteProviderClient {
+class GoogleClient
+    with ModelCatalogListing, TranscriptionProviderClient
+    implements RemoteProviderClient {
   GoogleClient({
     required this.apiKey,
     http.Client? httpClient,
@@ -58,6 +63,8 @@ class GoogleClient with ModelCatalogListing implements RemoteProviderClient {
     required String systemPrompt,
     required String userPrompt,
     required String modelId,
+    int? outputTokens,
+    ProcessingSpeed speed = ProcessingSpeed.standard,
     RemoteCancellation? cancellation,
   }) async {
     if (!ProviderModelCapabilities.isGeminiSummaryModel(modelId, const {
@@ -71,6 +78,14 @@ class GoogleClient with ModelCatalogListing implements RemoteProviderClient {
       '/models/$modelId:generateContent',
       {
         'store': false,
+        if (speed == ProcessingSpeed.fast &&
+            supportsSpeed(
+              RemoteStage.summary,
+              RemoteProviderId.google,
+              modelId,
+              speed,
+            ))
+          'service_tier': 'priority',
         'systemInstruction': {
           'parts': [
             {'text': systemPrompt},
@@ -86,7 +101,7 @@ class GoogleClient with ModelCatalogListing implements RemoteProviderClient {
         ],
         'generationConfig': {
           'responseMimeType': 'application/json',
-          'maxOutputTokens': 1024,
+          'maxOutputTokens': outputTokens ?? 1024,
           if (_supportsThinkingLevel(modelId))
             'thinkingConfig': {'thinkingLevel': 'LOW'},
         },
@@ -108,8 +123,8 @@ class GoogleClient with ModelCatalogListing implements RemoteProviderClient {
   }
 
   @override
-  Future<TranscriptionResult> transcribe(
-    String audioPath, {
+  Future<TranscriptionResult> transcribeAudio(
+    AudioUpload file, {
     required String modelId,
     String? languageCode,
     RemoteCancellation? cancellation,
@@ -122,13 +137,13 @@ class GoogleClient with ModelCatalogListing implements RemoteProviderClient {
       );
     }
 
-    final file = File(audioPath);
-    final length = await validateRemoteAudioFile(
-      file,
-      cancellation: cancellation,
-    );
+    final length = await file.validate(cancellation: cancellation);
     cancellation?.throwIfCancelled();
     if (_closed) throw StateError('The Gemini client is closed.');
+    // Bound the extra Base64 traffic to 342 KiB. Large files stay binary.
+    if (length <= 1024 * 1024) {
+      return _interact(file, length, modelId, languageCode, cancellation);
+    }
     _fileCleanup.reserve();
     String? uploadedName;
     try {
@@ -138,21 +153,44 @@ class GoogleClient with ModelCatalogListing implements RemoteProviderClient {
         throw const RemoteApiException('Gemini returned an incomplete file.');
       }
       await _waitUntilActive(uploaded.name, uploaded.state, cancellation);
-      final json = await _postJson(
-        '/interactions',
-        geminiInteraction(
-          modelId,
-          languageCode,
-          mimeType: uploaded.mimeType,
-          fileUri: uploaded.uri,
-        ),
-        timeout: remoteTranscribeTimeout,
-        cancellation: cancellation,
+      return await _interact(
+        file,
+        length,
+        modelId,
+        languageCode,
+        cancellation,
+        uploaded,
       );
-      return geminiTranscript(json);
     } finally {
       _fileCleanup.finish(_deleteRequest(uploadedName));
     }
+  }
+
+  Future<TranscriptionResult> _interact(
+    AudioUpload file,
+    int length,
+    String modelId,
+    String? languageCode,
+    RemoteCancellation? cancellation, [
+    _GeminiFile? uploaded,
+  ]) async {
+    final payload = geminiInteraction(
+      file,
+      modelId,
+      languageCode,
+      mimeType: uploaded?.mimeType ?? audioMimeType(file.path),
+      fileUri: uploaded?.uri,
+    );
+    final uri = Uri.parse('$_baseUrl/interactions');
+    final request = uploaded == null
+        ? InlineAudioRequest(uri, file, length, payload)
+        : await jsonPostRequest(uri, payload);
+    final json = await _requestJson(
+      request,
+      remoteTranscribeTimeout,
+      cancellation,
+    );
+    return geminiTranscript(json);
   }
 
   Stream<Iterable<Map>> _modelCatalogPages() async* {
@@ -179,7 +217,7 @@ class GoogleClient with ModelCatalogListing implements RemoteProviderClient {
   }
 
   Future<_GeminiFile> _uploadFile(
-    File file,
+    AudioUpload file,
     int length,
     RemoteCancellation? cancellation,
   ) async {
@@ -214,7 +252,7 @@ class GoogleClient with ModelCatalogListing implements RemoteProviderClient {
     final upload =
         _AudioUploadRequest(
             validateGeminiUploadUri(uploadUri, _apiHost, apiKey),
-            file.openRead(0, length),
+            file.openRead(length),
           )
           ..headers.addAll({
             'X-Goog-Upload-Offset': '0',
@@ -338,7 +376,7 @@ class GoogleClient with ModelCatalogListing implements RemoteProviderClient {
   Future<Map<String, dynamic>> _postJson(
     String path,
     Map<String, dynamic> payload, {
-    int textLength = 0,
+    required int textLength,
     required Duration timeout,
     RemoteCancellation? cancellation,
   }) async {

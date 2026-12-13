@@ -6,6 +6,7 @@ import '../models/app_accent.dart';
 import '../models/app_language.dart';
 import '../models/app_settings.dart';
 import '../models/remote_provider.dart';
+import '../models/speech_preferences.dart';
 import '../models/transcription_language.dart';
 
 /// Persists non-secret settings in Drift and provider keys in secure storage.
@@ -15,6 +16,15 @@ class SettingsRepository {
 
   final AppDatabase _database;
   final FlutterSecureStorage _secure;
+
+  Future<SpeechPreferences> speechPreferences() async {
+    final raw = await _secure.read(key: 'speech_preferences_v1');
+    try {
+      return SpeechPreferences.decode(raw);
+    } on FormatException {
+      return const SpeechPreferences();
+    }
+  }
 
   static const _settingsId = 1;
   static String _apiKeyKey(RemoteProviderId provider) =>
