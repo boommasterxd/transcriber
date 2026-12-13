@@ -1,38 +1,43 @@
+import '../../data/models/processing_speed.dart';
+import '../../data/models/remote_provider.dart';
 import '../../data/models/transcript_note.dart';
 import '../../data/models/transcription_result.dart';
 import '../service_exceptions.dart';
+import 'audio_upload.dart';
 import 'provider_model_capabilities.dart';
 import 'transcription_prompt.dart';
 
+/// Both transport paths share generation settings and spelling hints.
 Map<String, Object> geminiInteraction(
+  AudioUpload file,
   String modelId,
   String? languageCode, {
   required String mimeType,
-  required String fileUri,
+  String? fileUri,
 }) {
   final nativeTranscription =
       ProviderModelCapabilities.usesGeminiNativeTranscription(modelId);
-  final code = switch (languageCode) {
-    'de' => 'de-DE',
-    'en' => 'en-US',
-    '' || 'auto' => null,
-    _ => languageCode,
-  };
   return {
     'model': modelId,
+    if (file.speech.speeds.forModel(
+          RemoteStage.transcription,
+          RemoteProviderId.google,
+          modelId,
+        ) ==
+        ProcessingSpeed.fast)
+      'service_tier': 'priority',
     'store': false,
     'input': [
       if (!nativeTranscription)
-        {'type': 'text', 'text': buildTranscriptionPrompt(languageCode)},
-      {'type': 'audio', 'uri': fileUri, 'mime_type': mimeType},
+        {'type': 'text', 'text': buildTranscriptionPrompt(languageCode, file)},
+      {
+        'type': 'audio',
+        if (fileUri != null) 'uri': fileUri else 'data': '',
+        'mime_type': mimeType,
+      },
     ],
     if (nativeTranscription)
-      'generation_config': {
-        'transcription_config': {
-          'mode': {'type': 'smart'},
-          if (code != null) 'language_codes': [code],
-        },
-      },
+      'generation_config': geminiTranscriptionConfig(languageCode, file),
   };
 }
 

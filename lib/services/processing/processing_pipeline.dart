@@ -1,12 +1,13 @@
 import 'package:uuid/uuid.dart';
 
 import '../../core/l10n/app_strings.dart';
+import '../../data/models/processing_speed.dart' show RemoteStage;
 import '../../data/models/remote_provider.dart';
+import '../../data/models/speech_preferences.dart';
 import '../../data/models/transcript_note.dart';
 import '../../data/models/transcription_result.dart';
 import '../audio/audio_metadata.dart';
 import '../remote/provider_model_capabilities.dart';
-import '../remote/remote_api_client.dart';
 import '../remote/remote_client_factory.dart';
 import '../remote/remote_http.dart';
 import '../service_exceptions.dart';
@@ -14,9 +15,11 @@ import '../storage/audio_cache_manager.dart';
 import '../summarization/remote_summarization_service.dart';
 import '../summarization/summary_result.dart';
 import '../transcription/remote_transcription_service.dart';
+import '../transcription/text_cleanup.dart';
 import 'processing_profile.dart';
 import 'processing_request.dart';
 
+export '../remote/remote_client_factory.dart' show ProviderClientBuilder;
 export 'processing_request.dart'
     show
         ProcessingCallbacks,
@@ -25,11 +28,6 @@ export 'processing_request.dart'
         ProcessingRequest,
         ProcessingStep,
         ProcessingStepCallback;
-
-typedef ProviderClientBuilder = RemoteProviderClient Function(
-  RemoteProviderId provider,
-  String apiKey,
-);
 
 /// Orchestrates the independent cloud transcription and summary stages.
 final class ProcessingPipeline {
@@ -60,6 +58,7 @@ final class ProcessingPipeline {
     await _cacheManager.validate(request.input.audio);
     callbacks.throwIfCancelled();
     _cacheManager.markActive(request.input.audio);
+    final clients = RemoteClientScope(_clientBuilder);
     try {
       final knownDurationSec = request.input.knownDurationSec;
       final duration = knownDurationSec == null
@@ -70,9 +69,11 @@ final class ProcessingPipeline {
       return await _process(
         request.withKnownDuration(duration?.inSeconds ?? 0),
         callbacks: callbacks,
+        clients: clients,
       );
     } finally {
       _cacheManager.markInactive(request.input.audio);
+      clients.close();
     }
   }
 
@@ -109,11 +110,16 @@ final class ProcessingPipeline {
   Future<TranscriptNote> _process(
     ProcessingRequest request, {
     required ProcessingCallbacks callbacks,
+    required RemoteClientScope clients,
   }) async {
     final fallbackTitle = _fallbackTitle(request);
     callbacks.onStep?.call(ProcessingStep.transcribing);
     callbacks.throwIfCancelled();
-    final transcription = await _transcribe(request, callbacks.cancellation);
+    final transcription = await _transcribe(
+      request,
+      clients,
+      callbacks.cancellation,
+    );
     callbacks.throwIfCancelled();
     late SummaryResult summary;
     String? summaryError;
@@ -123,6 +129,7 @@ final class ProcessingPipeline {
         transcription.text,
         fallbackTitle,
         callbacks,
+        clients,
       );
     } catch (error) {
       callbacks.throwIfCancelled();
@@ -146,6 +153,7 @@ final class ProcessingPipeline {
     return sanitizeRemoteErrorMessage(
       message,
       secrets: [
+        request.credentials.editorApiKey,
         request.credentials.summaryApiKey,
         request.credentials.asrApiKey,
       ],
@@ -154,25 +162,59 @@ final class ProcessingPipeline {
 
   Future<TranscriptionResult> _transcribe(
     ProcessingRequest request,
+    RemoteClientScope clients,
     RemoteCancellation? cancellation,
   ) async {
     final settings = request.settings;
-    final client = _clientBuilder(
-      settings.asrProvider,
-      request.credentials.asrApiKey,
+    final provider = settings.asrProvider;
+    final client = clients.open(provider, request.credentials.asrApiKey);
+    final speech = request.speech.forProvider(provider);
+    final editorKey = request.credentials.editorApiKey;
+    final mode =
+        speech.recordings == CleanupMode.advanced && editorKey.trim().isEmpty
+        ? CleanupMode.off
+        : speech.recordings;
+    final result =
+        await RemoteTranscriptionService(
+          client,
+          settings.asrModelId(provider),
+          speech.copyWith(recordings: mode),
+        ).transcribe(
+          request.input.audioPath,
+          languageCode: settings.transcriptionLanguage.code,
+          cancellation: cancellation,
+        );
+    cancellation?.throwIfCancelled();
+    if (mode == CleanupMode.off || result.text.trim().isEmpty) return result;
+    final cleaned = await _clean(
+      result.text,
+      speech,
+      clients,
+      editorKey,
+      cancellation,
     );
-    try {
-      return await RemoteTranscriptionService(
-        client,
-        settings.asrModelId(settings.asrProvider),
-      ).transcribe(
-        request.input.audioPath,
-        languageCode: settings.transcriptionLanguage.code,
-        cancellation: cancellation,
-      );
-    } finally {
-      client.close();
+    if (cleaned == result.text) return result;
+    return TranscriptionResult(
+      text: cleaned,
+      segments: [TranscriptLine(text: cleaned)],
+    );
+  }
+
+  Future<String> _clean(
+    String text,
+    SpeechPreferences speech,
+    RemoteClientScope clients,
+    String editorKey,
+    RemoteCancellation? cancellation,
+  ) {
+    if (speech.recordings == CleanupMode.automatic) {
+      return TextCleanup.cleanRecording(text);
     }
+    final editor = speech.editor!;
+    return TextCleanup(
+      speech,
+      clients.open(editor.provider, editorKey),
+    ).refine(text, cancellation);
   }
 
   Future<SummaryResult> _summarizeIfEnabled(
@@ -180,7 +222,8 @@ final class ProcessingPipeline {
     String transcript,
     String fallbackTitle,
     ProcessingCallbacks callbacks,
-  ) async {
+    RemoteClientScope clients,
+  ) {
     if (!request.settings.summarizeEnabled) {
       return Future.value(
         SummaryResult(
@@ -194,23 +237,25 @@ final class ProcessingPipeline {
     callbacks.onStep?.call(ProcessingStep.summarizing);
     callbacks.throwIfCancelled();
     final settings = request.settings;
-    final client = _clientBuilder(
+    final client = clients.open(
       settings.summaryProvider,
       request.credentials.summaryApiKey,
     );
-    try {
-      return await RemoteSummarizationService(
-        client: client,
-        apiModelId: settings.summaryModelId(settings.summaryProvider),
-        fallbackTitle: fallbackTitle,
-      ).summarize(
-        transcript,
-        german: settings.language == AppLanguage.de,
-        cancellation: callbacks.cancellation,
-      );
-    } finally {
-      client.close();
-    }
+    final model = settings.summaryModelId(settings.summaryProvider);
+    return RemoteSummarizationService(
+      client: client,
+      apiModelId: model,
+      fallbackTitle: fallbackTitle,
+      speed: request.speech.speeds.forModel(
+        RemoteStage.summary,
+        settings.summaryProvider,
+        model,
+      ),
+    ).summarize(
+      transcript,
+      german: settings.language == AppLanguage.de,
+      cancellation: callbacks.cancellation,
+    );
   }
 
   TranscriptNote _assembleNote(
