@@ -64,44 +64,7 @@ void main() {
 
   testWidgets(
     'cleanup keeps the other provider available through confirmation',
-    (tester) async {
-      final database = testDatabase();
-      addTearDown(database.close);
-      final repo = SettingsRepository(database);
-      const settings = AppSettings(
-        transcription: TranscriptionSettings(provider: RemoteProviderId.openai),
-        summary: SummarySettings(enabled: false),
-      );
-      await repo.saveSpeechPreferences(
-        const SpeechPreferences(
-          recordings: CleanupMode.advanced,
-          editor: _initial,
-        ),
-      );
-      final container = _testContainer(repo, settings);
-      await _mountStage(
-        tester,
-        container,
-        settings,
-        stage: RemoteStage.cleanup,
-      );
-      await tester.tap(find.byKey(const ValueKey('model-row-cleanup')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const ValueKey('provider-google')));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Offline Model 0'));
-      await tester.pumpAndSettle();
-      expect((await repo.speechPreferences()).editor, _initial);
-      final save = find.text(container.read(stringsProvider).shSave);
-      await tester.ensureVisible(save);
-      await tester.pumpAndSettle();
-      await tester.tap(save);
-      await tester.pumpAndSettle();
-      expect((await repo.speechPreferences()).editor, (
-        provider: RemoteProviderId.google,
-        modelId: 'offline-model-0',
-      ));
-    },
+    _confirmCleanupProvider,
   );
 
   testWidgets('catalog traversal saves the pair only after activation', (
@@ -137,6 +100,37 @@ void main() {
     expect(changes, [_chosen]);
     expect(_selection(await repository.load()), _chosen);
   });
+}
+
+Future<void> _confirmCleanupProvider(WidgetTester tester) async {
+  final database = testDatabase();
+  addTearDown(database.close);
+  final repo = SettingsRepository(database);
+  const settings = AppSettings(
+    transcription: TranscriptionSettings(provider: RemoteProviderId.openai),
+    summary: SummarySettings(enabled: false),
+  );
+  await repo.saveSpeechPreferences(
+    const SpeechPreferences(recordings: CleanupMode.advanced, editor: _initial),
+  );
+  final container = _testContainer(repo, settings);
+  await _mountStage(tester, container, settings, stage: RemoteStage.cleanup);
+  await tester.tap(find.byKey(const ValueKey('model-row-cleanup')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(const ValueKey('provider-google')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Offline Model 0'));
+  await tester.pumpAndSettle();
+  expect((await repo.speechPreferences()).editor, _initial);
+  final save = find.text(container.read(stringsProvider).shSave);
+  await tester.ensureVisible(save);
+  await tester.pumpAndSettle();
+  await tester.tap(save);
+  await tester.pumpAndSettle();
+  expect((await repo.speechPreferences()).editor, (
+    provider: RemoteProviderId.google,
+    modelId: 'offline-model-0',
+  ));
 }
 
 ProviderContainer _testContainer(
