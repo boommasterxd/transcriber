@@ -82,6 +82,10 @@ Under **Settings** on phones or **Settings → General** on tablets, choose **Sy
 
 Under **Language & region**, choose English or German for **App language**. **Audio language** is a separate setting for the speech you want to transcribe. Leave it on **Auto** for automatic detection.
 
+## Manage feature tips
+
+The library can suggest one feature per week. Use the tip’s action to open the corresponding setting, or use its three-dot menu to choose **Later** or **Never show again**. In Settings, use **Feature tips** to control all suggestions or individual topics. On tablets, **Feature tips** is in the **General** pane. These switches only control suggestions.
+
 ## Update Transcriber
 
 After setup, opening the main app checks GitHub for stable releases by default. Tap **View update** on the notice, or open **Settings → Updates**. Your installed version appears below the app name. Tap **What’s new?** or a version in the list to read its release notes in Transcriber before downloading. **View on GitHub** opens the full release in your browser.

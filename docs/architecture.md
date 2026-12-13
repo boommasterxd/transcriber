@@ -51,7 +51,7 @@ A startup failure closes any database opened by that attempt and shows a retry a
 
 After the app surface mounts, maintenance runs cache cleanup and removes obsolete credentials that still need cleanup. The regular app also retries the durable retained-audio deletion queue. Both entry points use the [shared quota at reservation time](cache-lifecycle.md#limits).
 
-SharedPreferences is used for legacy migration. The migrator reads the old payload, preserves rejected records when needed, and removes eligible source values after the Drift commit. See [persistence](#persistence) for the cleanup and retry behavior.
+SharedPreferences holds local feature-tip preferences, the last suggestion and its display time. The legacy migrator also uses SharedPreferences to read the old payload, preserve rejected records when needed, and remove eligible source values after the Drift commit. See [persistence](#persistence) for the cleanup and retry behavior.
 
 The normal entry point opens Android's Storage Access Framework through `AudioImportPickerService` and the native `AudioDocumentPicker`. The picker accepts one openable `audio/*` content URI with a temporary read grant. Android activity state retains only the pending document request code. After system recreation, the normal entry point checks once for the returned document and offers it after onboarding. An explicit confirmation starts cloud processing. A new pick supersedes an unfinished recovery, and dismissing the offer deletes the app-owned copy. The original stays with its document provider.
 
