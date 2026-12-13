@@ -23,7 +23,8 @@ class VoiceRibbon extends StatelessWidget {
     required this.height,
     required this.level,
     required this.paused,
-  }) : moving = !paused,
+    bool stationary = false,
+  }) : moving = !paused && !stationary,
        phase = 0,
        progress = null;
 

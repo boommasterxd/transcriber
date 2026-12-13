@@ -27,15 +27,16 @@ New installations default to Google Gemini for both stages. Saved provider and m
 | Transcription | `gpt-transcribe` | `gemini-transcribe-1` |
 | Summary | `gpt-6-luna` | `gemini-4-hydrogen` |
 
-Live keyboard dictation resolves a streaming model from the saved transcription selection:
+The dictation keyboard and pill resolve the saved transcription selection on each new session. The setup page shows the resolved model and when audio is transferred.
 
-| Transcription selection | Live model | PCM input |
+| Transcription selection | Dictation model | Transfer and PCM input |
 |---|---|---|
-| OpenAI | `gpt-live-transcribe` | mono PCM16, 24 kHz |
-| Google Gemini `gemini-3.5-transcribe` | `gemini-3.5-transcribe-live` | mono PCM16, 16 kHz |
-| Google Gemini `gemini-transcribe-1` and other Gemini models | `gemini-transcribe-live-1` | mono PCM16, 16 kHz |
+| OpenAI `gpt-transcribe` | `gpt-live-transcribe` | Live, mono PCM16 at 24 kHz |
+| Supported OpenAI Realtime transcription models | Selected model | Live, mono PCM16 at 24 kHz |
+| `gemini-transcribe-live-1` or `gemini-3.5-transcribe-live` | Selected model | Live, mono PCM16 at 16 kHz |
+| Other supported transcription models | Selected model | WAV at stop, mono PCM16 at 16 kHz |
 
-The keyboard reads the saved choice, language, and provider key for each new dictation. An active dictation keeps its original configuration across reconnects. The dictation keyboard settings show the resolved live model, and the idle keyboard refreshes it when reopened. OpenAI receives the application's `de` or `en` hint, while Gemini receives the required BCP-47 `de-DE` or `en-US` hint; automatic detection omits the hint. Gemini uses [Verbatim mode](https://aistudio.google.com/docs/live-api/live-transcribe#interim-transcriptions) to append each finalized speech segment once.
+An active dictation keeps its original configuration across reconnects. Automatic language detection omits the language hint. OpenAI and file transcription receive `de` or `en`; Gemini Live receives `de-DE` or `en-US`. Gemini Live uses [Verbatim mode](https://aistudio.google.com/docs/live-api/live-transcribe#interim-transcriptions) to append each finalized speech segment once.
 
 A model picker loads the catalog for a connected provider on demand. One shared load per provider and credential revision builds compact transcription and summary lists. Gemini classifies each fetched page in turn. A successful snapshot is fresh for five minutes and can stay cached until 15 minutes after loading if the picker closes. Opening the picker revalidates stale data and retries errors. Explicit refresh reloads the shared catalog, and credential changes invalidate it. Picker entries come from eligible API results. A saved model absent from those results is shown as unavailable.
 

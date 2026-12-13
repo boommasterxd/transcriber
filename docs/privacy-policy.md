@@ -30,11 +30,15 @@ Für neue Aufnahmen und Live-Diktat benötigt die App die Android-Mikrofonberech
 
 Ein eigener API-Schlüssel und die jeweilige Audioaufnahme oder der Transkripttext sind technische Voraussetzungen der gewählten Cloud-Funktion. Es besteht keine Pflicht zur Bereitstellung. Ohne diese Angaben kann die jeweilige Cloud-Funktion nicht ausgeführt werden. Zusammenfassung und Live-Diktat sind optional.
 
-### Zwischenablage, Teilen und Live-Diktat
+### Zwischenablage und Teilen
 
 Beim Kopieren legt die App das Transkript in der Android-Zwischenablage ab. Beim Teilen einer Notiz übergibt die App den Titel, das Transkript und eine gegebenenfalls vorhandene Kurzfassung an die von Ihnen gewählte Ziel-App. Ist der Titel oder die Kurzfassung nachweislich KI-generiert, kennzeichnet die App den jeweiligen Text und gibt dessen KI-Herkunft auch maschinenlesbar mit.
 
-Live-Diktat streamt das Mikrofonsignal an den gewählten Anbieter. Die App speichert dabei keine lokale Audiodatei. Der erkannte Text erscheint im geöffneten Textfeld.
+### Diktieren
+
+Die Diktier-Tastatur und die Diktier-Pille verwenden das ausgewählte Transkriptionsmodell. Beim Live-Diktat überträgt die App das Mikrofonsignal während des Diktats an den gewählten Anbieter. Bei anderen Modellen hält die App das Audio vorübergehend im Arbeitsspeicher und sendet es erst am Ende der Aufnahme, auch beim Erreichen des Zeitlimits. Verwerfen Sie die Aufnahme vorher, wird in diesem Fall kein Audio gesendet. Die App legt für Diktate keine lokale Audiodatei an. Der erkannte Text erscheint im aktiven Textfeld.
+
+Für die optionale Diktier-Pille aktivieren Sie den Bedienungshilfedienst von Transcriber in Android. Er prüft auf dem Gerät die Art des aktiven Eingabefelds und die Sichtbarkeit der Tastatur. Er liest keinen bestehenden Feldtext aus. Beim Live-Diktat fügt der Dienst bestätigte Textabschnitte bereits während des Diktats in das aktive Feld ein. Wenn Sie abbrechen, bleibt bereits eingefügter Text erhalten. Bei anderen Modellen fügt der Dienst den Text erst nach dem Ende der Aufnahme ein. Die App speichert die Position der Pille auf dem Gerät. Sie können den Dienst jederzeit in Android deaktivieren.
 
 Die weitere Verarbeitung durch die empfangende App richtet sich nach deren Einstellungen und Datenschutzinformationen.
 

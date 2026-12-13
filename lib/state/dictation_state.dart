@@ -1,3 +1,4 @@
+import '../data/catalog/dictation_mode.dart';
 import '../data/models/remote_provider.dart';
 
 enum DictationPhase {
@@ -47,6 +48,7 @@ class DictationState {
   String get preview => progress.preview;
   RemoteProviderId? get provider => selection.provider;
   String get modelId => selection.modelId;
+  DictationMode get mode => DictationMode.forModel(provider, modelId);
 
   bool get isActive => switch (phase) {
     DictationPhase.connecting ||
