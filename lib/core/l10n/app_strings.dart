@@ -25,6 +25,7 @@ class AppStrings {
     language == AppLanguage.de ? _StringKey.languageDe : _StringKey.languageEn,
   );
   String get overview => _string(_StringKey.overview);
+  String get overviewReady => _string(_StringKey.overviewReady);
   String get copyTranscript => _string(_StringKey.copyTranscript);
   String get discardRecording => _string(_StringKey.discardRecording);
   String get cloudNotice => _string(_StringKey.cloudNotice);

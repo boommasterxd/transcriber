@@ -2,6 +2,7 @@ part of 'app_strings.dart';
 
 const Map<_StringKey, Object> _enStrings = {
   _StringKey.overview: 'Overview',
+  _StringKey.overviewReady: 'Overview ready',
   _StringKey.copyTranscript: 'Copy transcript',
   _StringKey.discardRecording: 'Discard recording?',
   _StringKey.cloudNotice: 'Your providers receive the audio for transcription and, if enabled, the text for summarization.',

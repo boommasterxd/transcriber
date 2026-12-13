@@ -9,12 +9,24 @@ class ProcessingState {
     this.result,
     this.error,
     this.settings,
-  });
+  }) : preview = null;
+
+  ProcessingState.summarizing(ProcessingState active, TranscriptNote note)
+    : running = true,
+      step = ProcessingStep.summarizing,
+      fileName = active.fileName,
+      settings = active.settings,
+      preview = note,
+      result = null,
+      error = null;
 
   final bool running;
   final ProcessingStep step;
 
   final String fileName;
+
+  /// Readable during automatic summarization and unavailable for committing.
+  final TranscriptNote? preview;
   final TranscriptNote? result;
   final Object? error;
   final AppSettings? settings;

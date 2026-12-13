@@ -5,11 +5,18 @@ import '../../core/theme/app_theme.dart';
 import 'keyboard_action_target.dart';
 
 class SegmentOption {
-  const SegmentOption(this.label, {this.key, this.icon, this.semanticLabel});
+  const SegmentOption(
+    this.label, {
+    this.key,
+    this.icon,
+    this.semanticLabel,
+    this.updated = false,
+  });
   final Key? key;
   final String label;
   final Widget? icon;
   final String? semanticLabel;
+  final bool updated;
 }
 
 /// Use full-width rows when enlarged labels no longer fit side by side.
@@ -125,6 +132,7 @@ class AnimatedSegmentedControl extends StatelessWidget {
     final option = options[index];
     return KeyboardActionTarget(
       key: option.key,
+      liveRegion: option.updated,
       action: (
         label: option.semanticLabel ?? option.label,
         onActivate: () => onChanged(index),
@@ -244,16 +252,27 @@ class _Segment extends StatelessWidget {
                 fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                 color: color,
               ),
-              child: Text(
-                option.label,
-                textAlign: vertical ? TextAlign.start : TextAlign.center,
-              ),
+              child: _label(palette),
             ),
           ),
           if (vertical && selected)
             Icon(Icons.check_rounded, color: palette.accentDeep),
         ],
       ),
+    );
+  }
+
+  Widget _label(AppPalette palette) {
+    final label = Text(
+      option.label,
+      textAlign: vertical ? TextAlign.start : TextAlign.center,
+    );
+    if (!option.updated) return label;
+    return Badge(
+      backgroundColor: palette.action,
+      alignment: AlignmentDirectional.topEnd,
+      offset: const Offset(7, -2),
+      child: label,
     );
   }
 }

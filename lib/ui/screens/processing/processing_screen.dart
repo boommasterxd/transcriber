@@ -20,8 +20,7 @@ import 'widgets/processing_error_view.dart';
 import 'widgets/processing_screen_frame.dart';
 import 'widgets/processing_status_content.dart';
 
-/// Full-screen processing view. Runs the pipeline and, on success, replaces
-/// itself with the transcript detail screen.
+/// Full-screen processing view that keeps the reader mounted through saving.
 class ProcessingScreen extends ConsumerStatefulWidget {
   const ProcessingScreen({
     super.key,
@@ -46,6 +45,7 @@ class _ProcessingScreenState extends ConsumerState<ProcessingScreen>
     with ProcessingControllerLifecycle<ProcessingScreen> {
   late final AudioCacheManager _cacheManager;
   late AppSettings _settings = widget.settings;
+  TranscriptNote? _savedNote;
   bool _submitted = false;
   bool _discardedBeforeSubmission = false;
   bool _retrying = false;
@@ -116,15 +116,6 @@ class _ProcessingScreenState extends ConsumerState<ProcessingScreen>
     }
   }
 
-  void _onResult(TranscriptNote note) {
-    if (ModalRoute.of(context)?.isCurrent != true) return;
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute(
-        builder: (_) => TranscriptDetailScreen(noteId: note.id),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final t = ref.watch(stringsProvider);
@@ -132,14 +123,22 @@ class _ProcessingScreenState extends ConsumerState<ProcessingScreen>
     final state = _ownsProcessing ? current : const ProcessingState();
     final settings = state.settings ?? _settings;
     final profile = ProcessingProfile.resolve(settings);
-    ref.listen(processingControllerProvider, (prev, next) {
-      if (next.result != null && _ownsProcessing) {
-        _onResult(next.result!);
-      }
+    ref.listen(processingControllerProvider, (_, next) {
+      if (next.result != null && _ownsProcessing) _savedNote = next.result;
     });
 
+    final saved = _savedNote ?? state.result;
+    final preview = state.preview;
     final Widget content;
-    if (state.hasError) {
+    if (saved != null || preview != null) {
+      content = TranscriptDetailScreen(
+        noteId: (saved ?? preview!).id,
+        initialNote: saved,
+        pending: saved != null || preview == null
+            ? null
+            : (note: preview, summary: profile.summary),
+      );
+    } else if (state.hasError) {
       final canRetryLocalSave = processingController.canRetryLocalSave(
         processingOwner,
       );

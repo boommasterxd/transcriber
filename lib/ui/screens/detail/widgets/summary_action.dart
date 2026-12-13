@@ -19,14 +19,39 @@ class SummaryAction extends ConsumerWidget {
     required this.note,
     required this.phase,
     required this.preview,
+    this.automaticTarget,
   });
 
   final TranscriptNote note;
   final SummaryPhase phase;
   final bool preview;
+  final StageInfo? automaticTarget;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final strings = ref.watch(stringsProvider);
+    final palette = context.palette;
+    if (automaticTarget case final target?) {
+      return Semantics(
+        liveRegion: true,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: palette.accentSoft,
+            borderRadius: BorderRadius.circular(24),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+            child: Row(
+              children: [
+                _mark(context),
+                const SizedBox(width: 10),
+                Expanded(child: _label(context, strings, target, false)),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
     final controller = ref.watch(noteSummaryProvider(note.id).notifier);
     final target =
         controller.activeTarget ??
@@ -38,9 +63,6 @@ class SummaryAction extends ConsumerWidget {
         phase != SummaryPhase.saveFailed &&
         !phase.busy &&
         (!connected || phase == SummaryPhase.missingKey);
-    final strings = ref.watch(stringsProvider);
-    final palette = context.palette;
-
     return Semantics(
       liveRegion: phase != SummaryPhase.idle,
       child: Material(

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,12 +18,30 @@ void main() {
   testWidgets(
     'share starts once and a failed save can be retried without another upload',
     (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
       var finished = false;
-      final controller = _FakeProcessingController([
-        const MissingApiKeyException('Provider key unavailable'),
-        shareTestNote(gist: 'Recovered after connecting'),
-      ]);
+      final finishSummary = Completer<TranscriptNote>();
+      final lines = List.generate(
+        24,
+        (index) => TranscriptLine(text: 'Transcript paragraph ${index + 1}'),
+      );
+      final controller = _FakeProcessingController(
+        [
+          const MissingApiKeyException('Provider key unavailable'),
+          finishSummary.future,
+        ],
+        preview: shareTestNote(
+          gist: '',
+          points: [],
+          todos: [],
+          transcript: lines,
+        ),
+      );
       await tester.pumpWidget(
         _shareApp(
           createProcessing: () => controller,
@@ -57,9 +77,8 @@ void main() {
 
       expect(controller.runCalls, 2);
       expect(controller.lastSave, isFalse);
-      expect(find.text('Recovered after connecting'), findsOneWidget);
-      expect(controller.commitCalls, 0);
       expect(finished, isFalse);
+      await _finishWhileReading(tester, controller, finishSummary);
 
       await tester.tap(find.text(shareTestStrings.shSave));
       await tester.pumpAndSettle();
@@ -75,6 +94,39 @@ void main() {
       expect(finished, isTrue);
     },
   );
+}
+
+Future<void> _finishWhileReading(
+  WidgetTester tester,
+  _FakeProcessingController controller,
+  Completer<TranscriptNote> finishSummary,
+) async {
+  final lines = controller.preview.transcript;
+  final save = find.text(shareTestStrings.shSave);
+  expect(find.text(lines.first.text), findsOneWidget);
+  expect(find.text(shareTestStrings.shSummarize), findsOneWidget);
+  await tester.tap(save);
+  expect(controller.commitCalls, 0);
+
+  await tester.drag(find.byType(CustomScrollView), const Offset(0, -510));
+  await tester.pumpAndSettle();
+  final paragraph = lines
+      .map((line) => find.text(line.text))
+      .firstWhere(
+        (finder) =>
+            finder.hitTestable().evaluate().isNotEmpty &&
+            tester.getCenter(finder).dy > 160,
+      );
+  final before = tester.getCenter(paragraph).dy;
+  finishSummary.complete(
+    shareTestNote(gist: 'Recovered after connecting', transcript: lines),
+  );
+  await tester.pumpAndSettle();
+  expect(tester.getCenter(paragraph).dy, closeTo(before, 1));
+  expect(find.text('Recovered after connecting'), findsNothing);
+  await tester.tap(find.text(shareTestStrings.overview));
+  await tester.pumpAndSettle();
+  expect(find.text('Recovered after connecting'), findsOneWidget);
 }
 
 Widget _shareApp({
@@ -97,9 +149,11 @@ Widget _shareApp({
 }
 
 final class _FakeProcessingController extends ProcessingController {
-  _FakeProcessingController(this._outcomes);
+  _FakeProcessingController(this._outcomes, {required this.preview});
 
   final List<Object> _outcomes;
+  final TranscriptNote preview;
+  Object? _owner;
   int runCalls = 0;
   int commitCalls = 0;
   int discardCalls = 0;
@@ -107,6 +161,9 @@ final class _FakeProcessingController extends ProcessingController {
 
   @override
   ProcessingState build() => const ProcessingState();
+
+  @override
+  bool isOwnedBy(Object owner) => identical(owner, _owner);
 
   @override
   Future<void> run(
@@ -117,10 +174,17 @@ final class _FakeProcessingController extends ProcessingController {
   }) async {
     runCalls++;
     lastSave = save;
+    _owner = owner;
     final outcome = _outcomes.removeAt(0);
-    state = outcome is TranscriptNote
-        ? ProcessingState(result: outcome)
-        : ProcessingState(error: outcome);
+    if (outcome is Future<TranscriptNote>) {
+      state = ProcessingState.summarizing(
+        ProcessingState(settings: shareTestSettings()),
+        preview,
+      );
+      state = ProcessingState(result: await outcome);
+    } else {
+      state = ProcessingState(error: outcome);
+    }
   }
 
   @override

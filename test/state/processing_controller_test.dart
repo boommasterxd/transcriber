@@ -168,15 +168,36 @@ void _registerSummaryFailureTests() {
     harness.clientFactory.summaryError = const RemoteApiException(
       'Gemini error (400): Thinking is unavailable for summary-key.',
     );
+    final summaryStarted = Completer<void>();
+    final finishSummary = Completer<void>();
+    harness.clientFactory.beforeStage = (stage, _) async {
+      if (stage == ProcessingStep.summarizing) {
+        summaryStarted.complete();
+        await finishSummary.future;
+      }
+    };
 
-    await harness.run(save: true);
+    final processing = harness.run(save: true);
+    await summaryStarted.future;
+    final preview = harness.state.preview;
+    try {
+      expect(harness.state.running, isTrue);
+      expect(harness.state.result, isNull);
+      expect(preview?.fullTranscriptText, 'Transcript');
+      expect(await harness.notesRepository.load(), isEmpty);
+    } finally {
+      finishSummary.complete();
+      await processing;
+    }
 
     expect(harness.state.hasError, isFalse);
+    expect(harness.state.preview, isNull);
     expect(harness.clientFactory.calls, [
       (RemoteProviderId.openai, 'asr-key'),
       (RemoteProviderId.google, 'summary-key'),
     ]);
     final saved = (await harness.notesRepository.load()).single;
+    expect(saved.id, preview!.id);
     expect(saved.fullTranscriptText, 'Transcript');
     expect(saved.summaryError, contains('Thinking'));
     expect(saved.summaryError, isNot(contains('summary-key')));
