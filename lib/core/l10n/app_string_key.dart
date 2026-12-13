@@ -2,6 +2,7 @@ part of 'app_strings.dart';
 
 enum _StringKey {
   overview,
+  overviewReady,
   copyTranscript,
   discardRecording,
   cloudNotice,

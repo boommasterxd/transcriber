@@ -18,7 +18,7 @@ class DetailHeader extends StatelessWidget {
     VoidCallback? back,
     VoidCallback share,
     VoidCallback copy,
-    VoidCallback delete,
+    VoidCallback? delete,
   })
   actions;
 
@@ -48,14 +48,12 @@ class DetailHeader extends StatelessWidget {
           ),
           _action(Icons.ios_share_rounded, strings.actionShare, actions.share),
         ]),
-        const SizedBox(width: 9),
-        _group([
-          _action(
-            Icons.delete_outline_rounded,
-            strings.actionDelete,
-            actions.delete,
-          ),
-        ]),
+        if (actions.delete case final delete?) ...[
+          const SizedBox(width: 9),
+          _group([
+            _action(Icons.delete_outline_rounded, strings.actionDelete, delete),
+          ]),
+        ],
       ],
     ),
   );

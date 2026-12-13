@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_palette.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../data/models/app_settings.dart';
 import '../../../data/models/transcript_note.dart';
 import '../../../services/processing/processing_profile.dart';
@@ -12,6 +13,7 @@ import '../../../state/processing_controller.dart';
 import '../../../state/settings_controller.dart';
 import '../../navigation.dart';
 import '../../widgets/app_bottom_sheet.dart';
+import '../detail/widgets/reader_layout.dart';
 import '../processing/widgets/processing_error_view.dart';
 import '../processing/widgets/processing_controller_lifecycle.dart';
 import '../processing/widgets/processing_status_content.dart';
@@ -24,6 +26,7 @@ Future<void> presentShareSheet({
 }) {
   return showAppBottomSheet<void>(
     context,
+    maxWidth: ReaderLayout.maxWidth,
     builder: (sheetContext) => ShareSheetContent(
       audio: audio,
       fileName: fileName,
@@ -67,13 +70,13 @@ class _ShareSheetContentState extends ConsumerState<ShareSheetContent>
     if (_finishing || _saving || ModalRoute.of(context)?.isCurrent != true) {
       return;
     }
-    _submitted = true;
     processingController.run(
       ProcessingInput(audio: widget.audio, source: NoteSource.shared),
       fileName: widget.fileName,
       save: false,
       owner: processingOwner,
     );
+    _submitted = processingController.isOwnedBy(processingOwner);
   }
 
   Future<void> _save() async {
@@ -131,7 +134,10 @@ class _ShareSheetContentState extends ConsumerState<ShareSheetContent>
 
   @override
   Widget build(BuildContext context) {
-    final state = ref.watch(processingControllerProvider);
+    final current = ref.watch(processingControllerProvider);
+    final state = processingController.isOwnedBy(processingOwner)
+        ? current
+        : const ProcessingState();
     final body = _selectBody(state);
     final media = MediaQuery.of(context);
 
@@ -169,36 +175,43 @@ class _ShareSheetContentState extends ConsumerState<ShareSheetContent>
     if (state.hasError) {
       final strings = ref.watch(stringsProvider);
       return _ShareBody(
-        content: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(28, 12, 28, 24),
-          child: ProcessingErrorContent(
-            presentation: ProcessingErrorPresentation.resolve(
-              state.error!,
-              strings,
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: AppTheme.readingWidth),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(28, 12, 28, 24),
+            child: ProcessingErrorContent(
+              presentation: ProcessingErrorPresentation.resolve(
+                state.error!,
+                strings,
+              ),
+              actions: ProcessingErrorActions(
+                onRetry: startProcessing,
+                onOpenSettings: _openSettings,
+              ),
+              layout: ProcessingErrorLayout.sheet,
             ),
-            actions: ProcessingErrorActions(
-              onRetry: startProcessing,
-              onOpenSettings: _openSettings,
-            ),
-            layout: ProcessingErrorLayout.sheet,
           ),
         ),
       );
     }
-    if (state.result != null) {
+    final note = state.result ?? state.preview;
+    final AppSettings settings =
+        state.settings ?? ref.watch(settingsControllerProvider);
+    if (note != null) {
       return _ShareBody(
         fill: true,
         content: ShareResultBody(
-          note: state.result!,
+          note: note,
+          automaticSummary: state.result == null
+              ? ProcessingProfile.resolve(settings).summary
+              : null,
           saving: _saving,
           onSave: _save,
         ),
       );
     }
     return _ShareBody(
-      content: _ShareProcessingBody(
-        settings: state.settings ?? ref.watch(settingsControllerProvider),
-      ),
+      content: _ShareProcessingBody(settings: settings, state: state),
     );
   }
 }
@@ -211,22 +224,25 @@ class _ShareBody {
 }
 
 class _ShareProcessingBody extends ConsumerWidget {
-  const _ShareProcessingBody({required this.settings});
+  const _ShareProcessingBody({required this.settings, required this.state});
 
   final AppSettings settings;
+  final ProcessingState state;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final strings = ref.watch(stringsProvider);
-    final state = ref.watch(processingControllerProvider);
     final inset = MediaQuery.textScalerOf(context).scale(17) > 22 ? 16.0 : 34.0;
-    return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(inset, 18, inset, 28),
-      child: ProcessingStatusContent(
-        state: state,
-        profile: ProcessingProfile.resolve(settings),
-        summarize: settings.summarizeEnabled,
-        strings: strings,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: AppTheme.readingWidth),
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(inset, 18, inset, 28),
+        child: ProcessingStatusContent(
+          state: state,
+          profile: ProcessingProfile.resolve(settings),
+          summarize: settings.summarizeEnabled,
+          strings: strings,
+        ),
       ),
     );
   }
