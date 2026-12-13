@@ -40,7 +40,7 @@ The repository-owned CodeQL workflow prepares the pinned Flutter/Android environ
 
 ## Files and Cache
 
-External originals are never deleted. Destructive operations require explicit app ownership and a path inside a known app-private directory. Share filenames are sanitized, stream copies are limited to 250 MiB, symlinks are not followed during cleanup, and partial copies are removed after failures.
+External originals are never deleted. Destructive operations require explicit app ownership and a path inside a known app-private directory. Share filenames are sanitized, stream copies are limited to 100 MiB, symlinks are not followed during cleanup, and partial copies are removed after failures.
 
 The process-wide cache reserves space before temporary picker, share and recording writes. Engine leases protect active files and restrict access to completed copies. The 24-hour expiration rule applies during cleanup to eligible files. Deleting a note queues its retained audio, and startup retries recorded candidates after checking note references and storage ownership. The queue also tracks unreferenced promotion destinations after save failures or process death. See [audio lifecycle](cache-lifecycle.md).
 

@@ -8,11 +8,13 @@ import 'summary_result.dart';
 class RemoteSummarizationService implements SummarizationService {
   RemoteSummarizationService({
     required this.client,
+    this.speed = ProcessingSpeed.standard,
     required this.apiModelId,
     required this.fallbackTitle,
   });
 
   final SummaryProviderClient client;
+  final ProcessingSpeed speed;
   final String apiModelId;
   final String fallbackTitle;
 
@@ -26,6 +28,7 @@ class RemoteSummarizationService implements SummarizationService {
       systemPrompt: SummaryPrompt.system(german),
       userPrompt: transcript,
       modelId: apiModelId,
+      speed: speed,
       cancellation: cancellation,
     );
     if (raw.trim().isEmpty) {

@@ -1,37 +1,37 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
 import '../service_exceptions.dart';
+import 'audio_upload.dart';
 
 /// Streams the validated audio range as Base64 inside a JSON request body.
-final class OpenAiInlineAudioRequest extends http.BaseRequest {
-  OpenAiInlineAudioRequest(
+final class InlineAudioRequest extends http.BaseRequest {
+  InlineAudioRequest(
     Uri uri,
     this._file,
-    this._audioLength, {
-    required String modelId,
-    required String prompt,
-    required String format,
-  }) : _prefix = utf8.encode(
-         '{"model":${jsonEncode(modelId)},"modalities":["text"],'
-         '"messages":[{"role":"user","content":['
-         '{"type":"text","text":${jsonEncode(prompt)}},'
-         '{"type":"input_audio","input_audio":'
-         '{"format":${jsonEncode(format)},"data":"',
-       ),
-       super('POST', uri) {
+    this._audioLength,
+    Map<String, Object> payload,
+  ) : super('POST', uri) {
+    // Only the empty JSON field is a slot. Quotes inside user data are escaped.
+    const slot = '"data":""';
+    final encoded = jsonEncode(payload);
+    final index = encoded.indexOf(slot);
+    if (index < 0 || index != encoded.lastIndexOf(slot)) {
+      throw ArgumentError('Expected exactly one inline audio slot.');
+    }
+    final split = index + slot.length - 1;
+    _prefix = utf8.encode(encoded.substring(0, split));
+    _suffix = utf8.encode(encoded.substring(split));
     headers['Content-Type'] = 'application/json';
-    final encodedAudioLength = ((_audioLength + 2) ~/ 3) * 4;
-    contentLength = _prefix.length + encodedAudioLength + _suffix.length;
+    contentLength =
+        _prefix.length + ((_audioLength + 2) ~/ 3) * 4 + _suffix.length;
   }
 
-  static final _suffix = utf8.encode('"}}]}]}');
-
-  final File _file;
+  final AudioUpload _file;
   final int _audioLength;
-  final List<int> _prefix;
+  late final List<int> _prefix;
+  late final List<int> _suffix;
 
   @override
   http.ByteStream finalize() {
@@ -39,23 +39,27 @@ final class OpenAiInlineAudioRequest extends http.BaseRequest {
     return http.ByteStream(_body());
   }
 
+  static const _changed = RemoteApiException(
+    'The audio file changed during upload.',
+  );
+
   Stream<List<int>> _body() async* {
     yield _prefix;
     var remaining = _audioLength;
     var readFailed = false;
-    final audio = _file.openRead(0, _audioLength).map((chunk) {
+    final audio = _file.openRead(_audioLength).map((chunk) {
       remaining -= chunk.length;
+      if (remaining < 0) throw _changed;
       return chunk;
     });
     // Forward the transport's subscription cancellation to the file stream.
     yield* const _Base64Bytes().bind(audio).handleError((Object _) {
       readFailed = true;
+      if (remaining < 0) throw _changed;
       throw const RemoteApiException('The audio file could not be read.');
     });
     if (readFailed) return;
-    if (remaining != 0) {
-      throw const RemoteApiException('The audio file changed during upload.');
-    }
+    if (remaining != 0) throw _changed;
     yield _suffix;
   }
 }
