@@ -14,6 +14,9 @@ Future<void> shareMain() => runShareEntrypoint();
 @pragma('vm:entry-point')
 Future<void> keyboardMain() => runKeyboardEntrypoint();
 
+@pragma('vm:entry-point')
+Future<void> pillMain() => runKeyboardEntrypoint(pill: true);
+
 Future<void> main() => bootstrapApplication();
 
 Future<void> bootstrapApplication({

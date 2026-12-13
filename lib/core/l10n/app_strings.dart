@@ -2,6 +2,7 @@
 /// chosen by [AppLanguage] and exposed through the settings controller.
 library;
 
+import '../../data/catalog/dictation_mode.dart';
 import '../../data/models/app_language.dart';
 import '../../data/models/app_accent.dart';
 
@@ -316,6 +317,61 @@ class AppStrings {
   String get minutesAgoTemplate => _string(_StringKey.minutesAgoTemplate);
   String get hoursAgoTemplate => _string(_StringKey.hoursAgoTemplate);
   String get dateMonthDayTemplate => _string(_StringKey.dateMonthDayTemplate);
+  String get pillSection => _string(_StringKey.pillSection);
+  String get pillPosition => _string(_StringKey.pillPosition);
+  String get pillLeft => _string(_StringKey.pillLeft);
+  String get pillMiddle => _string(_StringKey.pillMiddle);
+  String get pillRight => _string(_StringKey.pillRight);
+  String get pillReset => _string(_StringKey.pillReset);
+  String get pillMoved => _string(_StringKey.pillMoved);
+  String get dictationLiveShort => _string(_StringKey.dictationLiveShort);
+  String get dictationStopShort => _string(_StringKey.dictationStopShort);
+  String get pillStart => _string(_StringKey.pillStart);
+  String get pillService => _string(_StringKey.pillService);
+  String get pillServiceOpen => _string(_StringKey.pillServiceOpen);
+  String pillLocation(String? label) =>
+      _string(_StringKey.pillLocation).replaceAll('{name}', label ?? appName);
+  String get pillConfirm => _string(_StringKey.pillConfirm);
+  String get pillNotEnabled => _string(_StringKey.pillNotEnabled);
+  String keyboardEnableHelp(String? label) =>
+      _string(_StringKey.keyboardEnableHelp)
+          .replaceAll('{name}', label ?? appName);
+  String keyboardChooseHelp(String? label) =>
+      _string(_StringKey.keyboardChooseHelp)
+          .replaceAll('{name}', label ?? appName);
+  String get dictationMic => _string(_StringKey.dictationMic);
+  String get dictationMicHelp => _string(_StringKey.dictationMicHelp);
+  String get micNotGranted => _string(_StringKey.micNotGranted);
+  String get micBlockedHelp => _string(_StringKey.micBlockedHelp);
+  String get dictationDefault => _string(_StringKey.dictationDefault);
+  String get keyboardSystem => _string(_StringKey.keyboardSystem);
+  String get keyboardPicker => _string(_StringKey.keyboardPicker);
+  String dictationTiming(DictationMode mode) => _string(
+    mode.streamsAudio ? _StringKey.dictationLive : _StringKey.dictationStop,
+  );
+  String dictationTransfer(
+    DictationMode mode,
+    String provider, {
+    required bool pill,
+  }) => _string(switch (mode) {
+    DictationMode.afterStop => _StringKey.dictationSendStop,
+    _ when pill => _StringKey.pillSendLive,
+    DictationMode.turns => _StringKey.dictationTurns,
+    DictationMode.live => _StringKey.dictationSendLive,
+  }).replaceAll('{provider}', provider);
+  String get pillEnable => _string(_StringKey.pillEnable);
+  String get pillSetup => _string(_StringKey.pillSetup);
+  String get pillUnavailable => _string(_StringKey.pillUnavailable);
+  String get pillGesture => _string(_StringKey.pillGesture);
+  String get pillMode => _string(_StringKey.pillMode);
+  String get keyboardMode => _string(_StringKey.keyboardMode);
+  String get pillBlocked => _string(_StringKey.pillBlocked);
+  String get pillRestricted => _string(_StringKey.pillRestricted);
+  String get pillAppInfo => _string(_StringKey.pillAppInfo);
+  String get permissionChangeFailed =>
+      _string(_StringKey.permissionChangeFailed);
+  String get recRelease => _string(_StringKey.recRelease);
+  String get setupReadFailed => _string(_StringKey.setupReadFailed);
   String get keyboardSection => _string(_StringKey.keyboardSection);
   String get keyboardGuideTitle => _string(_StringKey.keyboardGuideTitle);
   String get keyboardGuideEnable => _string(_StringKey.keyboardGuideEnable);

@@ -84,9 +84,10 @@ extension _DictationSession on DictationController {
       throw const LiveConnectionException('api_key_missing');
     }
     return LiveTranscriptionConfig(
+      apiKey: key,
       provider: settings.asrProvider,
       modelId: LiveDictationModelCatalog.modelFor(settings),
-      apiKey: key,
+      requireFinalSegments: _appendConfirmed,
       languageCode: LiveDictationModelCatalog.languageCodeFor(
         settings.asrProvider,
         settings.transcriptionLanguage,
@@ -111,7 +112,8 @@ extension _DictationSession on DictationController {
     _sessionCleanup = completed.future;
     _sessionGeneration++;
     _textGeneration++;
-    _pendingComposition = null;
+    _pendingEdit = null;
+    _insertedLength = 0;
     _finalized = '';
     _partial = '';
     _config = null;
@@ -152,6 +154,7 @@ extension _DictationSession on DictationController {
       // The platform may have already revoked the editor session.
     }
     await _editorWrites;
+    if (_appendConfirmed) return;
     try {
       await _platform.clearComposingText(sessionId);
     } catch (_) {

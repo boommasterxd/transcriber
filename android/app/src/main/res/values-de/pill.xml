@@ -1,0 +1,4 @@
+<resources>
+    <string name="pill_label">Transcriber · Diktier-Pille</string>
+    <string name="pill_description">Mit der Diktier-Pille kannst du über deiner Tastatur diktieren und das Mikrofon frei verschieben. Transcriber prüft auf deinem Gerät, ob die Tastatur sichtbar ist und in welches Feld du diktieren kannst. Vorhandenen Text liest die App nicht. Je nach Modell erhält dein Anbieter die Aufnahme live oder erst am Ende. Beim Live-Diktat erscheint bestätigter Text schon beim Sprechen und bleibt beim Abbrechen stehen. Sonst erscheint er nach der Aufnahme.</string>
+</resources>

@@ -30,11 +30,15 @@ The app needs Android's microphone permission for new recordings and live dictat
 
 The cloud feature you choose requires your own API key and the relevant audio recording or transcript text. You are under no obligation to provide these. Without them, the corresponding cloud feature cannot run. Summaries and live dictation are optional.
 
-### Clipboard, sharing and live dictation
+### Clipboard and sharing
 
 When you copy, the app puts the transcript on the Android clipboard. When you share a note, the app passes its title, transcript and any short summary to the destination app you choose. If the app knows that the title or short summary was AI-generated, it labels the relevant text and includes its AI origin in machine-readable form.
 
-Live dictation streams the microphone signal to the selected provider. The app does not store a local audio file for dictation. The recognized text appears in the open text field.
+### Dictation
+
+The dictation keyboard and dictation pill use the selected transcription model. For live dictation, the app streams microphone audio to the selected provider during dictation. For other models, the app temporarily holds the audio in memory and sends it only when recording ends, including when the time limit is reached. If you discard the recording beforehand, no audio is sent in this case. The app does not create a local audio file for dictation. The recognized text appears in the active text field.
+
+To use the optional dictation pill, enable Transcriber’s accessibility service in Android. It checks the type of the active input field and whether the keyboard is visible on your device. It does not read existing text from the field. During live dictation, the service inserts confirmed text segments into the active field as you speak. If you cancel, text already inserted remains in the field. For other models, the service inserts the text only after recording ends. The app stores the pill’s position on your device. You can disable the service at any time in Android.
 
 What the receiving app does with this data is governed by its settings and privacy information.
 

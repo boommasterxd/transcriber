@@ -53,6 +53,7 @@ class RecordControls extends StatelessWidget {
             if (compact) ...[
               const SizedBox(width: 6),
               IconButton(
+                key: actions.resumeKey,
                 tooltip: pauseLabel,
                 onPressed: actions.togglePause,
                 icon: Icon(pauseIcon, size: 26),
@@ -89,9 +90,15 @@ class RecordControls extends StatelessWidget {
 
 /// A null callback disables the corresponding recording action.
 class RecordingActions {
-  const RecordingActions({this.cancel, this.stop, this.togglePause});
+  const RecordingActions({
+    this.cancel,
+    this.stop,
+    this.togglePause,
+    this.resumeKey,
+  });
 
   final VoidCallback? cancel;
   final VoidCallback? stop;
   final VoidCallback? togglePause;
+  final GlobalKey? resumeKey;
 }

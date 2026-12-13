@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import '../../data/catalog/dictation_mode.dart';
 import '../../data/models/app_settings.dart';
 import '../../data/models/remote_provider.dart';
 import '../../data/models/transcription_language.dart';
@@ -19,20 +20,15 @@ abstract final class LiveTranscriptionLimits {
       maximumSessionDuration.inSeconds * sampleRate * 2; // Mono PCM16.
 }
 
-/// Selects a compatible streaming model for the saved transcription choice.
+/// Only OpenAI's default file model has a dedicated dictation counterpart.
 abstract final class LiveDictationModelCatalog {
-  static String modelFor(AppSettings settings) {
-    final provider = settings.asrProvider;
-    return switch ((provider, settings.asrModelId(provider))) {
-      (RemoteProviderId.openai, _) => 'gpt-live-transcribe',
-      (RemoteProviderId.google, 'gemini-3.5-transcribe') =>
-        'gemini-3.5-transcribe-live',
-      (RemoteProviderId.google, _) => 'gemini-transcribe-live-1',
-    };
-  }
-
-  static int sampleRateFor(RemoteProviderId provider) =>
-      provider == RemoteProviderId.openai ? 24000 : 16000;
+  static String modelFor(AppSettings settings) => switch ((
+    settings.asrProvider,
+    settings.asrModelId(settings.asrProvider),
+  )) {
+    (RemoteProviderId.openai, 'gpt-transcribe') => 'gpt-live-transcribe',
+    (_, final model) => model,
+  };
 
   static String? languageCodeFor(
     RemoteProviderId provider,
@@ -60,14 +56,19 @@ class LiveTranscriptionConfig {
     required this.modelId,
     required this.apiKey,
     required this.languageCode,
+    this.requireFinalSegments = false,
   });
 
   final RemoteProviderId provider;
   final String modelId;
   final String apiKey;
   final String? languageCode;
+  final bool requireFinalSegments;
 
-  int get sampleRate => LiveDictationModelCatalog.sampleRateFor(provider);
+  DictationMode get mode => DictationMode.forModel(provider, modelId);
+
+  int get sampleRate =>
+      mode.streamsAudio && provider == RemoteProviderId.openai ? 24000 : 16000;
 }
 
 sealed class LiveTranscriptionEvent {

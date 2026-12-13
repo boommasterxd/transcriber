@@ -46,11 +46,23 @@ Open **Settings** on a phone or **Settings → General** on a tablet. Under **Pr
 
 ## Dictate into another app
 
-1. Open **Settings → Dictation keyboard**. Follow **Enable in Android**, **Select Transcriber** and **Allow microphone**.
-2. Open a supported text field in another app. Switch to Transcriber if needed and tap the microphone.
-3. Speak, tap **Stop** and review the text before sending it. Use **Previous keyboard** to switch back.
+The dictation keyboard and pill use the transcription model selected in Settings. Models marked **Live dictation** send audio as you speak. Other models send audio when you stop or reach the time limit. Discarding before upload clears the buffered audio. Dictation creates no local audio file or summary, and protected fields block dictation.
 
-Dictation uses your transcription provider with a separate live model. It streams audio while you speak and inserts text into the active editor without creating a local recording. Protected fields such as password inputs block dictation.
+### Keep your current keyboard
+
+1. On Android 13 or later, open **Settings → Dictation pill**. Grant microphone access, then tap **Open Accessibility** and enable the Transcriber service named on the setup screen.
+2. Focus an ordinary text field. Tap the microphone to start speaking. Tap pause to take a break or stop to finish. You can also hold the microphone, slide to pause or release to finish. Tap or hold the play button to continue.
+3. Drag the pill to move it, or use **Position** in its setup page. You can turn the pill off there or in Android Accessibility.
+
+During live dictation, the pill inserts each confirmed phrase while you speak. Cancelling leaves text already inserted in place. With buffered dictation, use the bin before stopping to discard the audio. Changing fields or closing the keyboard cancels the session.
+
+### Use the Transcriber keyboard
+
+1. Open **Settings → Dictation keyboard**. Grant microphone access, tap **Open keyboard list** and enable Transcriber in Android. Return, tap **Choose keyboard** and select Transcriber.
+2. Focus a supported text field. Tap the microphone, speak and tap **Stop**. To use the hold gesture, hold the microphone and release to finish or slide to pause. Tap or hold the play button to continue.
+3. Review the text before sending it. Tap **Previous keyboard** to switch back.
+
+Dictation ends after eight minutes, one minute paused or one minute without microphone data.
 
 ## Change the look and language
 

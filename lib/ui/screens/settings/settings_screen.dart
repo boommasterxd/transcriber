@@ -33,6 +33,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   static const _keyboard = SettingsSectionScreen(
     category: SettingsCategory.keyboard,
   );
+  static const _pill = SettingsSectionScreen(category: SettingsCategory.pill);
   Widget _selected = _general;
 
   @override
@@ -65,6 +66,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             const ApiKeysScreen(),
           ),
           (strings.keyboardSection, Icons.keyboard_outlined, _keyboard),
+          (strings.pillSection, Icons.mic_none_rounded, _pill),
           if (widget.showUpdates)
             (
               strings.updates,
