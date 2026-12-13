@@ -150,6 +150,25 @@ void _registerExternalPathSafetyTest(_HarnessGetter getHarness) {
 
 void _registerOwnershipTests(_HarnessGetter getHarness) {
   group('shared and recording ownership', () {
+    test('validates native shared audio through a cache root alias', () async {
+      final harness = getHarness();
+      final alias = await Link(p.join(harness.root.path, 'cache-alias'))
+          .create(harness.cacheRoot.path);
+      final paths = StoragePaths(
+        supportRoot: harness.paths.supportRoot,
+        cacheRoot: Directory(alias.path),
+      );
+      final manager = AudioCacheManager(paths: Future.value(paths));
+      final shared = await _writeAudio(
+        await harness.paths.sharedCacheDir(),
+        'native.wav',
+        4,
+      );
+      final audio = await manager.registerShared(
+        await shared.resolveSymbolicLinks(),
+      );
+      await manager.validate(audio);
+    });
     _registerSharedOwnershipTest(getHarness);
   });
 }

@@ -25,11 +25,25 @@ final class StoragePaths {
   /// Narrow the search before opening any directories. The owner must still
   /// check real paths to reject links that escape the candidate directory.
   Future<Directory?> temporaryRootFor(File file) async {
-    final path = p.normalize(file.absolute.path);
-    for (final name in const [_recording, _shared, _import]) {
-      if (p.isWithin(p.join(cacheRoot.absolute.path, name), path)) {
-        return _ensure(cacheRoot, name);
+    var name = _candidate(cacheRoot.absolute.path, file.absolute.path);
+    if (name == null) {
+      // Android can report a canonical path while Flutter uses a cache alias.
+      try {
+        name = _candidate(
+          await cacheRoot.resolveSymbolicLinks(),
+          await file.resolveSymbolicLinks(),
+        );
+      } on FileSystemException {
+        return null;
       }
+    }
+    return name == null ? null : _ensure(cacheRoot, name);
+  }
+
+  String? _candidate(String root, String path) {
+    final normalized = p.normalize(path);
+    for (final name in const [_recording, _shared, _import]) {
+      if (p.isWithin(p.join(root, name), normalized)) return name;
     }
     return null;
   }
