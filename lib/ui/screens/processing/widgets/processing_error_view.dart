@@ -25,7 +25,7 @@ class ProcessingErrorPresentation {
     return ProcessingErrorPresentation(
       title: opensSettings ? strings.keyMissing : strings.errorTitle,
       body: switch (error) {
-        MissingApiKeyException() => strings.connectFirst,
+        MissingApiKeyException() => strings.addProviderKey,
         RemoteApiException(:final message) => message,
         _ => strings.processingFailedBody,
       },
@@ -45,12 +45,12 @@ class ProcessingErrorPresentation {
 class ProcessingErrorActions {
   const ProcessingErrorActions({
     required this.onRetry,
-    required this.onClose,
+    this.onClose,
     required this.onOpenSettings,
   });
 
   final VoidCallback onRetry;
-  final VoidCallback onClose;
+  final VoidCallback? onClose;
   final VoidCallback onOpenSettings;
 
   VoidCallback actionFor(ProcessingErrorPresentation presentation) {
@@ -98,25 +98,33 @@ class ProcessingErrorContent extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _ErrorIcon(size: _isScreen ? 76 : 72),
+        Icon(
+          presentation.opensSettings
+              ? Icons.key_rounded
+              : Icons.error_outline_rounded,
+          size: 46,
+          color: context.palette.coralInk,
+        ),
         SizedBox(height: _isScreen ? 20 : 16),
         _ErrorMessage(presentation: presentation, layout: layout),
         SizedBox(height: _isScreen ? 28 : 22),
         PillButton(
           label: presentation.actionLabel,
-          icon: _isScreen ? _actionIcon : null,
+          icon: _actionIcon,
           height: _isScreen ? 56 : 52,
           onTap: actions.actionFor(presentation),
         ),
-        SizedBox(height: _isScreen ? 14 : 6),
-        TextButton(
-          onPressed: actions.onClose,
-          style: TextButton.styleFrom(
-            minimumSize: const Size(48, 48),
-            foregroundColor: context.palette.muted,
+        if (actions.onClose case final close?) ...[
+          const SizedBox(height: 14),
+          TextButton(
+            onPressed: close,
+            style: TextButton.styleFrom(
+              minimumSize: const Size(48, 48),
+              foregroundColor: context.palette.muted,
+            ),
+            child: Text(presentation.dismissLabel),
           ),
-          child: Text(presentation.dismissLabel),
-        ),
+        ],
       ],
     );
   }
@@ -124,30 +132,6 @@ class ProcessingErrorContent extends StatelessWidget {
   IconData get _actionIcon => presentation.opensSettings
       ? Icons.settings_outlined
       : Icons.refresh_rounded;
-}
-
-class _ErrorIcon extends StatelessWidget {
-  const _ErrorIcon({required this.size});
-
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        color: palette.coralSoft,
-        borderRadius: BorderRadius.circular(24),
-      ),
-      child: Icon(
-        Icons.error_outline_rounded,
-        color: palette.coralInk,
-        size: size == 76 ? 34 : 32,
-      ),
-    );
-  }
 }
 
 class _ErrorMessage extends StatelessWidget {
@@ -169,11 +153,9 @@ class _ErrorMessage extends StatelessWidget {
           child: Text(
             presentation.title,
             textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: isScreen ? 20 : 18,
-              fontWeight: FontWeight.w800,
-              color: palette.ink,
-            ),
+            style: isScreen
+                ? Theme.of(context).textTheme.headlineMedium
+                : Theme.of(context).textTheme.titleLarge,
           ),
         ),
         SizedBox(height: isScreen ? 10 : 8),
@@ -206,12 +188,15 @@ class _ErrorDetail extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: palette.chip,
-        borderRadius: BorderRadius.circular(12),
+        color: palette.surface,
+        borderRadius: BorderRadius.circular(20),
       ),
-      child: SelectableText(
-        body,
-        style: TextStyle(fontSize: 13, height: 1.45, color: palette.body),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: SelectableText(
+          body,
+          style: TextStyle(fontSize: 15, height: 1.45, color: palette.body),
+        ),
       ),
     );
   }

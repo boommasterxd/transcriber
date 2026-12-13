@@ -100,7 +100,7 @@ void _registerContinuousHistoryTests() {
         database: database,
       );
       await tester.pumpAndSettle();
-      expect(find.text('52 Sprachnachrichten verarbeitet'), findsOneWidget);
+      expect(find.text('52'), findsOneWidget);
       expect(find.text('Sample 51'), findsOneWidget);
       if (fitsWithoutScrolling) {
         expect(find.text('Sample 0').hitTestable(), findsOneWidget);

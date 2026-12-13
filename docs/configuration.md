@@ -35,7 +35,7 @@ Live keyboard dictation resolves a streaming model from the saved transcription 
 | Google Gemini `gemini-3.5-transcribe` | `gemini-3.5-transcribe-live` | mono PCM16, 16 kHz |
 | Google Gemini `gemini-transcribe-1` and other Gemini models | `gemini-transcribe-live-1` | mono PCM16, 16 kHz |
 
-The keyboard reads the saved choice, language, and provider key for each new dictation. An active dictation keeps its original configuration across reconnects. The keyboard settings and setup show the resolved live model, and the idle keyboard refreshes it when reopened. OpenAI receives the application's `de` or `en` hint, while Gemini receives the required BCP-47 `de-DE` or `en-US` hint; automatic detection omits the hint. Gemini uses [Verbatim mode](https://aistudio.google.com/docs/live-api/live-transcribe#interim-transcriptions) to append each finalized speech segment once.
+The keyboard reads the saved choice, language, and provider key for each new dictation. An active dictation keeps its original configuration across reconnects. The dictation keyboard settings show the resolved live model, and the idle keyboard refreshes it when reopened. OpenAI receives the application's `de` or `en` hint, while Gemini receives the required BCP-47 `de-DE` or `en-US` hint; automatic detection omits the hint. Gemini uses [Verbatim mode](https://aistudio.google.com/docs/live-api/live-transcribe#interim-transcriptions) to append each finalized speech segment once.
 
 A model picker loads the catalog for a connected provider on demand. One shared load per provider and credential revision builds compact transcription and summary lists. Gemini classifies each fetched page in turn. A successful snapshot is fresh for five minutes and can stay cached until 15 minutes after loading if the picker closes. Opening the picker revalidates stale data and retries errors. Explicit refresh reloads the shared catalog, and credential changes invalidate it. Picker entries come from eligible API results. A saved model absent from those results is shown as unavailable.
 
@@ -53,7 +53,7 @@ Fine-tuned OpenAI summary models use the documented `ft:<base-model>:<organizati
 
 ## Personal API Keys
 
-OpenAI and Gemini keys are independent. Open **Settings > Model selection > Providers & API keys**, then expand a provider row to add, validate, replace, retest, or remove its key. Each provider has one credential editor shared by transcription, summary, and keyboard dictation. Validation occurs before a replacement is persisted, so a failed replacement does not destroy a working key.
+OpenAI and Gemini keys are independent. Open **Settings > Providers & API keys**, then expand a provider row to add, validate, replace, retest, or remove its key. Each provider has one credential editor shared by transcription, summary, and keyboard dictation. Validation occurs before a replacement is persisted, so a failed replacement does not destroy a working key.
 
 Keys use `FlutterSecureStorage` names `api_key_openai` and `api_key_google`. They must never be placed in source files, environment files committed to Git, Drift, SharedPreferences, screenshots, logs, tests, or issue reports.
 
@@ -83,7 +83,8 @@ The application applies separate import and transcription limits. One MiB is 1,0
 
 | Boundary | Maximum audio file size | Applies to |
 |---|---:|---|
-| Import and Android share/open-file input | 250 MiB (262,144,000 bytes) | The app-owned working copy, before provider-specific validation. |
+| Android file selection and share/open-file input | 100 MiB (104,857,600 bytes) | The app-owned working copy, before provider-specific validation. |
+| General audio validation | 250 MiB (262,144,000 bytes) | Validation of audio files and retention of managed copies. |
 | Gemini batch transcription | 100 MiB (104,857,600 bytes) | Gemini Files uploads. |
 | OpenAI file transcription | 25 MB (25,000,000 bytes) | OpenAI Audio Transcriptions requests. |
 | OpenAI inline audio | 20 MiB (20,971,520 bytes) | Chat Completions audio input. |

@@ -49,7 +49,7 @@ Future<void> startAudioImport(
       await discardPickedAudio(cacheManager, selection);
       return;
     }
-    await _approveImport(
+    await _processImport(
       context,
       cacheManager,
       selection,
@@ -72,7 +72,7 @@ Future<void> startAudioImport(
   }
 }
 
-Future<void> _approveImport(
+Future<void> _processImport(
   BuildContext context,
   AudioCacheManager cacheManager,
   AudioImportSelection selection,
@@ -91,12 +91,10 @@ Future<void> _approveImport(
     if (!context.mounted || !canContinue()) return;
     final settings = await readSettings();
     if (!context.mounted || !canContinue()) return;
-    final approved = await showProcessingApproval(
-      context,
-      settings: settings,
-      recovered: recoveryIsCurrent != null,
-    );
-    if (!approved || !context.mounted || !canContinue()) return;
+    if (recoveryIsCurrent != null) {
+      final resume = await confirmRecoveredAudio(context, settings);
+      if (!resume || !context.mounted || !canContinue()) return;
+    }
     await starter(
       context,
       ProcessingNavigationRequest(

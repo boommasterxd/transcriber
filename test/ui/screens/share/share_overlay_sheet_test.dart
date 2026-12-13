@@ -14,8 +14,9 @@ import 'share_test_support.dart';
 
 void main() {
   testWidgets(
-    'share reconfirms uploads and saves only after an explicit action',
+    'share starts once and a failed save can be retried without another upload',
     (tester) async {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
       var finished = false;
       final controller = _FakeProcessingController([
         const MissingApiKeyException('Provider key unavailable'),
@@ -34,8 +35,15 @@ void main() {
         ),
       );
       expect(controller.runCalls, 0);
-      await _confirmShare(tester);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      expect(controller.runCalls, 1);
       expect(controller.lastSave, isFalse);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      expect(controller.runCalls, 1);
 
       await tester.tap(find.text(shareTestStrings.goToSettings));
       await tester.pumpAndSettle();
@@ -47,9 +55,6 @@ void main() {
       await tester.pageBack();
       await tester.pumpAndSettle();
 
-      expect(controller.runCalls, 1);
-      expect(find.text(shareTestStrings.shareConfirmTitle), findsOneWidget);
-      await _confirmShare(tester);
       expect(controller.runCalls, 2);
       expect(controller.lastSave, isFalse);
       expect(find.text('Recovered after connecting'), findsOneWidget);
@@ -59,14 +64,17 @@ void main() {
       await tester.tap(find.text(shareTestStrings.shSave));
       await tester.pumpAndSettle();
       expect(controller.commitCalls, 1);
+      expect(finished, isFalse);
+      expect(find.text(shareTestStrings.shareSaveFailed), findsOneWidget);
+      expect(find.text('Recovered after connecting'), findsOneWidget);
+
+      await tester.tap(find.text(shareTestStrings.shSave));
+      await tester.pumpAndSettle();
+      expect(controller.commitCalls, 2);
+      expect(controller.runCalls, 2);
       expect(finished, isTrue);
     },
   );
-}
-
-Future<void> _confirmShare(WidgetTester tester) async {
-  await tester.tap(find.text(shareTestStrings.shareConfirmAction));
-  await tester.pump();
 }
 
 Widget _shareApp({
@@ -118,6 +126,7 @@ final class _FakeProcessingController extends ProcessingController {
   @override
   Future<void> commit() async {
     commitCalls++;
+    if (commitCalls == 1) throw StateError('Local write failed');
   }
 
   @override
