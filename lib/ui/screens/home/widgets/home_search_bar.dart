@@ -11,9 +11,11 @@ class HomeSearchBar extends StatefulWidget {
     super.key,
     required this.hint,
     required this.onChanged,
+    this.autofocus = false,
     this.query = '',
   });
 
+  final bool autofocus;
   final String hint;
   final ValueChanged<String> onChanged;
   final String query;
@@ -72,6 +74,8 @@ class _HomeSearchBarState extends State<HomeSearchBar> {
       valueListenable: _controller,
       builder: (context, value, _) => TextField(
         controller: _controller,
+        autofocus: widget.autofocus,
+        enableIMEPersonalizedLearning: false,
         onChanged: _scheduleSearch,
         onSubmitted: _submitSearch,
         textInputAction: TextInputAction.search,

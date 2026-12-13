@@ -26,6 +26,10 @@ final class SpeechPreferences {
   final CleanupEditor? editor;
   final bool legacyProviderLock;
 
+  CleanupEditor selection(RemoteProviderId provider) =>
+      editor ??
+      (provider: provider, modelId: RemoteCatalog.cleanupDefaults[provider]!);
+
   // Older approvals were limited to the transcription provider.
   SpeechPreferences forProvider(RemoteProviderId provider) {
     if (editor != null &&
@@ -46,6 +50,7 @@ final class SpeechPreferences {
 
   static const maxWords = 200;
   static const maxLength = 48;
+  static const maxInputLength = maxWords * (maxLength + 2);
   static final _invalid = RegExp(
     r'[<>\x00-\x1f\x7f-\x9f\u2028\u2029\u202a-\u202e\u2066-\u2069]',
   );
@@ -54,6 +59,19 @@ final class SpeechPreferences {
       value.isNotEmpty &&
       value.length <= maxLength &&
       !_invalid.hasMatch(value);
+
+  /// Paste is atomic. Ignore repeated spellings without losing the original case.
+  List<String> newWords(String input, {String? replacing}) {
+    final existing = {
+      for (final word in words)
+        if (word != replacing) word.toLowerCase(),
+    };
+    return [
+      for (final line in const LineSplitter().convert(input))
+        if (line.trim().isNotEmpty && existing.add(line.trim().toLowerCase()))
+          line.trim(),
+    ];
+  }
 
   SpeechPreferences copyWith({
     ProcessingSpeeds? speeds,

@@ -107,19 +107,20 @@ OpenAI live transcription opens a dedicated Realtime session with `intent=transc
 ```text
 record, import, or share
   -> app-owned temporary audio or validated external reference
-  -> selected transcription provider and model
+  -> selected transcription provider and model with supported spelling hints
+  -> optional local cleanup or selected text editor
   -> optional selected summary provider and model
   -> Drift note transaction and optional staged audio promotion
   -> app-owned working-copy cleanup
 ```
 
-`ProcessingPipeline` receives an immutable settings snapshot and separate credentials for the active stages. Transcription and summary providers are independent. New notes record provider and model origins, and legacy origin fields remain readable. The controller uses the request's settings snapshot to select upload targets and decide whether to retain audio when saving the note.
+`ProcessingPipeline` receives an immutable settings snapshot and separate credentials for the active stages. Transcription, advanced cleanup, and summary providers are independent. Text settings are stored in secure storage and loaded once per processing run. Cleanup precedes summarization, and a failed edit preserves the original transcription. New notes record provider and model origins, and legacy origin fields remain readable. The controller uses the request's settings snapshot to select upload targets and decide whether to retain audio when saving the note.
 
 Leaving a running processing view cancels the run's local provider request or poll and prevents subsequent processing stages. Abortable transports stop local I/O and response consumption. A provider can still process a request it already accepted. The controller cleans up its owned staging and temporary files on cancellation and preserves the original external source.
 
 Processing routes carry distinct ownership tokens. A pop requests cancellation immediately, and a result from an exiting route cannot replace the current page. The controller allows one pending replacement while the cancelled operation drains; dismissing that replacement discards its owned input. An already accepted note save completes before the replacement starts and keeps its persisted audio.
 
-Discarding a captured recording requires confirmation. When native recording stops at the limit or after an interruption, the recorder hides the live indicator and resume action. The captured audio remains available to transcribe or discard. Tapping **Transcribe** in the recorder stops capture and starts processing with the current settings. Model selection shows the configured recipients. Selecting, opening or sharing a new audio file starts processing once the processing view is visible and the app is in the foreground. Only a recovered picker result requires a separate confirmation showing the recipients. The processing view identifies the provider and model for each stage. A new run reads the current settings. Local save retries reuse the completed result. Import and navigation failures show a localized error, and cancellation discards the app-owned working copy.
+Discarding a captured recording requires confirmation. When native recording stops at the limit or after an interruption, the recorder hides the live indicator and resume action. The captured audio remains available to transcribe or discard. Tapping **Transcribe** in the recorder stops capture and starts processing with the current settings. Model selection shows the configured recipients. Selecting, opening or sharing a new audio file starts processing once the processing view is visible and the app is in the foreground. Only a recovered picker result requires a separate confirmation showing the applicable recipients. A retry uses those settings again or asks for confirmation of current recipients after reopening Settings. The processing view identifies the provider and model for each stage. A new run reads the current settings. Local save retries reuse the completed result. Import and navigation failures show a localized error, and cancellation discards the app-owned working copy.
 
 For notes without an overview, **Summarize transcript** explicitly sends the existing text to the displayed summary model. `NoteSummaryController` checks the current selection, reads only the summary credential and cancels pending requests when the reader closes. A transaction attaches the overview and its provenance to the matching saved transcript without replacing the title, recording or transcript. A local save retry reuses the result while the reader stays open. Shared previews keep the result in memory until **Save**. Neither path changes the automatic summary setting.
 

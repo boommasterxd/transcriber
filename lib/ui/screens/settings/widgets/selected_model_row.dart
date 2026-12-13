@@ -7,6 +7,7 @@ import '../../../../data/catalog/remote_catalog.dart';
 import '../../../../services/remote/remote_api_client.dart';
 import '../../../../state/settings_controller.dart';
 import '../../../widgets/motion.dart';
+import '../../../widgets/motion_transition.dart';
 import '../../../widgets/provider_logo.dart';
 import 'remote_stage.dart';
 
@@ -17,11 +18,13 @@ class SelectedModelRow extends ConsumerWidget {
     required this.selection,
     required this.catalog,
     required this.onTap,
+    required this.speed,
   });
 
   final RemoteModelSelection selection;
   final AsyncValue<List<RemoteModelInfo>>? catalog;
   final VoidCallback onTap;
+  final Widget speed;
 
   ({String title, String? issue}) _content(AppStrings strings) {
     if (catalog == null) {
@@ -51,37 +54,59 @@ class SelectedModelRow extends ConsumerWidget {
     final palette = context.palette;
     return InkWell(
       onTap: onTap,
-      child: Container(
-        decoration: BoxDecoration(
-          border: Border(top: BorderSide(color: palette.line)),
-        ),
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(18, 8, 12, 8),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
-                ProviderLogo(provider: selection.provider, size: 28),
+                MotionSwap(
+                  value: selection.provider,
+                  child: ProviderLogo(provider: selection.provider, size: 28),
+                ),
                 const SizedBox(width: 12),
-                Expanded(child: _modelDetails(context, content.title)),
-                const SizedBox(width: 12),
-                if (catalog?.isLoading ?? false)
-                  const BusyDots()
-                else
-                  Icon(Icons.chevron_right_rounded, color: palette.muted),
+                Expanded(
+                  child: MotionSize(
+                    child: MotionSwap(
+                      value: (selection.provider, content.title),
+                      alignment: AlignmentDirectional.centerStart,
+                      child: _modelDetails(context, content.title),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 4),
+                speed,
+                const SizedBox(width: 6),
+                SizedBox.square(
+                  dimension: 24,
+                  child: MotionSwap(
+                    value: catalog?.isLoading ?? false,
+                    child: catalog?.isLoading == true
+                        ? const BusyDots(width: 24)
+                        : Icon(
+                            Icons.chevron_right_rounded,
+                            color: palette.muted,
+                          ),
+                  ),
+                ),
               ],
             ),
-            if (content.issue != null) ...[
-              const SizedBox(height: 8),
-              Text(
-                content.issue!,
-                style: TextStyle(
-                  fontSize: 13,
-                  height: 1.4,
-                  color: palette.muted,
-                ),
-              ),
-            ],
+            MotionReveal(
+              child: content.issue == null
+                  ? null
+                  : Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(
+                        content.issue!,
+                        style: TextStyle(
+                          fontSize: 13,
+                          height: 1.4,
+                          color: palette.muted,
+                        ),
+                      ),
+                    ),
+            ),
           ],
         ),
       ),

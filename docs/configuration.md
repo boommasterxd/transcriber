@@ -60,7 +60,9 @@ The processing services read optional speech preferences from the secure storage
 
 Optional dictionary entries accompany the audio request to its selected provider. The default dictionary is empty. GPT Transcribe takes repeated `keywords[]` parts and sends a language hint as `languages[]`. Gemini Transcribe takes `custom_vocabulary`. Compatible older OpenAI transcription models and general multimodal models receive spelling hints as part of their prompts. See the [OpenAI speech-to-text guide](https://developers.openai.com/api/docs/guides/speech-to-text) and [Gemini transcription guide](https://aistudio.google.com/docs/transcribe).
 
-Recording cleanup defaults to Off. Automatic cleanup removes filler words and adjusts punctuation locally. General multimodal models also receive a cleaner transcription prompt in Automatic mode. The processing service can use an explicitly authorized text editor and retains the original transcript if editing fails. The current settings screens expose provider and model selection. Setting the new options and authorizing an editor require UI integration.
+Manage spelling hints and cleanup in **Settings → Text & dictionary**. The app stores the dictionary, cleanup choice, and speed settings together in secure storage. It accepts up to 200 unique spellings of up to 48 UTF-16 code units each. A new processing run uses one snapshot of these options. Recovered picker results use the snapshot shown at confirmation.
+
+Recording cleanup defaults to Off. Auto removes filler words and adjusts punctuation locally. General multimodal models also receive a cleaner transcription prompt in Auto. Advanced requires confirmation before it sends the recognized text and dictionary to the selected cleanup provider. Choose the independent cleanup model and its speed in **Model selection** while Advanced is active. When the editor is unavailable or editing fails, processing keeps the transcript and can still summarize it.
 
 ## Personal API Keys
 
