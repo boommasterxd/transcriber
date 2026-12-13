@@ -16,18 +16,26 @@ class ImeMethodHandler(
     private val recorder: PcmAudioRecorder,
 ) {
     private val channel = MethodChannel(messenger, channelName)
+    private val recording = ImeRecorderQueue(recorder)
+    private var disposed = false
 
     fun register() {
         channel.setMethodCallHandler(::handle)
     }
 
+    internal fun stopCapture() = recording.stop()
+
+    internal fun dispose() {
+        disposed = true
+        stopCapture()
+        channel.setMethodCallHandler(null)
+    }
+
     private fun handle(call: MethodCall, result: MethodChannel.Result) {
+        if (disposed) return result.invalidSession()
         when (call.method) {
             "getEditorState" -> result.success(editor.state(recorder.hasPermission()))
-            "startRecording" -> startRecording(call, result)
-            "pauseRecording" -> changeRecording(call, result, recorder::pause)
-            "resumeRecording" -> changeRecording(call, result, recorder::resume)
-            "stopRecording" -> stopRecording(call, result)
+            "startRecording", "pauseRecording", "resumeRecording", "stopRecording" -> handleRecording(call, result)
             "setComposingText" -> editText(call, result, composing = true)
             "commitText" -> editText(call, result, composing = false)
             "clearComposingText" -> clearComposingText(call, result)
@@ -37,36 +45,47 @@ class ImeMethodHandler(
         }
     }
 
-    private fun startRecording(call: MethodCall, result: MethodChannel.Result) {
+    private fun handleRecording(call: MethodCall, result: MethodChannel.Result) {
         val sessionId = call.argument<String>("sessionId")
-        val sampleRate = call.argument<Int>("sampleRate")
-        when {
-            !editor.accepts(sessionId) || sampleRate !in supportedSampleRates ->
-                result.error("invalid_session", "The editor session is no longer active.", null)
-            !recorder.hasPermission() ->
-                result.error("microphone_denied", "Microphone permission is not granted.", null)
-            recorder.start(checkNotNull(sampleRate)) -> result.success(true)
-            else -> result.error("audio_start_failed", "Unable to start microphone capture.", null)
+        if (!editor.accepts(sessionId)) {
+            if (call.method == "stopRecording") result.success(false) else result.invalidSession()
+            return
         }
-    }
-
-    private fun stopRecording(call: MethodCall, result: MethodChannel.Result) {
-        val current = editor.accepts(call.argument("sessionId"))
-        if (current) recorder.stop()
-        result.success(current)
-    }
-
-    private fun changeRecording(
-        call: MethodCall,
-        result: MethodChannel.Result,
-        action: () -> Boolean,
-    ) {
-        val sessionId = call.argument<String>("sessionId")
-        when {
-            !editor.accepts(sessionId) ->
-                result.error("invalid_session", "The editor session is no longer active.", null)
-            action() -> result.success(true)
-            else -> result.error("audio_state_failed", "Unable to change microphone capture.", null)
+        fun replyToChange(changed: Boolean, failed: () -> Unit) {
+            if (disposed) return
+            when {
+                !editor.accepts(sessionId) -> {
+                    if (changed) stopCapture()
+                    result.invalidSession()
+                }
+                changed -> result.success(true)
+                else -> failed()
+            }
+        }
+        val stateReply: (Boolean) -> Unit = { changed ->
+            replyToChange(changed) {
+                result.error("audio_state_failed", "Unable to change microphone capture.", null)
+            }
+        }
+        when (call.method) {
+            "startRecording" -> {
+                val sampleRate = call.argument<Int>("sampleRate")
+                when {
+                    sampleRate == null || sampleRate !in supportedSampleRates -> result.invalidSession()
+                    !recorder.hasPermission() ->
+                        result.error("microphone_denied", "Microphone permission is not granted.", null)
+                    else -> recording.start(sampleRate) { started ->
+                        replyToChange(started) {
+                            result.error("audio_start_failed", "Unable to start microphone capture.", null)
+                        }
+                    }
+                }
+            }
+            "pauseRecording" -> recording.pause(stateReply)
+            "resumeRecording" -> recording.resume(stateReply)
+            "stopRecording" -> recording.stop { stopped ->
+                if (!disposed) result.success(stopped && editor.accepts(sessionId))
+            }
         }
     }
 
@@ -128,3 +147,6 @@ class ImeMethodHandler(
         val supportedSampleRates = setOf(16_000, 24_000)
     }
 }
+
+private fun MethodChannel.Result.invalidSession() =
+    error("invalid_session", "The editor session is no longer active.", null)
