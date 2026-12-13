@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'navigation_routes.dart';
+import 'route_motion.dart';
 import 'screens/processing/processing_screen.dart';
 
 export 'screens/processing/processing_screen.dart'
@@ -12,7 +12,7 @@ Future<void> startProcessingRoute(
   ProcessingNavigationRequest request, {
   bool replace = false,
 }) {
-  final route = fadeSlideRoute(ProcessingScreen(request: request));
+  final route = fadeSlideRoute(context, ProcessingScreen(request: request));
   final nav = Navigator.of(context);
   return replace ? nav.pushReplacement(route) : nav.push(route);
 }

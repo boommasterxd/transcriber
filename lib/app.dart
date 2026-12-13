@@ -9,7 +9,7 @@ import 'state/notes_controller.dart';
 import 'state/settings_controller.dart';
 import 'state/update_controller.dart';
 import 'ui/navigation.dart';
-import 'ui/navigation_routes.dart';
+import 'ui/route_motion.dart';
 import 'ui/screens/home/audio_import_recovery_gate.dart';
 import 'ui/screens/home/home_screen.dart';
 import 'ui/screens/onboarding/onboarding_screen.dart';
@@ -66,7 +66,7 @@ class _RootGateState extends ConsumerState<_RootGate>
   Future<bool> _firstUpdateCheck() async {
     if (!_inForeground) return false;
     final strings = ref.read(stringsProvider);
-    final prompt = ScaffoldMessenger.of(context).showSnackBar(
+    final prompt = ScaffoldMessenger.of(context).showNotice(
       SnackBar(
         content: Text(strings.updateIntro),
         duration: const Duration(seconds: 9),
@@ -98,7 +98,7 @@ class _RootGateState extends ConsumerState<_RootGate>
         .onLaunch(notice: _firstUpdateCheck);
     if (!mounted || release == null || !_inForeground) return;
     final strings = ref.read(stringsProvider);
-    ScaffoldMessenger.of(context).showSnackBar(
+    ScaffoldMessenger.of(context).showNotice(
       SnackBar(
         content: Text(
           ref.read(updateProvider).downloaded
@@ -113,7 +113,7 @@ class _RootGateState extends ConsumerState<_RootGate>
             if (mounted && ModalRoute.of(context)?.isCurrent == true) {
               unawaited(
                 Navigator.of(context)
-                    .push<void>(fadeSlideRoute(const UpdatesScreen())),
+                    .push<void>(fadeSlideRoute(context, const UpdatesScreen())),
               );
             }
           },

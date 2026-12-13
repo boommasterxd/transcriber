@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_palette.dart';
 import '../../../../state/settings_controller.dart';
-import '../../../navigation_routes.dart';
+import '../../../route_motion.dart';
 import '../../../widgets/provider_logo.dart';
 import '../../settings/api_keys_screen.dart';
 import '../../settings/model_settings_screen.dart';
@@ -25,6 +25,7 @@ class ModelShortcut extends StatelessWidget {
           FocusScope.of(context).unfocus();
           Navigator.of(context).push<void>(
             fadeSlideRoute(
+              context,
               status.warning
                   ? const ApiKeysScreen()
                   : const ModelSettingsScreen(),

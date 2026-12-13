@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_palette.dart';
-import '../../../navigation_routes.dart';
+import '../../../route_motion.dart';
 import 'settings_page.dart';
 
 /// A destination can replace the adjacent pane or open as its own route.
@@ -44,7 +44,7 @@ class SettingsNavigationTile extends StatelessWidget {
           if (pane != null) {
             pane.open(page);
           } else {
-            Navigator.of(context).push<void>(fadeSlideRoute(page));
+            Navigator.of(context).push<void>(fadeSlideRoute(context, page));
           }
         },
       ),

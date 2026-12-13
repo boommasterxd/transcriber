@@ -272,7 +272,7 @@ class _WordRow extends ConsumerWidget {
       return;
     }
     messenger.hideCurrentSnackBar();
-    messenger.showSnackBar(
+    messenger.showNotice(
       SnackBar(
         content: Text(s.wordRemoved),
         behavior: SnackBarBehavior.floating,

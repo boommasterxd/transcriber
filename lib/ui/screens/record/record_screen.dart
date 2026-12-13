@@ -126,7 +126,7 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
     final t = ref.read(stringsProvider);
     final messenger = ScaffoldMessenger.of(context);
     Navigator.of(context).pop();
-    messenger.showSnackBar(
+    messenger.showNotice(
       SnackBar(
         content: Text(t.micPermissionBody),
         action: openSettings

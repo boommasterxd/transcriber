@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_theme.dart';
 import 'app_scaffold.dart';
+import 'motion_transition.dart';
 
 Future<T?> showAppBottomSheet<T>(
   BuildContext context, {
@@ -11,6 +12,7 @@ Future<T?> showAppBottomSheet<T>(
   double maxWidth = AppTheme.readingWidth,
 }) => showModalBottomSheet<T>(
   context: context,
+  sheetAnimationStyle: AppTheme.overlayMotion(context, sheet: true),
   useRootNavigator: true,
   isScrollControlled: true,
   useSafeArea: useSafeArea,
@@ -20,7 +22,7 @@ Future<T?> showAppBottomSheet<T>(
   constraints: MediaQuery.sizeOf(context).width >= AppTheme.tabletMinWidth
       ? BoxConstraints(maxWidth: maxWidth)
       : null,
-  builder: builder,
+  builder: (context) => RepaintBoundary(child: builder(context)),
 );
 
 class AppBottomSheetFrame extends StatelessWidget {
@@ -50,27 +52,29 @@ class AppBottomSheetFrame extends StatelessWidget {
       ),
       child: SafeArea(
         top: false,
-        child: Column(
-          mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(top: 10, bottom: 4),
-              child: Container(
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: MediaQuery.highContrastOf(context)
-                      ? palette.muted
-                      : palette.ink.withValues(alpha: 0.28),
-                  borderRadius: BorderRadius.circular(AppTheme.radiusPill),
+        child: MotionSize(
+          child: Column(
+            mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 10, bottom: 4),
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: MediaQuery.highContrastOf(context)
+                        ? palette.muted
+                        : palette.ink.withValues(alpha: 0.28),
+                    borderRadius: BorderRadius.circular(AppTheme.radiusPill),
+                  ),
                 ),
               ),
-            ),
-            Flexible(
-              fit: expand ? FlexFit.tight : FlexFit.loose,
-              child: Padding(padding: contentPadding, child: child),
-            ),
-          ],
+              Flexible(
+                fit: expand ? FlexFit.tight : FlexFit.loose,
+                child: Padding(padding: contentPadding, child: child),
+              ),
+            ],
+          ),
         ),
       ),
     );

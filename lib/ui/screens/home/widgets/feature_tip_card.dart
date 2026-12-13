@@ -11,7 +11,7 @@ import '../../../../state/feature_tips_controller.dart';
 import '../../../../state/settings_controller.dart';
 import '../../../../state/speech_preferences_controller.dart';
 import '../../../keyboard/keyboard_status_loader.dart';
-import '../../../navigation_routes.dart';
+import '../../../route_motion.dart';
 import '../../../widgets/motion_transition.dart';
 import '../../settings/model_settings_screen.dart';
 import '../../settings/settings_section_screen.dart';
@@ -118,7 +118,7 @@ class _FeatureTipCardState extends ConsumerState<FeatureTipCard> {
         category: SettingsCategory.keyboard,
       ),
     };
-    Navigator.of(context).push<void>(fadeSlideRoute(page));
+    Navigator.of(context).push<void>(fadeSlideRoute(context, page));
   }
 }
 
@@ -218,9 +218,7 @@ class _TipHeader extends StatelessWidget {
         child: Text(title, style: Theme.of(context).textTheme.titleMedium),
       ),
       PopupMenuButton<bool>(
-        popUpAnimationStyle: MediaQuery.disableAnimationsOf(context)
-            ? AnimationStyle.noAnimation
-            : null,
+        popUpAnimationStyle: AppTheme.overlayMotion(context),
         tooltip: strings.hintMenu,
         icon: const Icon(Icons.more_horiz_rounded),
         onSelected: onHide,

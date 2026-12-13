@@ -32,6 +32,16 @@ class AppTheme {
     reverseCurve: Curves.easeInCubic,
   );
 
+  static AnimationStyle overlayMotion(
+    BuildContext context, {
+    bool sheet = false,
+  }) => MediaQuery.disableAnimationsOf(context)
+      ? AnimationStyle.noAnimation
+      : AnimationStyle(
+          duration: Duration(milliseconds: sheet ? 320 : 220),
+          reverseDuration: Duration(milliseconds: sheet ? 235 : 165),
+        );
+
   static ThemeData build(Brightness brightness, AppAccent accent) {
     final p = AppPalette.from(brightness, accent);
     final scheme =
