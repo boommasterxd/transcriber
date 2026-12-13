@@ -20,6 +20,14 @@ test('APK build, signing and publication jobs require the owner on dispatch and 
       "github.actor_id == '62777283'",
       "github.triggering_actor == 'boommasterxd'",
     ].join(' && '), file);
+    if (file === 'build-apk.yml') {
+      const signer = workflow.split('\n  sign:\n')[1];
+      assert.doesNotMatch(buildJob, /secrets\.|release-signing/);
+      assert.ok(buildJob.includes("inputs.sign_47677ed && '47677edcd7f40f547da7a8f75d5a2ddafd29a38c' || github.sha"));
+      assert.ok(signer.includes(condition));
+      assert.match(signer, /inputs\.sign_47677ed &&\s+github\.ref == 'refs\/heads\/main' && github\.ref_protected &&/);
+      assert.match(signer, /^ {4}environment: release-signing$/m);
+    }
     if (file === 'release.yml') {
       assert.match(buildJob, /^ {4}if: &owner_dispatch >-$/m);
       for (const job of ['sign', 'release']) {
