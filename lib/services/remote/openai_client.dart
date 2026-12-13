@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:http/http.dart' as http;
@@ -71,6 +70,7 @@ class OpenAiClient with ModelCatalogListing implements RemoteProviderClient {
           {'role': 'user', 'content': userPrompt},
         ],
       },
+      textLength: userPrompt.length,
       timeout: remoteChatTimeout,
       cancellation: cancellation,
     );
@@ -106,7 +106,8 @@ class OpenAiClient with ModelCatalogListing implements RemoteProviderClient {
       );
     }
     return _transcribeWithAudioEndpoint(
-      audioPath,
+      file,
+      length: length,
       modelId: modelId,
       languageCode: languageCode,
       cancellation: cancellation,
@@ -114,7 +115,8 @@ class OpenAiClient with ModelCatalogListing implements RemoteProviderClient {
   }
 
   Future<TranscriptionResult> _transcribeWithAudioEndpoint(
-    String audioPath, {
+    File file, {
+    required int length,
     required String modelId,
     String? languageCode,
     RemoteCancellation? cancellation,
@@ -137,19 +139,20 @@ class OpenAiClient with ModelCatalogListing implements RemoteProviderClient {
       request.fields['language'] = languageCode;
     }
     cancellation?.throwIfCancelled();
-    final extension = p.extension(audioPath).toLowerCase();
+    final extension = p.extension(file.path).toLowerCase();
     final contentType = extension == '.opus'
         ? 'audio/ogg'
-        : audioMimeType(audioPath);
+        : audioMimeType(file.path);
     final uploadExtension = switch (contentType) {
       'application/octet-stream' => '',
       _ when extension == '.opus' => '.ogg',
       _ => extension,
     };
     request.files.add(
-      await http.MultipartFile.fromPath(
+      http.MultipartFile(
         'file',
-        audioPath,
+        file.openRead(0, length),
+        length,
         filename: 'audio$uploadExtension',
         contentType: http.MediaType.parse(contentType),
       ),
@@ -162,14 +165,13 @@ class OpenAiClient with ModelCatalogListing implements RemoteProviderClient {
       cancellation: cancellation,
     );
     validateRemoteResponse(
-      statusCode: response.statusCode,
-      body: response.body,
+      response: response,
       errorLabel: 'OpenAI transcription error',
       secret: apiKey,
       preferScalarError: true,
     );
-    final json = decodeRemoteJsonObject(
-      response.body,
+    final json = await decodeRemoteJsonObject(
+      response.bodyBytes,
       'OpenAI transcription response',
     );
     final text = (json['text'] as String? ?? '').trim();
@@ -242,19 +244,17 @@ class OpenAiClient with ModelCatalogListing implements RemoteProviderClient {
   Future<Map<String, dynamic>> _postJson(
     String path,
     Map<String, dynamic> payload, {
+    required int textLength,
     required Duration timeout,
     RemoteCancellation? cancellation,
   }) async {
-    return _requestJson(
-      http.Request('POST', Uri.parse('$_baseUrl$path'))
-        ..headers.addAll({
-          'Authorization': 'Bearer $apiKey',
-          'Content-Type': 'application/json',
-        })
-        ..body = jsonEncode(payload),
-      timeout,
-      cancellation: cancellation,
+    final request = await jsonPostRequest(
+      Uri.parse('$_baseUrl$path'),
+      payload,
+      textLength: textLength,
     );
+    request.headers['Authorization'] = 'Bearer $apiKey';
+    return _requestJson(request, timeout, cancellation: cancellation);
   }
 
   Future<Map<String, dynamic>> _requestJson(
@@ -269,12 +269,11 @@ class OpenAiClient with ModelCatalogListing implements RemoteProviderClient {
       cancellation: cancellation,
     );
     validateRemoteResponse(
-      statusCode: response.statusCode,
-      body: response.body,
+      response: response,
       errorLabel: 'OpenAI error',
       secret: apiKey,
       preferScalarError: true,
     );
-    return decodeRemoteJsonObject(response.body, 'OpenAI response');
+    return decodeRemoteJsonObject(response.bodyBytes, 'OpenAI response');
   }
 }

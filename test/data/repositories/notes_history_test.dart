@@ -69,13 +69,14 @@ void _registerQueryTests(_HistoryFixture fixture) {
     final page = await repository.loadHistoryPage(query: r'%_\MEETING');
     expect(page.entries.single.id, 'literal');
     expect(page.entries.single.titleIsAiGenerated, isTrue);
-    expect(page.totalCount, isNull);
+    expect(page.totalCount, 1);
     expect(await repository.loadHistoryTotal(page), 1);
     final sameFilter = await repository.loadHistoryPage(query: r'%_\meeting');
     expect(sameFilter.totalCount, 1);
     await repository.remove(note.id);
     expect(await repository.loadHistoryTotal(page), isNull);
     final empty = await repository.loadHistoryPage(query: r'%_\meeting');
+    expect(empty.totalCount, 0);
     expect(await repository.loadHistoryTotal(empty), 0);
     final injection = await repository.loadHistoryPage(query: "' OR 1=1 --");
     expect(injection.entries, isEmpty);

@@ -25,19 +25,27 @@ extension NoteSummaryStore on NotesRepository {
         llmSub: Value(overview.provider),
       ),
     );
+    final saved = current.withOverview((
+      gist: overview.gist,
+      points: overview.points.toList(),
+      todos: _snapshotTodos(overview.todos),
+      model: overview.model,
+      provider: overview.provider,
+    ));
     await _database.batch((batch) {
       batch.insertAll(
         _database.notePointsTable,
-        _points(original.id, overview.points),
+        _points(saved.id, saved.points),
       );
-      batch.insertAll(
-        _database.noteTodosTable,
-        _todos(original.id, overview.todos),
-      );
+      batch.insertAll(_database.noteTodosTable, _todos(saved.id, saved.todos));
     });
-    return _findById(original.id);
+    return saved;
   });
 }
+
+List<TodoItem> _snapshotTodos(List<TodoItem> todos) => [
+  for (final item in todos) TodoItem(text: item.text, done: item.done),
+];
 
 Iterable<NotePointsTableCompanion> _points(String id, List<String> points) =>
     points.indexed.map(
