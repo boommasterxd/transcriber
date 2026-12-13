@@ -15,6 +15,57 @@ void _registerRunningDiscardTests() {
     await _expectDiscardedRun(harness, sourceRemains: true);
     expect(harness.clientFactory.calls, hasLength(1));
   });
+
+  test('starts transcription while probing a shared file duration', () async {
+    final metadata = _PendingAudioMetadata();
+    final harness = await _Harness.create(
+      summaryEnabled: false,
+      metadata: metadata,
+    );
+    addTearDown(harness.dispose);
+    final input = await harness.staging.rename(
+      '${harness.staging.parent.path}/'
+      '1770000000000_12345678-1234-1234-1234-123456789abc_Interview.m4a',
+    );
+    final stage = _pauseStage(harness, ProcessingStep.transcribing);
+
+    final run = harness.controller.run(
+      ProcessingInput(
+        audio: ManagedAudioFile(
+          path: input.path,
+          ownership: AudioOwnership.temporary,
+        ),
+        source: NoteSource.shared,
+      ),
+      save: false,
+    );
+    try {
+      await stage.started.future.timeout(const Duration(seconds: 5));
+      expect(metadata.probedPath, input.path);
+      expect(harness.state.fileName, 'Interview.m4a');
+      expect(harness.state.result, isNull);
+    } finally {
+      stage.resume.complete();
+      metadata.result.complete(const Duration(seconds: 23));
+      await run;
+    }
+
+    final note = harness.state.result!;
+    expect(note.durationSec, 23);
+    expect(note.title, 'Interview.m4a');
+    expect(await input.exists(), isTrue);
+  });
+}
+
+final class _PendingAudioMetadata extends AudioMetadata {
+  final result = Completer<Duration?>();
+  String? probedPath;
+
+  @override
+  Future<Duration?> duration(String path) {
+    probedPath = path;
+    return result.future;
+  }
 }
 
 ({Completer<void> started, Completer<void> resume}) _pauseStage(

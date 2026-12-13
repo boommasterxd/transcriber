@@ -60,14 +60,15 @@ final class ProcessingPipeline {
     _cacheManager.markActive(request.input.audio);
     final clients = RemoteClientScope(_clientBuilder);
     try {
-      final knownDurationSec = request.input.knownDurationSec;
-      final duration = knownDurationSec == null
-          ? await _metadata.duration(request.input.audioPath)
-          : Duration(seconds: knownDurationSec);
-      callbacks.throwIfCancelled();
-      _validateTranscriptionDuration(request, duration);
+      final duration = _duration(request.input);
+      if (_requiresDuration(request)) {
+        final value = await duration;
+        callbacks.throwIfCancelled();
+        _validateTranscriptionDuration(request, value);
+      }
       return await _process(
-        request.withKnownDuration(duration?.inSeconds ?? 0),
+        request,
+        duration,
         callbacks: callbacks,
         clients: clients,
       );
@@ -77,18 +78,26 @@ final class ProcessingPipeline {
     }
   }
 
+  Future<Duration?> _duration(ProcessingInput input) async {
+    final seconds = input.knownDurationSec;
+    return seconds == null
+        ? _metadata.duration(input.audioPath)
+        : Duration(seconds: seconds);
+  }
+
+  bool _requiresDuration(ProcessingRequest request) {
+    final settings = request.settings;
+    final provider = settings.asrProvider;
+    return provider == RemoteProviderId.google &&
+        ProviderModelCapabilities.usesGeminiNativeTranscription(
+          settings.asrModelId(provider),
+        );
+  }
+
   void _validateTranscriptionDuration(
     ProcessingRequest request,
     Duration? duration,
   ) {
-    final settings = request.settings;
-    final provider = settings.asrProvider;
-    if (provider != RemoteProviderId.google ||
-        !ProviderModelCapabilities.usesGeminiNativeTranscription(
-          settings.asrModelId(provider),
-        )) {
-      return;
-    }
     if (duration == null || duration <= Duration.zero) {
       throw RemoteApiException(request.strings.geminiAudioDurationUnknown);
     }
@@ -108,18 +117,28 @@ final class ProcessingPipeline {
   }
 
   Future<TranscriptNote> _process(
-    ProcessingRequest request, {
+    ProcessingRequest request,
+    Future<Duration?> duration, {
     required ProcessingCallbacks callbacks,
     required RemoteClientScope clients,
   }) async {
-    callbacks.onStep?.call(ProcessingStep.transcribing);
+    // Keep the working copy active until both readers have finished.
+    late TranscriptionResult transcription;
+    late int seconds;
+    await Future.wait<void>([
+      _transcribe(request, clients, callbacks).then((value) {
+        transcription = value;
+      }),
+      duration.then((value) {
+        seconds = value?.inSeconds ?? 0;
+      }),
+    ]);
     callbacks.throwIfCancelled();
-    final transcription = await _transcribe(request, clients, callbacks);
-    callbacks.throwIfCancelled();
-    final draft = _assembleTranscript(request, transcription);
+    final draft = _assembleTranscript(request, transcription, seconds);
     if (!request.settings.summarizeEnabled) return draft;
 
     callbacks.onTranscript?.call(draft);
+    callbacks.throwIfCancelled();
     callbacks.onStep?.call(ProcessingStep.summarizing);
     callbacks.throwIfCancelled();
     try {
@@ -157,6 +176,9 @@ final class ProcessingPipeline {
     RemoteClientScope clients,
     ProcessingCallbacks callbacks,
   ) async {
+    callbacks.throwIfCancelled();
+    callbacks.onStep?.call(ProcessingStep.transcribing);
+    callbacks.throwIfCancelled();
     final cancellation = callbacks.cancellation;
     final settings = request.settings;
     final provider = settings.asrProvider;
@@ -265,6 +287,7 @@ final class ProcessingPipeline {
   TranscriptNote _assembleTranscript(
     ProcessingRequest request,
     TranscriptionResult transcription,
+    int durationSec,
   ) {
     final settings = request.settings;
     final profile = ProcessingProfile.resolve(settings);
@@ -275,7 +298,7 @@ final class ProcessingPipeline {
         title: _fallbackTitle(request),
         speaker: _speaker(request.input.source, request.strings),
         source: request.input.source,
-        durationSec: request.input.knownDurationSec ?? 0,
+        durationSec: durationSec,
         createdAt: _now(),
       ),
       origins: NoteOrigins(
@@ -296,14 +319,13 @@ final class ProcessingPipeline {
     );
   }
 
-  String _fallbackTitle(ProcessingRequest request) =>
-      switch (request.input.source) {
-        NoteSource.recording => request.strings.recordingLabel,
-        NoteSource.file || NoteSource.shared =>
-          request.input.audioPath.split('/').last.isEmpty
-              ? request.strings.voiceNote
-              : request.input.audioPath.split('/').last,
-      };
+  String _fallbackTitle(ProcessingRequest request) {
+    if (request.input.source == NoteSource.recording) {
+      return request.strings.recordingLabel;
+    }
+    final name = request.input.audio.displayName;
+    return name.isEmpty ? request.strings.voiceNote : name;
+  }
 
   String _speaker(NoteSource source, AppStrings strings) => switch (source) {
     NoteSource.recording => strings.ownRecording,

@@ -190,7 +190,7 @@ void _expectTranscriptionRequests(
   expect((interaction['input'] as List).single['type'], 'audio');
   expect((interaction['input'] as List).single['mime_type'], expectedMimeType);
   expect(interaction['generation_config']['transcription_config'], {
-    'mode': {'type': 'smart'},
+    'mode': {'type': 'verbatim'},
     'language_codes': ['de-DE'],
   });
 }
@@ -254,7 +254,7 @@ Future<void> _testMultimodalTranscription() async {
       expect(interaction['service_tier'], 'priority');
       expect(input, hasLength(2));
       expect((input.first as Map)['type'], 'text');
-      expect((input.first as Map)['text'], contains('language is en.'));
+      expect((input.first as Map)['text'], contains('Language: en.'));
       expect((input.first as Map)['text'], contains('Nordlicht'));
       expect(input.last, {
         'type': 'audio',

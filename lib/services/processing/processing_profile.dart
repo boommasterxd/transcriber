@@ -1,3 +1,4 @@
+import '../../data/catalog/model_name.dart';
 import '../../data/catalog/remote_catalog.dart';
 import '../../data/models/app_settings.dart';
 import '../../data/models/remote_provider.dart';
@@ -8,6 +9,8 @@ final class StageInfo {
 
   final String name;
   final RemoteProviderId provider;
+
+  String get displayName => modelName(name);
   String get providerName => RemoteCatalog.provider(provider).name;
 }
 
@@ -18,7 +21,7 @@ final class ProcessingProfile {
   final StageInfo asr;
   final StageInfo summary;
 
-  String get combinedLabel => '${asr.name} · ${summary.name}';
+  String get combinedLabel => '${asr.displayName} · ${summary.displayName}';
 
   factory ProcessingProfile.resolve(AppSettings settings) => ProcessingProfile(
     asr: StageInfo(

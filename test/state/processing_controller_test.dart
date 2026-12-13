@@ -112,6 +112,29 @@ void _registerSummaryFailureTests() {
 }
 
 void _registerCredentialTests() {
+  test(
+    'reads one key when transcription and summary use the same provider',
+    () async {
+      final harness = await _Harness.create();
+      addTearDown(harness.dispose);
+      final settings = await harness.settingsRepository.load();
+
+      await harness.run(
+        save: false,
+        settings: settings.copyWith(
+          summary: settings.summary.copyWith(provider: settings.asrProvider),
+        ),
+      );
+
+      expect(harness.state.result?.gist, 'Gist');
+      expect(harness.settingsRepository.requestedProviders, [
+        settings.asrProvider,
+      ]);
+      expect(harness.clientFactory.calls, [(settings.asrProvider, 'asr-key')]);
+      expect(harness.clientFactory.closes, 1);
+    },
+  );
+
   test('uses the settings confirmed for the shared input', () async {
     final harness = await _Harness.create();
     addTearDown(harness.dispose);
