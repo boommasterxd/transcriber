@@ -103,7 +103,10 @@ Future<void> _finishWhileReading(
 ) async {
   final lines = controller.preview.transcript;
   final save = find.text(shareTestStrings.shSave);
-  expect(find.text(lines.first.text), findsOneWidget);
+  Finder paragraphText(TranscriptLine line) => find.byWidgetPredicate(
+    (widget) => widget is Text && widget.data?.trim() == line.text,
+  );
+  expect(paragraphText(lines.first), findsOneWidget);
   expect(find.text(shareTestStrings.shSummarize), findsOneWidget);
   await tester.tap(save);
   expect(controller.commitCalls, 0);
@@ -111,7 +114,7 @@ Future<void> _finishWhileReading(
   await tester.drag(find.byType(CustomScrollView), const Offset(0, -510));
   await tester.pumpAndSettle();
   final paragraph = lines
-      .map((line) => find.text(line.text))
+      .map(paragraphText)
       .firstWhere(
         (finder) =>
             finder.hitTestable().evaluate().isNotEmpty &&

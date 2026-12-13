@@ -69,6 +69,9 @@ void _offerUndo(
         onPressed: () => unawaited(resolveUndo(restore: true)),
       ),
     ),
+    snackBarAnimationStyle: MediaQuery.disableAnimationsOf(messenger.context)
+        ? AnimationStyle.noAnimation
+        : null,
   );
   unawaited(
     snackbar.closed.then((reason) {
@@ -103,6 +106,9 @@ Future<void> _restoreOrRetry(
 Future<bool> _retryRestore(BuildContext context, AppStrings strings) async {
   return await showDialog<bool>(
         context: context,
+        animationStyle: MediaQuery.disableAnimationsOf(context)
+            ? AnimationStyle.noAnimation
+            : null,
         barrierDismissible: false,
         builder: (dialogContext) => AlertDialog(
           title: Text(strings.errorTitle),
@@ -136,6 +142,9 @@ Future<void> _finalizeDeletion(
 Future<bool> confirmDeleteNote(BuildContext context, AppStrings strings) async {
   final result = await showDialog<bool>(
     context: context,
+    animationStyle: MediaQuery.disableAnimationsOf(context)
+        ? AnimationStyle.noAnimation
+        : null,
     builder: (ctx) => AlertDialog(
       scrollable: true,
       title: Text(strings.deleteNoteTitle),

@@ -44,30 +44,32 @@ class _TranscriptRowsState extends State<TranscriptRows> {
         padding: const EdgeInsets.fromLTRB(19, 16, 19, 5),
         sliver: SliverMainAxisGroup(
           slivers: [
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.format_quote_rounded,
-                      size: 26,
-                      color: p.accentDeep,
-                    ),
-                    const SizedBox(width: 8),
-                    if (widget.heading case final title?)
-                      Expanded(
-                        child: Semantics(
-                          header: true,
-                          child: Text(
-                            title,
-                            style: Theme.of(context).textTheme.titleMedium,
+            SelectionContainer.disabled(
+              child: SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.format_quote_rounded,
+                        size: 26,
+                        color: p.accentDeep,
+                      ),
+                      const SizedBox(width: 8),
+                      if (widget.heading case final title?)
+                        Expanded(
+                          child: Semantics(
+                            header: true,
+                            child: Text(
+                              title,
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
                           ),
-                        ),
-                      )
-                    else
-                      Expanded(child: Divider(color: p.line)),
-                  ],
+                        )
+                      else
+                        Expanded(child: Divider(color: p.line)),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -88,28 +90,34 @@ class _TranscriptRowsState extends State<TranscriptRows> {
       itemCount: _segments.length,
       itemBuilder: (context, index) {
         final segment = _segments[index];
-        return Listener(
-          behavior: HitTestBehavior.translucent,
-          onPointerDown: widget.onInteraction == null
-              ? null
-              : (_) => widget.onInteraction!(),
-          child: Padding(
-            padding: EdgeInsets.only(bottom: segment.endsLine ? 16 : 0),
-            child: Text(
-              widget.lines[segment.line].text.substring(
-                segment.start,
-                segment.end,
-              ),
-              style: style,
-            ),
-          ),
+        final text = widget.lines[segment.line].text.substring(
+          segment.start,
+          segment.end,
         );
+        // Flutter concatenates selected runs. Keep real paragraph breaks in
+        // the selectable text, including when a paragraph spans several rows.
+        final separator =
+            segment.endsLine && segment.line < widget.lines.length - 1
+            ? '\n'
+            : '';
+        final paragraph = Padding(
+          padding: EdgeInsets.only(
+            bottom: index == _segments.length - 1 ? 16 : 0,
+          ),
+          child: Text('$text$separator', style: style),
+        );
+        final interact = widget.onInteraction;
+        if (interact == null) return paragraph;
+        // Protect a long press even if the result arrives before selection starts.
+        return Listener(onPointerDown: (_) => interact(), child: paragraph);
       },
     );
   }
 }
 
-/// Keep the same paragraph in view when preceding reader controls resize.
+/// Keep text under the reader's finger when an off-screen title, player or
+/// summary control changes height. Correct the viewport during layout, before
+/// the frame is painted, without cancelling a drag or a fling.
 class _ReadingAnchor extends SingleChildRenderObjectWidget {
   const _ReadingAnchor({required super.child});
 
@@ -156,19 +164,24 @@ List<_TranscriptSegment> _transcriptSegments(List<TranscriptLine> lines) {
 }
 
 int _indexLongLine(List<_TranscriptSegment> segments, String text, int line) {
-  final characters = CharacterRange(text);
   var start = 0;
-  var wordEnd = 0;
-  while (characters.moveNext()) {
-    final end = text.length - characters.stringAfterLength;
-    final unit = text.codeUnitAt(end - 1);
-    if (unit == 0x20 || unit == 0x09) wordEnd = end;
-    if (end - start < _segmentSize || end == text.length) continue;
-
+  while (start + _segmentSize < text.length) {
     final limit = start + _segmentSize;
-    final split = wordEnd >= limit - _wordBoundaryLookback ? wordEnd : end;
-    segments.add((line: line, start: start, end: split, endsLine: false));
-    start = split;
+    var candidate = limit;
+    for (var i = limit; i >= limit - _wordBoundaryLookback; i--) {
+      final unit = text.codeUnitAt(i - 1);
+      if (unit == 0x20 || unit == 0x09) {
+        candidate = i;
+        break;
+      }
+    }
+    // Only inspect grapheme boundaries near a split. Always include a whole
+    // character, even for an emoji or a long combining sequence.
+    final range = CharacterRange.at(text, candidate);
+    final end = text.length - range.stringAfterLength;
+    if (end == text.length) break;
+    segments.add((line: line, start: start, end: end, endsLine: false));
+    start = end;
   }
   return start;
 }

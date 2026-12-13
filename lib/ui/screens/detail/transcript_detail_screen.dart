@@ -8,6 +8,9 @@ import '../../../services/processing/processing_profile.dart';
 import '../../../state/note_detail_provider.dart';
 import '../../../state/settings_controller.dart';
 import '../../widgets/app_scaffold.dart';
+import '../../widgets/load_failure.dart';
+import '../../widgets/motion_transition.dart';
+import '../../widgets/navigation_title.dart';
 import 'widgets/detail_header.dart';
 import 'widgets/note_detail_interactions.dart';
 import 'widgets/note_detail_status.dart';
@@ -56,22 +59,43 @@ class _TranscriptDetailScreenState extends ConsumerState<TranscriptDetailScreen>
         detail.value ??
         (detail.isLoading && !detail.hasValue ? widget.initialNote : null);
     final strings = ref.watch(stringsProvider);
-    Widget status() => NoteDetailStatus(
-      loading: detail.isLoading,
-      strings: strings,
-      retry: () => ref.invalidate(provider),
-    );
+    void reload() => ref.invalidate(provider);
     if (note == null) {
       final missing = !detail.isLoading && !detail.hasError;
-      if (_embedded) return missing ? widget.emptyPane! : status();
-      return AppScaffold(appBar: AppBar(), body: status());
+      if (missing && _embedded) return widget.emptyPane!;
+      final status = NoteDetailStatus(
+        loading: detail.isLoading,
+        strings: strings,
+        retry: missing ? null : reload,
+      );
+      if (_embedded) return status;
+      return AppScaffold(
+        appBar: AppBar(title: NavigationTitle(strings.shTranscript)),
+        body: status,
+      );
     }
     final content = ReaderLayout(
       singleColumnWidth: _embedded ? AppTheme.readingWidth : 744,
       builder: (_, split) => Column(
         children: [
           _toolbar(note, strings),
-          if (detail.hasError && !detail.isLoading) status(),
+          MotionReveal(
+            child: detail.hasError && !detail.isLoading
+                ? ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxHeight: MediaQuery.heightOf(context) * .32,
+                    ),
+                    child: SingleChildScrollView(
+                      child: LoadFailure(
+                        message: strings.noteLoadFailed,
+                        strings: strings,
+                        retry: reload,
+                        compact: true,
+                      ),
+                    ),
+                  )
+                : null,
+          ),
           Expanded(
             child: NoteReader(
               key: _reader,
@@ -90,10 +114,11 @@ class _TranscriptDetailScreenState extends ConsumerState<TranscriptDetailScreen>
   }
 
   Widget _toolbar(TranscriptNote note, AppStrings strings) => DetailHeader(
+    title: note.title,
     strings: strings,
-    copied: copied,
+    copied: copiedNoteId == note.id,
     actions: (
-      back: _embedded ? null : () => Navigator.of(context).pop(),
+      back: _embedded ? null : () => Navigator.of(context).maybePop(),
       share: () {
         _reader.currentState?.markReading();
         shareNote(note);

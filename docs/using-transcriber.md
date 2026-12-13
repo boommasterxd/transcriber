@@ -37,11 +37,12 @@ Search **Transcripts** by title. On a wide tablet, select a note on the left to 
 ![Dark tablet layout with the transcript library beside a saved note](assets/split.png)
 
 - Read the transcript as soon as speech recognition finishes, while the automatic summary is still being written. In a shared preview, **Save** becomes available when processing finishes.
-- **Overview** shows the AI summary, key points and tasks when available. If you have started reading on a compact screen, the transcript stays open and the **Overview** tab signals that the summary is ready. Wide readers show the overview and transcript side by side. In a saved note, tap a checkbox to mark a task complete.
+- **Overview** shows the AI summary, key points and tasks when available. In the single-column reader, scrolling, selecting, copying or sharing the transcript while a summary runs keeps the transcript open. A dot marks the new overview until you open it. With room for two columns at your text size, the overview and transcript scroll independently. In a saved note, tap a checkbox to mark a task complete.
 - Without an overview, tap **Summarize transcript** to send the text to the provider shown on the button. This works even if the audio was deleted. Stop the request with the stop button. Automatic summaries stay off if you disabled them.
 - If the summary fails, you can still read the transcript. Tap **Retry summary** to send the text again. In a shared preview, tap **Save** to keep it. If saving fails, tap **Save** again to retry the local save without sending the audio again.
-- Tap play to listen to retained audio. Drag across the waveform to seek. The played portion uses your accent color and the remaining audio stays gray.
-- In a saved note, use **Copy transcript** for the text alone or **Share note** to open Android’s share menu.
+- Tap play to listen to retained audio. Drag across the waveform to seek. If the file is unavailable, use **Retry** to check whether the file is accessible again.
+- Long-press transcript text to select an excerpt and tap **Copy**. **Select all** includes the entire transcript, even in a long note. You can also use Ctrl+A and Ctrl+C when the transcript has keyboard focus.
+- In a saved note, use **Copy transcript** for the text alone or **Share note** to open Android’s share menu. After deleting a note, tap **Undo** in the message to recover it.
 
 ## Keep or remove audio
 
