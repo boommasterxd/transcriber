@@ -54,7 +54,7 @@ Die App speichert Ihr persönliches Wörterbuch auf dem Gerät. Wenn das gewähl
 
 ### Beginn der Verarbeitung
 
-Wenn Sie in der App aufnehmen, startet die Verarbeitung, sobald Sie auf ‚Transkribieren‘ tippen. Wenn Sie eine Audiodatei auswählen, mit Transcriber öffnen oder an Transcriber teilen, startet die Verarbeitung automatisch. Die gewählten Empfänger sehen Sie in der Modellauswahl. Wird eine unterbrochene Dateiauswahl wiederhergestellt, startet die Verarbeitung erst nach Ihrer Bestätigung.
+Wenn Sie in der App aufnehmen, startet die Verarbeitung, sobald Sie auf ‚Transkribieren‘ tippen oder nach dem Gedrückthalten zum Aufnehmen oder Fortsetzen loslassen. Wenn Sie zum Pausensymbol ziehen, wird die Aufnahme nur unterbrochen. Wenn Sie eine Audiodatei auswählen, mit Transcriber öffnen oder an Transcriber teilen, startet die Verarbeitung automatisch. Die gewählten Empfänger sehen Sie in der Modellauswahl. Wird eine unterbrochene Dateiauswahl wiederhergestellt, startet die Verarbeitung erst nach Ihrer Bestätigung.
 
 ### API-Schlüssel und Verbindung
 

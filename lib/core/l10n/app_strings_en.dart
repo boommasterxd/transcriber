@@ -297,6 +297,8 @@ const Map<_StringKey, Object> _enStrings = {
   _StringKey.weekdaysShort: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
   _StringKey.dateMonthDayTemplate: '{m}/{d}',
   _StringKey.recRelease: 'Release to stop',
+  _StringKey.recReleaseTranscribe: 'Release to transcribe',
+  _StringKey.recFinished: 'Recorded',
   _StringKey.permissionChangeFailed:
       'Couldn’t change the permission. Check your Android settings.',
   _StringKey.setupReadFailed: 'Could not check permissions',
@@ -325,6 +327,7 @@ const Map<_StringKey, Object> _enStrings = {
   _StringKey.micNotGranted: 'Microphone access is off',
   _StringKey.micBlockedHelp:
       'Under Permissions, allow microphone access while using the app.',
+  _StringKey.recordMicHelp: 'Recording starts when you allow access. Tap “Transcribe” to send it to your provider.',
   _StringKey.dictationDefault: 'Default transcription model',
   _StringKey.dictationLive: 'Live dictation',
   _StringKey.dictationTurns:
