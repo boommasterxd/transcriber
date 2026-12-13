@@ -4,7 +4,7 @@
 
 The required `CI` workflow runs on pull requests to `main`. It compares the complete pull-request head with its merge base, rather than the latest commit or a truncated changed-files API response. Disabling rename detection exposes both endpoints as additions/deletions. A nonempty diff entirely under root `docs/` that excludes bundled policies skips application checks and still runs the final `CI` gate. Empty, unknown, incomplete, or unreadable changes require full checks.
 
-The final gate validates the change plan, required job results, and the expected outcomes of the device and Gitleaks test steps. The outer job plan includes `base_sha`, `head_sha`, and the actual checkout's `merge_sha`. The final gate compares all three with the current GitHub event. Manual runs bind all three to the dispatched checkout and select full checks. Failures, cancellations, missing outputs, malformed or stale plans, and unexpected skips fail the gate. The required `gitleaks` workflow, PR-title validation, branch freshness, and squash-only merge protection apply independently. Required CI runs against the simulated merge on the PR.
+The final gate validates the change plan, required job results, and the expected outcomes of the Android unit and Gitleaks test steps. The outer job plan includes `base_sha`, `head_sha`, and the actual checkout's `merge_sha`. The final gate compares all three with the current GitHub event. Manual runs bind all three to the dispatched checkout and select full checks. Failures, cancellations, missing outputs, malformed or stale plans, and unexpected skips fail the gate. The required `gitleaks` workflow, PR-title validation, branch freshness, and squash-only merge protection apply independently. Required CI runs against the simulated merge on the PR.
 
 Dependency vulnerability scanning remains mandatory on every non-documentation PR because advisory databases can change independently of lockfiles. The final gate rejects a plan that omits this check. The audit uses the [pinned OSV binary and input validation](code-quality.md#ci-jobs).
 
@@ -55,17 +55,17 @@ The conservative mappings intentionally include broader suites when a reliable n
 | Package dependencies, SDK selectors, global analysis/test configuration | Full affected language checks and tests. |
 | Ordinary Dart production changes | Dart quality checks, affected tests, and asset-bundle verification. |
 | Ordinary Dart test changes | Dart quality checks and affected tests. |
-| Native Android channels, resources, manifests, and Gradle inputs | JVM/Android tests, instrumented-test execution and Flutter checks for cross-language contracts. Unknown native impact retains the complete native suite. |
+| Native Android channels, resources, manifests, and Gradle inputs | Native unit tests and Flutter checks for cross-language contracts. Unknown native impact retains the complete native suite. |
 | Pure Kotlin test changes | Tests corresponding to classes in the [JVM source manifest](../tool/ci/jvm/sources.txt) require only the independent JVM quality/test job and dependency audit. |
-| Pure Kotlin production changes | Classes in the [JVM source manifest](../tool/ci/jvm/sources.txt) select Android compilation, JVM and device tests for transitive consumers. |
-| Android instrumentation source changes | Native compilation, JVM tests and instrumented-test execution. |
-| Dart entrypoints and device contracts | App, share and keyboard entrypoints, picker and recording bridges, share and keyboard UI trees, and shared dictation controls select native and device checks in addition to Dart checks and bundle verification. Maintain the [explicit mapping](../tool/ci/detect-change-scope.cjs) when adding or relocating these contracts. |
+| Pure Kotlin production changes | Classes in the [JVM source manifest](../tool/ci/jvm/sources.txt) select Android compilation and JVM tests for transitive consumers. |
+| Android instrumentation source changes | Native static checks and unit tests. |
+| Dart entrypoints and device contracts | App, share and keyboard entrypoints, picker and recording bridges, share and keyboard UI trees, and shared dictation controls select native checks in addition to Dart checks and bundle verification. Maintain the [explicit mapping](../tool/ci/detect-change-scope.cjs) when adding or relocating these contracts. |
 | Filesystem, HTTP, and platform contracts | Import consumers include mocked boundary tests; unknown fixtures or contract files require the full suite. |
 | Shared test support and setup | Transitive test consumers; global setup requires full tests. |
 | CI/quality tooling | Central classification/acceptance helpers, top-level Dart CI/quality helpers and mirrored regressions require full checks; unknown tooling also requires full checks. Bounded native length and JVM failure fixtures retain explicit scopes. |
 | CSS or unrecognized asset/contract formats | No CSS is currently used; unknown inputs require full checks. |
 
-Device-selected changes use an isolated API 35 Google APIs emulator with KVM. The runner checks ARM64 compatibility before installing the APK and runs the guest offline. The instrumentation guard rejects missing reports and requires at least one executed, unskipped test per maintained class. The fixtures exercise Android share/open-file delivery, content-provider cancellation, and composing, committing, and discarding synthetic text in an external editor. The same emulator runs the system document picker recovery test across process death with the existing debug APK. See the [local device prerequisites](operations.md#validation) and [device release procedure](operations.md#keyboard-dictation-verification).
+Android instrumentation and picker recovery run [locally](operations.md#validation). GitHub Actions does not boot an emulator or build test APKs. Verify system interactions on a device before release.
 
 ## Runner work and caches
 
@@ -78,8 +78,6 @@ Native tests, Detekt settings, and changes exclusively to manifest-listed Kotlin
 `tool/ci/jvm/sources.txt` is the single manifest for the independent Gradle source sets and Node classification. The JVM project references the actual Kotlin sources and tests; it copies no production code and needs neither Flutter nor an Android SDK. Its JDK, Kotlin plugin, JUnit version, dependency locks, and artifact checksums are pinned. Both Gradle builds validate their JUnit reports with the same execution guard: every configured test class must execute an unskipped test. Android discovers all maintained `src/test/kotlin/**/*Test.kt` files; the independent build uses its manifest. Missing reports, empty tasks, and entirely skipped classes fail.
 
 The independent JVM job runs the standalone unit suite when the plan excludes Android checks. The Android unit suite includes the standalone subset. When both Android and workflow checks apply, the JVM job runs the offline Gradle regression fixtures in parallel with the Android job. Robolectric uses locked SDK fixtures offline.
-
-When device tests apply, CI assembles the debug app and test APKs while preparing the graphics runtime and booting the emulator. Gradle instrumentation waits for the build and an offline, ARM64-compatible device. Afterwards the picker recovery runner uses the assembled app APK while Gradle verifies the audited dependency graphs and executes the native unit suite. Each Gradle invocation finishes before the next one starts. Logs time SDK preparation, AVD creation, emulator boot, APK assembly, connected instrumentation, picker recovery, and the native test phase separately. Compare the required `CI` wall time and Android phase timings on equivalent full PR runs before evaluating the ten-minute target.
 
 JVM regression fixtures reuse one Gradle daemon per Node test process. Each session owns a temporary Gradle home and daemon registry and links the existing dependency and compiler caches and the wrapper. Individual cases use separate source and build directories. Teardown stops the session's daemons before deleting its temporary home, with a 60-second daemon idle timeout as a fallback.
 

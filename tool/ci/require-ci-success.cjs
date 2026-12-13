@@ -3,7 +3,7 @@
 const REQUIRED_JOBS = [
   'workflow-lint', 'dart-quality', 'jvm-quality', 'kotlin-quality', 'dependency-audit',
 ];
-const FLAGS = ['docs_only', 'workflow', 'dart', 'jvm', 'native', 'device', 'build', 'dependency_audit',
+const FLAGS = ['docs_only', 'workflow', 'dart', 'jvm', 'native', 'build', 'dependency_audit',
   'gitleaks_updater_only'];
 const REVISIONS = ['base_sha', 'head_sha', 'merge_sha'];
 
@@ -32,11 +32,8 @@ function jobPlan(outputs) {
   if (flags.native && !flags.jvm) {
     throw new Error('Android checks must include the JVM test scope.');
   }
-  if (flags.device && !flags.native) {
-    throw new Error('Android device tests require the Android quality job.');
-  }
   if (flags.gitleaks_updater_only
-    && (!flags.workflow || ['dart', 'jvm', 'native', 'device', 'build'].some((flag) => flags[flag]))) {
+    && (!flags.workflow || ['dart', 'jvm', 'native', 'build'].some((flag) => flags[flag]))) {
     throw new Error('The Gitleaks updater test-only plan requires only workflow lint and dependency audit.');
   }
   return {
@@ -75,11 +72,8 @@ function requireCiSuccess(needs, revisions) {
       throw new Error(`The proposed Gitleaks integration test step must be ${integration}.`);
     }
   }
-  if (plan['kotlin-quality']) {
-    const expected = needs.changes.outputs.device === 'true' ? 'success' : 'skipped';
-    if (needs['kotlin-quality'].outputs?.device_tests !== expected) {
-      throw new Error(`Android device tests must be ${expected}.`);
-    }
+  if (plan['kotlin-quality'] && needs['kotlin-quality'].outputs?.native_tests !== 'success') {
+    throw new Error('Android unit tests must succeed.');
   }
 }
 

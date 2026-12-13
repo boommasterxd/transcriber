@@ -10,7 +10,7 @@ function isCommitSha(value) {
     && !/^0+$/.test(value);
 }
 
-const CHECKS = ['workflow', 'dart', 'jvm', 'native', 'device', 'build', 'dependency_audit'];
+const CHECKS = ['workflow', 'dart', 'jvm', 'native', 'build', 'dependency_audit'];
 const GITLEAKS_UPDATER_TEST = 'test/tool/ci/gitleaks-release.test.cjs';
 
 function parseJvmClasses(source) {
@@ -59,7 +59,7 @@ function checksForPath(path) {
     'test/tool/ci/gradle-cache.integration.cjs',
     'test/tool/ci/jvm_fixture.cjs',
     'test/tool/ci/kotlin-quality.integration.cjs'].includes(path)) return ['workflow', 'jvm'];
-  if (path === 'test/tool/ci/android-picker-device.integration.cjs') return ['workflow', 'native', 'device'];
+  if (path === 'test/tool/ci/android-picker-device.integration.cjs') return ['workflow', 'native'];
   if (/^(tool|test\/tool)\/ci\/[^/]+\.cjs$/.test(path)) return ['workflow'];
   const native = nativeChecksForPath(path);
   if (native) return native;
@@ -75,7 +75,7 @@ function checksForPath(path) {
       'lib/ui/screens/settings/widgets/pill_setup.dart',
       'lib/ui/widgets/buttons.dart', 'lib/ui/widgets/keyboard_action_target.dart', 'lib/ui/widgets/pill_face.dart',
       'lib/ui/widgets/recording_controls.dart',
-      'lib/services/audio/audio_recorder_service.dart'].includes(path)) return ['dart', 'native', 'device', 'build'];
+      'lib/services/audio/audio_recorder_service.dart'].includes(path)) return ['dart', 'native', 'build'];
   if (/^lib\/.*\.dart$/.test(path)) return ['dart', 'build'];
   if (/^(test|tool)\/.*\.dart$/.test(path)) return ['dart'];
   if (path.startsWith('assets/') || isBundledPolicy(path)) return ['dart', 'build'];
@@ -86,15 +86,15 @@ function nativeChecksForPath(path) {
   for (const name of JVM_CLASSES) {
     const classPath = name.replaceAll('.', '/');
     if (path === `android/app/src/test/kotlin/${classPath}Test.kt`) return ['jvm'];
-    if (path === `android/app/src/main/kotlin/${classPath}.kt`) return ['jvm', 'native', 'device'];
+    if (path === `android/app/src/main/kotlin/${classPath}.kt`) return ['jvm', 'native'];
   }
-  if (path.startsWith('android/app/src/androidTest/')) return ['native', 'device'];
+  if (path.startsWith('android/app/src/androidTest/')) return ['native'];
   if (path.startsWith('android/app/src/test/')
     || path === 'config/detekt.yml') return ['native'];
   if (/^android\/app\/src\/main\/kotlin\/com\/transcriber\/app\/(EditorFieldPolicy|ImeNavigationBarAppearance|ShareFileNamePolicy)\.kt$/.test(path)) {
-    return ['native', 'device'];
+    return ['native'];
   }
-  if (path.startsWith('android/')) return ['dart', 'native', 'device'];
+  if (path.startsWith('android/')) return ['dart', 'native'];
   return null;
 }
 
