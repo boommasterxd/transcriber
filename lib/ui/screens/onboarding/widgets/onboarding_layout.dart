@@ -7,6 +7,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../state/settings_controller.dart';
 import '../../../widgets/app_scaffold.dart';
 import '../../../widgets/buttons.dart';
+import '../../../widgets/motion_transition.dart';
 import '../../../widgets/segmented_control.dart';
 import '../../../widgets/surfaces.dart';
 import '../onboarding_step_gate.dart';
@@ -16,6 +17,7 @@ import 'setup_rail.dart';
 typedef OnboardingNavigation = ({
   VoidCallback back,
   ValueChanged<SetupStep> returnToStep,
+  bool changing,
   VoidCallback? next,
   ValueChanged<int> pageChanged,
 });
@@ -109,19 +111,26 @@ class OnboardingLayout extends StatelessWidget {
             ),
           ),
         ),
-        if (!split && showAction) _action(),
+        MotionReveal(
+          alignment: Alignment.bottomCenter,
+          child: !split && showAction ? _action() : null,
+        ),
       ],
     );
   }
 
   Widget _action() => Padding(
     padding: const EdgeInsets.fromLTRB(22, 8, 22, 20),
-    child: PillButton(
-      label: step == SetupStep.preferences ? strings.obStart : strings.obNext,
-      trailingIcon: step == SetupStep.preferences
-          ? Icons.check_rounded
-          : Icons.arrow_forward_rounded,
-      onTap: navigation.next,
+    // A page turn locks input without toggling the validity of the form.
+    child: IgnorePointer(
+      ignoring: navigation.changing,
+      child: PillButton(
+        label: step == SetupStep.preferences ? strings.obStart : strings.obNext,
+        trailingIcon: step == SetupStep.preferences
+            ? Icons.check_rounded
+            : Icons.arrow_forward_rounded,
+        onTap: navigation.next,
+      ),
     ),
   );
 }
@@ -161,7 +170,7 @@ class _StepViewport extends StatelessWidget {
                 split: split,
                 typing: typing,
               ),
-              ?footer,
+              MotionReveal(child: footer),
             ],
           ),
         ),
@@ -191,12 +200,16 @@ class _ProgressBar extends StatelessWidget {
           Expanded(
             child: Align(
               alignment: AlignmentDirectional.centerStart,
-              child: step == SetupStep.provider
-                  ? const SizedBox.shrink()
-                  : IconCircleButton(
-                      icon: Icons.arrow_back_ios_new_rounded,
-                      onTap: onBack,
-                    ),
+              child: MotionSwap(
+                value: step == SetupStep.provider,
+                alignment: AlignmentDirectional.centerStart,
+                child: step == SetupStep.provider
+                    ? const SizedBox.shrink()
+                    : IconCircleButton(
+                        icon: Icons.arrow_back_ios_new_rounded,
+                        onTap: onBack,
+                      ),
+              ),
             ),
           ),
           Semantics(

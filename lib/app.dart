@@ -10,6 +10,7 @@ import 'state/settings_controller.dart';
 import 'state/update_controller.dart';
 import 'ui/navigation.dart';
 import 'ui/route_motion.dart';
+import 'ui/widgets/motion_transition.dart';
 import 'ui/screens/home/audio_import_recovery_gate.dart';
 import 'ui/screens/home/home_screen.dart';
 import 'ui/screens/onboarding/onboarding_screen.dart';
@@ -46,6 +47,9 @@ class _RootGate extends ConsumerStatefulWidget {
 
 class _RootGateState extends ConsumerState<_RootGate>
     with WidgetsBindingObserver {
+  final _recordingPane = ProxyAnimation(kAlwaysDismissedAnimation);
+  late final _tablet = TabletHomeScreen(recording: _recordingPane);
+
   @override
   void initState() {
     super.initState();
@@ -124,6 +128,7 @@ class _RootGateState extends ConsumerState<_RootGate>
 
   @override
   void dispose() {
+    _recordingPane.parent = null;
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -158,9 +163,15 @@ class _RootGateState extends ConsumerState<_RootGate>
         builder: (context, constraints) {
           // The setup wizard runs first on any device; afterwards wide screens use
           // the split-view, narrow ones the phone home.
-          if (!onboarded) return const OnboardingScreen();
           final isTablet = constraints.maxWidth >= AppTheme.tabletMinWidth;
-          return isTablet ? const TabletHomeScreen() : const HomeScreen();
+          return MotionPane(
+            value: (onboarded, onboarded && isTablet),
+            child: !onboarded
+                ? const OnboardingScreen()
+                : isTablet
+                ? _tablet
+                : const HomeScreen(),
+          );
         },
       ),
     );

@@ -7,7 +7,9 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../services/updates/github_releases.dart';
 import '../../../../state/settings_controller.dart';
 import '../../../../state/update_controller.dart';
+import '../../../widgets/state_message.dart';
 import '../../../widgets/buttons.dart';
+import '../../../widgets/motion_transition.dart';
 import 'release_notes.dart';
 
 class UpdateActions extends ConsumerWidget {
@@ -22,44 +24,60 @@ class UpdateActions extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SizedBox(height: state.available && failure == null ? 6 : 18),
-        if (failure != null)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: _UpdateNotice(_message(s, failure)),
+        AnimatedContainer(
+          duration: AppTheme.motion(context),
+          height: state.available && failure == null ? 6 : 18,
+        ),
+        MotionReveal(
+          child: failure == null
+              ? null
+              : Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: InlineNotice(_message(s, failure)),
+                ),
+        ),
+        MotionReveal(
+          child: state.available || state.transferring != null
+              ? _ReleaseHeading(state)
+              : null,
+        ),
+        MotionSize(
+          child: MotionPane(
+            value: state.stage == UpdateStage.paused
+                ? UpdateStage.downloading
+                : state.stage,
+            child: switch (state.stage) {
+              UpdateStage.idle => PillButton(
+                label: s.updateCheck,
+                onTap: controller.check,
+                icon: Icons.refresh_rounded,
+              ),
+              UpdateStage.checking => PillButton.status(
+                label: s.updateChecking,
+                onTap: null,
+              ),
+              UpdateStage.listed => const _ReleaseAction(),
+              UpdateStage.downloading ||
+              UpdateStage.paused => _DownloadProgress(state),
+              UpdateStage.verifying => PillButton.status(
+                label: s.updateVerifying,
+                onTap: null,
+              ),
+              UpdateStage.permission => _Guide(
+                permission: true,
+                onTap: controller.openSourceSettings,
+              ),
+              UpdateStage.ready => _Guide(
+                permission: false,
+                onTap: controller.install,
+              ),
+              UpdateStage.installing => PillButton.status(
+                label: s.updateConfirm,
+                onTap: null,
+              ),
+            },
           ),
-        if (state.available || state.transferring != null)
-          _ReleaseHeading(state),
-        switch (state.stage) {
-          UpdateStage.idle => PillButton(
-            label: s.updateCheck,
-            onTap: controller.check,
-            icon: Icons.refresh_rounded,
-          ),
-          UpdateStage.checking => PillButton.status(
-            label: s.updateChecking,
-            onTap: null,
-          ),
-          UpdateStage.listed => const _ReleaseAction(),
-          UpdateStage.downloading ||
-          UpdateStage.paused => _DownloadProgress(state),
-          UpdateStage.verifying => PillButton.status(
-            label: s.updateVerifying,
-            onTap: null,
-          ),
-          UpdateStage.permission => _Guide(
-            permission: true,
-            onTap: controller.openSourceSettings,
-          ),
-          UpdateStage.ready => _Guide(
-            permission: false,
-            onTap: controller.install,
-          ),
-          UpdateStage.installing => PillButton.status(
-            label: s.updateConfirm,
-            onTap: null,
-          ),
-        },
+        ),
       ],
     );
   }
@@ -142,11 +160,11 @@ class _ReleaseAction extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (release.bytes == 0)
-          _UpdateNotice(s.updateMissing, info: true)
+          InlineNotice(s.updateMissing, info: true)
         else if (support.isLoading)
           PillButton.status(label: s.updateChecking, onTap: null)
         else if (support.asData?.value != true)
-          _UpdateNotice(s.updateUnsupported, info: true)
+          InlineNotice(s.updateUnsupported, info: true)
         else
           PillButton(
             label: '${s.updateDownload} · $mb MB',
@@ -198,17 +216,19 @@ class _DownloadProgress extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: 12),
-        if (paused)
-          PillButton(
-            label: s.updateResume,
-            onTap: ref.read(updateProvider.notifier).download,
-            icon: Icons.download_rounded,
-          )
-        else
-          Text(
-            s.updateBackground,
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
+        MotionPane(
+          value: paused,
+          child: paused
+              ? PillButton(
+                  label: s.updateResume,
+                  onTap: ref.read(updateProvider.notifier).download,
+                  icon: Icons.download_rounded,
+                )
+              : Text(
+                  s.updateBackground,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+        ),
       ],
     );
   }
@@ -257,39 +277,6 @@ class _Guide extends ConsumerWidget {
               : Icons.system_update_rounded,
         ),
       ],
-    );
-  }
-}
-
-class _UpdateNotice extends StatelessWidget {
-  const _UpdateNotice(this.message, {this.info = false});
-
-  final String message;
-  final bool info;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    return Semantics(
-      container: true,
-      liveRegion: true,
-      child: Row(
-        children: [
-          Icon(
-            info ? Icons.info_outline_rounded : Icons.error_outline_rounded,
-            color: info ? palette.accentDeep : palette.coralInk,
-            size: 20,
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              message,
-              style: Theme.of(context).textTheme.bodyMedium
-                  ?.copyWith(color: palette.body, height: 1.4),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

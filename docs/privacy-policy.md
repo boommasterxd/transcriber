@@ -32,7 +32,7 @@ Ein eigener API-Schlüssel und die jeweilige Audioaufnahme oder der Transkriptte
 
 ### Zwischenablage und Teilen
 
-Beim Kopieren legt die App das Transkript in der Android-Zwischenablage ab. Beim Teilen einer Notiz übergibt die App den Titel, das Transkript und eine gegebenenfalls vorhandene Kurzfassung an die von Ihnen gewählte Ziel-App. Ist der Titel oder die Kurzfassung nachweislich KI-generiert, kennzeichnet die App den jeweiligen Text und gibt dessen KI-Herkunft auch maschinenlesbar mit.
+Beim Kopieren legt die App das Transkript oder den markierten Ausschnitt in der Android-Zwischenablage ab. Beim Teilen einer Notiz übergibt die App den Titel, das Transkript und eine gegebenenfalls vorhandene Kurzfassung an die von Ihnen gewählte Ziel-App. Ist der Titel oder die Kurzfassung nachweislich KI-generiert, kennzeichnet die App den jeweiligen Text und gibt dessen KI-Herkunft auch maschinenlesbar mit.
 
 ### Diktieren
 
@@ -46,7 +46,9 @@ Die weitere Verarbeitung durch die empfangende App richtet sich nach deren Einst
 
 ### Transkription und Zusammenfassung
 
-Die App übermittelt Audio und Sprach- oder Modelleinstellungen an Ihren Transkriptionsanbieter. Bei eingeschalteter Zusammenfassung übermittelt sie den Transkripttext und die dafür ausgewählten Einstellungen an Ihren Zusammenfassungsanbieter. Zusammenfassungen sind standardmäßig eingeschaltet und lassen sich in den Einstellungen ausschalten. Auch bei ausgeschalteter automatischer Zusammenfassung können Sie für ein einzelnes Transkript eine Zusammenfassung anfordern. Erst wenn Sie diese Aktion auswählen, übermittelt die App den Transkripttext und die ausgewählten Einstellungen an den angezeigten Zusammenfassungsanbieter.
+Die App übermittelt Audio und Sprach- oder Modelleinstellungen an Ihren Transkriptionsanbieter. Automatische Zusammenfassungen sind standardmäßig eingeschaltet. Die App sendet dafür nach der Transkription den Text und die ausgewählten Einstellungen an Ihren Zusammenfassungsanbieter. Sie können automatische Zusammenfassungen in den Einstellungen ausschalten.
+
+Sind automatische Zusammenfassungen ausgeschaltet, sendet die App den Text und die ausgewählten Einstellungen nur dann an den angezeigten Zusammenfassungsanbieter, wenn Sie für das einzelne Transkript eine Zusammenfassung anfordern.
 
 ### Wörterbuch und Textbereinigung
 
@@ -58,7 +60,7 @@ Wenn Sie in der App aufnehmen, startet die Verarbeitung, sobald Sie auf ‚Trans
 
 ### API-Schlüssel und Verbindung
 
-Beim Verbinden sendet die App den neu eingegebenen API-Schlüssel zur Prüfung an den jeweiligen Anbieter. Erst nach erfolgreicher Prüfung speichert sie ihn im sicheren Speicher des Geräts. Bei späteren Verbindungsprüfungen, beim Abrufen der Modellliste und bei Anfragen zur Verarbeitung verwendet die App den gespeicherten Schlüssel zur Authentifizierung beim Anbieter. Der Anbieter erhält bei der Verbindung auch technische Angaben wie Ihre IP-Adresse und den Zeitpunkt.
+Beim Verbinden sendet die App den neu eingegebenen API-Schlüssel zur Prüfung an den jeweiligen Anbieter. Erst nach erfolgreicher Prüfung speichert sie ihn im sicheren Speicher des Geräts. Bei späteren Verbindungsprüfungen, beim Abrufen der Modellliste und bei Anfragen zur Verarbeitung verwendet die App den gespeicherten Schlüssel zur Authentifizierung beim Anbieter. Der Anbieter erhält bei der Verbindung auch technische Angaben wie Ihre IP-Adresse und den Zeitpunkt. Beim Trennen entfernt die App den Schlüssel von diesem Gerät. Damit er auch beim Anbieter ungültig wird, müssen Sie ihn dort widerrufen.
 
 Ihre jeweilige Vertragsbeziehung bestimmt die Rollen und Bedingungen der Verarbeitung beim Anbieter. Wenn Sie beruflich Daten anderer Personen verarbeiten, prüfen Sie vor Aufzeichnung und Übermittlung die Voraussetzungen dafür. Nichtöffentlich gesprochene Worte anderer Personen dürfen Sie nur mit entsprechender Befugnis aufnehmen oder weitergeben.
 
@@ -72,17 +74,27 @@ Die App verwendet die reguläre API-Adresse. Damit ist eine Verarbeitung außerh
 
 ### Google Gemini
 
-Welches Google-Unternehmen Ihr Vertragspartner ist, hängt von der Rechnungsadresse Ihres Cloud-Projekts ab. In Deutschland ist es nach den regulären Bedingungen Google Cloud EMEA Limited, 70 Sir John Rogerson’s Quay, Dublin 2, Irland. Google erlaubt die Gemini API ab 18 Jahren für berufliche oder geschäftliche Zwecke. Im Europäischen Wirtschaftsraum, in der Schweiz und im Vereinigten Königreich setzt Google ein Projekt mit aktiver Abrechnung voraus.
+Welches Google-Unternehmen Ihr Vertragspartner ist, hängt von der Rechnungsadresse Ihres Cloud-Projekts ab. In Deutschland ist es nach den regulären Bedingungen Google Cloud EMEA Limited, 70 Sir John Rogerson’s Quay, Dublin 2, Irland. Im Europäischen Wirtschaftsraum, in der Schweiz und im Vereinigten Königreich setzt Google ein Projekt mit aktiver Abrechnung voraus.
 
-Nach den [Gemini-API-Bedingungen](https://ai.google.dev/gemini-api/terms) verarbeitet Google Inhalte kostenpflichtiger Dienste nach seinen [Auftragsverarbeitungsbedingungen](https://business.safety.google/processorterms/) und nutzt diese Inhalte nicht zur Produktverbesserung. Für Sicherheits- und Missbrauchsprüfungen speichert Google nach seiner [Richtlinie zur Missbrauchsüberwachung](https://aistudio.google.com/docs/usage-policies#how-we-handle-data) Eingaben, Kontext und Antworten für 55 Tage. Befugte Mitarbeitende können dabei auffällige Inhalte prüfen. Google kann diese Daten auch außerhalb des Europäischen Wirtschaftsraums verarbeiten. Die Vertragsbedingungen regeln unter anderem Standardvertragsklauseln für einschlägige Drittlandübermittlungen.
+Konto-, Abrechnungs- und Nutzungsdaten verarbeitet Google gesondert nach seiner [Datenschutzerklärung](https://policies.google.com/privacy?hl=de).
+
+Nach den [Gemini-API-Bedingungen](https://ai.google.dev/gemini-api/terms) verarbeitet Google Inhalte kostenpflichtiger Dienste nach seinen [Auftragsverarbeitungsbedingungen](https://business.safety.google/processorterms/) und nutzt diese Inhalte nicht zur Produktverbesserung.
+
+### Missbrauchsprüfung bei Google
+
+Für Sicherheits- und Missbrauchsprüfungen speichert Google nach seiner [Richtlinie zur Missbrauchsüberwachung](https://aistudio.google.com/docs/usage-policies#how-we-handle-data) Eingaben, Kontext und Antworten für 55 Tage. Befugte Mitarbeitende können dabei auffällige Inhalte prüfen. Google kann diese Daten auch außerhalb des Europäischen Wirtschaftsraums verarbeiten. Die Vertragsbedingungen regeln unter anderem Standardvertragsklauseln für einschlägige Drittlandübermittlungen.
+
+### Temporäre Audiodateien bei Google
 
 Hochgeladene Audiodateien löscht der [Gemini-Dateidienst](https://aistudio.google.com/docs/files#delete-uploaded) laut Google nach 48 Stunden automatisch. Transcriber versucht, diese Dateien bereits nach der Verarbeitung zu löschen.
+
+### Google-Projektprotokolle und Datensätze
 
 Die App deaktiviert die zusätzliche Protokollierung für jede einzelne Anfrage zur Transkription von Audiodateien, zur Zusammenfassung und zur erweiterten Textbereinigung. Die Einstellungen Ihres Google-Cloud-Projekts bleiben unverändert. Googles [Missbrauchsüberwachung](https://aistudio.google.com/docs/usage-policies#how-we-handle-data) bleibt davon unberührt. Nach [Googles Regeln für Projektprotokolle](https://aistudio.google.com/docs/logs-policy) werden Einträge, die in Ihrem Projekt gespeichert sind, je nach Einstellung spätestens nach 55 Tagen zur Löschung vorgemerkt. In Datensätze übernommene Einträge haben keine feste Aufbewahrungsfrist.
 
 Wenn Sie solche Datensätze über Ihr Projekt mit Google teilen, kann Google die Inhalte zur Produktverbesserung und zum Modelltraining verwenden. Google untersagt die Weitergabe personenbezogener, sensibler oder vertraulicher Daten und von Daten aus Anwendungen, die für Nutzer im Europäischen Wirtschaftsraum, in der Schweiz oder im Vereinigten Königreich verfügbar sind.
 
-Konto-, Abrechnungs- und Nutzungsdaten verarbeitet Google gesondert nach seiner [Datenschutzerklärung](https://policies.google.com/privacy?hl=de).
+### Gemini ohne Abrechnung
 
 Nutzen Sie Gemini außerhalb des Europäischen Wirtschaftsraums, der Schweiz und des Vereinigten Königreichs über einen nicht kostenpflichtigen Dienst, verwendet Google die übermittelten Inhalte und Antworten zur Bereitstellung, Verbesserung und Entwicklung seiner Produkte und Dienste. Dabei können menschliche Prüfer Inhalte und Antworten lesen, kennzeichnen und verarbeiten. Google untersagt es, bei diesen Diensten sensible, vertrauliche oder personenbezogene Informationen zu übermitteln.
 
@@ -94,11 +106,15 @@ E-Mails werden gelöscht, sobald die Bearbeitung abgeschlossen ist und wir sie f
 
 ### Hostinger Mail
 
-Für Empfang, Zustellung und Spamfilterung nutzen wir Hostinger Mail. Für Kunden mit Sitz in Deutschland nennen die [Hostinger-Geschäftsbedingungen](https://www.hostinger.com/legal/universal-terms-of-service-agreement) Hostinger International Ltd., 61 Lordou Vironos Str., 6023 Larnaka, Zypern, als Vertragspartner. Hostinger verarbeitet die Kundendaten nach Abschnitt 2.1 seiner [Auftragsverarbeitungsbedingungen](https://www.hostinger.com/de/legal/dpa) in unserem Auftrag. Der Dienst verarbeitet Nachrichten, Adressen und technische Zustellungsdaten. Hostinger nennt für den Maildienst Proofpoint, Inc., Cloudflare, Inc. und MailChannels Corporation als weitere Auftragsverarbeiter. Nach den [Angaben zu Hostinger Mail](https://www.hostinger.com/support/hostinger-mail-data-location-backups-and-subprocessors/) werden Postfachdaten und Sicherungen in Deutschland und Frankreich gespeichert.
+Für Empfang, Zustellung und Spamfilterung nutzen wir Hostinger Mail. Der Dienst verarbeitet Nachrichten, Adressen und technische Zustellungsdaten.
 
-Nachrichten im Spam- oder Papierkorbordner entfernt Hostinger nach [Angaben des Anbieters](https://www.hostinger.com/support/5240863-what-happens-to-emails-in-the-spam-folder/) nach 30 Tagen. Hostinger beschreibt für [gelöschte Postfächer](https://www.hostinger.com/support/1583466-how-to-restore-a-deleted-hostinger-email-account/) eine Wiederherstellung innerhalb von 30 Tagen nach der Löschung des Postfachs.
+Für Kunden mit Sitz in Deutschland nennen die [Hostinger-Geschäftsbedingungen](https://www.hostinger.com/legal/universal-terms-of-service-agreement) Hostinger International Ltd., 61 Lordou Vironos Str., 6023 Larnaka, Zypern, als Vertragspartner. Hostinger verarbeitet die Kundendaten nach seinen [Auftragsverarbeitungsbedingungen](https://www.hostinger.com/de/legal/dpa) in unserem Auftrag.
 
-Für direkte Übermittlungen und Weiterübermittlungen in Länder außerhalb des Europäischen Wirtschaftsraums ohne Angemessenheitsbeschluss sieht Abschnitt 9.1 der Auftragsverarbeitungsbedingungen die [EU-Standardvertragsklauseln](https://eur-lex.europa.eu/eli/dec_impl/2021/914/oj/deu) vor, sofern kein anderer anerkannter Mechanismus die Übermittlung rechtmäßig ermöglicht.
+Hostinger nennt für den Maildienst Proofpoint, Inc., Cloudflare, Inc. und MailChannels Corporation als weitere Auftragsverarbeiter. Nach den [Angaben zu Hostinger Mail](https://www.hostinger.com/support/hostinger-mail-data-location-backups-and-subprocessors/) werden Postfachdaten und Sicherungen in Deutschland und Frankreich gespeichert.
+
+Nachrichten im Spam- oder Papierkorbordner entfernt Hostinger nach [Angaben des Anbieters](https://www.hostinger.com/support/5240863-what-happens-to-emails-in-the-spam-folder/) nach 30 Tagen. Die Daten [gelöschter Postfächer](https://www.hostinger.com/support/1583466-how-to-restore-a-deleted-hostinger-email-account/) bleiben nach dem Löschen noch 30 Tage zur Wiederherstellung gespeichert.
+
+Für direkte Übermittlungen und Weiterübermittlungen in Länder außerhalb des Europäischen Wirtschaftsraums ohne Angemessenheitsbeschluss sehen die Auftragsverarbeitungsbedingungen die [EU-Standardvertragsklauseln](https://eur-lex.europa.eu/eli/dec_impl/2021/914/oj/deu) vor, sofern kein anderer anerkannter Mechanismus die Übermittlung rechtmäßig ermöglicht.
 
 ## Technische Protokolldaten und Download
 

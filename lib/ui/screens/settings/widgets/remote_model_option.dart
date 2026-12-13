@@ -9,11 +9,13 @@ class RemoteModelOption extends StatelessWidget {
   const RemoteModelOption({
     super.key,
     required this.model,
+    required this.timing,
     required this.selected,
     required this.onActivate,
   });
 
   final RemoteModelInfo model;
+  final String? timing;
   final bool selected;
   final VoidCallback onActivate;
 
@@ -26,7 +28,7 @@ class RemoteModelOption extends StatelessWidget {
       child: PressableScale(
         pressedScale: 0.98,
         action: (
-          label: model.display,
+          label: [model.display, ?timing].join(', '),
           onActivate: onActivate,
           focusBorderRadius: radius,
           selected: selected,
@@ -72,6 +74,10 @@ class RemoteModelOption extends StatelessWidget {
           color: context.palette.ink,
         ),
       ),
+      if (timing != null) ...[
+        const SizedBox(height: 3),
+        Text(timing!, style: Theme.of(context).textTheme.bodySmall),
+      ],
     ],
   );
 }

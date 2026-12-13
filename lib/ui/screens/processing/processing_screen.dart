@@ -15,6 +15,7 @@ import '../../../state/processing_controller.dart';
 import '../../../state/providers.dart';
 import '../../../state/settings_controller.dart';
 import '../../navigation_routes.dart';
+import '../../widgets/motion_transition.dart';
 import '../../widgets/processing_approval_dialog.dart';
 import '../detail/transcript_detail_screen.dart';
 import 'widgets/processing_controller_lifecycle.dart';
@@ -173,7 +174,11 @@ class _ProcessingScreenState extends ConsumerState<ProcessingScreen>
         processingOwner,
       );
       content = ProcessingErrorView(
-        presentation: ProcessingErrorPresentation.resolve(state.error!, t),
+        presentation: ProcessingErrorPresentation.resolve(
+          state.error!,
+          t,
+          saveFailed: canRetryLocalSave,
+        ),
         actions: ProcessingErrorActions(
           onRetry: canRetryLocalSave
               ? () => processingController.retryLocalSave(processingOwner)
@@ -199,7 +204,7 @@ class _ProcessingScreenState extends ConsumerState<ProcessingScreen>
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) discardProcessing();
       },
-      child: content,
+      child: MotionPane(value: state.hasError, child: content),
     );
   }
 }

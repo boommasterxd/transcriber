@@ -9,6 +9,7 @@ import '../data/models/app_settings.dart';
 import '../data/models/remote_provider.dart';
 import '../data/models/transcription_language.dart';
 import 'connections_controller.dart';
+import 'remote_models_provider.dart';
 import 'providers.dart';
 
 /// Holds and persists [AppSettings]. Seeded synchronously from
@@ -230,9 +231,25 @@ final homeModelStatusProvider = Provider<HomeModelStatus>((ref) {
     }
   }
 
-  final asr = s.asrModelId(s.asrProvider);
+  final asr = ref.watch(transcriptionNameProvider);
   final summary = !s.summarizeEnabled
       ? t.summaryOff
-      : s.summaryModelId(s.summaryProvider);
+      : availableModelName(
+          ref,
+          s.summaryProvider,
+          s.summaryModelId(s.summaryProvider),
+          transcription: false,
+        );
   return HomeModelStatus(label: '$asr · $summary');
+});
+
+final transcriptionNameProvider = Provider<String>((ref) {
+  final settings = ref.watch(settingsControllerProvider);
+  final provider = settings.asrProvider;
+  return availableModelName(
+    ref,
+    provider,
+    settings.asrModelId(provider),
+    transcription: true,
+  );
 });

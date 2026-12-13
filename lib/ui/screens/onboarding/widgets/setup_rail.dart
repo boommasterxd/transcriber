@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/app_palette.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../../../widgets/motion_transition.dart';
 import '../../../widgets/surfaces.dart';
 import '../../../widgets/voice_ribbon.dart';
 import '../onboarding_step_gate.dart';
@@ -42,7 +44,7 @@ class SetupRail extends StatelessWidget {
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     alignment: AlignmentDirectional.centerStart,
-                    child: Text(strings.appName, style: type.titleLarge),
+                    child: Text(strings.appName, style: type.headlineMedium),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -51,7 +53,12 @@ class SetupRail extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 10),
-          VoiceRibbon(height: 104, phase: step.index * 0.1),
+          TweenAnimationBuilder<double>(
+            duration: AppTheme.motion(context, 400),
+            curve: Curves.easeInOutCubic,
+            tween: Tween(end: step.index * 0.1),
+            builder: (_, phase, _) => VoiceRibbon(height: 104, phase: phase),
+          ),
           const SizedBox(height: 20),
           SurfaceCard(
             padding: const EdgeInsets.all(7),
@@ -108,9 +115,16 @@ class _StepRow extends StatelessWidget {
             radius: 14,
             backgroundColor: active ? palette.action : palette.chip,
             foregroundColor: active ? palette.onAction : palette.muted,
-            child: done
-                ? Icon(Icons.check_rounded, color: palette.accentDeep, size: 19)
-                : FittedBox(child: Text('${step.index + 1}')),
+            child: MotionSwap(
+              value: done,
+              child: done
+                  ? Icon(
+                      Icons.check_rounded,
+                      color: palette.accentDeep,
+                      size: 19,
+                    )
+                  : FittedBox(child: Text('${step.index + 1}')),
+            ),
           ),
           title: Text(
             label,

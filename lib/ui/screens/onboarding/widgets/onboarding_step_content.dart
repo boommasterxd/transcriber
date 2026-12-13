@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../widgets/motion_transition.dart';
 import '../../../widgets/surfaces.dart';
 import '../../../widgets/voice_ribbon.dart';
 import '../../settings/widgets/appearance_section.dart';
@@ -37,8 +38,11 @@ class OnboardingStepContent extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (first && !typing && viewport.height >= 560)
-          VoiceRibbon(height: (viewport.height * 0.19).clamp(96, 188)),
+        MotionReveal(
+          child: first && !typing && viewport.height >= 560
+              ? VoiceRibbon(height: (viewport.height * 0.19).clamp(96, 188))
+              : null,
+        ),
         Padding(
           padding: const EdgeInsets.fromLTRB(
             AppTheme.gutter,
@@ -49,14 +53,24 @@ class OnboardingStepContent extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (first && !typing) ...[
-                Text(
-                  strings.appName,
-                  style: Theme.of(context).textTheme.titleMedium,
+              MotionReveal(
+                child: first && !typing
+                    ? Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: Text(
+                          strings.appName,
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                      )
+                    : null,
+              ),
+              MotionSize(
+                child: MotionSwap(
+                  value: title,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: ScreenTitle(title, large: true),
                 ),
-                const SizedBox(height: 6),
-              ],
-              ScreenTitle(title, large: true),
+              ),
               const SizedBox(height: AppTheme.groupGap),
               switch (step) {
                 SetupStep.provider => const OnboardingCloudStep(),

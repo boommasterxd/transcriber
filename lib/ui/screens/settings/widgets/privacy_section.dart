@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_palette.dart';
 import '../../../../state/settings_controller.dart';
+import '../../../widgets/motion_transition.dart';
 import '../../../widgets/privacy_policy_link.dart';
 import '../../../widgets/surfaces.dart';
 
@@ -36,14 +37,17 @@ class PrivacySection extends ConsumerWidget {
                   .read(settingsControllerProvider.notifier)
                   .setAutoDelete,
             ),
-            if (autoDelete)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
-                child: Semantics(
-                  liveRegion: true,
-                  child: Text(strings.autoDelNote, style: type.bodySmall),
-                ),
-              ),
+            MotionReveal(
+              child: autoDelete
+                  ? Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+                      child: Semantics(
+                        liveRegion: true,
+                        child: Text(strings.autoDelNote, style: type.bodySmall),
+                      ),
+                    )
+                  : null,
+            ),
             Divider(height: 1, indent: 16, color: context.palette.line),
             PrivacyPolicyLink(notice: strings.privacyStatement),
           ],

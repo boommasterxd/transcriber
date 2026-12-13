@@ -6,6 +6,7 @@ import '../../../../state/settings_controller.dart';
 import '../../../../state/update_controller.dart';
 import '../../../widgets/load_failure.dart';
 import '../../../widgets/motion.dart';
+import '../../../widgets/motion_transition.dart';
 import '../../../widgets/surfaces.dart';
 
 class UpdateLaunchPreference extends ConsumerWidget {
@@ -18,7 +19,12 @@ class UpdateLaunchPreference extends ConsumerWidget {
       clip: true,
       child: Material(
         type: MaterialType.transparency,
-        child: _control(context, ref, preference),
+        child: MotionSize(
+          child: MotionPane(
+            value: preference.hasError,
+            child: _control(context, ref, preference),
+          ),
+        ),
       ),
     );
   }

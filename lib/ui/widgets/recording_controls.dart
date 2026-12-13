@@ -126,7 +126,7 @@ class RecordControls extends StatelessWidget {
             key: actions.resumeKey,
             tooltip: pauseLabel,
             onPressed: actions.togglePause,
-            icon: Icon(pauseIcon, size: 26),
+            icon: MotionSwap(value: paused, child: Icon(pauseIcon, size: 26)),
           ),
         ],
       ],

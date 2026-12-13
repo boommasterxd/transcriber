@@ -79,12 +79,13 @@ class SettingsRepository {
   }
 
   Future<Map<RemoteProviderId, bool>> connectedProviders() async {
-    final result = <RemoteProviderId, bool>{};
-    for (final provider in RemoteProviderId.values) {
-      final key = await apiKey(provider);
-      result[provider] = key != null && key.isNotEmpty;
-    }
-    return result;
+    final entries = await Future.wait(
+      RemoteProviderId.values.map((provider) async {
+        final key = await apiKey(provider);
+        return MapEntry(provider, key != null && key.isNotEmpty);
+      }),
+    );
+    return Map.fromEntries(entries);
   }
 
   AppSettings _fromRow(AppSettingsTableData row) {

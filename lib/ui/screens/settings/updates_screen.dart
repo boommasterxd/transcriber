@@ -8,6 +8,7 @@ import '../../../state/app_version_provider.dart';
 import '../../../state/settings_controller.dart';
 import '../../../state/update_controller.dart';
 import '../../widgets/motion.dart';
+import '../../widgets/motion_transition.dart';
 import '../../widgets/surfaces.dart';
 import 'widgets/release_history.dart';
 import 'widgets/settings_page.dart';
@@ -78,13 +79,16 @@ class _UpdatesScreenState extends ConsumerState<UpdatesScreen>
           padding: EdgeInsets.all(18),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [_InstalledVersion(), UpdateActions()],
+            children: [
+              MotionSize(child: _InstalledVersion()),
+              MotionSize(child: UpdateActions()),
+            ],
           ),
         ),
         const SizedBox(height: 14),
         const UpdateLaunchPreference(),
         SectionLabel(s.updateHistory),
-        ReleaseHistory(releases: releases),
+        MotionSize(child: ReleaseHistory(releases: releases)),
       ],
     );
   }
@@ -114,13 +118,17 @@ class _InstalledVersion extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(s.appName, style: type.titleLarge),
-        version.when(
-          data: (value) => Text(
-            '${s.updateInstalled} · ${value.split('+').first}',
-            style: type.bodySmall,
+        MotionSwap(
+          alignment: Alignment.centerLeft,
+          value: (version.isLoading, version.hasError),
+          child: version.when(
+            data: (value) => Text(
+              '${s.updateInstalled} · ${value.split('+').first}',
+              style: type.bodySmall,
+            ),
+            loading: () => BusyDots(width: 20, label: s.loading),
+            error: (_, _) => Text(s.versionUnavailable, style: type.bodySmall),
           ),
-          loading: () => BusyDots(width: 20, label: s.loading),
-          error: (_, _) => Text(s.versionUnavailable, style: type.bodySmall),
         ),
       ],
     );

@@ -7,6 +7,8 @@ import '../../../../services/processing/processing_profile.dart';
 import '../../../../state/note_summary_controller.dart';
 import '../../../../state/settings_controller.dart';
 import '../../../widgets/buttons.dart';
+import '../../../widgets/motion_transition.dart';
+import '../../../widgets/state_message.dart';
 import '../../detail/widgets/note_reader.dart';
 import '../../detail/widgets/reader_layout.dart';
 
@@ -17,12 +19,14 @@ class ShareResultBody extends ConsumerWidget {
     required this.saving,
     required this.onSave,
     this.automaticSummary,
+    this.issue,
   });
 
   final TranscriptNote note;
   final bool saving;
   final VoidCallback onSave;
   final StageInfo? automaticSummary;
+  final String? issue;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -46,20 +50,36 @@ class ShareResultBody extends ConsumerWidget {
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 14),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(
-                maxWidth: AppTheme.readingWidth,
-              ),
-              child: PillButton.status(
-                label: saving ? strings.shareSaving : strings.shSave,
-                icon: Icons.bookmark_add_outlined,
-                onTap: saving || busy ? null : onSave,
-              ),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: AppTheme.readingWidth),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                MotionReveal(child: _saveIssue(context)),
+                PillButton.status(
+                  label: saving ? strings.shareSaving : strings.shSave,
+                  icon: saving ? null : Icons.bookmark_add_outlined,
+                  onTap: saving || busy ? null : onSave,
+                ),
+              ],
             ),
           ),
         ),
       ],
+    );
+  }
+
+  Widget? _saveIssue(BuildContext context) {
+    final message = issue;
+    if (message == null) return null;
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.heightOf(context) * .25,
+      ),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: InlineNotice(message),
+      ),
     );
   }
 }

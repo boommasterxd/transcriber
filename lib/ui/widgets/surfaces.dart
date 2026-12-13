@@ -61,10 +61,10 @@ class SurfaceCard extends StatelessWidget {
 /// A section heading in the same reading order as its contents.
 class SectionLabel extends StatelessWidget {
   const SectionLabel(this.text, {super.key, this.padding, this.headingLevel});
+  final int? headingLevel;
 
   final String text;
   final EdgeInsetsGeometry? padding;
-  final int? headingLevel;
 
   @override
   Widget build(BuildContext context) {
@@ -110,21 +110,31 @@ class FadeEdges extends StatefulWidget {
 
 class _FadeEdgesState extends State<FadeEdges> {
   final ScrollController _controller = ScrollController();
-  bool _showTop = false;
-  bool _showBottom = false;
+  final _edges = ValueNotifier((top: false, bottom: false));
+  bool _scheduled = false;
 
   @override
   void initState() {
     super.initState();
     _controller.addListener(_update);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _update());
+    _scheduleUpdate();
   }
 
   @override
   void dispose() {
+    _edges.dispose();
     _controller.removeListener(_update);
     _controller.dispose();
     super.dispose();
+  }
+
+  void _scheduleUpdate() {
+    if (_scheduled) return;
+    _scheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _scheduled = false;
+      _update();
+    });
   }
 
   void _update() {
@@ -134,43 +144,43 @@ class _FadeEdgesState extends State<FadeEdges> {
       return;
     }
     final position = _controller.position;
-    final showTop = position.extentBefore > 1.0;
-    final showBottom = position.extentAfter > 1.0;
-    if (showTop != _showTop || showBottom != _showBottom) {
-      setState(() {
-        _showTop = showTop;
-        _showBottom = showBottom;
-      });
-    }
+    _edges.value = (
+      top: position.extentBefore > 1,
+      bottom: position.extentAfter > 1,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final c = widget.color ?? context.palette.bg;
     return NotificationListener<ScrollMetricsNotification>(
-      onNotification: (_) {
-        WidgetsBinding.instance.addPostFrameCallback((_) => _update());
+      onNotification: (notification) {
+        if (notification.depth == 0) _scheduleUpdate();
         return false;
       },
-      child: Stack(
-        children: [
-          if (widget.shrinkWrap)
-            widget.builder(context, _controller)
-          else
-            Positioned.fill(child: widget.builder(context, _controller)),
-          _Fade(
-            visible: _showTop,
-            height: widget.topHeight,
-            color: c,
-            top: true,
-          ),
-          _Fade(
-            visible: _showBottom,
-            height: widget.bottomHeight,
-            color: c,
-            top: false,
-          ),
-        ],
+      child: ValueListenableBuilder(
+        valueListenable: _edges,
+        child: widget.builder(context, _controller),
+        builder: (_, edges, scrollable) => Stack(
+          children: [
+            if (widget.shrinkWrap)
+              scrollable!
+            else
+              Positioned.fill(child: scrollable!),
+            _Fade(
+              visible: edges.top,
+              height: widget.topHeight,
+              color: c,
+              top: true,
+            ),
+            _Fade(
+              visible: edges.bottom,
+              height: widget.bottomHeight,
+              color: c,
+              top: false,
+            ),
+          ],
+        ),
       ),
     );
   }
