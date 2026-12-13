@@ -3,10 +3,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/l10n/app_strings.dart';
-import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_theme.dart';
+import 'motion_transition.dart';
 import 'app_bottom_sheet.dart';
-import 'motion.dart';
+import 'content_loading.dart';
+import 'load_failure.dart';
+import 'state_message.dart';
 import 'privacy_policy_content.dart';
 import 'surfaces.dart';
 
@@ -82,14 +84,17 @@ class _PrivacyPolicySheetState extends State<PrivacyPolicySheet> {
         child: Column(
           children: [
             _header(context),
-            if (_linkFailed)
-              Semantics(
-                liveRegion: true,
-                child: Text(
-                  strings.openLinkFailed,
-                  style: TextStyle(color: context.palette.coralInk),
-                ),
-              ),
+            MotionReveal(
+              child: !_linkFailed
+                  ? null
+                  : Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 8,
+                      ),
+                      child: InlineNotice(strings.openLinkFailed),
+                    ),
+            ),
             Expanded(
               child: FutureBuilder<List<PolicyChapter>>(
                 future: _document,
@@ -125,41 +130,55 @@ class _PrivacyPolicySheetState extends State<PrivacyPolicySheet> {
   ) {
     final chapters = snapshot.data;
     if (chapters == null && !snapshot.hasError) {
-      return Center(child: BusyDots(label: strings.loading, width: 34));
+      return SingleChildScrollView(
+        padding: const EdgeInsets.all(AppTheme.gutter),
+        child: ContentLoading(
+          label: strings.loading,
+          shape: LoadingShape.reader,
+        ),
+      );
     }
     final chapter = _history.lastOrNull;
-    return ListView(
-      key: PageStorageKey(chapter?.title ?? strings.privacyPolicy),
-      padding: const EdgeInsets.fromLTRB(
-        AppTheme.gutter,
-        0,
-        AppTheme.gutter,
-        20,
-      ),
-      children: [
-        if (chapters != null) ...[
-          PolicyContent(chapter: chapter ?? chapters.first, onLink: _openLink),
-          if (chapter == null) _contents(chapters.skip(1)),
-        ] else ...[
-          Text(strings.openPrivacyPolicyFailed),
-          TextButton(
-            onPressed: () => setState(() => _document = _load(retry: true)),
-            child: Text(strings.retry),
-          ),
-        ],
-        if (chapter == null)
-          Padding(
-            padding: const EdgeInsets.only(top: 12),
-            child: PolicyLinkButton(
-              uri: Uri.https(
-                'github.com',
-                '/boommasterxd/transcriber/blob/main/$_path',
-              ),
-              title: strings.openOnGithub,
+    return MotionPane(
+      enter: true,
+      value: (chapter, snapshot.hasError),
+      child: ListView(
+        key: PageStorageKey(chapter?.title ?? strings.privacyPolicy),
+        padding: const EdgeInsets.fromLTRB(
+          AppTheme.gutter,
+          0,
+          AppTheme.gutter,
+          20,
+        ),
+        children: [
+          if (chapters != null && chapters.isNotEmpty) ...[
+            PolicyContent(
+              chapter: chapter ?? chapters.first,
               onLink: _openLink,
             ),
-          ),
-      ],
+            if (chapter == null) _contents(chapters.skip(1)),
+          ] else ...[
+            LoadFailure(
+              message: strings.openPrivacyPolicyFailed,
+              strings: strings,
+              icon: Icons.shield_outlined,
+              retry: () => setState(() => _document = _load(retry: true)),
+            ),
+          ],
+          if (chapter == null)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: PolicyLinkButton(
+                uri: Uri.https(
+                  'github.com',
+                  '/boommasterxd/transcriber/blob/main/$_path',
+                ),
+                title: strings.openOnGithub,
+                onLink: _openLink,
+              ),
+            ),
+        ],
+      ),
     );
   }
 

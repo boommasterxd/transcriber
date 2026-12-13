@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/l10n/app_strings.dart';
 import '../../../state/settings_controller.dart';
+import '../../widgets/motion_transition.dart';
 import '../../widgets/surfaces.dart';
 import 'widgets/appearance_section.dart';
 import 'widgets/feature_tip_settings.dart';
@@ -20,7 +21,7 @@ List<Widget> generalPreferences(AppStrings strings) => [
   SectionLabel(strings.setLang),
   const LanguageSection(),
   SectionLabel(strings.hintTitle),
-  const FeatureTipSettings(),
+  const MotionSize(child: FeatureTipSettings()),
   SectionLabel(strings.setPriv),
   const PrivacySection(),
 ];
@@ -33,19 +34,18 @@ class SettingsSectionScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final strings = ref.watch(stringsProvider);
-    final pill = category == SettingsCategory.pill;
+    if (category == SettingsCategory.pill) {
+      return SettingsPage(
+        title: strings.pillSection,
+        children: const [KeyboardSection(pill: true)],
+      );
+    }
+    final keyboard = category == SettingsCategory.keyboard;
     return SettingsPage(
-      title: switch (category) {
-        SettingsCategory.keyboard => strings.keyboardSection,
-        SettingsCategory.pill => strings.pillSection,
-        SettingsCategory.general => strings.setGeneral,
-      },
-      children: category == SettingsCategory.general
-          ? generalPreferences(strings)
-          : [
-              KeyboardSection(pill: pill),
-              if (!pill) ...[const SizedBox(height: 16), const KeyboardGuide()],
-            ],
+      title: keyboard ? strings.keyboardSection : strings.setGeneral,
+      children: keyboard
+          ? const [KeyboardSection(), SizedBox(height: 16), KeyboardGuide()]
+          : generalPreferences(strings),
     );
   }
 }

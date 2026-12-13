@@ -159,7 +159,7 @@ class _DictationPanel extends StatelessWidget {
     final p = context.palette;
     return Column(
       children: [
-        const VoiceRibbon(height: 32),
+        const VoiceRibbon(height: 32, moving: true),
         Container(
           margin: const EdgeInsets.symmetric(horizontal: 8),
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),

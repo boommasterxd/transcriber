@@ -20,53 +20,54 @@ Built-in Kotlin and the Android DSL are configured independently. `android.newDs
 
 Transcription and summarization are independent settings.
 
-New installations default to Google Gemini for both stages. Saved provider and model choices take precedence over the catalog defaults.
+New installations default to Google Gemini for both stages. Existing provider and model choices are preserved.
 
 | Stage | OpenAI default | Google Gemini default |
 |---|---|---|
 | Transcription | `gpt-transcribe` | `gemini-transcribe-1` |
 | Summary | `gpt-6-luna` | `gemini-4-hydrogen` |
 
-The dictation keyboard and pill resolve the saved transcription selection on each new session. The setup page shows the resolved model and when audio is transferred.
+The keyboard and optional Android 13+ pill use the saved provider, language and key. For `gpt-transcribe`, they use [GPT-Live-Transcribe](https://developers.openai.com/api/docs/models/gpt-live-transcribe). Other model IDs pass through unchanged. Changes apply to the next session. Neither surface runs a paid capability probe.
 
-| Transcription selection | Dictation model | Transfer and PCM input |
+| Selected model | Dictation transport | Mono PCM16 |
 |---|---|---|
-| OpenAI `gpt-transcribe` | `gpt-live-transcribe` | Live, mono PCM16 at 24 kHz |
-| Supported OpenAI Realtime transcription models | Selected model | Live, mono PCM16 at 24 kHz |
-| `gemini-transcribe-live-1` or `gemini-3.5-transcribe-live` | Selected model | Live, mono PCM16 at 16 kHz |
-| Other supported transcription models | Selected model | WAV at stop, mono PCM16 at 16 kHz |
+| OpenAI `gpt-transcribe` | Continuous `gpt-live-transcribe` | 24 kHz |
+| OpenAI `whisper-1`, `gpt-4o-transcribe`, `gpt-4o-mini-transcribe` and its `2025-12-15` snapshot | Realtime audio with manual turns | 24 kHz |
+| Other eligible file models including `gemini-transcribe-1`, `gemini-3.5-transcribe`, Gemini Flash, OpenAI audio chat and diarization models | One in-memory WAV upload after stop or expiry | 16 kHz |
 
-An active dictation keeps its original configuration across reconnects. Automatic language detection omits the language hint. OpenAI and file transcription receive `de` or `en`; Gemini Live receives `de-DE` or `en-US`. Gemini Live uses [Verbatim mode](https://aistudio.google.com/docs/live-api/live-transcribe#interim-transcriptions) to append each finalized speech segment once.
+The shared picker requires file transcription for recordings and imports. [Gemini Transcribe 1](https://aistudio.google.com/docs/models/gemini-transcribe-1) and [Gemini Transcribe Live 1](https://aistudio.google.com/docs/models/gemini-transcribe-live-1) have distinct IDs. Live-only IDs stay outside the file picker. The streaming clients also understand explicitly configured `gemini-transcribe-live-1` and `gemini-3.5-transcribe-live`. `DictationMode` matches supported realtime protocols by provider and exact ID. A new file-compatible ID defaults to after-stop delivery until its realtime protocol is verified. See the [OpenAI Realtime transcription guide](https://developers.openai.com/api/docs/guides/realtime-transcription).
 
-Dictation reads the dictionary and cleanup settings at session start. Supported OpenAI Realtime models receive spelling hints as [keywords or prompt context](https://developers.openai.com/api/docs/guides/realtime-transcription#add-transcription-context). Gemini Live receives [custom vocabulary](https://aistudio.google.com/docs/live-api/live-transcribe#custom-vocabulary-biasing). Buffered models use the same request formats for spelling hints as file transcription.
+The UI prefers a usable Gemini `displayName` from a loaded catalog. Without a catalog, including in the keyboard engine, readable names are derived locally. OpenAI returns no display label. IDs stay unchanged in storage and requests and remain available by long-press in the picker.
 
 A model picker loads the catalog for a connected provider on demand. One shared load per provider and credential revision builds compact transcription and summary lists. Gemini classifies each fetched page in turn. A successful snapshot is fresh for five minutes and can stay cached until 15 minutes after loading if the picker closes. Opening the picker revalidates stale data and retries errors. Explicit refresh reloads the shared catalog, and credential changes invalidate it. Picker entries come from eligible API results. A saved model absent from those results is shown as unavailable.
 
 The [OpenAI model-list API](https://developers.openai.com/api/reference/resources/models/methods/list) exposes identifiers but no task, modality, or endpoint capabilities. Purpose filtering therefore uses token-based naming rules rather than fixed model versions. Dedicated transcription models use the Audio Transcriptions API. General audio models use Chat Completions with inline WAV or MP3 audio. The app streams Base64 encoding into the JSON body and limits input to 20 MiB. Summary selection excludes audio, image, live, embedding, moderation, and other specialized or incompatible roles.
 
-The [Gemini model-list API](https://ai.google.dev/api/models?hl=en) supplies names, descriptions, and supported generation methods, with incomplete modality and purpose metadata. The app requests up to ten pages and rejects invalid or repeated page tokens. Dedicated Transcribe models use `smart` transcription mode by default. This produces readable text without requesting timestamps or speaker diarization. General models must advertise `generateContent`, and their identifiers, display names, and descriptions are checked for specialist roles. Image generation, TTS, embeddings, live audio, robotics, and other recognized incompatible roles are excluded from both selectors. Native transcription models are excluded from summary selection, and text-only models are excluded from transcription selection.
+The [Gemini model-list API](https://ai.google.dev/api/models?hl=en) supplies names, descriptions, and supported generation methods, with incomplete modality and purpose metadata. The app requests up to ten pages and rejects invalid or repeated page tokens. Dedicated Transcribe models use the Files and Interactions APIs. Auto requests `smart` mode. Off and Advanced request `verbatim` mode. Neither timestamps nor speaker diarization are requested. General models must advertise `generateContent`, and their identifiers, display names, and descriptions are checked for specialist roles. Image generation, TTS, embeddings, live audio, robotics, and other recognized incompatible roles are excluded from both selectors. Native transcription models are excluded from summary selection, and text-only models are excluded from transcription selection.
 
 Gemini also excludes managed-agent and harness roles, Deep Research, and computer/browser-use specialists from both tasks. [Antigravity](https://ai.google.dev/gemini-api/docs/antigravity-agent) and [Deep Research](https://ai.google.dev/gemini-api/docs/deep-research) use agent workflows, while [Computer Use](https://ai.google.dev/gemini-api/docs/computer-use) requires an execution loop that the application does not implement. Role checks use identifiers, display names, and explicit purpose descriptions; general models mentioning research or agentic capabilities remain eligible. Recognizable saved specialist IDs are rejected before any provider request.
 
-The purpose heuristics live in `ProviderModelCapabilities`. There are no positive lists of model versions: new versions returned by the API are considered automatically. Names and descriptions are hints, not capability guarantees. An unusually named new specialist may be misclassified, and filtering does not prove endpoint compatibility, quota, billing, or successful inference access. No inference probes or external capability catalogs run during model selection. Clients reject unsafe identifiers and recognizable incompatible saved model roles before provider requests. OpenAI diarization transcription requests include `chunking_strategy=auto` to support audio longer than 30 seconds without requesting speaker metadata.
+The purpose heuristics live in `ProviderModelCapabilities`. File and summary pickers consider new versions automatically. The exact realtime mapping is a separate transport decision. Names and descriptions are hints, not capability guarantees. An unusually named new specialist may be misclassified, and filtering does not prove endpoint compatibility, quota, billing, or successful inference access. No inference probes or external capability catalogs run during model selection. Clients reject unsafe identifiers and recognizable incompatible saved model roles before provider requests. OpenAI diarization transcription requests include `chunking_strategy=auto` to support audio longer than 30 seconds without requesting speaker metadata.
 
 When updating these rules, check the official [Gemini model catalog](https://ai.google.dev/gemini-api/docs/models), [Gemini audio guide](https://ai.google.dev/gemini-api/docs/audio), [OpenAI endpoint support](https://developers.openai.com/api/docs/guides/your-data), [OpenAI audio chat guide](https://developers.openai.com/api/docs/guides/audio-chat-completions), and [OpenAI transcription reference](https://developers.openai.com/api/reference/resources/audio/subresources/transcriptions/methods/create). Match the application's request format as well as the model's input and output modalities.
 
 Fine-tuned OpenAI summary models use the documented `ft:<base-model>:<organization>:<suffix>:<identifier>` form, including an empty optional suffix. The full ID is validated and passed unchanged to Chat Completions; purpose filtering examines only the base model, so user-assigned names do not accidentally trigger specialist exclusions. See the [supervised fine-tuning guide](https://developers.openai.com/api/docs/guides/supervised-fine-tuning#try-using-your-fine-tuned-model).
 
-## Completed audio and text requests
+## Processing speed
 
-Gemini sends files of at most 1 MiB inline to Interactions, streaming their Base64 encoding. Larger files use a resumable Files upload with best-effort deletion, up to the 100 MiB provider limit. Inline payloads avoid creating a remote Files resource and skip the upload and polling requests. The [Gemini audio guide](https://aistudio.google.com/docs/audio#inline-audio) describes the inline format.
+The default sends no service tier override. A faster choice is stored with speech preferences for one exact task, provider and model ID. Changing the model does not transfer a paid choice. Returning to the original model restores it until another speed is saved for that task. Advanced cleanup also uses its own choice during dictation. Manual summaries follow the summary setting.
 
-The processing services read optional speech preferences from the secure storage key `speech_preferences_v1`. Standard speed omits the service tier override. A configured paid tier applies only to its exact task, provider, and model ID. OpenAI sends Fast on Chat Completions and Ultrafast on Responses. Gemini sends Priority on supported Interactions or text generation calls. The [capability table](../lib/data/models/processing_speed.dart) follows [OpenAI Fast](https://developers.openai.com/api/docs/guides/fast-mode), [OpenAI Ultrafast](https://developers.openai.com/api/docs/guides/ultrafast-mode), and [Gemini Priority](https://aistudio.google.com/docs/priority-inference). The app does not retry failed inference at another tier.
+The [capability table](../lib/data/models/processing_speed.dart) matches exact IDs against [OpenAI Fast pricing](https://developers.openai.com/api/docs/pricing?latest-pricing=fast), [OpenAI Ultrafast](https://developers.openai.com/api/docs/guides/ultrafast-mode) and Gemini Priority for [generation](https://ai.google.dev/gemini-api/docs/generate-content/priority-inference) and [interactions](https://ai.google.dev/gemini-api/docs/priority-inference). Review both the model and endpoint before extending it. New IDs default to Standard. Catalog visibility does not guarantee account access or latency.
 
-Optional dictionary entries accompany the audio request to its selected provider. The default dictionary is empty. GPT Transcribe takes repeated `keywords[]` parts and sends a language hint as `languages[]`. Gemini Transcribe takes `custom_vocabulary`. Compatible older OpenAI transcription models and general multimodal models receive spelling hints as part of their prompts. See the [OpenAI speech-to-text guide](https://developers.openai.com/api/docs/guides/speech-to-text) and [Gemini transcription guide](https://aistudio.google.com/docs/transcribe).
+OpenAI text requests use `fast` on Chat Completions or `ultrafast` on Responses with `store: false`. Supported Gemini text and audio interactions request `priority`. File transfer, dedicated speech endpoints and live audio sockets keep their original behavior. The app does not retry rejected requests at a different tier.
 
-Manage spelling hints and cleanup in **Settings → Text & dictionary**. The app stores the dictionary, cleanup choice, and speed settings together in secure storage. It accepts up to 200 unique spellings of up to 48 UTF-16 code units each. A new processing run uses one snapshot of these options. Recovered picker results use the snapshot shown at confirmation.
+## Dictionary and cleanup
 
-Recording cleanup defaults to Off. Auto removes filler words and adjusts punctuation locally. General multimodal models also receive a cleaner transcription prompt in Auto. Advanced requires confirmation before it sends the recognized text and dictionary to the selected cleanup provider. Choose the independent cleanup model and its speed in **Model selection** while Advanced is active. When the editor is unavailable or editing fails, processing keeps the transcript and can still summarize it.
+The app loads `speech_preferences_v1` from secure storage at the start of each processing or dictation session. It contains at most 200 spelling hints of 48 UTF-16 code units each, two cleanup modes and one approved cleanup provider and model. Recordings, imports and shares default to Off. Keyboard and pill default to Auto.
 
-The keyboard and pill default to Auto and share a mode setting. Both groups share the selected cleanup model and its speed when Advanced is enabled. Live audio retains its normal streaming behavior and the cleanup speed applies to the separate text request. With a missing cleanup key or a failed edit, the original recognized text remains available.
+- [GPT Transcribe](https://developers.openai.com/api/docs/guides/speech-to-text) takes repeated `keywords[]` fields. Corresponding realtime sessions take a `keywords` array. GPT-4o transcription uses a prompt, except for diarization. Whisper gets a subset bounded to 220 UTF-8 bytes.
+- [Gemini Transcribe](https://aistudio.google.com/docs/transcribe) uses `custom_vocabulary`. [Gemini Live](https://aistudio.google.com/docs/live-api/live-transcribe) uses `customVocabulary` with verbatim turns so confirmed editor text stays stable. General audio models receive spelling hints in the transcription instruction.
+- Advanced initially offers `gpt-5.6-luna` or `gemini-3.8-flash`, independently of summary defaults. It uses one independently selected text model for all channels where it is enabled. The picker uses the same connected providers and text catalog as summaries. Legacy approvals remain restricted to their original transcription provider. If the selected provider has no key, the app keeps the original transcript instead of switching providers.
 
 ## Personal API Keys
 
@@ -84,9 +85,7 @@ Provider marks are bundled locally and are never loaded from a remote host at ru
 
 ## Persistence
 
-Feature-tip preferences and the weekly rotation state are stored locally under `home.feature_tips.v1` in SharedPreferences.
-
-Drift with SQLite is the active persistence layer. SharedPreferences supplies legacy `app_settings` and `notes` values for one-time migration. The `shared_preferences_v1` marker prevents repeated imports. For a mixed note list, the app stores rejected records in a private JSON array under `legacy_unimported_notes_v1` before removing the original list. Recovery records remain in app storage for authorized inspection. See [persistence architecture](architecture.md#persistence).
+Drift with SQLite is the active persistence layer. Local tip preferences use `home.feature_tips.v1`. The pill position uses the private Android preferences file `dictation_pill`. SharedPreferences supplies legacy `app_settings` and `notes` values for one-time migration. The `shared_preferences_v1` marker prevents repeated imports. For a mixed note list, the app stores rejected records in a private JSON array under `legacy_unimported_notes_v1` before removing the original list. Recovery records remain in app storage for authorized inspection. See [persistence architecture](architecture.md#persistence).
 
 The database file contains transcript content and may contain personal information. API keys are explicitly excluded.
 
@@ -108,9 +107,8 @@ The application applies separate import and transcription limits. One MiB is 1,0
 
 | Boundary | Maximum audio file size | Applies to |
 |---|---:|---|
-| Android file selection and share/open-file input | 100 MiB (104,857,600 bytes) | The app-owned working copy, before provider-specific validation. |
-| General audio validation | 250 MiB (262,144,000 bytes) | Validation of audio files and retention of managed copies. |
-| Gemini batch transcription | 100 MiB (104,857,600 bytes) | Gemini Files uploads. |
+| Import and Android share/open-file input | 100 MiB (104,857,600 bytes) | The app-owned working copy, before provider-specific validation. |
+| Gemini batch transcription | 100 MiB (104,857,600 bytes) | Up to 1 MiB goes directly into the transcription request. Larger inputs use Gemini Files. |
 | OpenAI file transcription | 25 MB (25,000,000 bytes) | OpenAI Audio Transcriptions requests. |
 | OpenAI inline audio | 20 MiB (20,971,520 bytes) | Chat Completions audio input. |
 
@@ -118,4 +116,4 @@ A file can pass import validation and still exceed the selected endpoint's limit
 
 Temporary imports, shares and recordings share a 512 MiB reservation budget and are eligible for expiration after 24 hours when unprotected. See the [audio lifecycle](cache-lifecycle.md#limits) for leases, eviction and retention staging.
 
-Keyboard dictation streams native capture from memory. Both providers use an eight-minute session limit and a PCM byte budget for eight minutes at the selected sample rate. The session also ends after one minute paused or one minute without PCM during capture. The reconnect queue is bounded and cleared when the session ends.
+Keyboard and pill dictation use memory only. Buffered PCM is limited to 15,360,000 bytes, plus a 44-byte WAV header on upload. Both providers use an eight-minute session limit and a PCM byte budget for eight minutes at the selected sample rate. The session also ends after one minute paused or one minute without PCM during capture. The reconnect queue is bounded and cleared when the session ends.

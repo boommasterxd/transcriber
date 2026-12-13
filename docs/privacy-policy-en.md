@@ -32,7 +32,7 @@ The cloud feature you choose requires your own API key and the relevant audio re
 
 ### Clipboard and sharing
 
-When you copy, the app puts the transcript on the Android clipboard. When you share a note, the app passes its title, transcript and any short summary to the destination app you choose. If the app knows that the title or short summary was AI-generated, it labels the relevant text and includes its AI origin in machine-readable form.
+When you copy, the app puts the transcript or the selected passage on the Android clipboard. When you share a note, the app passes its title, transcript and any short summary to the destination app you choose. If the app knows that the title or short summary was AI-generated, it labels the relevant text and includes its AI origin in machine-readable form.
 
 ### Dictation
 
@@ -46,7 +46,9 @@ What the receiving app does with this data is governed by its settings and priva
 
 ### Transcription and summaries
 
-The app sends audio and language or model settings to your transcription provider. When summaries are enabled, it sends the transcript text and the settings selected for summarization to your summary provider. Summaries are enabled by default and can be turned off in the settings. Even when automatic summaries are off, you can request a summary for an individual transcript. Only when you select this action does the app send the transcript text and selected settings to the displayed summary provider.
+The app sends audio and language or model settings to your transcription provider. Automatic summaries are on by default. After transcription, the app sends the text and selected settings to your summary provider for this purpose. You can turn off automatic summaries in Settings.
+
+When automatic summaries are off, the app sends the text and selected settings to the displayed summary provider only if you request a summary for that individual transcript.
 
 ### Dictionary and text cleanup
 
@@ -58,7 +60,7 @@ When you record in the app, processing starts when you tap ‘Transcribe’ or r
 
 ### API keys and connections
 
-When you connect a provider, the app sends the newly entered API key to that provider for verification. It saves the key in secure device storage only after successful verification. The app uses the stored key to authenticate with the provider when you test the connection again, retrieve the model list or submit processing requests. The provider also receives technical information about the connection, such as your IP address and the time of the request.
+When you connect a provider, the app sends the newly entered API key to that provider for verification. It saves the key in secure device storage only after successful verification. The app uses the stored key to authenticate with the provider when you test the connection again, retrieve the model list or submit processing requests. The provider also receives technical information about the connection, such as your IP address and the time of the request. When you disconnect a provider, the app removes the key from this device. To invalidate the key with the provider, revoke it there as well.
 
 Your agreement with your provider determines the roles and conditions for its processing. If you process other people's data for work, check what is required before recording or sending it. You may only record or share another person's privately spoken words if you have the necessary authority.
 
@@ -72,17 +74,27 @@ The app connects to the global API address. This means that processing may take 
 
 ### Google Gemini
 
-Your Google contracting entity depends on the billing address of your cloud project. Under the standard terms for Germany, it is Google Cloud EMEA Limited, 70 Sir John Rogerson’s Quay, Dublin 2, Ireland. Google allows use of the Gemini API from age 18 for professional or business purposes. In the European Economic Area, Switzerland and the United Kingdom, Google requires a project with active billing.
+Your Google contracting entity depends on the billing address of your cloud project. Under the standard terms for Germany, it is Google Cloud EMEA Limited, 70 Sir John Rogerson’s Quay, Dublin 2, Ireland. In the European Economic Area, Switzerland and the United Kingdom, Google requires a project with active billing.
 
-Under the [Gemini API terms](https://ai.google.dev/gemini-api/terms), Google processes content from paid services under its [Data Processing Addendum](https://business.safety.google/processorterms/) and does not use that content to improve its products. For safety and abuse checks, Google retains inputs, context and responses for 55 days under its [abuse monitoring policy](https://aistudio.google.com/docs/usage-policies#how-we-handle-data). Authorized staff may review flagged content. Google may also process this data outside the European Economic Area. The terms include standard contractual clauses for relevant international transfers.
+Google processes account, billing and usage data separately under its [privacy policy](https://policies.google.com/privacy?hl=en).
+
+Under the [Gemini API terms](https://ai.google.dev/gemini-api/terms), Google processes content from paid services under its [Data Processing Addendum](https://business.safety.google/processorterms/) and does not use that content to improve its products.
+
+### Google abuse monitoring
+
+For safety and abuse checks, Google retains inputs, context and responses for 55 days under its [abuse monitoring policy](https://aistudio.google.com/docs/usage-policies#how-we-handle-data). Authorized staff may review flagged content. Google may also process this data outside the European Economic Area. The terms include standard contractual clauses for relevant international transfers.
+
+### Temporary audio files at Google
 
 Google says its [Gemini file service](https://aistudio.google.com/docs/files#delete-uploaded) automatically deletes uploaded audio files after 48 hours. Transcriber attempts to delete these files once processing has finished.
+
+### Google project logs and datasets
 
 The app disables additional logging for each individual request for audio file transcription, summarization and advanced text cleanup. This does not change your Google Cloud project settings. Google’s [abuse monitoring](https://aistudio.google.com/docs/usage-policies#how-we-handle-data) is unaffected. Under [Google's project logging policy](https://aistudio.google.com/docs/logs-policy), entries stored in your project are marked for deletion after a maximum of 55 days, depending on the setting. Entries saved in datasets have no fixed retention period.
 
 If you share such datasets with Google through your project, Google may use their content to improve its products and train its models. Google prohibits sharing personal, sensitive or confidential data, as well as data from apps available to users in the European Economic Area, Switzerland or the United Kingdom.
 
-Google processes account, billing and usage data separately under its [privacy policy](https://policies.google.com/privacy?hl=en).
+### Unpaid Gemini services
 
 If you use Gemini outside the European Economic Area, Switzerland and the United Kingdom through an unpaid service, Google uses the content you submit and the responses to provide, improve and develop its products and services. Human reviewers may read, annotate and process the content and responses. Google prohibits submitting sensitive, confidential or personal information to these services.
 
@@ -94,11 +106,15 @@ We delete emails once we have finished dealing with the inquiry and no longer ne
 
 ### Hostinger Mail
 
-We use Hostinger Mail to receive and deliver emails and filter spam. For customers based in Germany, the [Hostinger Terms of Service](https://www.hostinger.com/legal/universal-terms-of-service-agreement) identify Hostinger International Ltd., 61 Lordou Vironos Str., 6023 Larnaca, Cyprus, as the contracting party. Hostinger processes customer data on our behalf under Section 2.1 of its [Data Processing Addendum](https://www.hostinger.com/legal/dpa). The service processes messages, addresses and technical delivery data. Hostinger identifies Proofpoint, Inc., Cloudflare, Inc. and MailChannels Corporation as subprocessors for the mail service. According to the [Hostinger Mail documentation](https://www.hostinger.com/support/hostinger-mail-data-location-backups-and-subprocessors/), mailbox data and backups are stored in Germany and France.
+We use Hostinger Mail to receive and deliver emails and filter spam. The service processes messages, addresses and technical delivery data.
 
-Hostinger says it removes messages from the [spam and trash folders](https://www.hostinger.com/support/5240863-what-happens-to-emails-in-the-spam-folder/) after 30 days. Its [guidance on deleted mailboxes](https://www.hostinger.com/support/1583466-how-to-restore-a-deleted-hostinger-email-account/) describes restoring a mailbox within 30 days of its deletion.
+For customers based in Germany, the [Hostinger Terms of Service](https://www.hostinger.com/legal/universal-terms-of-service-agreement) identify Hostinger International Ltd., 61 Lordou Vironos Str., 6023 Larnaca, Cyprus, as the contracting party. Hostinger processes customer data on our behalf under its [Data Processing Addendum](https://www.hostinger.com/legal/dpa).
 
-For direct and onward transfers to countries outside the European Economic Area that are not covered by an adequacy decision, Section 9.1 of the Data Processing Addendum provides for the [EU standard contractual clauses](https://eur-lex.europa.eu/eli/dec_impl/2021/914/oj/eng) unless another recognized mechanism makes the transfer lawful.
+Hostinger identifies Proofpoint, Inc., Cloudflare, Inc. and MailChannels Corporation as subprocessors for the mail service. According to the [Hostinger Mail documentation](https://www.hostinger.com/support/hostinger-mail-data-location-backups-and-subprocessors/), mailbox data and backups are stored in Germany and France.
+
+Hostinger says it removes messages from the [spam and trash folders](https://www.hostinger.com/support/5240863-what-happens-to-emails-in-the-spam-folder/) after 30 days. Data from [deleted mailboxes](https://www.hostinger.com/support/1583466-how-to-restore-a-deleted-hostinger-email-account/) remains stored for recovery for 30 days after deletion.
+
+For direct and onward transfers to countries outside the European Economic Area that are not covered by an adequacy decision, the Data Processing Addendum provides for the [EU standard contractual clauses](https://eur-lex.europa.eu/eli/dec_impl/2021/914/oj/eng) unless another recognized mechanism makes the transfer lawful.
 
 ## Technical logs and downloads
 

@@ -11,7 +11,7 @@ import '../../../../services/dictation/dictation_platform.dart';
 import '../../../../state/connections_controller.dart';
 import '../../../../state/settings_controller.dart';
 import '../../../keyboard/keyboard_status_loader.dart';
-import '../../../widgets/motion.dart';
+import '../../../widgets/content_loading.dart';
 import '../../../widgets/load_failure.dart';
 import '../../../widgets/state_message.dart';
 import '../../../widgets/motion_transition.dart';
@@ -57,11 +57,15 @@ class KeyboardSection extends ConsumerWidget {
             if (actions.failed)
               LoadFailure(
                 message: strings.setupReadFailed,
+                icon: Icons.settings_voice_outlined,
                 strings: strings,
                 retry: actions.refresh,
               )
             else if (status == null)
-              Center(child: BusyDots(label: strings.loading))
+              ContentLoading(
+                label: strings.loading,
+                shape: LoadingShape.settings,
+              )
             else if (pill && status.pill == null)
               StateMessage(
                 icon: Icons.phone_android_rounded,
@@ -179,7 +183,12 @@ class _DefaultModel extends ConsumerWidget {
                     children: [
                       Text(strings.dictationDefault, style: type.bodySmall),
                       const SizedBox(height: 2),
-                      Text(modelName(dictationId), style: type.titleMedium),
+                      Text(
+                        dictationId == modelId
+                            ? ref.watch(transcriptionNameProvider)
+                            : modelName(dictationId),
+                        style: type.titleMedium,
+                      ),
                       const SizedBox(height: 3),
                       Text(
                         strings.dictationTransfer(

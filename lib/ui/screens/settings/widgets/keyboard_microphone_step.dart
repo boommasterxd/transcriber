@@ -4,7 +4,7 @@ import 'package:permission_handler/permission_handler.dart';
 
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/toast.dart';
-import '../../../widgets/motion.dart';
+import '../../../widgets/content_loading.dart';
 import '../../../widgets/motion_transition.dart';
 import 'keyboard_setup_action.dart';
 
@@ -97,7 +97,10 @@ class _KeyboardMicrophoneStepState extends State<KeyboardMicrophoneStep>
   Widget build(BuildContext context) => MotionPane(
     value: _permission == null,
     child: _permission == null
-        ? Center(child: BusyDots(label: widget.strings.loading))
+        ? ContentLoading(
+            label: widget.strings.loading,
+            shape: LoadingShape.settings,
+          )
         : _steps(_permission!),
   );
 

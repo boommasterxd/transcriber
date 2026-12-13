@@ -1,11 +1,10 @@
-import 'dart:ui' show ImageFilter;
-
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_theme.dart';
 
-/// Only floating controls over moving content need to sample the backdrop.
+/// The dock sits above the library's edge fade. Precompose its tint against
+/// the canvas so scrolling never needs a second pass over the list pixels.
 class GlassSurface extends StatelessWidget {
   const GlassSurface({
     super.key,
@@ -25,18 +24,17 @@ class GlassSurface extends StatelessWidget {
     final p = context.palette;
     final corners = BorderRadius.circular(radius);
     final highContrast = MediaQuery.highContrastOf(context);
-    final blur = floating && !highContrast;
     final tint = p.isDark ? const Color(0xFF222225) : p.bg;
+    Color frost(Color color, double alpha) => floating && !highContrast
+        ? Color.alphaBlend(color.withValues(alpha: alpha), p.bg)
+        : color;
     final layer = DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: corners,
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [
-            tint.withValues(alpha: blur ? 0.88 : 1),
-            p.surface.withValues(alpha: blur ? 0.72 : 1),
-          ],
+          colors: [frost(tint, .88), frost(p.surface, .72)],
         ),
         border: Border.all(
           color: highContrast
@@ -58,15 +56,7 @@ class GlassSurface extends StatelessWidget {
           ),
         ],
       ),
-      child: blur
-          ? ClipRRect(
-              borderRadius: corners,
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-                child: layer,
-              ),
-            )
-          : layer,
+      child: layer,
     );
   }
 }

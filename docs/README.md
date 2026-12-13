@@ -1,6 +1,14 @@
 # Transcriber guides
 
-Start with [installation](../README.md#get-started), [provider setup](provider-setup.md) or [using Transcriber](using-transcriber.md). For build and release work, see [operations](operations.md).
+[Install the APK](../README.md#get-started) · [Connect a provider](provider-setup.md) · [Open the user guide](using-transcriber.md)
+
+## Common tasks
+
+- [Read a shared voice message](using-transcriber.md#read-a-shared-voice-message) or [summarize an existing note](using-transcriber.md#read-replay-and-share).
+- [Keep your keyboard and use the pill](using-transcriber.md#keep-your-current-keyboard) or [enable the Transcriber keyboard](using-transcriber.md#use-the-transcriber-keyboard).
+- [Add dictionary terms](using-transcriber.md#add-names-and-technical-terms), [choose cleanup modes](using-transcriber.md#choose-how-to-clean-up-speech) or [adjust processing speed](using-transcriber.md#choose-a-processing-speed).
+- [Check what goes to each provider](provider-setup.md#data-transfer) and [manage saved audio](using-transcriber.md#keep-or-remove-audio).
+- [Read release notes and install an update](using-transcriber.md#update-transcriber).
 
 ## Documentation Index
 

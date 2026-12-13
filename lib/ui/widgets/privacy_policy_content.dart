@@ -77,10 +77,17 @@ class PolicyContent extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      SectionLabel(
-        chapter.title,
+      Padding(
         padding: const EdgeInsets.only(top: 8, bottom: 10),
-        headingLevel: 2,
+        child: Semantics(
+          container: true,
+          header: true,
+          headingLevel: 2,
+          child: Text(
+            chapter.title,
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+        ),
       ),
       ..._paragraphs(context),
     ],
@@ -93,9 +100,9 @@ class PolicyContent extends StatelessWidget {
         yield* _references(links);
         links.clear();
         yield SectionLabel(
+          headingLevel: 3,
           block.substring(4),
           padding: const EdgeInsets.symmetric(vertical: 12),
-          headingLevel: 3,
         );
         continue;
       }
@@ -107,7 +114,14 @@ class PolicyContent extends StatelessWidget {
       });
       yield Padding(
         padding: const EdgeInsets.only(bottom: 14),
-        child: Text(text, style: Theme.of(context).textTheme.bodyLarge),
+        child: Semantics(
+          container: true,
+          child: Text(
+            text,
+            style: Theme.of(context).textTheme.bodyLarge
+                ?.copyWith(fontFamilyFallback: const ['Noto Sans Symbols']),
+          ),
+        ),
       );
     }
     yield* _references(links);

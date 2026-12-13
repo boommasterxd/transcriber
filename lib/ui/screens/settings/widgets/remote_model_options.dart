@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/l10n/app_strings.dart';
+import '../../../../data/catalog/dictation_mode.dart';
 import '../../../../state/remote_models_provider.dart';
 import '../../../../services/remote/remote_api_client.dart';
 import '../../../widgets/content_loading.dart';
@@ -62,6 +63,11 @@ class RemoteModelOptions extends StatelessWidget {
         return RemoteModelOption(
           key: ValueKey(model.id),
           model: model,
+          timing: query.forTranscription
+              ? strings.dictationTiming(
+                  DictationMode.forModel(query.provider, model.id),
+                )
+              : null,
           selected: model.id == selectedModelId,
           onActivate: () => actions.select(model.id),
         );

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_palette.dart';
 import '../../../route_motion.dart';
+import '../../../widgets/motion_transition.dart';
 import 'settings_page.dart';
 
 /// A destination can replace the adjacent pane or open as its own route.
@@ -34,10 +35,13 @@ class SettingsNavigationTile extends StatelessWidget {
             ? null
             : Icon(icon, color: selected ? p.accentDeep : p.body, size: 23),
         title: Text(title, style: Theme.of(context).textTheme.titleMedium),
-        trailing: Icon(
-          selected ? Icons.check_rounded : Icons.chevron_right_rounded,
-          color: selected ? p.accentDeep : p.muted,
-          size: 21,
+        trailing: MotionSwap(
+          value: selected,
+          child: Icon(
+            selected ? Icons.check_rounded : Icons.chevron_right_rounded,
+            color: selected ? p.accentDeep : p.muted,
+            size: 21,
+          ),
         ),
         onTap: () {
           FocusScope.of(context).unfocus();

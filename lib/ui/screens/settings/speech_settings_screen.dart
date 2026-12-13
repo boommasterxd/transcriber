@@ -4,9 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../../state/settings_controller.dart';
 import '../../../state/speech_preferences_controller.dart';
 import '../../widgets/content_loading.dart';
+import '../../widgets/load_failure.dart';
 import '../../widgets/motion_transition.dart';
 import '../../widgets/segmented_control.dart';
-import '../../widgets/state_message.dart';
 import 'widgets/cleanup_settings.dart';
 import 'widgets/dictionary_settings.dart';
 import 'widgets/settings_page.dart';
@@ -61,13 +61,11 @@ class _SpeechSettingsScreenState extends ConsumerState<SpeechSettingsScreen> {
             skipLoadingOnRefresh: preferences.hasValue,
             loading: () =>
                 ContentLoading(label: s.loading, shape: LoadingShape.settings),
-            error: (_, _) => StateMessage(
-              title: s.speechReadFailed,
+            error: (_, _) => LoadFailure(
+              message: s.speechReadFailed,
               icon: Icons.tune_rounded,
-              action: StateAction(
-                label: s.retry,
-                onPressed: () => ref.invalidate(speechPreferencesProvider),
-              ),
+              strings: s,
+              retry: () => ref.invalidate(speechPreferencesProvider),
             ),
             data: (value) => switch (_tab) {
               SpeechTab.cleanup => CleanupSettings(value: value),

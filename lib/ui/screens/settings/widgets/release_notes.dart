@@ -8,6 +8,7 @@ import '../../../../core/theme/app_palette.dart';
 import '../../../../core/toast.dart';
 import '../../../../data/models/app_release.dart';
 import '../../../../state/settings_controller.dart';
+import '../../../widgets/state_message.dart';
 import '../../../widgets/app_bottom_sheet.dart';
 import '../../../widgets/surfaces.dart';
 
@@ -51,7 +52,10 @@ class _ReleaseNotes extends ConsumerWidget {
           ),
           const SizedBox(height: 18),
           if (entries.isEmpty)
-            Text(s.updateNotesEmpty, style: type.bodyLarge)
+            StateMessage(
+              icon: Icons.article_outlined,
+              title: s.updateNotesEmpty,
+            )
           else
             ...entries,
           const SizedBox(height: 14),

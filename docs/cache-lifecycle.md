@@ -22,8 +22,7 @@ Paths are created through `StoragePaths`. Ownership checks resolve filesystem al
 
 ## Limits
 
-- maximum input for Android file selection and sharing: 100 MiB
-- general audio file validation: 250 MiB
+- maximum input for file selection and sharing: 100 MiB
 - temporary TTL: 24 hours
 - combined picker, share, path import and recording quota: 512 MiB
 - quota eviction: least recently modified first
@@ -42,7 +41,7 @@ The Android picker and the share activity use the same bounded background worker
 
 Cancellation and abandoned share previews discard their app-owned working copy. A processing failure can keep the copy for retry while the lease remains active. On startup, both flows attempt expiration of eligible files, and the normal app also reclaims eligible files above the quota. Later reservations enforce the budget in both flows.
 
-After importing legacy preferences, startup checks notes whose source is a recording and whose audio is still marked external. The one-time repair marks a file as retained only if it exists at the exact application support path `audio/rec_<13-digit timestamp>.wav` and the file and its private directories pass checks for symbolic links. The repair also checks previously imported notes. Deletion rechecks the path and file type before touching a legacy recording. The repair itself only changes ownership metadata.
+A one-time repair recognizes legacy recordings only in the private support directory under `audio/rec_<13-digit timestamp>.wav`. It checks the recording source and rejects symbolic links. External originals remain outside the deletion queue.
 
 Deleting a note records its retained-audio path as a pending deletion in the same database transaction. For undoable deletions, that transaction also captures the current note and its children. Undo restores that snapshot and clears the candidate. Recovery skips paths protected by an active undo or retry. Once the user lets undo expire or dismisses a failed restore, the app checks for another note reference and attempts ownership-checked deletion. Normal app startup retries at most 128 queued candidates in insertion order. Unsuccessful attempts move to the end of the queue so they cannot indefinitely block later candidates. The share entry point skips this recovery, and cleanup never sweeps unrelated retained files, which may belong to an unsaved share preview.
 

@@ -4,9 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/theme/app_palette.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../state/settings_controller.dart';
-import '../../../state/speech_preferences_controller.dart';
 import '../../widgets/app_scaffold.dart';
 import '../../widgets/motion_transition.dart';
+import '../../../state/speech_preferences_controller.dart';
 import 'api_keys_screen.dart';
 import 'model_settings_screen.dart';
 import 'settings_section_screen.dart';
@@ -39,6 +39,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   @override
   void initState() {
     super.initState();
+    // Resolve local preferences before a destination first paints. Otherwise
+    // an enabled editor briefly appears disabled while the route slides in.
     ref.read(speechPreferencesProvider);
   }
 
