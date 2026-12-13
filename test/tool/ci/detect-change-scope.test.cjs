@@ -74,12 +74,17 @@ test('known paths request precisely their relevant checks', () => {
     ['lib/ui/screens/home/audio_import.dart', ['dart', 'native', 'device', 'build']],
     ['lib/ui/screens/home/audio_import_recovery_gate.dart', ['dart', 'native', 'device', 'build']],
     ['lib/ui/screens/share/share_overlay_sheet.dart', ['dart', 'native', 'device', 'build']],
-    ['lib/ui/screens/share/widgets/share_processing_confirmation.dart', ['dart', 'native', 'device', 'build']],
+    ['lib/ui/screens/share/widgets/share_result_body.dart', ['dart', 'native', 'device', 'build']],
     ['lib/ui/keyboard/keyboard_components.dart', ['dart', 'native', 'device', 'build']],
+    ['lib/ui/keyboard/pill_surface.dart', ['dart', 'native', 'device', 'build']],
+    ['lib/ui/screens/settings/widgets/pill_setup.dart', ['dart', 'native', 'device', 'build']],
     ['lib/ui/widgets/keyboard_action_target.dart', ['dart', 'native', 'device', 'build']],
+    ['lib/ui/widgets/pill_face.dart', ['dart', 'native', 'device', 'build']],
     ['lib/services/example.dart', ['dart', 'build']],
     ['test/services/example_test.dart', ['dart']],
     ['assets/images/example.png', ['dart', 'build']],
+    ['docs/privacy-policy.md', ['dart', 'build']],
+    ['docs/privacy-policy-en.md', ['dart', 'build']],
   ];
   for (const [name, checks] of cases) {
     assert.deepEqual(classifyPaths([name]), scope(...checks), name);
@@ -96,7 +101,7 @@ test('shared foundations, unknown paths and incomplete inputs require every chec
     'tool/quality/node/osv-scanner.toml',
     'tool/ci/detect-change-scope.cjs', 'test/tool/ci/detect-change-scope.test.cjs',
     'tool/ci/require-ci-success.cjs', 'test/tool/ci/require-ci-success.test.cjs',
-    'test/tool/ci/gitleaks.integration.cjs',
+    'tool/ci/run_gitleaks_integration.sh', 'test/tool/ci/gitleaks.integration.cjs',
     '.github/actions/setup-flutter/action.yml', '.github/actions/new/action.yml',
     '.github/new-config.toml', 'tool/ci/jvm/build.gradle.kts', 'tool/ci/jvm/sources.txt',
     'README.md', 'new/config.toml', '']) {
