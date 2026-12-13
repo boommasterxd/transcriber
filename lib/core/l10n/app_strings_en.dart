@@ -68,6 +68,7 @@ const Map<_StringKey, Object> _enStrings = {
       'Text and dictionary for cleanup to {provider}',
   _StringKey.loading: 'Loading',
   _StringKey.noteLoadFailed: 'Transcript unavailable',
+  _StringKey.noteGone: 'This note is no longer in the library',
   _StringKey.languageDe: 'Deutsch',
   _StringKey.languageEn: 'English',
   _StringKey.languageAuto: 'Auto',
@@ -412,6 +413,7 @@ const Map<_StringKey, Object> _enStrings = {
   _StringKey.keyboardSetupChooseTitle: 'Select Transcriber',
   _StringKey.audioPlay: 'Play audio',
   _StringKey.audioPause: 'Pause audio',
+  _StringKey.audioUnavailable: 'Audio file unavailable',
   _StringKey.audioPosition: 'Playback position',
   _StringKey.audioPositionValue: '{current} of {total}',
 };

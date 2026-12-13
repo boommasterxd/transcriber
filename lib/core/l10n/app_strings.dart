@@ -108,6 +108,7 @@ class AppStrings {
   String get historyLoading => _string(_StringKey.historyLoading);
   String get historyLoadFailed => _string(_StringKey.historyLoadFailed);
   String get noteLoadFailed => _string(_StringKey.noteLoadFailed);
+  String get noteGone => _string(_StringKey.noteGone);
   String recLimit(String duration) =>
       _string(_StringKey.recLimit).replaceAll('{duration}', duration);
   String recLimitWarning(String duration) =>
@@ -443,6 +444,7 @@ class AppStrings {
       _string(_StringKey.keyboardSetupChooseTitle);
   String get audioPlay => _string(_StringKey.audioPlay);
   String get audioPause => _string(_StringKey.audioPause);
+  String get audioUnavailable => _string(_StringKey.audioUnavailable);
   String get audioPosition => _string(_StringKey.audioPosition);
   String audioPositionValue(String current, String total) =>
       _string(_StringKey.audioPositionValue)

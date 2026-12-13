@@ -86,6 +86,7 @@ const Map<_StringKey, Object> _deStrings = {
   _StringKey.historyLoading: 'Transkripte werden geladen',
   _StringKey.historyLoadFailed: 'Bibliothek nicht verfügbar',
   _StringKey.noteLoadFailed: 'Transkript nicht verfügbar',
+  _StringKey.noteGone: 'Die Notiz ist nicht mehr in der Bibliothek',
   _StringKey.recLimit: 'Aufnahmelimit: {duration}',
   _StringKey.recLimitWarning: 'Noch {duration} bis zum Aufnahmelimit',
   _StringKey.recLimitReached:
@@ -411,6 +412,7 @@ const Map<_StringKey, Object> _deStrings = {
   _StringKey.keyboardSetupChooseTitle: 'Transcriber auswählen',
   _StringKey.audioPlay: 'Audio abspielen',
   _StringKey.audioPause: 'Audio pausieren',
+  _StringKey.audioUnavailable: 'Audiodatei nicht verfügbar',
   _StringKey.audioPosition: 'Wiedergabeposition',
   _StringKey.audioPositionValue: '{current} von {total}',
 };
