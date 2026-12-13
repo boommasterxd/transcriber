@@ -226,6 +226,7 @@ class ProcessingController extends Notifier<ProcessingState> {
           ),
           callbacks: ProcessingCallbacks(
             onStep: _updateStep,
+            onTranscript: (note) => _publishTranscript(note, cancellation),
             cancellation: cancellation,
           ),
         );
@@ -317,7 +318,17 @@ class ProcessingController extends Notifier<ProcessingState> {
   }
 
   void _updateStep(ProcessingStep step) {
-    if (!_discardRequested) state = state.copyWith(step: step);
+    if (ref.mounted && !_discardRequested && state.step != step) {
+      state = state.copyWith(step: step);
+    }
+  }
+
+  void _publishTranscript(TranscriptNote note, RemoteCancellation token) {
+    if (ref.mounted &&
+        !_discardRequested &&
+        identical(_runCancellation, token)) {
+      state = ProcessingState.summarizing(state, note);
+    }
   }
 
   bool updatePreview(TranscriptNote note, SavedOverview overview) {
@@ -473,16 +484,6 @@ class ProcessingController extends Notifier<ProcessingState> {
         .read(pendingAudioDeletionRecoveryProvider)
         .finalize(staged.destination.path);
   }
-}
-
-final class _QueuedProcessingRun {
-  _QueuedProcessingRun(this.input, this.fileName, this.save, this.owner);
-
-  final ProcessingInput input;
-  final String? fileName;
-  final bool save;
-  final Object? owner;
-  final completed = Completer<void>();
 }
 
 final processingControllerProvider =

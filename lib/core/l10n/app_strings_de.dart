@@ -2,6 +2,7 @@ part of 'app_strings.dart';
 
 const Map<_StringKey, Object> _deStrings = {
   _StringKey.overview: 'Überblick',
+  _StringKey.overviewReady: 'Überblick verfügbar',
   _StringKey.copyTranscript: 'Transkript kopieren',
   _StringKey.discardRecording: 'Aufnahme verwerfen?',
   _StringKey.cloudNotice: 'Deine Anbieter erhalten das Audio zur Transkription und auf Wunsch den Text zur Zusammenfassung.',

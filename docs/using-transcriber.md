@@ -36,7 +36,8 @@ Search **Transcripts** by title. On a wide tablet, select a note on the left to 
 
 ![Dark tablet layout with the transcript library beside a saved note](assets/split.png)
 
-- **Overview** shows the AI summary, key points and tasks when available. In a saved note, tap a checkbox to mark a task complete. Switch to **Transcript** for the full text.
+- Read the transcript as soon as speech recognition finishes, while the automatic summary is still being written. In a shared preview, **Save** becomes available when processing finishes.
+- **Overview** shows the AI summary, key points and tasks when available. If you have started reading on a compact screen, the transcript stays open and the **Overview** tab signals that the summary is ready. Wide readers show the overview and transcript side by side. In a saved note, tap a checkbox to mark a task complete.
 - Without an overview, tap **Summarize transcript** to send the text to the provider shown on the button. This works even if the audio was deleted. Stop the request with the stop button. Automatic summaries stay off if you disabled them.
 - If the summary fails, you can still read the transcript. Tap **Retry summary** to send the text again. In a shared preview, tap **Save** to keep it. If saving fails, tap **Save** again to retry the local save without sending the audio again.
 - Tap play to listen to retained audio. Drag across the waveform to seek. The played portion uses your accent color and the remaining audio stays gray.

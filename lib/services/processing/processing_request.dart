@@ -82,9 +82,14 @@ final class ProcessingRequest {
 
 /// Optional observer callbacks for the visible cloud processing stages.
 final class ProcessingCallbacks {
-  const ProcessingCallbacks({this.onStep, this.cancellation});
+  const ProcessingCallbacks({
+    this.onStep,
+    this.onTranscript,
+    this.cancellation,
+  });
 
   final ProcessingStepCallback? onStep;
+  final void Function(TranscriptNote note)? onTranscript;
   final RemoteCancellation? cancellation;
 
   void throwIfCancelled() => cancellation?.throwIfCancelled();

@@ -8,6 +8,7 @@ Future<T?> showAppBottomSheet<T>(
   BuildContext context, {
   required WidgetBuilder builder,
   bool useSafeArea = false,
+  double maxWidth = AppTheme.readingWidth,
 }) => showModalBottomSheet<T>(
   context: context,
   useRootNavigator: true,
@@ -17,7 +18,7 @@ Future<T?> showAppBottomSheet<T>(
   backgroundColor: Colors.transparent,
   barrierColor: Colors.black.withValues(alpha: 0.45),
   constraints: MediaQuery.sizeOf(context).width >= AppTheme.tabletMinWidth
-      ? const BoxConstraints(maxWidth: 600)
+      ? BoxConstraints(maxWidth: maxWidth)
       : null,
   builder: builder,
 );
