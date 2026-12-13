@@ -91,7 +91,7 @@ JAVA_HOME=/path/to/jdk17 android/gradlew -p android \
   :app:compileDebugAndroidTestKotlin
 ```
 
-Follow the [local device prerequisites and commands](operations.md#validation) for `:app:connectedDebugAndroidTest` and the separate document-picker recovery check. The test-report guard requires an executed, unskipped test from every maintained instrumentation class. The Android quality job executes both device checks when selected. Samsung and Pixel keyboard behavior remains part of the [device release procedure](operations.md#keyboard-dictation-verification).
+Follow the [local device prerequisites and commands](operations.md#validation) for `:app:connectedDebugAndroidTest` and the separate document-picker recovery check. The test-report guard requires an executed, unskipped test from every maintained instrumentation class. Run both device checks locally. CI runs native unit tests without an emulator. Samsung and Pixel keyboard behavior remains part of the [device release procedure](operations.md#keyboard-dictation-verification).
 
 Run the manifest-listed pure Kotlin tests without Flutter or an Android SDK:
 
@@ -141,7 +141,7 @@ All Flutter jobs, including manual APK validation and releases, use `.github/act
 - `Workflow lint` resolves locked Node quality tools and enforces Node static quality and duplication. The narrow Gitleaks updater test plan adds just the dedicated parser test. The regular workflow lint path runs CI and release helper regressions and checks workflows and shell scripts with pinned linters. Its APK signing fixture uses a synthetic signing key and the Android SDK tools. Downloaded linters must match their checksums.
 - `Dart quality, tests and bundle` shares one Flutter installation and locked dependency resolution across formatting, analysis, critical tests, size and complexity, unused code and files, duplication, and applicable bundle builds. Independent checks still run after a failure, and the job fails.
 - `JVM quality and tests` runs the manifest-listed pure Kotlin tests without Flutter or an Android SDK, plus Detekt and the native file-length gate, only when the plan excludes Android. CI-tool changes additionally exercise the JVM defect and skip fixtures.
-- `Android quality and tests` resolves the audited dependency graphs and runs the maintained native unit tests with the same Detekt and file-length gates. When device checks apply, the isolated hosted runner starts the unit tests during emulator boot and then runs instrumentation and picker recovery. The job otherwise compiles the instrumentation sources. Global or workflow changes run focused Gradle regression fixtures on the same runner.
+- `Android quality and unit tests` resolves the audited dependency graphs and runs the maintained native unit tests with Detekt and file-length gates. The final gate requires a successful unit-test step whenever this job is selected.
 - Duplication still rejects every Dart clone of at least 50 tokens; static Dart checks retain their full source scope.
 - Bundle verification runs for Dart production changes, assets, dependencies, packaging and global configuration, and unknown impact. When Gradle assembles the debug bundle, the native job verifies its kernel and asset manifest.
 

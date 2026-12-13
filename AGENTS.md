@@ -58,7 +58,7 @@ Run the checks documented in [`docs/code-quality.md`](docs/code-quality.md). Pul
 - Detekt metrics, formatting, and unused-private-code checks for maintained Kotlin;
 - ESLint correctness, formatting, unused-code and size/complexity limits for maintained Node tooling, with locked development dependencies and jscpd at 50 tokens and at most 5% duplication;
 - unused Dart declarations and files as the Dart equivalent of `knip`;
-- critical tests selected from the change plan, plus executed instrumentation for affected Android device contracts;
+- critical tests selected from the change plan, including applicable JVM and Android unit tests. Run device instrumentation and picker recovery locally, outside CI;
 - `jscpd` for Dart with `minTokens: 50` and zero accepted duplication;
 - workflow syntax and embedded shell checks with pinned `actionlint`;
 - OSV dependency vulnerability scanning, including the locked Android release and test runtime graphs;
