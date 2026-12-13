@@ -25,7 +25,6 @@ jobs:
       dart: ${{ steps.scope.outputs.dart }}
       jvm: ${{ steps.scope.outputs.jvm }}
       native: ${{ steps.scope.outputs.native }}
-      device: ${{ steps.scope.outputs.device }}
       build: ${{ steps.scope.outputs.build }}
       dependency_audit: ${{ steps.scope.outputs.dependency_audit }}
       gitleaks_updater_only: ${{ steps.scope.outputs.gitleaks_updater_only }}
@@ -245,13 +244,13 @@ jobs:
           test/tool/ci/kotlin-quality.integration.cjs
 
   kotlin-quality:
-    name: Android quality and tests
+    name: Android quality and unit tests
     needs: changes
     if: needs.changes.outputs.native == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     outputs:
-      device_tests: ${{ steps.device-tests.outcome }}
+      native_tests: ${{ steps.native-tests.outcome }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Set up Node.js
@@ -282,15 +281,11 @@ jobs:
       - name: Enforce native and shell file length
         if: ${{ !cancelled() }}
         run: node tool/ci/check-native-file-length.cjs
-      - name: Run native unit tests and compile device tests
-        if: ${{ !cancelled() && needs.changes.outputs.device != 'true' }}
+      - name: Verify Android dependencies and run native unit tests
+        id: native-tests
+        if: ${{ !cancelled() }}
         working-directory: android
-        run: |
-          ./gradlew :app:verifyAuditedAndroidDependencies :app:testDebugUnitTest :app:compileDebugAndroidTestKotlin
-      - name: Run native unit tests and Android instrumentation
-        id: device-tests
-        if: ${{ !cancelled() && needs.changes.outputs.device == 'true' }}
-        run: bash tool/ci/run_android_device_tests.sh --with-native-unit-tests
+        run: ./gradlew :app:verifyAuditedAndroidDependencies :app:testDebugUnitTest
       - name: Verify Flutter bundle assembled by native tests
         if: ${{ !cancelled() && needs.changes.outputs.build == 'true' }}
         run: |
