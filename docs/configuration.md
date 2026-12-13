@@ -53,7 +53,7 @@ Fine-tuned OpenAI summary models use the documented `ft:<base-model>:<organizati
 
 ## Completed audio and text requests
 
-Gemini sends files of at most 1 MiB inline to Interactions, streaming their Base64 encoding. Larger files use a resumable Files upload with best-effort deletion. Inline payloads avoid creating a remote Files resource and skip the upload and polling requests. The [Gemini audio guide](https://aistudio.google.com/docs/audio#inline-audio) describes the inline format.
+Gemini sends files of at most 1 MiB inline to Interactions, streaming their Base64 encoding. Larger files use a resumable Files upload with best-effort deletion, up to the 100 MiB provider limit. Inline payloads avoid creating a remote Files resource and skip the upload and polling requests. The [Gemini audio guide](https://aistudio.google.com/docs/audio#inline-audio) describes the inline format.
 
 The processing services read optional speech preferences from the secure storage key `speech_preferences_v1`. Standard speed omits the service tier override. A configured paid tier applies only to its exact task, provider, and model ID. OpenAI sends Fast on Chat Completions and Ultrafast on Responses. Gemini sends Priority on supported Interactions or text generation calls. The [capability table](../lib/data/models/processing_speed.dart) follows [OpenAI Fast](https://developers.openai.com/api/docs/guides/fast-mode), [OpenAI Ultrafast](https://developers.openai.com/api/docs/guides/ultrafast-mode), and [Gemini Priority](https://aistudio.google.com/docs/priority-inference). The app does not retry failed inference at another tier.
 
@@ -94,7 +94,7 @@ The application applies separate import and transcription limits. One MiB is 1,0
 | Boundary | Maximum audio file size | Applies to |
 |---|---:|---|
 | Import and Android share/open-file input | 250 MiB (262,144,000 bytes) | The app-owned working copy, before provider-specific validation. |
-| Gemini batch transcription | 100 MiB (104,857,600 bytes) | Inline Interactions up to 1 MiB and Gemini Files above that. |
+| Gemini batch transcription | 100 MiB (104,857,600 bytes) | Gemini Files uploads. |
 | OpenAI file transcription | 25 MB (25,000,000 bytes) | OpenAI Audio Transcriptions requests. |
 | OpenAI inline audio | 20 MiB (20,971,520 bytes) | Chat Completions audio input. |
 
