@@ -25,6 +25,7 @@ class ModelShortcut extends StatelessWidget {
           FocusScope.of(context).unfocus();
           Navigator.of(context).push<void>(
             fadeSlideRoute(
+              context,
               status.warning
                   ? const ApiKeysScreen()
                   : const ModelSettingsScreen(),

@@ -75,7 +75,12 @@ extension _DictationSession on DictationController {
     int generation,
   ) async {
     if (!_ownsSession(sessionId, generation)) return null;
-    final settings = await _settingsRepository.load();
+    // Refresh both stores for this editor. An idle keyboard's seed must never
+    // determine the destination of a new recording.
+    final (settings, stored) = await (
+      _settingsRepository.load(),
+      _settingsRepository.speechPreferences(),
+    ).wait;
     if (!_ownsSession(sessionId, generation)) return null;
     final key = (await _settingsRepository.apiKey(settings.asrProvider))
         ?.trim();
@@ -83,10 +88,24 @@ extension _DictationSession on DictationController {
     if (key == null || key.isEmpty) {
       throw const LiveConnectionException('api_key_missing');
     }
+    var speech = stored.forProvider(settings.asrProvider);
+    var editorKey = '';
+    if (speech.dictation == CleanupMode.advanced) {
+      final provider = speech.editor!.provider;
+      editorKey = provider == settings.asrProvider
+          ? key
+          : (await _settingsRepository.apiKey(provider))?.trim() ?? '';
+      if (!_ownsSession(sessionId, generation)) return null;
+      if (editorKey.isEmpty) {
+        speech = speech.copyWith(dictation: CleanupMode.off);
+      }
+    }
     return LiveTranscriptionConfig(
+      speech: speech,
+      credentials: DictationCredentials(key, cleanup: editorKey),
       provider: settings.asrProvider,
       modelId: LiveDictationModelCatalog.modelFor(settings),
-      apiKey: key,
+      requireFinalSegments: _appendConfirmed,
       languageCode: LiveDictationModelCatalog.languageCodeFor(
         settings.asrProvider,
         settings.transcriptionLanguage,
@@ -111,7 +130,8 @@ extension _DictationSession on DictationController {
     _sessionCleanup = completed.future;
     _sessionGeneration++;
     _textGeneration++;
-    _pendingComposition = null;
+    _pendingEdit = null;
+    _insertedLength = 0;
     _finalized = '';
     _partial = '';
     _config = null;
@@ -152,6 +172,7 @@ extension _DictationSession on DictationController {
       // The platform may have already revoked the editor session.
     }
     await _editorWrites;
+    if (_appendConfirmed) return;
     try {
       await _platform.clearComposingText(sessionId);
     } catch (_) {

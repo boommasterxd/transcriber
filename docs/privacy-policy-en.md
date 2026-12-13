@@ -34,13 +34,17 @@ The cloud feature you choose requires your own API key and the relevant audio re
 
 When you copy, the app puts the transcript on the Android clipboard. When you share a note, the app passes its title, transcript and any short summary to the destination app you choose. If the app knows that the title or short summary was AI-generated, it labels the relevant text and includes its AI origin in machine-readable form.
 
-Live dictation streams the microphone signal to the selected provider. The app does not store a local audio file for dictation. The recognized text appears in the open text field.
+The dictation keyboard and dictation pill use the selected transcription model. For live dictation, the app streams microphone audio to the selected provider during dictation. For other models, the app temporarily holds the audio in memory and sends it only when recording ends, including when the time limit is reached. If you discard the recording beforehand, no audio is sent in this case. The app does not create a local audio file for dictation. The recognized text appears in the active text field.
+
+To use the optional dictation pill, enable Transcriber’s accessibility service in Android. It checks the type of the active input field and whether the keyboard is visible on your device. It does not read existing text from the field. During live dictation, the service inserts confirmed text segments into the active field as you speak. If you cancel, text already inserted remains in the field. For other models, the service inserts the text only after recording ends. The app stores the pill’s position on your device. You can disable the service at any time in Android.
 
 What the receiving app does with this data is governed by its settings and privacy information.
 
 ## AI providers
 
 The app sends audio and language or model settings to your transcription provider. When summaries are enabled, it sends the transcript text and the settings selected for summarization to your summary provider. Summaries are enabled by default and can be turned off in the settings. Even when automatic summaries are off, you can request a summary for an individual transcript. Only when you select this action does the app send the transcript text and selected settings to the displayed summary provider.
+
+The app stores your personal dictionary on your device. If the selected model supports it, the app sends the entries to your transcription provider during transcription. With advanced text cleanup, the provider you select for cleanup receives the recognized text and dictionary entries. You can choose a different provider for cleanup than for transcription or summarization. During live dictation, this may happen in segments. Text cleanup may incur additional charges.
 
 When you record in the app, processing starts when you tap ‘Transcribe’. When you select an audio file, open it with Transcriber or share it to Transcriber, processing starts automatically. You can see the selected recipients in Model selection. If an interrupted file selection is recovered, processing starts only after you confirm.
 
@@ -89,6 +93,14 @@ For direct and onward transfers to countries outside the European Economic Area 
 ## Technical logs and downloads
 
 When you use cloud features, the app sends connection data directly to the API providers you choose. See [AI providers](#ai-providers) for information on abuse monitoring logs that can contain content and on the providers' privacy rules. BoomApps does not operate its own application server for these cloud features.
+
+### Updates via GitHub
+
+By default, Transcriber checks GitHub for new versions when the main app starts. You can turn off automatic checks under ‘Settings → Updates’ and check manually at any time. GitHub receives technical connection data such as your IP address and the time of the request. Versions are compared on your device. No recordings, transcripts or API keys are sent during this check. The legal basis is our legitimate interest in informing you about available updates and security fixes (Article 6(1)(f) GDPR).
+
+The app downloads the installation file from GitHub to its local cache only at your request. You confirm installation in Android. When you request a download, connection data is transmitted to deliver the update. This is based on our legitimate interest in providing the update you selected securely (Article 6(1)(f) GDPR).
+
+For version checks and downloads, GitHub (GitHub B.V. or GitHub, Inc.) processes connection data as an independent controller. The retention criteria below also apply to these requests. GitHub processes data in the United States and elsewhere and identifies the [EU-U.S. Data Privacy Framework](https://www.dataprivacyframework.gov/participant/6174) or EU standard contractual clauses as applicable safeguards for [international transfers](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement#international-data-transfers).
 
 When you visit the public repository, download the app or open this policy on GitHub, GitHub processes technical data as the platform provider. Examples include your IP address, the time of access and the pages requested. GitHub uses such data to provide the platform, keep it reliable and secure, and detect abuse, among other purposes. Under [GitHub's privacy statement on retention](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement#security-and-retention), the retention period depends on the purpose and any legal obligations. GitHub also retains data as needed to fulfil contractual obligations, resolve disputes or enforce agreements.
 

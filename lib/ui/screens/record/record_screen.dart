@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+import '../../../core/l10n/app_strings.dart';
+import '../../../core/toast.dart';
 import '../../../data/models/transcript_note.dart';
 import '../../../services/storage/managed_audio_file.dart';
 import '../../../state/providers.dart';
@@ -10,7 +12,10 @@ import '../../../state/settings_controller.dart';
 import '../../processing_navigation.dart';
 import '../../widgets/app_scaffold.dart';
 import '../../widgets/motion.dart';
+import '../../widgets/motion_transition.dart';
 import '../../widgets/recording_controls.dart';
+import '../../widgets/state_message.dart';
+import '../../widgets/voice_ribbon.dart';
 import 'widgets/record_body.dart';
 import 'widgets/record_header.dart';
 
@@ -26,6 +31,7 @@ class RecordScreen extends ConsumerStatefulWidget {
 class _RecordScreenState extends ConsumerState<RecordScreen> {
   bool _starting = false;
   bool _startFailed = false;
+  bool _needsMicrophone = false;
   bool _busy = false;
   bool _cancelling = false;
 
@@ -35,15 +41,20 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _begin());
   }
 
-  Future<void> _begin() async {
+  Future<void> _begin({bool request = false}) async {
     if (!mounted || _starting || _cancelling) return;
     setState(() => _starting = true);
     var startFailed = false;
     try {
-      final permission = await Permission.microphone.request();
+      final permission = request
+          ? await Permission.microphone.request()
+          : await Permission.microphone.status;
       if (!mounted || _cancelling) return;
-      if (!permission.isGranted) {
-        _showPermissionError(openSettings: permission.isPermanentlyDenied);
+      _needsMicrophone = !permission.isGranted;
+      if (_needsMicrophone) {
+        if (request) {
+          _showPermissionError(openSettings: permission.isPermanentlyDenied);
+        }
         return;
       }
       final ok = await ref.read(recordingControllerProvider.notifier).start();
@@ -63,10 +74,10 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
   void _showRecordingError() {
     final strings = ref.read(stringsProvider);
     final hasAudio = ref.read(recordingControllerProvider).path != null;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(hasAudio ? strings.recFailure : strings.errorTitle),
-      ),
+    showAppToast(
+      hasAudio ? strings.recFailure : strings.errorTitle,
+      isError: true,
+      messenger: ScaffoldMessenger.of(context),
     );
   }
 
@@ -74,7 +85,7 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
     final t = ref.read(stringsProvider);
     final messenger = ScaffoldMessenger.of(context);
     Navigator.of(context).pop();
-    messenger.showSnackBar(
+    messenger.showNotice(
       SnackBar(
         content: Text(t.micPermissionBody),
         action: openSettings
@@ -186,13 +197,30 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
     );
     final body = captured
         ? RecordBody(active: active, paused: paused, strings: strings)
-        : _startFailed
+        : _needsMicrophone
+        ? _MicrophoneRequest(
+            strings: strings,
+            onRequest: _starting || _cancelling
+                ? null
+                : () => _begin(request: true),
+          )
+        : _startFailed && !_starting
         ? _RecordingStartFailure(
             message: strings.recStartFailure,
             retryLabel: strings.retry,
-            onRetry: _starting || _cancelling ? null : _begin,
+            onRetry: _begin,
           )
-        : BusyDots(label: strings.loading, width: 36);
+        : ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 400),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const VoiceRibbon(moving: true, height: 82),
+                const SizedBox(height: 16),
+                BusyDots(label: strings.loading, width: 32),
+              ],
+            ),
+          );
 
     return PopScope(
       canPop: false,
@@ -209,23 +237,34 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
                 onCancel: _busy || _cancelling ? null : _cancel,
               ),
               Expanded(
-                child: Center(child: SingleChildScrollView(child: body)),
-              ),
-              if (captured)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 8, 18, 22),
-                  child: RecordControls(
-                    paused: paused,
-                    finished: !active,
-                    strings: strings,
-                    actions: RecordingActions(
-                      stop: _busy || _cancelling ? null : _stop,
-                      togglePause: active && !_busy && !_cancelling
-                          ? _togglePause
-                          : null,
+                child: Center(
+                  child: SingleChildScrollView(
+                    child: MotionSize(
+                      alignment: Alignment.center,
+                      child: MotionPane(value: body.runtimeType, child: body),
                     ),
                   ),
                 ),
+              ),
+              MotionReveal(
+                alignment: Alignment.bottomCenter,
+                child: captured
+                    ? Padding(
+                        padding: const EdgeInsets.fromLTRB(18, 8, 18, 22),
+                        child: RecordControls(
+                          paused: paused,
+                          finished: !active,
+                          strings: strings,
+                          actions: RecordingActions(
+                            stop: _busy || _cancelling ? null : _stop,
+                            togglePause: active && !_busy && !_cancelling
+                                ? _togglePause
+                                : null,
+                          ),
+                        ),
+                      )
+                    : null,
+              ),
             ],
           ),
         ),
@@ -243,22 +282,41 @@ class _RecordingStartFailure extends StatelessWidget {
 
   final String message;
   final String retryLabel;
-  final VoidCallback? onRetry;
+  final VoidCallback onRetry;
 
   @override
-  Widget build(BuildContext context) => Center(
+  Widget build(BuildContext context) => StateMessage(
+    icon: Icons.mic_off_outlined,
+    title: message,
+    action: StateAction(label: retryLabel, onPressed: onRetry),
+  );
+}
+
+class _MicrophoneRequest extends StatelessWidget {
+  const _MicrophoneRequest({required this.strings, required this.onRequest});
+
+  final AppStrings strings;
+  final VoidCallback? onRequest;
+
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(
+    constraints: const BoxConstraints(maxWidth: 430),
     child: Padding(
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.all(28),
       child: Column(
-        mainAxisSize: MainAxisSize.min,
         children: [
-          Semantics(
-            container: true,
-            liveRegion: true,
-            child: Text(message, textAlign: TextAlign.center),
+          const StateMark(Icons.mic_none_rounded),
+          const SizedBox(height: 16),
+          Text(
+            strings.recordMicHelp,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodyLarge,
           ),
-          const SizedBox(height: 12),
-          FilledButton(onPressed: onRetry, child: Text(retryLabel)),
+          const SizedBox(height: 20),
+          FilledButton(
+            onPressed: onRequest,
+            child: Text(strings.keyboardMicEnable),
+          ),
         ],
       ),
     ),

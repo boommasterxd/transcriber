@@ -6,10 +6,13 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/app_palette.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../../../../core/toast.dart';
 import '../../../../data/catalog/remote_catalog.dart';
 import '../../../../data/models/remote_provider.dart';
 import '../../../../state/connections_controller.dart';
 import '../../../../state/settings_controller.dart';
+import '../../../widgets/motion_transition.dart';
 import '../../../widgets/provider_logo.dart';
 import '../../../widgets/surfaces.dart';
 import 'provider_credential_form.dart';
@@ -182,14 +185,17 @@ class _ProviderConnectCardState extends ConsumerState<ProviderConnectCard> {
       // Use the same recovery message if Android cannot launch a browser.
     }
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(ref.read(stringsProvider).keyPageError)),
+    showAppToast(
+      ref.read(stringsProvider).keyPageError,
+      isError: true,
+      messenger: ScaffoldMessenger.of(context),
     );
   }
 
   void _showKeyHelp() {
     showDialog<void>(
       context: context,
+      animationStyle: AppTheme.overlayMotion(context),
       builder: (_) => ProviderKeyHelpDialog(
         provider: widget.provider,
         onOpenPage: _openKeyPage,
@@ -263,13 +269,7 @@ class _ProviderConnectCardState extends ConsumerState<ProviderConnectCard> {
             ),
           )
         : const SizedBox(width: double.infinity);
-    if (MediaQuery.disableAnimationsOf(context)) return child;
-    return AnimatedSize(
-      duration: const Duration(milliseconds: 220),
-      curve: Curves.easeOutCubic,
-      alignment: Alignment.topCenter,
-      child: child,
-    );
+    return MotionSize(child: child);
   }
 
   Widget _connectionRow(bool connected, bool expanded, AppStrings strings) {
@@ -300,25 +300,32 @@ class _ProviderConnectCardState extends ConsumerState<ProviderConnectCard> {
             RemoteCatalog.provider(widget.provider).name,
             style: Theme.of(context).textTheme.titleMedium,
           ),
-          subtitle: Text(
-            status,
-            style: TextStyle(
-              fontSize: 13,
-              color: _failed
-                  ? palette.coralInk
-                  : connected
-                  ? palette.mintInk
-                  : palette.muted,
+          subtitle: MotionSwap(
+            value: status,
+            alignment: AlignmentDirectional.centerStart,
+            child: Text(
+              status,
+              style: TextStyle(
+                fontSize: 13,
+                color: _failed
+                    ? palette.coralInk
+                    : connected
+                    ? palette.mintInk
+                    : palette.muted,
+              ),
             ),
           ),
-          trailing: Icon(
-            expanded
-                ? Icons.expand_less_rounded
-                : connected
-                ? Icons.check_circle_rounded
-                : Icons.add_circle_rounded,
-            color: connected ? palette.mintInk : palette.action,
-            size: 28,
+          trailing: MotionSwap(
+            value: (expanded, connected),
+            child: Icon(
+              expanded
+                  ? Icons.expand_less_rounded
+                  : connected
+                  ? Icons.check_circle_rounded
+                  : Icons.add_circle_rounded,
+              color: connected ? palette.mintInk : palette.action,
+              size: 28,
+            ),
           ),
         ),
       ),

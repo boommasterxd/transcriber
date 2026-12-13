@@ -5,7 +5,9 @@ import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../data/models/transcript_note.dart';
+import '../../../../services/processing/processing_profile.dart';
 import '../../../../state/note_summary_controller.dart';
+import '../../../widgets/motion_transition.dart';
 import '../../../widgets/segmented_control.dart';
 import '../../../widgets/surfaces.dart';
 import 'detail_audio_player.dart';
@@ -24,11 +26,13 @@ class NoteReader extends ConsumerStatefulWidget {
     required this.note,
     required this.strings,
     this.onToggle,
+    this.automaticSummary,
     this.saving = false,
   });
 
   final TranscriptNote note;
   final bool saving;
+  final StageInfo? automaticSummary;
   final AppStrings strings;
   final ValueChanged<int>? onToggle;
 
@@ -51,6 +55,9 @@ class _NoteReaderState extends ConsumerState<NoteReader>
   }
 
   bool _transcript = false;
+  bool _requestedTranscript = false;
+  double _pinnedOffset = 0;
+  ScrollController? _reader;
   TranscriptNote get _note => widget.note;
   AppStrings get _strings => widget.strings;
 
@@ -60,116 +67,208 @@ class _NoteReaderState extends ConsumerState<NoteReader>
   void didUpdateWidget(NoteReader oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (_note.id != oldWidget.note.id) {
-      _transcript = false;
+      _requestedTranscript = _transcript = false;
       _reveal.value = 1;
     } else if (_hasOverview && !oldWidget.note.hasOverview) {
-      _transcript = false;
-      if (!MediaQuery.disableAnimationsOf(context)) _reveal.forward(from: 0);
+      // Do not replace the paragraph under a reader who has started scrolling.
+      final scroll = _reader;
+      final reading = scroll != null && scroll.hasClients && scroll.offset > 1;
+      _requestedTranscript = _transcript = reading;
+      if (!reading && !MediaQuery.disableAnimationsOf(context)) {
+        _reveal.duration = const Duration(milliseconds: 450);
+        _reveal.forward(from: 0);
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final phase = ref.watch(noteSummaryProvider(_note.id));
+    final phase = widget.automaticSummary == null
+        ? ref.watch(noteSummaryProvider(_note.id))
+        : SummaryPhase.requesting;
     return FadeEdges(
       key: ValueKey(_note.id),
       topHeight: 8,
-      builder: (context, controller) => CustomScrollView(
-        controller: controller,
-        slivers: [
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(
-              AppTheme.gutter,
-              11,
-              AppTheme.gutter,
-              24,
+      builder: (context, controller) {
+        _reader = controller;
+        return CustomScrollView(
+          controller: controller,
+          slivers: [
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(
+                AppTheme.gutter,
+                11,
+                AppTheme.gutter,
+                24,
+              ),
+              sliver: SliverMainAxisGroup(
+                slivers: [
+                  SliverToBoxAdapter(
+                    child: MotionSize(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: _intro(phase),
+                      ),
+                    ),
+                  ),
+                  _sectionControl(context, controller, phase),
+                  if (_transcript || !_hasOverview)
+                    SliverFadeTransition(
+                      opacity: _reveal,
+                      sliver: TranscriptRows(
+                        lines: _note.transcript,
+                        heading: _hasOverview ? null : _strings.shTranscript,
+                      ),
+                    )
+                  else
+                    ..._overview(),
+                  if (widget.onToggle != null &&
+                      widget.automaticSummary == null)
+                    SliverFadeTransition(
+                      opacity: _reveal,
+                      sliver: SliverToBoxAdapter(child: _models(context)),
+                    ),
+                ],
+              ),
             ),
-            sliver: SliverMainAxisGroup(
-              slivers: [
-                SliverList.list(children: _intro(phase)),
-                if (_hasOverview) _switcher(context, controller),
-                if (_transcript || !_hasOverview)
-                  TranscriptRows(
-                    lines: _note.transcript,
-                    heading: _hasOverview ? null : _strings.shTranscript,
-                  )
-                else
-                  ..._overview(),
-                if (widget.onToggle != null)
-                  SliverToBoxAdapter(child: _models(context)),
-              ],
-            ),
-          ),
-        ],
-      ),
+          ],
+        );
+      },
     );
   }
 
   List<Widget> _intro(SummaryPhase phase) => [
-    NoteTitle(note: _note, strings: _strings, preview: widget.onToggle == null),
-    if (_note.audioPath case final path?) ...[
-      const SizedBox(height: 16),
-      DetailAudioPlayer(audioPath: path, durationSec: _note.durationSec),
-    ],
-    if (_note.summaryError case final error?
-        when phase == SummaryPhase.idle) ...[
-      const SizedBox(height: 18),
-      SummaryFailureNotice(error: error, strings: _strings),
-    ],
-    if (!_hasOverview &&
-        !widget.saving &&
-        _note.transcript.any((line) => line.text.trim().isNotEmpty)) ...[
-      const SizedBox(height: 14),
-      SummaryAction(
-        note: _note,
-        phase: phase,
-        preview: widget.onToggle == null,
-      ),
-    ],
-    SizedBox(height: _hasOverview ? 10 : 24),
+    NoteTitle(
+      note: _note,
+      strings: _strings,
+      preview: widget.onToggle == null,
+      pending: widget.automaticSummary != null,
+    ),
+    MotionReveal(
+      child: switch (_note.audioPath) {
+        final path? => Padding(
+          padding: const EdgeInsets.only(top: 16),
+          child: DetailAudioPlayer(
+            audioPath: path,
+            durationSec: _note.durationSec,
+          ),
+        ),
+        null => null,
+      },
+    ),
+    MotionReveal(
+      child: switch ((_note.summaryError, phase)) {
+        (final error?, SummaryPhase.idle) => Padding(
+          padding: const EdgeInsets.only(top: 18),
+          child: SummaryFailureNotice(error: error, strings: _strings),
+        ),
+        _ => null,
+      },
+    ),
   ];
 
-  /// Keep the switch in reach on long notes. Each tab starts at its first
-  /// paragraph without jumping the whole reader back to the title.
-  Widget _switcher(BuildContext context, ScrollController controller) {
+  /// The progress row and reader tabs use the same slot. Build the controls
+  /// once per state change, not on every pixel of a pinned header scroll.
+  Widget _sectionControl(
+    BuildContext context,
+    ScrollController controller,
+    SummaryPhase phase,
+  ) {
     final pin =
+        (_hasOverview || widget.automaticSummary != null) &&
         MediaQuery.heightOf(context) >= 440 &&
         MediaQuery.textScalerOf(context).scale(14) <= 21;
+    final control = MotionSize(
+      child: MotionSwap(
+        value: _hasOverview,
+        alignment: Alignment.topCenter,
+        child: Padding(
+          padding: EdgeInsets.only(
+            top: _hasOverview ? 18 : 14,
+            bottom: _hasOverview ? 16 : 24,
+          ),
+          child: _hasOverview
+              ? AnimatedSegmentedControl(
+                  options: [
+                    SegmentOption(
+                      _strings.overview,
+                      icon: const Icon(Icons.view_agenda_outlined),
+                    ),
+                    SegmentOption(
+                      _strings.shTranscript,
+                      icon: const Icon(Icons.subject_rounded),
+                    ),
+                  ],
+                  selectedIndex: _requestedTranscript ? 1 : 0,
+                  onChanged: (index) => _select(index == 1, controller),
+                )
+              : _summaryAction(phase),
+        ),
+      ),
+    );
+    // The builder still tracks the current offset for tab changes. Reuse the
+    // sliver until pinning actually changes, including during a fling.
+    Widget pinned(Color color) => PinnedHeaderSliver(
+      child: RepaintBoundary(
+        child: ColoredBox(color: color, child: control),
+      ),
+    );
+    final regular = pin
+        ? pinned(Colors.transparent)
+        : SliverToBoxAdapter(child: control);
+    final sticky = pin ? pinned(context.palette.bg) : regular;
     return SliverLayoutBuilder(
       builder: (context, constraints) {
-        final offset = constraints.scrollOffset;
-        final control = ColoredBox(
-          color: pin && offset > 0 ? context.palette.bg : Colors.transparent,
-          child: Padding(
-            padding: const EdgeInsets.only(top: 8, bottom: 16),
-            child: AnimatedSegmentedControl(
-              options: [
-                SegmentOption(
-                  _strings.overview,
-                  icon: const Icon(Icons.view_agenda_outlined),
-                ),
-                SegmentOption(
-                  _strings.shTranscript,
-                  icon: const Icon(Icons.subject_rounded),
-                ),
-              ],
-              selectedIndex: _transcript ? 1 : 0,
-              onChanged: (index) {
-                if (offset > 0) {
-                  controller.jumpTo(
-                    (controller.offset - offset).clamp(0, double.infinity),
-                  );
-                }
-                setState(() => _transcript = index == 1);
-              },
-            ),
-          ),
-        );
-        return pin
-            ? PinnedHeaderSliver(child: control)
-            : SliverToBoxAdapter(child: control);
+        _pinnedOffset = constraints.scrollOffset;
+        return _pinnedOffset > 0 ? sticky : regular;
       },
     );
+  }
+
+  Widget _summaryAction(SummaryPhase phase) {
+    if (widget.saving ||
+        !_note.transcript.any((line) => line.text.trim().isNotEmpty)) {
+      return const SizedBox.shrink();
+    }
+    return SummaryAction(
+      note: _note,
+      phase: phase,
+      automaticTarget: widget.automaticSummary,
+      preview: widget.onToggle == null,
+    );
+  }
+
+  Future<void> _select(bool transcript, ScrollController scroll) async {
+    if (_requestedTranscript == transcript) return;
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    setState(() => _requestedTranscript = transcript);
+    if (!reduced) {
+      try {
+        await _reveal
+            .animateBack(
+              0,
+              duration: const Duration(milliseconds: 100),
+              curve: Curves.easeIn,
+            )
+            .orCancel;
+      } on TickerCanceled {
+        return;
+      }
+    }
+    if (!mounted || _requestedTranscript != transcript) return;
+    // Realign only while the paragraphs are invisible. The pinned control and
+    // audio player remain in the same viewport, even on very long transcripts.
+    final offset = _pinnedOffset;
+    if (offset > 0 && scroll.hasClients) {
+      scroll.jumpTo((scroll.offset - offset).clamp(0, double.infinity));
+    }
+    setState(() => _transcript = transcript);
+    if (reduced) {
+      _reveal.value = 1;
+    } else {
+      _reveal.duration = const Duration(milliseconds: 210);
+      _reveal.forward();
+    }
   }
 
   List<Widget> _overview() {
@@ -219,6 +318,7 @@ class _NoteReaderState extends ConsumerState<NoteReader>
   Widget _models(BuildContext context) => Padding(
     padding: const EdgeInsets.only(top: 12),
     child: ExpansionTile(
+      expansionAnimationStyle: AppTheme.expansionMotion(context),
       shape: const Border(),
       collapsedShape: const Border(),
       tilePadding: const EdgeInsets.symmetric(horizontal: 2),

@@ -68,6 +68,7 @@ class ShareActivity : FlutterActivity() {
             setIntent(sharedIntent)
         }
         val messenger = flutterEngine.dartExecutor.binaryMessenger
+        KeyboardSettingsChannel(this, messenger).register()
         launcherIconChannel = LauncherIconChannel(applicationContext, messenger)
         val owner = AudioCacheQuota.shared.owner(cacheDir)
         audioCacheChannel = AudioCacheChannel(messenger, owner).also { it.register() }

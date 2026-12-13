@@ -36,7 +36,7 @@ Select an icon under **Accent color & app icon** to change the app accent and th
 
 On a test installation, change the color after opening the app from the launcher. Settings must stay open. Check that the selected icon reopens the existing task, survives a cold start and leaves one target for audio sharing. If `flutter run` tries to start the disabled blue alias on a development install, open the active icon and select blue before relaunching with Flutter.
 
-For live dictation, open **Settings > Dictation keyboard**. Check the live provider and use **Enable in Android**, **Select Transcriber** and **Allow microphone**. Android owns the input-method picker. The same page displays the current status and offers a collapsible dictation guide.
+For dictation, open **Settings > Dictation keyboard**. Check the default model, then follow **Allow microphone**, **Open keyboard list** and **Choose keyboard**. Test **Settings > Dictation pill** separately and confirm that **Open Accessibility** appears only after granting microphone access. Android owns the input-method picker. The same page displays the current status and offers a collapsible dictation guide.
 
 Check the audio and transcript recipients under **Model selection**. Selecting a file, opening it with Transcriber or sharing it from another app starts processing automatically. Verify that each stage shows its provider and model. Save the finished share result to keep it. Use Android Back or drag down to discard the preview. If saving fails, tap **Save** again to retry without resending the audio.
 
@@ -93,6 +93,12 @@ The current build uses built-in Kotlin and pins `android.newDsl=false` to match 
 
 Use the existing local native validation commands above. Adopt AGP 10 after the stable release and compatible versions of Flutter and its native plugins are available.
 
+## Floating dictation verification
+
+On an isolated Android 13+ device with a synthetic editor and an offline provider fixture, enable both dictation options. Open a normal field with Gboard or Samsung Keyboard. Check tap and hold, pause, resume, discard, final insertion, movement over the keyboard and position restoration. Check reduced motion and both themes. Switch to the Transcriber keyboard and verify the floating controls disappear. Switch fields or hide the keyboard during capture and confirm no late text reaches another field. Disable the accessibility service and confirm the keyboard remains available.
+
+Check that unavailable or enabled features are never suggested. Hide a tip permanently, reopen settings and verify the individual and global tip switches independently.
+
 ## Keyboard Dictation Verification
 
 Use non-production speech without personal information. Verify the complete matrix on at least one current Samsung device and one current Pixel device:
@@ -106,7 +112,7 @@ Use non-production speech without personal information. Verify the complete matr
 - tap backspace to delete one code point, delete a selected range, and hold it to verify accelerated repeat deletion stops immediately on release;
 - pause and resume dictation within one minute, confirming the timer and waveform freeze, no paused audio is sent, and the existing live session continues;
 - let a session reach its time limit or remain paused for one minute, and verify that capture stops and available text is committed to the same editor;
-- block network access before starting and confirm the keyboard leaves the connecting state with a timeout message within the bounded connection deadline;
+- for a live model, block network access before starting and confirm the keyboard leaves the connecting state with a timeout message within the bounded connection deadline;
 - stop while a partial segment exists and verify the last segment is finalized;
 - change fields, switch applications, hide or replace the keyboard, and confirm recording stops immediately;
 - press Home, lock and unlock the display, and immediately reopen the previous editor, confirming the keyboard returns ready instead of showing a stale unavailable surface;
@@ -115,8 +121,8 @@ Use non-production speech without personal information. Verify the complete matr
 - confirm password fields, PIN fields, and other sensitive editors cannot start dictation;
 - inspect light and dark themes, large system text, landscape constraints, visible focus, and TalkBack labels.
 
-Provider smoke tests must cover both `gpt-live-transcribe` and `gemini-transcribe-live-1`, including denied microphone permission, missing or invalid keys, provider rejection, network timeout, explicit cancel, and normal stop.
-Switch the saved Google transcription model from `gemini-3.5-transcribe` to `gemini-transcribe-1`. Check that the keyboard settings and reopened keyboard show `gemini-transcribe-live-1` and that the next dictation uses it.
+Use isolated provider fixtures for `gpt-transcribe` and `gemini-transcribe-1`, including denied microphone permission, missing or invalid keys, provider rejection, network timeout, explicit cancel, and normal stop.
+Switch the saved Google transcription model from `gemini-3.5-transcribe` to `gemini-transcribe-1`. Verify that both surfaces show **Gemini Transcribe 1**. Confirm zero network traffic during recording and on discard. Stop a new session and verify exactly one transfer using `gemini-transcribe-1`. With `gpt-transcribe`, verify both surfaces open `gpt-live-transcribe` and files still use `gpt-transcribe`. Check that the keyboard previews text and commits it on stop. The pill should insert each confirmed phrase once, in order, while recording. Stop must add only the remaining text. Cancel must leave inserted phrases intact and drop pending results.
 
 ## Database Migration Verification
 
@@ -145,6 +151,8 @@ Use non-production audio without personal information. Test all selected combina
 
 Also test summary disabled, key replacement failure, provider throttling, network timeout, malformed provider responses, cancellation, and retry.
 
+With a mock provider, paste a list of synthetic names under **Text & dictionary**. Check case-insensitive duplicates, the 200-entry limit and persistence after restarting. Exercise recordings, sharing, keyboard and pill with cleanup off and on. Verify that only Advanced sends an extra text request, that live previews never trigger one and that a change of editor requires a new confirmation. Reject a cleanup request and check that the original text survives.
+
 Force a summary failure after successful transcription and verify that the regular screen saves a transcript-only note with a visible warning and immediately readable transcript. In the share popup, verify both explicit save and discard. Reopen a saved note and confirm that the warning and sanitized diagnostic remain, summary sections are hidden, and the full transcript is readable. Check phone and tablet layouts, keyboard operation, and TalkBack. With long transcript text and task lists, verify scrolling and full-text copy. For retained audio, verify play, pause and seeking with touch, keyboard and TalkBack. Transcription failures must still show the processing error screen without creating a note.
 
 ## Troubleshooting
@@ -156,7 +164,7 @@ Force a summary failure after successful transcription and verify that the regul
 - Processing times out: retry on a stable network and inspect provider status without logging credentials or transcript content.
 - Processing is interrupted after leaving the app: keep Transcriber visible and retry. Cloud requests intentionally do not run in an Android foreground service.
 - Keyboard recording does not start: confirm microphone permission, a valid key for the selected transcription provider, and a normal non-sensitive text field.
-- The keyboard does not appear in the picker: open **Settings > Dictation keyboard > Enable in Android** first.
+- The keyboard does not appear in the picker: open **Settings > Dictation keyboard > Open keyboard list** first.
 - Live setup is rejected: follow the keyboard's specific authentication, quota, model-access, configuration, or timeout message. Gemini language hints must use supported BCP-47 values such as `de-DE` and `en-US`; OpenAI live transcription may require billing or model access beyond basic key validation.
 - Live setup cannot connect on a proxy-only network: the keyboard uses a direct TLS connection to its provider. Try a network that permits that connection.
 - Live text stops updating: stop the session and retry on a stable network. Switching fields or hiding the keyboard intentionally terminates the current session.

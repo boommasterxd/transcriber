@@ -5,59 +5,9 @@ import '../../core/theme/app_accent.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_theme.dart';
 import 'glass.dart';
-import 'keyboard_action_target.dart';
 import 'motion.dart';
-
-/// Wraps [child] so it scales down briefly while pressed, providing tactile feedback
-/// without an ink ripple. Used by the primary buttons and tappable tiles.
-class PressableScale extends StatefulWidget {
-  const PressableScale({
-    super.key,
-    required this.child,
-    required this.action,
-    this.pressedScale = 0.96,
-    this.liveRegion = false,
-  });
-
-  final Widget child;
-  final KeyboardAction action;
-  final double pressedScale;
-  final bool liveRegion;
-
-  @override
-  State<PressableScale> createState() => _PressableScaleState();
-}
-
-class _PressableScaleState extends State<PressableScale> {
-  bool _pressed = false;
-
-  void _set(bool v) {
-    if (_pressed != v) setState(() => _pressed = v);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return KeyboardActionTarget(
-      action: widget.action,
-      liveRegion: widget.liveRegion,
-      pressFeedback: (
-        onDown: (_) => _set(true),
-        onUp: (_) => _set(false),
-        onCancel: () => _set(false),
-      ),
-      child: AnimatedScale(
-        scale: _pressed && widget.action.onActivate != null
-            ? widget.pressedScale
-            : 1,
-        duration: MediaQuery.disableAnimationsOf(context)
-            ? Duration.zero
-            : const Duration(milliseconds: 120),
-        curve: Curves.easeOut,
-        child: widget.child,
-      ),
-    );
-  }
-}
+import 'motion_transition.dart';
+import 'pressable_scale.dart';
 
 /// Primary accent pill button with optional leading/trailing icon.
 class PillButton extends StatelessWidget {
@@ -101,29 +51,34 @@ class PillButton extends StatelessWidget {
         selected: null,
         inMutuallyExclusiveGroup: false,
       ),
-      child: Container(
+      child: AnimatedContainer(
+        duration: AppTheme.motion(context, 180),
+        curve: Curves.easeOutCubic,
         constraints: BoxConstraints(minHeight: height),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         decoration: BoxDecoration(
           color: enabled ? palette.action : palette.chip,
           borderRadius: BorderRadius.circular(AppTheme.radiusPill),
         ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            if (liveRegion && !enabled) ...[
-              const BusyDots(),
-              const SizedBox(width: 9),
-            ] else if (icon != null) ...[
-              Icon(icon, color: fg, size: 19),
-              const SizedBox(width: 9),
+        child: MotionSwap(
+          value: (label, liveRegion && !enabled, icon, trailingIcon),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (liveRegion && !enabled) ...[
+                const BusyDots(),
+                const SizedBox(width: 9),
+              ] else if (icon != null) ...[
+                Icon(icon, color: fg, size: 19),
+                const SizedBox(width: 9),
+              ],
+              Flexible(child: _buttonLabel(fg)),
+              if (trailingIcon != null) ...[
+                const SizedBox(width: 9),
+                Icon(trailingIcon, color: fg, size: 19),
+              ],
             ],
-            Flexible(child: _buttonLabel(fg)),
-            if (trailingIcon != null) ...[
-              const SizedBox(width: 9),
-              Icon(trailingIcon, color: fg, size: 19),
-            ],
-          ],
+          ),
         ),
       ),
     );
@@ -194,7 +149,10 @@ class IconCircleButton extends StatelessWidget {
             width: size,
             height: size,
             child: GlassSurface(
-              child: Icon(icon, size: size * 0.51, color: palette.ink),
+              child: MotionSwap(
+                value: icon,
+                child: Icon(icon, size: size * 0.51, color: palette.ink),
+              ),
             ),
           ),
         ),
@@ -262,10 +220,13 @@ class _IconSwatch extends StatelessWidget {
             height: 40,
             excludeFromSemantics: true,
           ),
-          if (selected)
-            Positioned(
-              right: 0,
-              bottom: 0,
+          Positioned(
+            right: 0,
+            bottom: 0,
+            child: AnimatedScale(
+              scale: selected ? 1 : 0,
+              duration: AppTheme.motion(context, 195),
+              curve: Curves.easeOutCubic,
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   color: palette.action,
@@ -282,6 +243,7 @@ class _IconSwatch extends StatelessWidget {
                 ),
               ),
             ),
+          ),
         ],
       ),
     );

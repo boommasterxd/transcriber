@@ -196,6 +196,12 @@ class _BootstrapGateState extends State<_BootstrapGate> {
 
   @override
   Widget build(BuildContext context) {
+    final page = _page();
+    if (widget.shutdown != null) return page;
+    return LaunchTransition(child: page);
+  }
+
+  Widget _page() {
     final data = _bootstrap;
     if (data == null || (_closing != null && _container == null)) {
       return BootstrapStatus(
@@ -248,10 +254,16 @@ Future<AppBootstrapData> loadAppBootstrap({
       secureStorage: secureStorage,
     );
     final resolvedCacheManager = cacheManager ?? AudioCacheManager();
+    // Only overlap independent reads once migration has completed. Both must
+    // settle before we hand off the database or close it on startup failure.
+    final (settings, connections) = await (
+      settingsRepository.load(),
+      settingsRepository.connectedProviders(),
+    ).wait;
     return AppBootstrapData(
       database: resolvedDatabase,
-      settings: await settingsRepository.load(),
-      connections: await settingsRepository.connectedProviders(),
+      settings: settings,
+      connections: connections,
       notes: const [],
       cacheManager: resolvedCacheManager,
       lifecycle: (

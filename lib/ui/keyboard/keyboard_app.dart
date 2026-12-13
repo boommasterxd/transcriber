@@ -11,6 +11,7 @@ import '../../data/repositories/settings_repository.dart';
 import '../../services/dictation/dictation_platform.dart';
 import '../../state/dictation_controller.dart';
 import 'keyboard_screen.dart';
+import 'pill_surface.dart';
 
 class KeyboardApp extends StatefulWidget {
   const KeyboardApp({
@@ -19,14 +20,16 @@ class KeyboardApp extends StatefulWidget {
     required this.settingsRepository,
     required this.initialSettings,
     this.platform,
-    this.settingsPlatform = const KeyboardSettingsPlatform(),
+    this.pill = false,
   });
 
   final AppDatabase database;
   final SettingsRepository settingsRepository;
   final AppSettings initialSettings;
   final DictationPlatform? platform;
-  final KeyboardSettingsPlatform settingsPlatform;
+  final bool pill;
+  final KeyboardSettingsPlatform settingsPlatform =
+      const KeyboardSettingsPlatform();
 
   @override
   State<KeyboardApp> createState() => _KeyboardAppState();
@@ -36,6 +39,7 @@ class _KeyboardAppState extends State<KeyboardApp> with WidgetsBindingObserver {
   late AppSettings _settings = widget.initialSettings;
   late final DictationController _controller = DictationController(
     settingsRepository: widget.settingsRepository,
+    appendConfirmed: widget.pill,
     platform: widget.platform ?? MethodChannelDictationPlatform(),
   );
 
@@ -55,7 +59,11 @@ class _KeyboardAppState extends State<KeyboardApp> with WidgetsBindingObserver {
     try {
       final settings = await widget.settingsRepository.load();
       if (!mounted) return;
-      setState(() => _settings = settings);
+      if (settings.language != _settings.language ||
+          settings.themeMode != _settings.themeMode ||
+          settings.accent != _settings.accent) {
+        setState(() => _settings = settings);
+      }
       _controller.updateIdleModel(settings);
     } catch (_) {
       // Preserve the last usable keyboard theme and language on storage errors.
@@ -64,7 +72,7 @@ class _KeyboardAppState extends State<KeyboardApp> with WidgetsBindingObserver {
 
   Future<void> _initializeController() async {
     try {
-      await _controller.initialize();
+      await _controller.initialize(initialSettings: _settings);
     } catch (_) {
       // The Flutter surface must remain mounted while Android restores the IME.
     }
@@ -81,18 +89,28 @@ class _KeyboardAppState extends State<KeyboardApp> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) => MaterialApp(
     debugShowCheckedModeBanner: false,
+    themeAnimationDuration: AppTheme.motion(context, 260),
+    themeAnimationCurve: Curves.easeInOut,
     theme: AppTheme.build(Brightness.light, _settings.accent),
     darkTheme: AppTheme.build(Brightness.dark, _settings.accent),
     themeMode: _settings.themeMode.flutterThemeMode,
-    builder: (context, child) => _KeyboardAppearance(
-      platform: widget.settingsPlatform,
-      child: child ?? const SizedBox.shrink(),
-    ),
-    home: KeyboardScreen(
-      controller: _controller,
-      strings: AppStrings.of(_settings.language),
-      openAppSettings: widget.settingsPlatform.openAppSettings,
-    ),
+    builder: (context, child) => widget.pill
+        ? child!
+        : _KeyboardAppearance(
+            platform: widget.settingsPlatform,
+            child: child ?? const SizedBox.shrink(),
+          ),
+    home: widget.pill
+        ? PillSurface(
+            controller: _controller,
+            strings: AppStrings.of(_settings.language),
+            openAppSettings: widget.settingsPlatform.openAppSettings,
+          )
+        : KeyboardScreen(
+            controller: _controller,
+            strings: AppStrings.of(_settings.language),
+            openAppSettings: widget.settingsPlatform.openAppSettings,
+          ),
   );
 }
 

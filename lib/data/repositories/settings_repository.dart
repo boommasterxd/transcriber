@@ -7,6 +7,7 @@ import '../models/app_language.dart';
 import '../models/app_settings.dart';
 import '../models/remote_provider.dart';
 import '../models/transcription_language.dart';
+import '../models/speech_preferences.dart';
 
 /// Persists non-secret settings in Drift and provider keys in secure storage.
 class SettingsRepository {
@@ -15,6 +16,14 @@ class SettingsRepository {
 
   final AppDatabase _database;
   final FlutterSecureStorage _secure;
+
+  static const _speechKey = 'speech_preferences_v1';
+
+  Future<SpeechPreferences> speechPreferences() async =>
+      SpeechPreferences.decode(await _secure.read(key: _speechKey));
+
+  Future<void> saveSpeechPreferences(SpeechPreferences value) =>
+      _secure.write(key: _speechKey, value: value.encode());
 
   static const _settingsId = 1;
   static String _apiKeyKey(RemoteProviderId provider) =>
@@ -64,12 +73,13 @@ class SettingsRepository {
   }
 
   Future<Map<RemoteProviderId, bool>> connectedProviders() async {
-    final result = <RemoteProviderId, bool>{};
-    for (final provider in RemoteProviderId.values) {
-      final key = await apiKey(provider);
-      result[provider] = key != null && key.isNotEmpty;
-    }
-    return result;
+    final entries = await Future.wait(
+      RemoteProviderId.values.map((provider) async {
+        final key = await apiKey(provider);
+        return MapEntry(provider, key != null && key.isNotEmpty);
+      }),
+    );
+    return Map.fromEntries(entries);
   }
 
   AppSettings _fromRow(AppSettingsTableData row) {

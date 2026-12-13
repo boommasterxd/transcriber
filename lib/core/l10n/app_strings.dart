@@ -2,6 +2,7 @@
 /// chosen by [AppLanguage] and exposed through the settings controller.
 library;
 
+import '../../data/catalog/dictation_mode.dart';
 import '../../data/models/app_language.dart';
 import '../../data/models/app_accent.dart';
 
@@ -24,6 +25,106 @@ class AppStrings {
   String languageName(AppLanguage language) => _string(
     language == AppLanguage.de ? _StringKey.languageDe : _StringKey.languageEn,
   );
+  String get updates => _string(_StringKey.updates);
+  String get updateDisable => _string(_StringKey.updateDisable);
+  String get updateIntro => _string(_StringKey.updateIntro);
+  String get updateOnLaunch => _string(_StringKey.updateOnLaunch);
+  String get updateOnLaunchHint => _string(_StringKey.updateOnLaunchHint);
+  String get updateCheck => _string(_StringKey.updateCheck);
+  String get updateChecking => _string(_StringKey.updateChecking);
+  String get updateCurrent => _string(_StringKey.updateCurrent);
+  String updateAvailable(String version) =>
+      _string(_StringKey.updateAvailable).replaceAll('{version}', version);
+  String updateNotice(String version) =>
+      _string(_StringKey.updateNotice).replaceAll('{version}', version);
+  String get updateShow => _string(_StringKey.updateShow);
+  String get updateDownload => _string(_StringKey.updateDownload);
+  String get updateNotes => _string(_StringKey.updateNotes);
+  String get updateNotesEmpty => _string(_StringKey.updateNotesEmpty);
+  String get updateGithub => _string(_StringKey.updateGithub);
+  String get updateBackground => _string(_StringKey.updateBackground);
+  String get updateResume => _string(_StringKey.updateResume);
+  String get updatePaused => _string(_StringKey.updatePaused);
+  String get updateDownloadBlocked => _string(_StringKey.updateDownloadBlocked);
+  String updateSaved(String version) =>
+      _string(_StringKey.updateSaved).replaceAll('{version}', version);
+  String get updateDownloading => _string(_StringKey.updateDownloading);
+  String get updateVerifying => _string(_StringKey.updateVerifying);
+  String get updateSource => _string(_StringKey.updateSource);
+  String get updateSourceHint => _string(_StringKey.updateSourceHint);
+  String get updateSourceOpen => _string(_StringKey.updateSourceOpen);
+  String get updateReady => _string(_StringKey.updateReady);
+  String get updateInstall => _string(_StringKey.updateInstall);
+  String get updateConfirm => _string(_StringKey.updateConfirm);
+  String get updateRestart => _string(_StringKey.updateRestart);
+  String get updateHistory => _string(_StringKey.updateHistory);
+  String get updateMore => _string(_StringKey.updateMore);
+  String get updateInstalled => _string(_StringKey.updateInstalled);
+  String get updateLatest => _string(_StringKey.updateLatest);
+  String get updateOffline => _string(_StringKey.updateOffline);
+  String get updateLimited => _string(_StringKey.updateLimited);
+  String get updateInvalid => _string(_StringKey.updateInvalid);
+  String get updateStorage => _string(_StringKey.updateStorage);
+  String get updateBlocked => _string(_StringKey.updateBlocked);
+  String get updateFailed => _string(_StringKey.updateFailed);
+  String get updateCancelled => _string(_StringKey.updateCancelled);
+  String get updateUnsupported => _string(_StringKey.updateUnsupported);
+  String get updateMissing => _string(_StringKey.updateMissing);
+  String get updateLinkFailed => _string(_StringKey.updateLinkFailed);
+  String get updateSaveFailed => _string(_StringKey.updateSaveFailed);
+  String updateProgress(String version) =>
+      _string(_StringKey.updateProgress).replaceAll('{version}', version);
+  String get speechTitle => _string(_StringKey.speechTitle);
+  String get cleanupTitle => _string(_StringKey.cleanupTitle);
+  String get cleanupTab => _string(_StringKey.cleanupTab);
+  String get dictionaryTitle => _string(_StringKey.dictionaryTitle);
+  String get cleanupRecordings => _string(_StringKey.cleanupRecordings);
+  String get cleanupDictation => _string(_StringKey.cleanupDictation);
+  String get cleanupOff => _string(_StringKey.cleanupOff);
+  String get cleanupAuto => _string(_StringKey.cleanupAuto);
+  String get cleanupAdvanced => _string(_StringKey.cleanupAdvanced);
+  String get cleanupOffBody => _string(_StringKey.cleanupOffBody);
+  String get cleanupAutoBody => _string(_StringKey.cleanupAutoBody);
+  String get cleanupSmartBody => _string(_StringKey.cleanupSmartBody);
+  String get cleanupAdvancedBody => _string(_StringKey.cleanupAdvancedBody);
+  String get cleanupModel => _string(_StringKey.cleanupModel);
+  String get cleanupInactive => _string(_StringKey.cleanupInactive);
+  String get cleanupDelay => _string(_StringKey.cleanupDelay);
+  String get cleanupDelayLive => _string(_StringKey.cleanupDelayLive);
+  String get cleanupConfirm => _string(_StringKey.cleanupConfirm);
+  String get cleanupCost => _string(_StringKey.cleanupCost);
+  String get cleanupCostLive => _string(_StringKey.cleanupCostLive);
+  String get cleanupExample => _string(_StringKey.cleanupExample);
+  String get cleanupBefore => _string(_StringKey.cleanupBefore);
+  String get cleanupAfter => _string(_StringKey.cleanupAfter);
+  String get wordSearch => _string(_StringKey.wordSearch);
+  String get wordCapacity => _string(_StringKey.wordCapacity);
+  String get wordSaveError => _string(_StringKey.wordSaveError);
+  String get wordHint => _string(_StringKey.wordHint);
+  String get wordAdd => _string(_StringKey.wordAdd);
+  String get wordEdit => _string(_StringKey.wordEdit);
+  String get wordDuplicate => _string(_StringKey.wordDuplicate);
+  String get wordInvalid => _string(_StringKey.wordInvalid);
+  String get wordFull => _string(_StringKey.wordFull);
+  String wordNotice(String provider) =>
+      _string(_StringKey.wordNotice).replaceAll('{provider}', provider);
+  String get wordLimited => _string(_StringKey.wordLimited);
+  String get wordUnsupported => _string(_StringKey.wordUnsupported);
+  String get wordsSaved => _string(_StringKey.wordsSaved);
+  String get wordRemove => _string(_StringKey.wordRemove);
+  String get wordRemoved => _string(_StringKey.wordRemoved);
+  String get hintDictionary => _string(_StringKey.hintDictionary);
+  String get hintCleanup => _string(_StringKey.hintCleanup);
+  String get cleanupAction => _string(_StringKey.cleanupAction);
+  String get dictionaryAction => _string(_StringKey.dictionaryAction);
+  String get speedStandard => _string(_StringKey.speedStandard);
+  String get speedStandardShort => _string(_StringKey.speedStandardShort);
+  String get speedFast => _string(_StringKey.speedFast);
+  String get speedUltra => _string(_StringKey.speedUltra);
+  String get speedUnavailable => _string(_StringKey.speedUnavailable);
+  String get speedCost => _string(_StringKey.speedCost);
+  String get speedGroup => _string(_StringKey.speedGroup);
+  String get speechReadFailed => _string(_StringKey.speechReadFailed);
   String get overview => _string(_StringKey.overview);
   String get copyTranscript => _string(_StringKey.copyTranscript);
   String get discardRecording => _string(_StringKey.discardRecording);
@@ -51,6 +152,20 @@ class AppStrings {
   String get recPaused => _string(_StringKey.recPaused);
   String get historyLoading => _string(_StringKey.historyLoading);
   String get historyLoadFailed => _string(_StringKey.historyLoadFailed);
+  String get updateReadFailed => _string(_StringKey.updateReadFailed);
+  String get retrySaveHint => _string(_StringKey.retrySaveHint);
+  String get audioUnavailable => _string(_StringKey.audioUnavailable);
+  String get permissionChangeFailed =>
+      _string(_StringKey.permissionChangeFailed);
+  String get wordEmpty => _string(_StringKey.wordEmpty);
+  String get clearFilter => _string(_StringKey.clearFilter);
+  String get noteGone => _string(_StringKey.noteGone);
+  String get setupReadFailed => _string(_StringKey.setupReadFailed);
+  String get tipsReadFailed => _string(_StringKey.tipsReadFailed);
+  String get startupFailed => _string(_StringKey.startupFailed);
+  String get audioPreparing => _string(_StringKey.audioPreparing);
+  String get transcribeFailed => _string(_StringKey.transcribeFailed);
+  String get saveNoteFailed => _string(_StringKey.saveNoteFailed);
   String get noteLoadFailed => _string(_StringKey.noteLoadFailed);
   String recLimit(String duration) =>
       _string(_StringKey.recLimit).replaceAll('{duration}', duration);
@@ -216,6 +331,60 @@ class AppStrings {
   String get minutesAgoTemplate => _string(_StringKey.minutesAgoTemplate);
   String get hoursAgoTemplate => _string(_StringKey.hoursAgoTemplate);
   String get dateMonthDayTemplate => _string(_StringKey.dateMonthDayTemplate);
+  String get pillSection => _string(_StringKey.pillSection);
+  String get pillStart => _string(_StringKey.pillStart);
+  String get pillService => _string(_StringKey.pillService);
+  String get pillServiceOpen => _string(_StringKey.pillServiceOpen);
+  String pillLocation(String? label) =>
+      _string(_StringKey.pillLocation).replaceAll('{name}', label ?? appName);
+  String get pillConfirm => _string(_StringKey.pillConfirm);
+  String get pillNotEnabled => _string(_StringKey.pillNotEnabled);
+  String keyboardEnableHelp(String? label) =>
+      _string(_StringKey.keyboardEnableHelp)
+          .replaceAll('{name}', label ?? appName);
+  String keyboardChooseHelp(String? label) =>
+      _string(_StringKey.keyboardChooseHelp)
+          .replaceAll('{name}', label ?? appName);
+  String get dictationMic => _string(_StringKey.dictationMic);
+  String get dictationMicHelp => _string(_StringKey.dictationMicHelp);
+  String get micNotGranted => _string(_StringKey.micNotGranted);
+  String get micBlockedHelp => _string(_StringKey.micBlockedHelp);
+  String get recordMicHelp => _string(_StringKey.recordMicHelp);
+  String get dictationDefault => _string(_StringKey.dictationDefault);
+  String get keyboardSystem => _string(_StringKey.keyboardSystem);
+  String get keyboardPicker => _string(_StringKey.keyboardPicker);
+  String dictationTiming(DictationMode mode) => _string(
+    mode.streamsAudio ? _StringKey.dictationLive : _StringKey.dictationStop,
+  );
+  String dictationTransfer(
+    DictationMode mode,
+    String provider, {
+    required bool pill,
+  }) => _string(switch (mode) {
+    DictationMode.afterStop => _StringKey.dictationSendStop,
+    _ when pill => _StringKey.pillSendLive,
+    DictationMode.turns => _StringKey.dictationTurns,
+    DictationMode.live => _StringKey.dictationSendLive,
+  }).replaceAll('{provider}', provider);
+  String get pillEnable => _string(_StringKey.pillEnable);
+  String get pillSetup => _string(_StringKey.pillSetup);
+  String get pillUnavailable => _string(_StringKey.pillUnavailable);
+  String get pillGesture => _string(_StringKey.pillGesture);
+  String get pillMode => _string(_StringKey.pillMode);
+  String get keyboardMode => _string(_StringKey.keyboardMode);
+  String get hintTitle => _string(_StringKey.hintTitle);
+  String get hintToggle => _string(_StringKey.hintToggle);
+  String get hintNever => _string(_StringKey.hintNever);
+  String get hintLater => _string(_StringKey.hintLater);
+  String get hintPill => _string(_StringKey.hintPill);
+  String get hintKeyboard => _string(_StringKey.hintKeyboard);
+  String get hintSummary => _string(_StringKey.hintSummary);
+  String get hintSummaryTitle => _string(_StringKey.hintSummaryTitle);
+  String get hintSetup => _string(_StringKey.hintSetup);
+  String get hintMenu => _string(_StringKey.hintMenu);
+  String get pillBlocked => _string(_StringKey.pillBlocked);
+  String get pillRestricted => _string(_StringKey.pillRestricted);
+  String get pillAppInfo => _string(_StringKey.pillAppInfo);
   String get keyboardSection => _string(_StringKey.keyboardSection);
   String get keyboardGuideTitle => _string(_StringKey.keyboardGuideTitle);
   String get keyboardGuideEnable => _string(_StringKey.keyboardGuideEnable);

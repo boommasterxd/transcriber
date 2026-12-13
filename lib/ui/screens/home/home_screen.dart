@@ -9,8 +9,11 @@ import '../../../state/settings_controller.dart';
 import '../../navigation.dart';
 import '../../widgets/app_scaffold.dart';
 import '../../widgets/buttons.dart';
+import '../../widgets/motion_transition.dart';
+import '../../widgets/state_message.dart';
 import 'audio_import.dart';
 import 'history_logic.dart';
+import 'widgets/feature_tip_card.dart';
 import 'widgets/history_scroll.dart';
 import 'widgets/home_actions.dart';
 import 'widgets/home_search_bar.dart';
@@ -24,9 +27,10 @@ class HomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) => AppScaffold(
     body: SafeArea(
-      child: TranscriptLibrary(
-        keyboardVisible: MediaQuery.viewInsetsOf(context).bottom > 0,
-      ),
+      // Keep the list stable while Android animates the keyboard insets.
+      child: MediaQuery.viewInsetsOf(context).bottom > 0
+          ? const TranscriptLibrary(keyboardVisible: true)
+          : const TranscriptLibrary(keyboardVisible: false),
     ),
   );
 }
@@ -60,8 +64,19 @@ class TranscriptLibrary extends ConsumerWidget {
       children: [
         HistoryScroll(
           strings: strings,
-          fadeTop: 16,
-          fadeBottom: bottom,
+          emptyView: search
+              ? StateMessage(
+                  icon: Icons.search_off_rounded,
+                  title: strings.noResults,
+                  action: StateAction(
+                    label: strings.clearFilter,
+                    icon: Icons.backspace_outlined,
+                    onPressed: () => history.search(''),
+                  ),
+                )
+              : split
+              ? null
+              : HomeEmptyState(title: strings.emptyTitle),
           trailingSpace: bottom,
           slivers: [
             SliverToBoxAdapter(
@@ -73,49 +88,50 @@ class TranscriptLibrary extends ConsumerWidget {
                 split: split,
               ),
             ),
-            if (groups.isEmpty &&
-                !page.isLoading &&
-                !page.hasError &&
-                (!split || search))
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.only(top: 36),
-                  child: HomeEmptyState(
-                    title: search ? strings.noResults : strings.emptyTitle,
-                    searching: search,
-                  ),
-                ),
-              )
-            else
-              TranscriptHistory(
-                groups: groups,
-                strings: strings,
-                selectedId: selectedId,
-                onSelect: onSelect,
-              ),
-          ],
-        ),
-        if (!keyboardVisible)
-          Positioned(
-            bottom: 14,
-            left: 14,
-            right: 14,
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 384),
-                child: CaptureDock(
-                  strings: strings,
-                  onPickFile: () => pickHomeAudio(context, ref),
-                ),
+            SliverToBoxAdapter(
+              child: MotionSize(
+                child:
+                    !search &&
+                        !keyboardVisible &&
+                        !page.hasError &&
+                        feed != null
+                    ? const FeatureTipCard()
+                    : const SizedBox.shrink(),
               ),
             ),
+            TranscriptHistory(
+              groups: groups,
+              strings: strings,
+              selectedId: selectedId,
+              onSelect: onSelect,
+            ),
+          ],
+        ),
+        Positioned(
+          bottom: 14,
+          left: 14,
+          right: 14,
+          child: MotionReveal(
+            alignment: Alignment.bottomCenter,
+            child: keyboardVisible
+                ? null
+                : Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 384),
+                      child: CaptureDock(
+                        strings: strings,
+                        onPickFile: () => pickHomeAudio(context, ref),
+                      ),
+                    ),
+                  ),
           ),
+        ),
       ],
     );
   }
 }
 
-class _LibraryHeader extends ConsumerWidget {
+class _LibraryHeader extends ConsumerStatefulWidget {
   const _LibraryHeader({
     required this.count,
     required this.strings,
@@ -131,56 +147,113 @@ class _LibraryHeader extends ConsumerWidget {
   final bool split;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final type = Theme.of(context).textTheme;
-    final heading = (split ? type.headlineMedium : type.headlineLarge)!;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppTheme.gutter,
-        18,
-        AppTheme.gutter,
-        0,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Semantics(
-                  header: true,
-                  excludeSemantics: true,
-                  label: count == null || count == 0
-                      ? strings.homeTitle
-                      : strings.homeSub(count!),
-                  child: Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Row(
-                        spacing: 9,
-                        crossAxisAlignment: CrossAxisAlignment.baseline,
-                        textBaseline: TextBaseline.alphabetic,
-                        children: [
-                          Text(strings.homeTitle, style: heading),
-                          if (count != null && count! > 0)
-                            _NoteCount(count: count!, heading: heading),
-                        ],
-                      ),
+  ConsumerState<_LibraryHeader> createState() => _LibraryHeaderState();
+}
+
+class _LibraryHeaderState extends ConsumerState<_LibraryHeader> {
+  late bool _searching = widget.query.isNotEmpty;
+
+  void _toggleSearch() {
+    if (_searching) {
+      FocusScope.of(context).unfocus();
+      widget.search('');
+    }
+    setState(() => _searching = !_searching);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = widget.strings;
+    return PopScope(
+      canPop: !_searching,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _searching) _toggleSearch();
+      },
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppTheme.gutter,
+          18,
+          AppTheme.gutter,
+          0,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: MotionSize(
+                    child: MotionPane(
+                      value: _searching,
+                      child: _searching
+                          ? HomeSearchBar(
+                              hint: strings.search,
+                              onChanged: widget.search,
+                              query: widget.query,
+                              autofocus: true,
+                            )
+                          : _title(context),
                     ),
                   ),
                 ),
-              ),
-              IconCircleButton(
-                icon: Icons.settings_outlined,
-                onTap: () => AppNavigator.openSettings(context),
-              ),
+                const SizedBox(width: 6),
+                IconCircleButton(
+                  icon: _searching ? Icons.close_rounded : Icons.search_rounded,
+                  semanticLabel: _searching ? strings.cancel : strings.search,
+                  onTap: _toggleSearch,
+                ),
+                MotionReveal(
+                  axis: Axis.horizontal,
+                  alignment: Alignment.centerRight,
+                  child: _searching
+                      ? null
+                      : IconCircleButton(
+                          icon: Icons.settings_outlined,
+                          onTap: () => AppNavigator.openSettings(context),
+                        ),
+                ),
+              ],
+            ),
+            MotionReveal(
+              child: _searching
+                  ? null
+                  : ModelShortcut(status: ref.watch(homeModelStatusProvider)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _title(BuildContext context) {
+    final type = Theme.of(context).textTheme;
+    final heading = (widget.split ? type.headlineMedium : type.headlineLarge)!;
+    final strings = widget.strings;
+    final count = widget.count;
+    return Semantics(
+      header: true,
+      excludeSemantics: true,
+      label: count == null || count == 0
+          ? strings.homeTitle
+          : strings.homeSub(count),
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            spacing: 9,
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Text(strings.homeTitle, style: heading),
+              if (count != null && count > 0)
+                MotionSwap(
+                  value: count,
+                  child: _NoteCount(count: count, heading: heading),
+                ),
             ],
           ),
-          const SizedBox(height: 16),
-          HomeSearchBar(hint: strings.search, onChanged: search, query: query),
-          ModelShortcut(status: ref.watch(homeModelStatusProvider)),
-        ],
+        ),
       ),
     );
   }

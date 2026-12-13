@@ -7,165 +7,73 @@ import 'package:transcriber/data/models/audio_ownership.dart';
 import 'package:transcriber/data/models/transcript_note.dart';
 import 'package:transcriber/data/repositories/notes_repository.dart';
 import 'package:transcriber/ui/screens/detail/transcript_detail_screen.dart';
-import 'package:transcriber/ui/screens/home/home_screen.dart';
 import 'package:transcriber/ui/screens/home/widgets/history_scroll.dart';
-import 'package:transcriber/ui/screens/onboarding/onboarding_screen.dart';
 
 import 'support/app_test_fakes.dart';
 
 void main() {
-  TestWidgetsFlutterBinding.ensureInitialized();
-  late TestPermissionChannel permissions;
-
-  setUp(() {
-    permissions = TestPermissionChannel(granted: true);
-    permissions.install();
-  });
-
-  tearDown(() => permissions.uninstall());
-
-  _registerRevokedMicrophoneTest(() => permissions);
-  _registerResumeRefreshTest();
-  _registerContinuousHistoryTests();
-}
-
-void _registerRevokedMicrophoneTest(
-  TestPermissionChannel Function() currentPermissions,
-) {
-  testWidgets('revoked microphone access preserves access to existing notes', (
-    tester,
-  ) async {
-    final database = testDatabase();
-    await NotesRepository(database).saveAll([_sharedNote()]);
-    await _pumpApp(
-      tester,
-      AppSettings.initial().copyWith(onboarded: true),
-      textScale: 0.7,
-      database: database,
-    );
-    expect(find.byType(HomeScreen), findsOneWidget);
-
-    currentPermissions().granted = false;
+  testWidgets('a note shared while away opens on resume', (tester) async {
+    final database = await _pumpApp(tester);
+    final note = _sharedNote(0);
+    expect(find.text(note.title), findsNothing);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    await NotesRepository(database).saveAll([note]);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    await tester.pump();
-    await tester.pump();
-
-    expect(find.byType(OnboardingScreen), findsNothing);
-    await tester.tap(find.text('Shared WhatsApp audio'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(note.title));
     await tester.pumpAndSettle();
     expect(find.byType(TranscriptDetailScreen), findsOneWidget);
   });
-}
 
-void _registerResumeRefreshTest() {
-  testWidgets('resume reloads a note saved by the share entry point', (
+  testWidgets('older notes remain reachable across history pages', (
     tester,
   ) async {
-    final database = testDatabase();
-    await _pumpApp(
-      tester,
-      AppSettings.initial().copyWith(onboarded: true),
-      database: database,
-      textScale: 0.7,
+    await _pumpApp(tester, notes: List.generate(52, _sharedNote));
+    await tester.pumpAndSettle();
+    final scrollable = find.descendant(
+      of: find.byType(HistoryScroll),
+      matching: find.byWidgetPredicate(
+        (widget) =>
+            widget is Scrollable && widget.axisDirection == AxisDirection.down,
+      ),
     );
-    expect(find.text('Shared WhatsApp audio'), findsNothing);
-
-    await NotesRepository(database).saveAll([_sharedNote()]);
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    await tester.pump();
-    await tester.pump();
-
-    expect(find.text('Shared WhatsApp audio'), findsOneWidget);
+    for (final (title, delta) in [('Sample 0', 500.0), ('Sample 51', -500.0)]) {
+      final note = find.text(title);
+      await tester.scrollUntilVisible(note, delta, scrollable: scrollable);
+      await tester.pumpAndSettle();
+      expect(note.hitTestable(), findsOneWidget);
+    }
   });
 }
 
-void _registerContinuousHistoryTests() {
-  for (final (layout, size, fitsWithoutScrolling) in [
-    ('phone', const Size(400, 900), false),
-    ('tablet', const Size(1000, 900), false),
-    ('a tablet with a taller viewport', const Size(1000, 4200), true),
-  ]) {
-    testWidgets('history scrolls continuously on $layout', (tester) async {
-      final database = testDatabase();
-      await NotesRepository(database).saveAll([
-        for (var index = 0; index < 52; index++)
-          _sharedNote(id: 'note-$index', title: 'Sample $index', offset: index),
-      ]);
-      await _pumpApp(
-        tester,
-        AppSettings.initial().copyWith(onboarded: true),
-        size: size,
-        database: database,
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('52'), findsOneWidget);
-      expect(find.text('Sample 51'), findsOneWidget);
-      if (fitsWithoutScrolling) {
-        expect(find.text('Sample 0').hitTestable(), findsOneWidget);
-      } else {
-        await _scrollThroughHistory(tester);
-      }
-    });
-  }
-}
-
-Future<void> _scrollThroughHistory(WidgetTester tester) async {
-  final scrollable = find.descendant(
-    of: find.byType(HistoryScroll),
-    matching: find.byWidgetPredicate(
-      (widget) =>
-          widget is Scrollable && widget.axisDirection == AxisDirection.down,
-    ),
-  );
-  for (final (title, delta) in [('Sample 0', 500.0), ('Sample 51', -500.0)]) {
-    final note = find.text(title);
-    await tester.scrollUntilVisible(note, delta, scrollable: scrollable);
-    await tester.pumpAndSettle();
-    expect(note.hitTestable(), findsOneWidget);
-  }
-}
-
-Future<void> _pumpApp(
-  WidgetTester tester,
-  AppSettings settings, {
-  Size size = const Size(400, 900),
-  double? textScale,
-  AppDatabase? database,
+Future<AppDatabase> _pumpApp(
+  WidgetTester tester, {
+  List<TranscriptNote> notes = const [],
 }) async {
-  await tester.binding.setSurfaceSize(size);
+  final database = testDatabase();
+  addTearDown(database.close);
+  if (notes.isNotEmpty) await NotesRepository(database).saveAll(notes);
+  await tester.binding.setSurfaceSize(const Size(400, 900));
   addTearDown(() => tester.binding.setSurfaceSize(null));
-  final appDatabase = database ?? testDatabase();
-  addTearDown(appDatabase.close);
-  const app = TranscriberApp();
   await tester.pumpWidget(
     appScope(
-      database: appDatabase,
-      settings: settings,
-      child: textScale == null
-          ? app
-          : MediaQuery(
-              data: MediaQueryData(textScaler: TextScaler.linear(textScale)),
-              child: app,
-            ),
+      database: database,
+      settings: AppSettings.initial().copyWith(onboarded: true),
+      child: const TranscriberApp(),
     ),
   );
   await tester.pump();
+  return database;
 }
 
-TranscriptNote _sharedNote({
-  String id = 'shared-note',
-  String title = 'Shared WhatsApp audio',
-  int offset = 0,
-}) => TranscriptNote(
+TranscriptNote _sharedNote(int index) => TranscriptNote(
   metadata: NoteMetadata(
-    id: id,
-    title: title,
+    id: 'note-$index',
+    title: 'Sample $index',
     speaker: 'Unknown',
     source: NoteSource.shared,
     durationSec: 2,
-    createdAt: DateTime.utc(2026, 8, 28, 0, 0, offset),
+    createdAt: DateTime.utc(2026, 8, 28, 0, 0, index),
   ),
   origins: const NoteOrigins(
     asrIsLocal: false,

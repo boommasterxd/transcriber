@@ -30,6 +30,7 @@ Future<void> startProcessingRoute(
   bool replace = false,
 }) {
   final route = fadeSlideRoute(
+    context,
     ProcessingScreen(
       audio: request.audio,
       source: request.source,

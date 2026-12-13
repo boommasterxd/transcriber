@@ -54,13 +54,25 @@ class TranscriberAppShell extends ConsumerWidget {
       scaffoldMessengerKey: scaffoldMessengerKey,
       theme: AppTheme.build(Brightness.light, accent),
       darkTheme: AppTheme.build(Brightness.dark, accent),
-      builder: (context, child) => SnackBarTheme(
-        data: SnackBarTheme.of(context).copyWith(
-          behavior: SnackBarBehavior.floating,
-          width: MediaQuery.widthOf(context) >= 512 ? 480 : null,
-        ),
-        child: child!,
+      builder: (context, child) => LayoutBuilder(
+        builder: (context, bounds) {
+          final safe = MediaQuery.paddingOf(context).horizontal;
+          final width = (bounds.maxWidth - safe - 36).clamp(1.0, 480.0);
+          return SnackBarTheme(
+            data: SnackBarTheme.of(context).copyWith(
+              behavior: SnackBarBehavior.floating,
+              elevation: 0,
+              insetPadding: EdgeInsets.symmetric(
+                horizontal: (bounds.maxWidth - safe - width) / 2,
+                vertical: 14,
+              ),
+            ),
+            child: child!,
+          );
+        },
       ),
+      themeAnimationDuration: AppTheme.motion(context, 260),
+      themeAnimationCurve: Curves.easeInOut,
       themeMode: themeMode.flutterThemeMode,
       locale: Locale(language.code),
       supportedLocales: const [Locale('de'), Locale('en')],

@@ -1,0 +1,39 @@
+package com.transcriber.app
+
+import android.content.Context
+import android.view.MotionEvent
+import android.view.ViewConfiguration
+import android.widget.FrameLayout
+import kotlin.math.hypot
+
+/** Use display coordinates: the window itself moves under the finger during a drag. */
+class PillDragLayout(
+    context: Context,
+    private val move: (Float, Float) -> Unit,
+    private val save: () -> Unit,
+) : FrameLayout(context) {
+    private val threshold = ViewConfiguration.get(context).scaledTouchSlop
+    private var x = 0f
+    private var y = 0f
+
+    override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            x = event.rawX
+            y = event.rawY
+        }
+        return event.actionMasked == MotionEvent.ACTION_MOVE &&
+            hypot(event.rawX - x, event.rawY - y) > threshold
+    }
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_MOVE -> {
+                move(event.rawX - x, event.rawY - y)
+                x = event.rawX
+                y = event.rawY
+            }
+            MotionEvent.ACTION_UP -> save()
+        }
+        return true
+    }
+}

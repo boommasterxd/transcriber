@@ -9,7 +9,7 @@ import io.flutter.plugin.common.EventChannel
 /** Publishes editor and PCM events to the keyboard Flutter engine. */
 class ImeEventPublisher(
     messenger: BinaryMessenger,
-    private val editor: ImeEditorContext,
+    private val editor: DictationEditor,
 ) {
     private val channel = EventChannel(messenger, channelName)
     private val mainHandler = Handler(Looper.getMainLooper())

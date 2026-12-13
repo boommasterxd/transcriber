@@ -49,7 +49,10 @@ class ProviderModelCatalog {
   static List<RemoteModelInfo> _sortedModels(
     Map<String, RemoteModelInfo> models,
   ) => List.unmodifiable(
-    models.values.toList()..sort((left, right) => left.id.compareTo(right.id)),
+    RemoteModelInfo.distinguish(
+      models.values.toList()
+        ..sort((left, right) => left.id.compareTo(right.id)),
+    ),
   );
 }
 

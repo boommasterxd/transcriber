@@ -157,7 +157,7 @@ void _registerBacklogTest() {
         const LiveTranscriptionConfig(
           provider: RemoteProviderId.openai,
           modelId: 'gpt-live-transcribe',
-          apiKey: 'synthetic-key',
+          credentials: DictationCredentials('synthetic-key'),
           languageCode: null,
         ),
         connector: (_, _, _) async => socket,

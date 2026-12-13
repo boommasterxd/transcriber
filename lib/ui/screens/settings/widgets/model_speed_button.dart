@@ -1,0 +1,276 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/theme/app_palette.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../../../widgets/app_bottom_sheet.dart';
+import '../../../../data/models/processing_speed.dart';
+import '../../../../state/settings_controller.dart';
+import '../../../../state/speech_preferences_controller.dart';
+import '../../../widgets/motion_transition.dart';
+import '../../../widgets/segmented_control.dart';
+
+class ModelSpeedButton extends ConsumerWidget {
+  const ModelSpeedButton({
+    super.key,
+    required this.compact,
+    required this.stage,
+    required this.selection,
+    required this.available,
+  });
+
+  final bool compact;
+  final RemoteStage stage;
+  final RemoteModelSelection selection;
+  final bool available;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = ref.watch(stringsProvider);
+    final preferences = ref.watch(speechPreferencesProvider);
+    final speeds = preferences.asData?.value.speeds;
+    final max = maximumSpeed(stage, selection.provider, selection.modelId);
+    final enabled =
+        speeds != null && available && max != ProcessingSpeed.standard;
+    final selected =
+        speeds?.forModel(stage, selection.provider, selection.modelId) ??
+        ProcessingSpeed.standard;
+    final labels = [s.speedStandard, s.speedFast, s.speedUltra];
+    final task = switch (stage) {
+      RemoteStage.transcription => s.transcriptionTaskTitle,
+      RemoteStage.summary => s.setLlm,
+      RemoteStage.cleanup => s.cleanupTitle,
+    };
+    final description = '$task, ${s.speedGroup}, ${labels[selected.index]}';
+    final reason = preferences.hasError
+        ? s.speechReadFailed
+        : !available
+        ? s.modelUnavailable
+        : s.speedUnavailable;
+    final palette = context.palette;
+    final iconOnly = compact || MediaQuery.textScalerOf(context).scale(13) > 14;
+    return Semantics(
+      enabled: enabled,
+      button: true,
+      label: enabled ? description : '$description. $reason',
+      child: Tooltip(
+        message: enabled ? description : reason,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        margin: const EdgeInsets.symmetric(horizontal: 14),
+        decoration: BoxDecoration(
+          color: palette.ink,
+          borderRadius: BorderRadius.circular(18),
+        ),
+        textStyle: TextStyle(
+          color: palette.bg,
+          fontSize: 13,
+          fontWeight: FontWeight.w500,
+        ),
+        excludeFromSemantics: true,
+        triggerMode: enabled
+            ? TooltipTriggerMode.longPress
+            : TooltipTriggerMode.tap,
+        child: InkWell(
+          key: ValueKey('speed-${stage.name}'),
+          borderRadius: BorderRadius.circular(24),
+          onTap: enabled
+              ? () => _choose(context, ref, task, selected, max)
+              : null,
+          child: _Badge(
+            text: iconOnly && selected == ProcessingSpeed.standard
+                ? s.speedStandardShort
+                : labels[selected.index],
+            compact: iconOnly,
+            selected: selected,
+            enabled: enabled,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _choose(
+    BuildContext context,
+    WidgetRef ref,
+    String task,
+    ProcessingSpeed selected,
+    ProcessingSpeed max,
+  ) async {
+    final s = ref.read(stringsProvider);
+    final choice = await showAppBottomSheet<ProcessingSpeed>(
+      context,
+      useSafeArea: true,
+      builder: (context) => _SpeedSheet(
+        strings: s,
+        task: task,
+        selected: selected,
+        max: max,
+        stage: stage,
+      ),
+    );
+    if (choice == null || choice == selected || !context.mounted) return;
+    await ref
+        .read(speechPreferencesProvider.notifier)
+        .setSpeed(stage, selection, choice);
+  }
+}
+
+class _Badge extends StatelessWidget {
+  const _Badge({
+    required this.text,
+    required this.compact,
+    required this.selected,
+    required this.enabled,
+  });
+  final String text;
+  final bool compact;
+  final ProcessingSpeed selected;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final active = selected != ProcessingSpeed.standard;
+    final color = !enabled
+        ? p.muted.withValues(alpha: 0.65)
+        : active
+        ? p.accentDeep
+        : p.body;
+    return ExcludeSemantics(
+      child: SizedBox(
+        height: 48,
+        width: compact ? 48 : 102,
+        child: Center(
+          child: AnimatedContainer(
+            duration: AppTheme.motion(context, 180),
+            curve: Curves.easeOut,
+            width: compact ? 42 : 100,
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 7),
+            decoration: BoxDecoration(
+              color: active && enabled ? p.accentSoft : p.chip,
+              borderRadius: BorderRadius.circular(24),
+            ),
+            child: MotionSwap(
+              value: (selected, enabled),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (active) _SpeedMark(selected, color: color),
+                  if (!compact || !active) ...[
+                    if (active) const SizedBox(width: 3),
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          text,
+                          style: TextStyle(
+                            color: color,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SpeedMark extends StatelessWidget {
+  const _SpeedMark(this.speed, {this.color});
+
+  final ProcessingSpeed speed;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final bolt = Icon(Icons.bolt_rounded, size: 17, color: color);
+    if (speed == ProcessingSpeed.fast) return bolt;
+    return SizedBox(
+      width: 22,
+      height: 17,
+      child: Stack(
+        children: [
+          Icon(Icons.bolt_rounded, size: 14, color: color),
+          Positioned(right: 0, child: bolt),
+        ],
+      ),
+    );
+  }
+}
+
+class _SpeedSheet extends StatelessWidget {
+  const _SpeedSheet({
+    required this.strings,
+    required this.task,
+    required this.max,
+    required this.selected,
+    required this.stage,
+  });
+  final AppStrings strings;
+  final String task;
+  final RemoteStage stage;
+  final ProcessingSpeed max;
+  final ProcessingSpeed selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final labels = [
+      strings.speedStandard,
+      strings.speedFast,
+      strings.speedUltra,
+    ];
+    final theme = Theme.of(context).textTheme;
+    return AppBottomSheetFrame(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Semantics(
+              header: true,
+              child: Text(
+                '${strings.speedGroup} · $task',
+                style: theme.titleLarge,
+              ),
+            ),
+            const SizedBox(height: 18),
+            AnimatedSegmentedControl(
+              selectedIndex: selected.index,
+              keepIcons: true,
+              options: [
+                for (final speed in ProcessingSpeed.values)
+                  SegmentOption(
+                    labels[speed.index],
+                    icon: speed == ProcessingSpeed.standard
+                        ? null
+                        : _SpeedMark(speed),
+                    key: ValueKey('speed-${stage.name}-${speed.name}'),
+                    enabled: speed.index <= max.index,
+                    semanticLabel: speed.index <= max.index
+                        ? labels[speed.index]
+                        : '${labels[speed.index]}. ${strings.speedUnavailable}',
+                  ),
+              ],
+              onChanged: (index) =>
+                  Navigator.of(context).pop(ProcessingSpeed.values[index]),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              strings.speedCost,
+              style: theme.bodyMedium?.copyWith(color: context.palette.muted),
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

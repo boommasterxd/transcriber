@@ -31,6 +31,7 @@ extension _DictationConnection on DictationController {
       case LiveTranscriptionReady():
         break;
       case LiveTranscriptionPartial(:final text):
+        if (_appendConfirmed) return;
         if (!_fitsSessionTranscript(_finalized, text)) {
           unawaited(_abortWithError('provider_rejected'));
           return;
@@ -43,7 +44,7 @@ extension _DictationConnection on DictationController {
           ),
         );
         if (generation == _connectionGeneration) {
-          _queueComposition(sessionId, _sessionTranscript);
+          _queueEdit(sessionId, _sessionTranscript);
         }
       case LiveTranscriptionFinal(:final text):
         if (!_fitsSessionTranscript(_finalized, text)) {
@@ -58,8 +59,9 @@ extension _DictationConnection on DictationController {
             progress: _state.progress.copyWith(preview: text),
           ),
         );
-        if (generation == _connectionGeneration) {
-          _queueComposition(sessionId, _finalized);
+        if (generation == _connectionGeneration &&
+            _config?.mode.streamsAudio == true) {
+          _queueEdit(sessionId, _finalized);
         }
       case LiveTranscriptionDisconnected():
         if (_state.phase == DictationPhase.connecting) {
@@ -72,48 +74,56 @@ extension _DictationConnection on DictationController {
     }
   }
 
-  void _queueComposition(String sessionId, String text) {
-    _pendingComposition = (
+  void _queueEdit(String sessionId, String text) {
+    _pendingEdit = (
       sessionId: sessionId,
       text: text,
       generation: _textGeneration,
     );
-    if (_compositionWorkerRunning) return;
-    _compositionWorkerRunning = true;
-    _editorWrites = _drainCompositionQueue();
+    if (_writerRunning) return;
+    _writerRunning = true;
+    _editorWrites = _drainEditorQueue();
   }
 
-  Future<void> _drainCompositionQueue() async {
+  Future<void> _drainEditorQueue() async {
     try {
-      while (_pendingComposition != null) {
-        final pending = _pendingComposition!;
-        _pendingComposition = null;
+      while (_pendingEdit != null) {
+        final pending = _pendingEdit!;
+        _pendingEdit = null;
         if (pending.generation != _textGeneration ||
             !_isCurrent(pending.sessionId)) {
           continue;
         }
-        await _writeComposition(pending);
+        await _writeEdit(pending);
       }
     } finally {
-      _compositionWorkerRunning = false;
+      _writerRunning = false;
     }
   }
 
-  Future<void> _writeComposition(
+  Future<void> _writeEdit(
     ({String sessionId, String text, int generation}) pending,
   ) async {
     try {
-      final written = await _platform.setComposingText(
-        pending.sessionId,
-        pending.text,
-      );
-      if (!written) _cancelCompositionIfCurrent(pending.generation);
+      final written = _insertsLive
+          ? await _insertConfirmed(pending.sessionId, pending.text)
+          : await _platform.setComposingText(pending.sessionId, pending.text);
+      if (!written) _cancelEditIfCurrent(pending.generation);
     } catch (_) {
-      _cancelCompositionIfCurrent(pending.generation);
+      _cancelEditIfCurrent(pending.generation);
     }
   }
 
-  void _cancelCompositionIfCurrent(int generation) {
+  // The queue coalesces cumulative snapshots. Reserve only the new suffix
+  // before awaiting Android, which cannot acknowledge delivery to the host.
+  Future<bool> _insertConfirmed(String sessionId, String text) {
+    final suffix = text.substring(_insertedLength);
+    if (suffix.isEmpty) return Future.value(true);
+    _insertedLength = text.length;
+    return _platform.commitText(sessionId, suffix);
+  }
+
+  void _cancelEditIfCurrent(int generation) {
     if (generation == _textGeneration) unawaited(cancel());
   }
 

@@ -15,7 +15,7 @@ const audioName = `transcriber-picker-${randomUUID()}.wav`;
 const deviceAudio = `/storage/emulated/0/Download/${audioName}`;
 const dumpPath = '/data/local/tmp/transcriber-picker-fixture.xml';
 const home = ['Choose an audio file', 'Audiodatei auswählen'];
-const recovery = ['Audio selection recovered', 'Audioauswahl wiederhergestellt'];
+const recovery = ['Transcribe this file?', 'Diese Datei transkribieren?'];
 
 function connectDevice() {
   const serial = process.env.ANDROID_SERIAL;

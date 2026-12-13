@@ -14,16 +14,20 @@ final navigatorKey = GlobalKey<NavigatorState>();
 class AppNavigator {
   const AppNavigator._();
 
-  static Future<void> openSettings(BuildContext context) {
-    return openSettingsRoute(context);
+  static Future<void> openSettings(
+    BuildContext context, {
+    bool showUpdates = true,
+  }) {
+    return openSettingsRoute(context, showUpdates: showUpdates);
   }
 
   static Future<void> openRecord(BuildContext context) =>
-      Navigator.of(context).push(fadeSlideRoute(const RecordScreen()));
+      Navigator.of(context).push(fadeSlideRoute(context, const RecordScreen()));
 
   static Future<void> openDetail(BuildContext context, String noteId) =>
-      Navigator.of(context)
-          .push(fadeSlideRoute(TranscriptDetailScreen(noteId: noteId)));
+      Navigator.of(
+        context,
+      ).push(fadeSlideRoute(context, TranscriptDetailScreen(noteId: noteId)));
 
   /// Starts the processing [request]; the processing screen routes to the
   /// detail screen on success. When [replace] is true the current route is

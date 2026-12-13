@@ -1,3 +1,4 @@
+import '../catalog/model_name.dart';
 import 'audio_ownership.dart';
 
 /// Origin of an audio note.
@@ -117,7 +118,7 @@ mixin NoteDisplayMetadata {
 
   /// Compact model label used in the history list.
   String get modelShort =>
-      '${origins.asrName} · ${origins.llmName.split(' · ').first}';
+      '${modelName(origins.asrName)} · ${modelName(origins.llmName.split(' · ').first)}';
 }
 
 /// An optional overview for an existing note. Its title and audio stay intact.

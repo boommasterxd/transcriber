@@ -1,0 +1,124 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../data/models/processing_speed.dart';
+import '../data/models/speech_preferences.dart';
+import 'connections_controller.dart';
+import 'providers.dart';
+import 'settings_controller.dart';
+
+final speechPreferencesProvider =
+    AsyncNotifierProvider<SpeechPreferencesController, SpeechPreferences>(
+      SpeechPreferencesController.new,
+    );
+
+/// Only the settings UI writes preferences. Other engines read a fresh
+/// snapshot from secure storage at the start of each transcription.
+class SpeechPreferencesController extends AsyncNotifier<SpeechPreferences> {
+  Future<void> _writes = Future.value();
+
+  @override
+  Future<SpeechPreferences> build() =>
+      ref.watch(settingsRepositoryProvider).speechPreferences();
+
+  Future<bool> setSpeed(
+    RemoteStage stage,
+    RemoteModelSelection model,
+    ProcessingSpeed speed,
+  ) => _save((current) {
+    final settings = ref.read(settingsControllerProvider);
+    final selected = switch (stage) {
+      RemoteStage.transcription => (
+        provider: settings.asrProvider,
+        modelId: settings.asrModelId(settings.asrProvider),
+      ),
+      RemoteStage.summary =>
+        settings.summarizeEnabled
+            ? (
+                provider: settings.summaryProvider,
+                modelId: settings.summaryModelId(settings.summaryProvider),
+              )
+            : null,
+      RemoteStage.cleanup =>
+        current.advanced
+            ? current.forProvider(settings.asrProvider).editor
+            : null,
+    };
+    if (model != selected ||
+        speed.index >
+            maximumSpeed(stage, model.provider, model.modelId).index) {
+      return null;
+    }
+    return current.copyWith(speeds: current.speeds.select(stage, model, speed));
+  });
+
+  Future<bool> setEditor(CleanupEditor editor, int revision) =>
+      _save((current) {
+        final connections = ref.read(connectionsControllerProvider.notifier);
+        if (!current
+                .forProvider(ref.read(settingsControllerProvider).asrProvider)
+                .advanced ||
+            !connections.isConnected(editor.provider) ||
+            connections.catalogRevision(editor.provider) != revision) {
+          return null;
+        }
+        return current.copyWith(editor: editor);
+      });
+
+  Future<bool> select(
+    CleanupMode mode, {
+    required bool dictation,
+    CleanupEditor? confirmed,
+  }) => _save((current) {
+    final provider = ref.read(settingsControllerProvider).asrProvider;
+    final active = current.forProvider(provider);
+    if (mode == CleanupMode.advanced &&
+        (confirmed != active.selection(provider) ||
+            !ref
+                .read(connectionsControllerProvider.notifier)
+                .isConnected(confirmed!.provider))) {
+      return null;
+    }
+    return active.copyWith(
+      recordings: dictation ? null : mode,
+      dictation: dictation ? mode : null,
+      editor: confirmed,
+    );
+  });
+
+  Future<bool> changeWord({String? previous, String? next}) => _save((current) {
+    final words = [...current.words];
+    if (previous != null && !words.remove(previous)) return null;
+    if (next != null) {
+      if (next.length > SpeechPreferences.maxInputLength) return null;
+      final added = current.newWords(next, replacing: previous);
+      if (added.isEmpty ||
+          !added.every(SpeechPreferences.valid) ||
+          words.length + added.length > SpeechPreferences.maxWords ||
+          (previous != null && added.length != 1)) {
+        return null;
+      }
+      words.insertAll(0, added);
+    }
+    return current.copyWith(words: words);
+  });
+
+  Future<bool> _save(SpeechPreferences? Function(SpeechPreferences) change) {
+    final pending = _writes.then((_) async {
+      if (!ref.mounted) return false;
+      final current = state.asData?.value;
+      if (current == null) return false;
+      final next = change(current);
+      if (next == null) return false;
+      try {
+        await ref.read(settingsRepositoryProvider).saveSpeechPreferences(next);
+        if (ref.mounted) state = AsyncData(next);
+        return true;
+      } catch (_) {
+        if (ref.mounted) ref.invalidate(settingsWriteErrorProvider);
+        return false;
+      }
+    });
+    _writes = pending.then<void>((_) {});
+    return pending;
+  }
+}

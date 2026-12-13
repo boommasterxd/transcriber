@@ -5,6 +5,7 @@ import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/utils/formatting.dart';
 import '../../../../state/recording_controller.dart';
+import '../../../widgets/motion_transition.dart';
 
 /// Shows the model-specific cap and keeps completed audio under user control.
 class RecordLimitHint extends ConsumerWidget {
@@ -74,14 +75,20 @@ class _LimitStatusState extends State<_LimitStatus> {
     return Semantics(
       container: true,
       liveRegion: _announce,
-      child: Text(
-        widget.text,
-        textAlign: TextAlign.center,
-        style: TextStyle(
-          fontSize: 13,
-          color: widget.phase == _LimitPhase.normal
-              ? palette.muted
-              : palette.coralInk,
+      child: MotionSize(
+        alignment: Alignment.center,
+        child: MotionSwap(
+          value: widget.phase,
+          child: Text(
+            widget.text,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 13,
+              color: widget.phase == _LimitPhase.normal
+                  ? palette.muted
+                  : palette.coralInk,
+            ),
+          ),
         ),
       ),
     );

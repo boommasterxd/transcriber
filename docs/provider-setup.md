@@ -41,4 +41,13 @@ Under **Settings → Providers & API keys**, use **Test** to recheck a key or **
 
 ## Data Transfer
 
-The transcription key authorizes upload of the selected audio to that provider. If summary is enabled, the summary key authorizes sending transcript text to its independently selected provider. Live keyboard dictation streams microphone audio to the selected transcription provider with the same key and a separate live model. The app creates no local audio file for live dictation. Provider-side retention and charges depend on your account and terms.
+Open **Settings → Model selection** to check which provider handles each step. Each request uses the key for the provider on that row.
+
+| Task | What the provider receives | When |
+| --- | --- | --- |
+| Speech to text | Audio and, on supported models, dictionary hints | When you tap **Transcribe**, select a file, open audio or share it to Transcriber. A recovered file selection requires confirmation. |
+| Keyboard or pill | Audio and supported dictionary hints, using the speech-to-text provider | Live as you speak or after recording ends, as shown in [dictation settings](using-transcriber.md#dictate-into-another-app). |
+| Advanced text cleanup | Recognized text and dictionary entries | Before summarization or insertion, potentially in several requests during live dictation. |
+| Summary | Transcript text | Automatically when enabled for a recording or file, or when you request a summary for a note. Dictation never generates a summary. |
+
+Choosing **Advanced** for either input group enables the [cleanup model picker](using-transcriber.md#choose-how-to-clean-up-speech). You can use another connected provider even if summaries are off. Provider retention and charges depend on your account. Check [processing speed](using-transcriber.md#choose-a-processing-speed) before choosing a paid option.

@@ -13,9 +13,9 @@ typedef KeyboardAction = ({
 });
 
 typedef PressFeedback = ({
-  GestureTapDownCallback onDown,
-  GestureTapUpCallback onUp,
-  GestureTapCancelCallback onCancel,
+  VoidCallback onDown,
+  VoidCallback onUp,
+  VoidCallback onCancel,
 });
 
 /// Adds keyboard activation, semantics and a visible focus indicator to a hit
@@ -59,6 +59,8 @@ class _KeyboardActionTargetState extends State<KeyboardActionTarget> {
     actions: <Type, Action<Intent>>{
       ActivateIntent: CallbackAction<ActivateIntent>(
         onInvoke: (_) {
+          widget.pressFeedback?.onDown();
+          widget.pressFeedback?.onUp();
           widget.action.onActivate?.call();
           return null;
         },
@@ -87,8 +89,12 @@ class _KeyboardActionTargetState extends State<KeyboardActionTarget> {
   Widget _gesture(BuildContext context) => GestureDetector(
     behavior: HitTestBehavior.opaque,
     onTap: widget.action.onActivate,
-    onTapDown: _enabled ? widget.pressFeedback?.onDown : null,
-    onTapUp: _enabled ? widget.pressFeedback?.onUp : null,
+    onTapDown: _enabled && widget.pressFeedback != null
+        ? (_) => widget.pressFeedback!.onDown()
+        : null,
+    onTapUp: _enabled && widget.pressFeedback != null
+        ? (_) => widget.pressFeedback!.onUp()
+        : null,
     onTapCancel: _enabled ? widget.pressFeedback?.onCancel : null,
     child: CustomPaint(
       foregroundPainter: _enabled && _showFocusHighlight

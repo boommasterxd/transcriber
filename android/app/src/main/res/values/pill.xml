@@ -1,0 +1,5 @@
+<resources>
+    <bool name="pill_available">false</bool>
+    <string name="pill_label">Transcriber · Dictation pill</string>
+    <string name="pill_description">Dictate with a movable microphone above your keyboard. Transcriber checks the field type and keyboard visibility on your device without reading existing text. Depending on the model, your provider receives audio as you speak or when recording ends. Live dictation inserts confirmed text as you speak. Cancelling leaves it in place. Other models insert text after recording ends.</string>
+</resources>

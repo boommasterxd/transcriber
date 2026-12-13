@@ -105,17 +105,19 @@ internal class ShareAudioCache(
         control: ShareImportControl,
         maximumBytes: Long,
     ): Boolean {
-        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+        val buffer = ByteArray(minOf(maximumBytes, copyBlockBytes).toInt())
         var total = 0L
-        var count = if (control.cancelled) -1 else input.read(buffer)
-        while (count >= 0 && total <= maximumBytes && !control.cancelled) {
+        while (!control.cancelled) {
+            // One byte of lookahead detects a provider exceeding the reservation.
+            val remaining = minOf(maximumBytes - total + 1, buffer.size.toLong())
+            val count = input.read(buffer, 0, remaining.toInt())
+            if (count < 0) break
             if (count == 0) throw IOException("Empty provider read")
             total += count
-            val canContinue = total <= maximumBytes && !control.cancelled
-            if (canContinue) output.write(buffer, 0, count)
-            count = if (canContinue) input.read(buffer) else -1
+            if (total > maximumBytes || control.cancelled) return false
+            output.write(buffer, 0, count)
         }
-        return !control.cancelled && total in 1..maximumBytes
+        return !control.cancelled && total > 0
     }
 
     private fun destination(directory: File, name: String): File =
@@ -145,6 +147,7 @@ internal class ShareAudioCache(
     companion object {
         fun displayNameFromPath(path: String): String = File(path).name.split('_', limit = 3).last()
 
+        private const val copyBlockBytes = 128L * 1024L
         private const val unknownImportMinimumBytes = 1024L * 1024L
         private val supportedExtensions = setOf(
             "flac", "mp3", "mp4", "mpeg", "mpga", "m4a", "ogg", "opus", "wav", "webm",

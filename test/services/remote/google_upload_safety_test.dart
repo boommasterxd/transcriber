@@ -1,4 +1,5 @@
 import 'package:test/test.dart';
+import 'package:transcriber/services/remote/audio_upload.dart';
 import 'package:transcriber/services/remote/google_client.dart';
 import 'package:transcriber/services/service_exceptions.dart';
 
@@ -6,6 +7,29 @@ import 'http_test_client.dart';
 import 'remote_test_support.dart';
 
 void main() {
+  for (final length in [1, 3]) {
+    test(
+      'wrong inline length ($length) fails without a second upload',
+      () async {
+        final transport = scriptedHttpClient([jsonResponse({})]);
+        final client = GoogleClient(apiKey: 'fixture', httpClient: transport);
+        await expectLater(
+          client.transcribeAudio(
+            AudioUpload.wave(Stream.value([1, 2]), length),
+            modelId: 'gemini-transcribe-1',
+          ),
+          throwsA(
+            isA<RemoteApiException>().having(
+              (error) => error.message,
+              'message',
+              contains('changed during upload'),
+            ),
+          ),
+        );
+        expect(transport.requests.single.url.path, '/v1beta/interactions');
+      },
+    );
+  }
   test('rejects untrusted resumable URLs before opening the audio stream', () async {
     const unsafeUrls = [
       'https://generativelanguage.googleapis.com.attacker.test/upload',
@@ -16,7 +40,7 @@ void main() {
       'https://generativelanguage.googleapis.com/upload?%6bey=credential',
       'https://generativelanguage.googleapis.com/upload?session=client-secret',
     ];
-    await withTemporaryAudio(
+    await withGeminiFileUpload(
       prefix: 'gemini-unsafe-upload-',
       action: (file) async {
         for (final url in unsafeUrls) {
@@ -38,7 +62,7 @@ void main() {
   });
 
   test('rejects upload redirects without exposing the session URL', () async {
-    await withTemporaryAudio(
+    await withGeminiFileUpload(
       prefix: 'gemini-redirect-upload-',
       action: (file) async {
         final sessionUrl = googleUploadUrl('private-session');

@@ -2,18 +2,20 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_palette.dart';
 import '../../../../services/remote/remote_api_client.dart';
-import '../../../widgets/buttons.dart';
+import '../../../widgets/pressable_scale.dart';
 
 /// Activates a model choice independently of keyboard focus traversal.
 class RemoteModelOption extends StatelessWidget {
   const RemoteModelOption({
     super.key,
     required this.model,
+    required this.timing,
     required this.selected,
     required this.onActivate,
   });
 
   final RemoteModelInfo model;
+  final String? timing;
   final bool selected;
   final VoidCallback onActivate;
 
@@ -26,9 +28,7 @@ class RemoteModelOption extends StatelessWidget {
       child: PressableScale(
         pressedScale: 0.98,
         action: (
-          label: model.display == model.id
-              ? model.id
-              : '${model.display}\n${model.id}',
+          label: [model.display, ?timing].join(', '),
           onActivate: onActivate,
           focusBorderRadius: radius,
           selected: selected,
@@ -43,7 +43,13 @@ class RemoteModelOption extends StatelessWidget {
           ),
           child: Row(
             children: [
-              Expanded(child: _label(context)),
+              Expanded(
+                child: Tooltip(
+                  message: model.id,
+                  excludeFromSemantics: true,
+                  child: _label(context),
+                ),
+              ),
               if (selected) ...[
                 const SizedBox(width: 10),
                 Icon(Icons.check_rounded, color: palette.accentDeep, size: 23),
@@ -68,9 +74,9 @@ class RemoteModelOption extends StatelessWidget {
           color: context.palette.ink,
         ),
       ),
-      if (model.display != model.id) ...[
+      if (timing != null) ...[
         const SizedBox(height: 3),
-        Text(model.id, style: Theme.of(context).textTheme.bodySmall),
+        Text(timing!, style: Theme.of(context).textTheme.bodySmall),
       ],
     ],
   );

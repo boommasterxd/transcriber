@@ -1,8 +1,11 @@
+import 'dart:ui' show ViewFocusEvent, ViewFocusState;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../services/dictation/dictation_platform.dart';
 
 typedef KeyboardStatusActions = ({
+  bool failed,
   VoidCallback refresh,
   Future<void> Function() enable,
   Future<void> Function() choose,
@@ -44,6 +47,11 @@ class _KeyboardStatusLoaderState extends State<KeyboardStatusLoader>
     if (state == AppLifecycleState.resumed) _refresh();
   }
 
+  @override
+  void didChangeViewFocus(ViewFocusEvent event) {
+    if (event.state == ViewFocusState.focused) _refresh();
+  }
+
   void _refresh() {
     if (mounted) {
       setState(() {
@@ -72,6 +80,7 @@ class _KeyboardStatusLoaderState extends State<KeyboardStatusLoader>
   Widget build(BuildContext context) => FutureBuilder<KeyboardStatus>(
     future: _status,
     builder: (context, snapshot) => widget.builder(context, snapshot.data, (
+      failed: snapshot.hasError,
       refresh: _refresh,
       enable: _enable,
       choose: _choose,

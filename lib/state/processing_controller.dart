@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/models/app_settings.dart';
+import '../data/models/remote_provider.dart';
+import '../data/models/speech_preferences.dart';
 import '../data/models/transcript_note.dart';
 import '../services/processing/processing_pipeline.dart';
 import '../services/remote/remote_cancellation.dart';
@@ -104,8 +106,12 @@ class ProcessingController extends Notifier<ProcessingState> {
   }) {
     state = ProcessingState(
       running: true,
-      fileName: fileName ?? input.audioPath.split('/').last,
-      settings: settings,
+      fileName:
+          fileName ??
+          (input.source == NoteSource.recording ? '' : input.audio.displayName),
+      configuration: settings == null
+          ? null
+          : (settings: settings, editor: null),
     );
   }
 
@@ -200,8 +206,16 @@ class ProcessingController extends Notifier<ProcessingState> {
     cancellation.throwIfCancelled();
     _processingSettings = settings;
     _retainAudio = !settings.autoDeleteAudio;
-    state = state.copyWith(settings: settings);
-    final credentials = await _credentialsFor(settings, cancellation);
+    final stored = await ref
+        .read(settingsRepositoryProvider)
+        .speechPreferences();
+    cancellation.throwIfCancelled();
+    final speech = stored.forProvider(settings.asrProvider);
+    final editor = speech.recordings == CleanupMode.advanced
+        ? speech.editor
+        : null;
+    state = state.copyWith(configuration: (settings: settings, editor: editor));
+    final credentials = await _credentialsFor(settings, editor);
     cancellation.throwIfCancelled();
     return ref
         .read(processingPipelineProvider)
@@ -210,9 +224,17 @@ class ProcessingController extends Notifier<ProcessingState> {
             input: input,
             settings: settings,
             credentials: credentials,
+            speech: speech,
           ),
           callbacks: ProcessingCallbacks(
             onStep: _updateStep,
+            onTranscript: (note) {
+              if (ref.mounted &&
+                  !_discardRequested &&
+                  identical(cancellation, _runCancellation)) {
+                state = ProcessingState.summarizing(state, note);
+              }
+            },
             cancellation: cancellation,
           ),
         );
@@ -277,22 +299,33 @@ class ProcessingController extends Notifier<ProcessingState> {
 
   Future<ProcessingCredentials> _credentialsFor(
     AppSettings settings,
-    RemoteCancellation cancellation,
+    CleanupEditor? editor,
   ) async {
     final connections = ref.read(connectionsControllerProvider.notifier);
-    final asrApiKey = await connections.apiKey(settings.asrProvider);
-    cancellation.throwIfCancelled();
-    final summaryApiKey = settings.summarizeEnabled
-        ? await connections.apiKey(settings.summaryProvider)
-        : '';
+    final providers = <RemoteProviderId>{
+      settings.asrProvider,
+      if (settings.summarizeEnabled) settings.summaryProvider,
+      if (editor != null) editor.provider,
+    };
+    final keys = Map.fromIterables(
+      providers,
+      await Future.wait(providers.map(connections.apiKey)),
+    );
     return ProcessingCredentials(
-      asrApiKey: asrApiKey,
-      summaryApiKey: summaryApiKey,
+      asrApiKey: keys[settings.asrProvider]!,
+      summaryApiKey: settings.summarizeEnabled
+          ? keys[settings.summaryProvider]!
+          : '',
+      editorApiKey: editor == null || editor.provider == settings.asrProvider
+          ? ''
+          : keys[editor.provider]!,
     );
   }
 
   void _updateStep(ProcessingStep step) {
-    if (!_discardRequested) state = state.copyWith(step: step);
+    if (!_discardRequested && ref.mounted && state.step != step) {
+      state = state.copyWith(step: step);
+    }
   }
 
   bool updatePreview(TranscriptNote note, SavedOverview overview) {
@@ -448,16 +481,6 @@ class ProcessingController extends Notifier<ProcessingState> {
         .read(pendingAudioDeletionRecoveryProvider)
         .finalize(staged.destination.path);
   }
-}
-
-final class _QueuedProcessingRun {
-  _QueuedProcessingRun(this.input, this.fileName, this.save, this.owner);
-
-  final ProcessingInput input;
-  final String? fileName;
-  final bool save;
-  final Object? owner;
-  final completed = Completer<void>();
 }
 
 final processingControllerProvider =

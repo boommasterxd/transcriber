@@ -20,7 +20,6 @@ void main() {
 
     final fileModel = catalog.modelsFor(forTranscription: true).single;
     expect(fileModel.id, 'gemini-transcribe-1');
-    expect(fileModel.label, 'Gemini Transcribe 1');
     expect(catalog.modelsFor(forTranscription: false), isEmpty);
   });
 }

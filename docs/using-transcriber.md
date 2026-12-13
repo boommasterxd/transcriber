@@ -8,11 +8,26 @@ Open **Settings → Model selection** before your first import. The provider und
 
 Tap a model row, choose a connected provider and tap a model to save it. To use a second provider, connect its key under **Settings → Providers & API keys** first. If a model is missing, use **Refresh models**. Availability depends on your account.
 
+### Choose a processing speed
+
+Tap the **model name** or arrow to change models. Tap the **speed label** just before the arrow to change speed for that task. On narrow screens, **Standard** can appear as **Std.**
+
+- **Standard** uses the provider’s regular service. It has no lightning symbol.
+- **Fast** has one lightning bolt. **Ultra Fast** has two. Both can cost more and may require an eligible account.
+- Tap a grey speed label to find out why a faster option is unavailable.
+
+<p>
+  <img src="assets/models.png" width="38%" alt="Model selection with Ultra Fast enabled only for summaries">
+  <img src="assets/speed.png" width="38%" alt="Summary speed menu with Standard, Fast and Ultra Fast">
+</p>
+
+A paid speed applies only to the selected task, provider and model. Switching models does not carry it over. Switching back restores it until you save another speed for that task. Choose **Standard** to reset it. Speed settings do not change when the keyboard or pill sends audio.
+
 ## Get audio into the app
 
 | Source | How to start | Where the result goes |
 | --- | --- | --- |
-| Microphone | Tap **Record** and allow microphone access. Use **Pause** and **Resume** as needed. Tap **Transcribe** to finish and send the recording. | The app saves the note and opens it. |
+| Microphone | Tap **Record**. On first use, read the microphone explanation and tap **Allow microphone**. Recording starts once permission is granted. Use **Pause** and **Resume** as needed. Tap **Transcribe** to finish and send the recording. | The app saves the note and opens it. |
 | File on your device | Tap **Import** and select one audio file. Processing starts immediately. | The app saves the note and opens it. |
 | Voice message or external file | In the other app, share one audio file to **Transcriber** or choose Transcriber in Android’s **Open with** menu. Processing starts immediately. | Tap **Save** to keep the result. Swipe the panel down or use Android Back to leave without saving. |
 
@@ -20,13 +35,24 @@ Only recording and dictation need microphone access. If Android interrupted the 
 
 If a recording reaches its limit, tap **Transcribe** to process what you captured or **Discard** to remove it. Closing a processing view can stop further work, but cannot recall audio already sent to a provider.
 
+### Read a shared voice message
+
+You can start reading while the summary is in progress. Once it finishes, switch between **Overview** and **Transcript**. Tap **Save** before leaving if you want to find the message in your library later.
+
+<p>
+  <img src="assets/share-reading.png" width="31%" alt="Transcript available while the summary is being generated">
+  <img src="assets/share-note.png" width="31%" alt="Overview with key points and tasks">
+  <img src="assets/share-text.png" width="31%" alt="Transcript tab in the same panel with audio playback and Save">
+</p>
+
 ## Read, replay and share
 
-Search **Transcripts** by title. On a wide tablet, select a note on the left to read it alongside the list.
+Tap the magnifying glass next to **Transcripts** to search by title. Tap **×** beside the search field to return to the full list. On a wide tablet, select a note on the left to read it alongside the list.
 
 ![Dark tablet layout with the transcript library beside a saved note](assets/split.png)
 
-- **Overview** shows the AI summary, key points and tasks when available. In a saved note, tap a checkbox to mark a task complete. Switch to **Transcript** for the full text.
+- With automatic summaries on, you can read the transcript while the overview is being written. If you scroll down, the app keeps your place when the overview arrives. Closing the preview during processing cancels the job.
+- **Overview** shows the AI summary, key points and tasks when available. In a saved note, tap a checkbox to mark a task complete. Switch to **Transcript** for the full text. Playback stays above both tabs. If there is no overview, the note opens directly to the transcript.
 - Without an overview, tap **Summarize transcript** to send the text to the provider shown on the button. This works even if the audio was deleted. Stop the request with the stop button. Automatic summaries stay off if you disabled them.
 - If the summary fails, you can still read the transcript. Tap **Retry summary** to send the text again. In a shared preview, tap **Save** to keep it. If saving fails, tap **Save** again to retry the local save without sending the audio again.
 - Tap play to listen to retained audio. Drag across the waveform to seek. The played portion uses your accent color and the remaining audio stays gray.
@@ -38,11 +64,69 @@ Open **Settings** on a phone or **Settings → General** on a tablet. Under **Pr
 
 ## Dictate into another app
 
-1. Open **Settings → Dictation keyboard**. Follow **Enable in Android**, **Select Transcriber** and **Allow microphone**.
-2. Open a supported text field in another app. Switch to Transcriber if needed and tap the microphone.
+Choose either method or enable both. The pill appears with other software keyboards. The Transcriber keyboard has its own controls. Only the pill requires Android Accessibility.
+
+Both settings pages show **Default transcription model**. Tap the model to change it across the app, including recordings, imports and shares. The change applies to the next dictation. With **GPT Transcribe** selected, the keyboard and pill show and use **GPT Live Transcribe**. Recordings and files still use **GPT Transcribe**. Long-press a name in the picker to see its exact identifier.
+
+| Model label | When audio is sent |
+| --- | --- |
+| **Live dictation** | Audio goes to the provider as you speak. With some models, the keyboard updates the text when you pause. The pill inserts each confirmed phrase while you dictate. Cancelling leaves inserted text in place. Discarding cannot recall audio already sent. |
+| **Send after recording** | Audio stays in memory until you stop or reach a limit. Discard beforehand to send nothing. |
+
+Dictation ends after eight minutes, one minute paused or one minute without microphone data. No local audio file or summary is created. Passwords and other protected fields block dictation.
+
+### Keep your current keyboard
+
+<img src="assets/pill.png" width="300" alt="Dictation pill setup with microphone permission granted and Accessibility still to enable">
+
+1. On Android 13 or later, open **Settings → Dictation pill**, check the selected model and tap **Allow microphone** if prompted. Choose **While using the app**.
+2. Tap **Open Accessibility**. In the installed or downloaded apps list, open the service named on the setup screen, usually **Transcriber · Dictation pill**. Enable the service, review Android’s warning and return to check both green checkmarks. The shortcut is optional. If Android restricts a downloaded APK, expand the help below the button and verify the source before allowing restricted settings in App info.
+3. Focus an ordinary text field. Drag the pill anywhere on the usable display. It remembers its position. Tap the microphone. The dots indicate preparation or processing. Start speaking when the square appears. Use the pause button to pause or resume, then tap the square to finish. You can also hold the microphone, wait for the square, speak and release to finish.
+4. During live dictation, tap **×** to cancel. Edit any text already inserted in the receiving app. For other models, tap the bin before stopping to discard the audio. Switching fields or closing the keyboard cancels the session. To turn off the pill, switch it off in Transcriber or Android Accessibility.
+
+The service checks the keyboard and field type locally. It never reads the existing text or uses the clipboard to insert your words. Some editors do not accept Android’s direct text insertion.
+
+### Use the Transcriber keyboard
+
+1. Open **Settings → Dictation keyboard**. Grant microphone access if needed. Tap **Open keyboard list**, enable Transcriber and return. Then tap **Choose keyboard** and select Transcriber. The app checks each step when you return.
+2. Open a supported text field in another app. Switch to Transcriber if needed and tap **Start dictation**.
 3. Speak, tap **Stop** and review the text before sending it. Use **Previous keyboard** to switch back.
 
-Dictation uses your transcription provider with a separate live model. It streams audio while you speak and inserts text into the active editor without creating a local recording. Protected fields such as password inputs block dictation.
+<p>
+  <img src="assets/keyboard-ready.png" width="48%" alt="Start dictation on the Transcriber keyboard">
+  <img src="assets/keyboard-active.png" width="48%" alt="Pause or stop a live dictation">
+</p>
+
+If microphone access is blocked, open **App settings → Permissions → Microphone** and allow access while using the app. You can still read saved notes and import audio without microphone access.
+
+## Add names and technical terms
+
+Open **Settings → Text & dictionary → Dictionary**. Type the spelling you want and tap **+** or confirm on the keyboard. To add several terms, paste a list with one entry per line. The dictionary accepts up to 200 entries, each up to 48 characters long. Avoid the angle brackets `<` and `>`. Use the magnifying glass to search, tap a term to edit it or tap the minus icon to remove it. **Undo** restores a removed entry.
+
+The app saves your list on the device. Supported models receive it as a spelling hint for new recordings, imports, shares and dictation. Suggestions can improve recognition, but a model can still mishear a word. Whisper accepts a shorter list. OpenAI diarization models skip hints during recognition.
+
+## Choose how to clean up speech
+
+Under **Settings → Text & dictionary → Cleanup**, choose a mode for **Recordings & files** (including shared audio) and one for **Keyboard & pill**. Changes apply to the next session. Existing notes keep their text.
+
+| Mode | What happens |
+| --- | --- |
+| **Off** | Keeps the provider's transcript. This is the default for recordings and files. |
+| **Auto** | Removes common filler sounds without an additional request. Supported models can also handle spoken corrections. This is the default for dictation. |
+| **Advanced** | Sends the recognized text and dictionary to the extra model shown before you enable it. Cleanup runs before summarization and adds processing time. Long recordings and live turns can incur multiple charges, even with summaries off. |
+
+Enable **Advanced** for at least one group, then open **Settings → Model selection → Text cleanup**. Choose a text model from any connected provider and confirm. Both groups share this choice when set to Advanced. Switching both to Off or Auto disables the picker. Your summary model stays unchanged.
+
+If an edit fails, Transcriber keeps the original text for that request. Check names, numbers and corrections before sending a message. Cancelling live pill dictation leaves text already inserted in place.
+
+<p>
+  <img src="assets/dictionary.png" width="38%" alt="Dictionary search, term count and removal controls">
+  <img src="assets/cleanup.png" width="38%" alt="Independent cleanup settings for recordings and dictation">
+</p>
+
+## Choose which tips appear
+
+The library can suggest one feature per week, including the dictionary when it is empty and cleanup when either mode is off. Tap the suggestion’s action to open the corresponding setting. Use the three dots to choose **Later** or **Never show again**. Under **Settings → Feature tips** (on tablets, **Settings → General**), turn all suggestions off or change them individually. These switches only control tips.
 
 ## Change the look and language
 
@@ -57,3 +141,15 @@ Under **Settings** on phones or **Settings → General** on tablets, choose **Sy
 </p>
 
 Under **Language & region**, choose English or German for **App language**. **Audio language** is a separate setting for the speech you want to transcribe. Leave it on **Auto** for automatic detection.
+
+## Update Transcriber
+
+After setup, opening the main app checks GitHub for stable releases by default. Tap **View update** on the notice, or open **Settings → Updates**. Your installed version appears below the app name. Tap **What’s new?** or a version in the list to read its release notes in Transcriber before downloading. **View on GitHub** opens the full release in your browser.
+
+1. Tap **Download**. You can switch apps while Android downloads the APK. When you return, Transcriber checks the downloaded file and offers the next step. **Cancel** discards the download.
+2. If Android asks for permission, tap **Android settings**, enable **Allow from this source** for Transcriber and return. This permission is separate from permission granted to a browser for your first install. If your device is managed and the control is blocked, ask your administrator.
+3. Finish any recordings or dictation. Tap **Install now** and confirm **Update** in Android. Reopen Transcriber to check the installed version. You can revoke the permission in Android’s **Install unknown apps** settings afterwards.
+
+If Android stops the download or you lose your connection, open **Settings → Updates** and tap **Resume download**. Transcriber reuses the saved portion when GitHub supports resuming it. The app can reuse a matching APK from its private cache for up to a day. Android can clear this cache sooner when storage runs low.
+
+Turn off **Check for updates** during setup or on the Updates screen to stop automatic checks. Use **Check GitHub** or the refresh icon to check manually. Sharing, opening audio, dictation and returning to the app from the background do not trigger checks. The installer only accepts official builds. If verification fails, check again before retrying and keep Android’s security protections enabled.

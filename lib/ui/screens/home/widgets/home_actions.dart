@@ -3,8 +3,11 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../navigation.dart';
+import '../../../widgets/motion.dart';
+import '../../../widgets/motion_transition.dart';
 import '../../../widgets/buttons.dart';
 import '../../../widgets/glass.dart';
+import '../../../widgets/pressable_scale.dart';
 import '../../../widgets/voice_ribbon.dart';
 
 /// Primary actions stay in reach while the transcript list moves underneath.
@@ -16,7 +19,7 @@ class CaptureDock extends StatelessWidget {
   });
 
   final AppStrings strings;
-  final VoidCallback onPickFile;
+  final Future<void> Function() onPickFile;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -52,7 +55,7 @@ class CaptureDock extends StatelessWidget {
       88 + MediaQuery.textScalerOf(context).scale(18) * 2;
 }
 
-class _ImportButton extends StatelessWidget {
+class _ImportButton extends StatefulWidget {
   const _ImportButton({
     required this.strings,
     required this.onTap,
@@ -60,22 +63,49 @@ class _ImportButton extends StatelessWidget {
   });
 
   final AppStrings strings;
-  final VoidCallback onTap;
+  final Future<void> Function() onTap;
   final bool compact;
 
   @override
+  State<_ImportButton> createState() => _ImportButtonState();
+}
+
+class _ImportButtonState extends State<_ImportButton> {
+  bool _busy = false;
+
+  Future<void> _pick() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await widget.onTap();
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final icon = Icon(
-      Icons.file_upload_outlined,
-      size: 23,
-      color: context.palette.ink,
+    final strings = widget.strings;
+    final compact = widget.compact;
+    final icon = SizedBox.square(
+      dimension: 23,
+      child: MotionSwap(
+        value: _busy,
+        child: _busy
+            ? const Center(child: BusyDots(width: 23))
+            : Icon(
+                Icons.file_upload_outlined,
+                size: 23,
+                color: context.palette.ink,
+              ),
+      ),
     );
     final content = Padding(
       padding: EdgeInsets.symmetric(horizontal: compact ? 4 : 12),
       child: PressableScale(
         action: (
-          label: strings.pickTitle,
-          onActivate: onTap,
+          label: _busy ? strings.audioPreparing : strings.pickTitle,
+          onActivate: _busy ? null : _pick,
           focusBorderRadius: BorderRadius.circular(28),
           selected: null,
           inMutuallyExclusiveGroup: false,
@@ -110,42 +140,37 @@ class _ImportButton extends StatelessWidget {
 }
 
 class HomeEmptyState extends StatelessWidget {
-  const HomeEmptyState({
-    super.key,
-    required this.title,
-    this.searching = false,
-  });
+  const HomeEmptyState({super.key, required this.title});
   final String title;
-  final bool searching;
 
   @override
-  Widget build(BuildContext context) => Center(
-    child: SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(vertical: 20),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 480),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (searching)
-              Icon(
-                Icons.search_off_rounded,
-                color: context.palette.muted,
-                size: 48,
-              )
-            else
-              const VoiceRibbon(height: 106),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
-              child: Text(
-                title,
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.titleLarge,
+  Widget build(BuildContext context) {
+    final short = MediaQuery.sizeOf(context).height < 440;
+    final type = Theme.of(context).textTheme;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 440),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (!short) ...[
+                const VoiceRibbon(height: 106),
+                const SizedBox(height: 12),
+              ],
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  title,
+                  textAlign: TextAlign.center,
+                  style: short ? type.titleMedium : type.titleLarge,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }

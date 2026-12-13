@@ -21,6 +21,26 @@ class AppTheme {
       ? Duration.zero
       : Duration(milliseconds: milliseconds);
 
+  static AnimationStyle expansionMotion(BuildContext context) =>
+      MediaQuery.disableAnimationsOf(context)
+      ? AnimationStyle.noAnimation
+      : const AnimationStyle(
+          duration: Duration(milliseconds: 260),
+          reverseDuration: Duration(milliseconds: 210),
+          curve: Curves.easeInOutCubic,
+          reverseCurve: Curves.easeInOutCubic,
+        );
+
+  static AnimationStyle overlayMotion(
+    BuildContext context, {
+    bool sheet = false,
+  }) => MediaQuery.disableAnimationsOf(context)
+      ? AnimationStyle.noAnimation
+      : AnimationStyle(
+          duration: Duration(milliseconds: sheet ? 320 : 220),
+          reverseDuration: Duration(milliseconds: sheet ? 235 : 165),
+        );
+
   static ThemeData build(Brightness brightness, AppAccent accent) {
     final p = AppPalette.from(brightness, accent);
     final scheme =
@@ -47,6 +67,10 @@ class AppTheme {
       scaffoldBackgroundColor: p.bg,
       textTheme: _textTheme(base.textTheme, p),
       dividerColor: p.line,
+      // Use one quiet, bounded ink response on Android, including dark mode.
+      splashFactory: InkRipple.splashFactory,
+      splashColor: p.action.withValues(alpha: 0.08),
+      highlightColor: p.action.withValues(alpha: 0.045),
       hoverColor: p.action.withValues(alpha: 0.04),
       focusColor: p.action.withValues(alpha: 0.09),
       inputDecorationTheme: InputDecorationThemeData(
@@ -81,6 +105,7 @@ class AppTheme {
         behavior: SnackBarBehavior.floating,
         backgroundColor: p.ink,
         contentTextStyle: TextStyle(
+          fontFamily: base.textTheme.bodyMedium?.fontFamily,
           color: p.bg,
           fontSize: 15,
           fontWeight: FontWeight.w500,

@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -24,6 +25,15 @@ Future<void> withTemporaryAudio({
     action: action,
   );
 }
+
+Future<void> withGeminiFileUpload({
+  required String prefix,
+  required AudioTestAction action,
+}) => withTemporaryAudio(
+  prefix: prefix,
+  bytes: Uint8List(1024 * 1024 + 1),
+  action: action,
+);
 
 String googleUploadUrl(String session) =>
     'https://generativelanguage.googleapis.com/upload/v1beta/files'

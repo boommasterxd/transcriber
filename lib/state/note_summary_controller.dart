@@ -2,7 +2,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/models/app_language.dart';
 import '../data/models/transcript_note.dart';
-import '../services/processing/processing_pipeline.dart';
 import '../services/processing/processing_profile.dart';
 import '../services/remote/remote_api_client.dart';
 import '../services/remote/remote_client_factory.dart';
@@ -10,6 +9,7 @@ import '../services/summarization/remote_summarization_service.dart';
 import 'connections_controller.dart';
 import 'notes_controller.dart';
 import 'processing_controller.dart';
+import 'providers.dart';
 import 'settings_controller.dart';
 
 final summaryClientProvider = Provider<ProviderClientBuilder>(
@@ -88,8 +88,23 @@ class NoteSummaryController extends Notifier<SummaryPhase> {
         state = SummaryPhase.missingKey;
         return;
       }
+      final preferences = await ref
+          .read(settingsRepositoryProvider)
+          .speechPreferences();
+      token.throwIfCancelled();
+      final speed = preferences.speeds.forModel(
+        RemoteStage.summary,
+        target.provider,
+        target.name,
+      );
       final client = ref.read(summaryClientProvider)(target.provider, key);
-      final result = await _generate(client, target, text, settings.language);
+      final result = await _generate(
+        client,
+        target,
+        text,
+        settings.language,
+        speed,
+      );
       token.throwIfCancelled();
       _pending = (source: note, overview: result);
       await _save(preview);
@@ -107,12 +122,14 @@ class NoteSummaryController extends Notifier<SummaryPhase> {
     StageInfo target,
     String text,
     AppLanguage language,
+    ProcessingSpeed speed,
   ) async {
     try {
       final summary =
           await RemoteSummarizationService(
             client: client,
             apiModelId: target.name,
+            speed: speed,
             fallbackTitle: '',
           ).summarize(
             text,

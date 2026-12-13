@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart' show precisionErrorTolerance;
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_palette.dart';
@@ -63,7 +65,7 @@ class _TranscriptRowsState extends State<TranscriptRows> {
                 ),
               ),
             ),
-            _paragraphs(context),
+            _ReadingAnchor(child: _paragraphs(context)),
           ],
         ),
       ),
@@ -95,6 +97,35 @@ class _TranscriptRowsState extends State<TranscriptRows> {
   }
 }
 
+/// Keep text under the reader's finger when an off-screen title, player or
+/// summary control changes height. Correct the viewport during layout, before
+/// the frame is painted, without cancelling a drag or a fling.
+class _ReadingAnchor extends SingleChildRenderObjectWidget {
+  const _ReadingAnchor({required super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _AnchoredParagraphs();
+}
+
+class _AnchoredParagraphs extends RenderProxySliver {
+  double? _previousExtent;
+  bool _reading = false;
+
+  @override
+  void performLayout() {
+    final extent = constraints.precedingScrollExtent;
+    final delta = extent - (_previousExtent ?? extent);
+    _previousExtent = extent;
+    if (_reading && delta.abs() > precisionErrorTolerance) {
+      geometry = SliverGeometry(scrollOffsetCorrection: delta);
+      return;
+    }
+    _reading = constraints.scrollOffset > 0;
+    super.performLayout();
+  }
+}
+
 const _segmentSize = 640;
 const _wordBoundaryLookback = 160;
 
@@ -115,19 +146,24 @@ List<_TranscriptSegment> _transcriptSegments(List<TranscriptLine> lines) {
 }
 
 int _indexLongLine(List<_TranscriptSegment> segments, String text, int line) {
-  final characters = CharacterRange(text);
   var start = 0;
-  var wordEnd = 0;
-  while (characters.moveNext()) {
-    final end = text.length - characters.stringAfterLength;
-    final unit = text.codeUnitAt(end - 1);
-    if (unit == 0x20 || unit == 0x09) wordEnd = end;
-    if (end - start < _segmentSize || end == text.length) continue;
-
+  while (start + _segmentSize < text.length) {
     final limit = start + _segmentSize;
-    final split = wordEnd >= limit - _wordBoundaryLookback ? wordEnd : end;
-    segments.add((line: line, start: start, end: split, endsLine: false));
-    start = split;
+    var candidate = limit;
+    for (var i = limit; i >= limit - _wordBoundaryLookback; i--) {
+      final unit = text.codeUnitAt(i - 1);
+      if (unit == 0x20 || unit == 0x09) {
+        candidate = i;
+        break;
+      }
+    }
+    // Only inspect grapheme boundaries near a split. Always include a whole
+    // character, even for an emoji or a long combining sequence.
+    final range = CharacterRange.at(text, candidate);
+    final end = text.length - range.stringAfterLength;
+    if (end == text.length) break;
+    segments.add((line: line, start: start, end: end, endsLine: false));
+    start = end;
   }
   return start;
 }

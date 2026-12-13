@@ -6,6 +6,7 @@ void _registerNoteSummaryTests() {
     () async {
       final h = await _manualHarness();
       final note = (await h.notesRepository.load()).single;
+      h.settingsRepository.speech = _fastSummary();
       final action = h.manualAction(note);
       expect(h.clientFactory.calls, [(RemoteProviderId.openai, 'asr-key')]);
       h.clientFactory.summaryResponse =
@@ -20,6 +21,7 @@ void _registerNoteSummaryTests() {
       expect(updated.points, ['Fact']);
       expect(updated.todos.single.text, 'Task');
       expect(updated.llmSub, h.target.providerName);
+      expect(h.clientFactory.requestedSpeed, ProcessingSpeed.fast);
       expect(h.clientFactory.summaryInput, contains(note.fullTranscriptText));
       expect(
         h.container.read(settingsControllerProvider).summarizeEnabled,

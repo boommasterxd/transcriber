@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:transcriber/services/storage/audio_cache_manager.dart';
+import 'package:transcriber/services/storage/bounded_audio_copy.dart';
 import 'package:transcriber/services/storage/managed_audio_file.dart';
 import 'package:transcriber/services/storage/storage_paths.dart';
 import 'package:uuid/data.dart';
@@ -23,6 +24,27 @@ void main() {
   _registerExternalPathSafetyTest(() => harness);
   _registerOwnershipTests(() => harness);
   _registerCleanupTests(() => harness);
+
+  test(
+    'retention never writes more than the limit or alters the source',
+    () async {
+      const cap = 256 * 1024;
+      final source = await _writeAudio(
+        harness.externalRoot,
+        'source.wav',
+        cap + 1,
+      );
+      final target = File(p.join(harness.cacheRoot.path, 'stage'));
+      await expectLater(
+        copyAudioWithinLimit(source, target, cap),
+        throwsA(isA<FileSystemException>()),
+      );
+      expect(await target.length(), lessThanOrEqualTo(cap));
+      expect(await source.length(), cap + 1);
+      await copyAudioWithinLimit(source, target, cap + 1);
+      expect(await target.readAsBytes(), await source.readAsBytes());
+    },
+  );
 }
 
 final class _AudioCacheTestHarness {

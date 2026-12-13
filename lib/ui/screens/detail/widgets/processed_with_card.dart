@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/app_palette.dart';
+import '../../../../data/catalog/model_name.dart';
 import '../../../../data/catalog/remote_catalog.dart';
 import '../../../../data/models/remote_provider.dart';
 import '../../../../data/models/transcript_note.dart';
@@ -74,7 +75,10 @@ class _StageRow extends StatelessWidget {
               children: [
                 Text(label, style: Theme.of(context).textTheme.bodySmall),
                 Text(
-                  [providerLabel, name].where((s) => s.isNotEmpty).join(' · '),
+                  [
+                    providerLabel,
+                    isLocal ? name : modelName(name),
+                  ].where((s) => s.isNotEmpty).join(' · '),
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
               ],

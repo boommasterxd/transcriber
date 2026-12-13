@@ -6,7 +6,9 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../data/catalog/remote_catalog.dart';
 import '../../../../data/models/remote_provider.dart';
 import '../../../../state/settings_controller.dart';
+import '../../../widgets/state_message.dart';
 import '../../../widgets/motion.dart';
+import '../../../widgets/motion_transition.dart';
 
 class ProviderCredentialForm extends ConsumerWidget {
   const ProviderCredentialForm({
@@ -41,25 +43,33 @@ class ProviderCredentialForm extends ConsumerWidget {
           busy: status.busy,
           connected: status.connected,
         ),
-        Semantics(
-          container: true,
-          liveRegion: true,
+        MotionReveal(
           child: status.verified || status.failed
               ? Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(
-                    status.verified
-                        ? strings.keyVerified
-                        : strings.keyCheckFailed,
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: status.verified
-                          ? palette.mintInk
-                          : palette.coralInk,
-                    ),
-                  ),
+                  padding: const EdgeInsets.only(top: 10),
+                  child: status.failed
+                      ? InlineNotice(strings.keyCheckFailed)
+                      : Semantics(
+                          liveRegion: true,
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.check_circle_outline_rounded,
+                                color: palette.mintInk,
+                                size: 20,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  strings.keyVerified,
+                                  style: TextStyle(color: palette.mintInk),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                 )
-              : const SizedBox.shrink(),
+              : null,
         ),
         const SizedBox(height: 9),
         Text(strings.keyHint, style: hintStyle),
@@ -281,9 +291,18 @@ class _ProviderConnectButton extends StatelessWidget {
           ),
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
         ),
-        child: busy
-            ? BusyDots(label: label)
-            : Text(label, style: const TextStyle(fontWeight: FontWeight.w700)),
+        child: MotionSize(
+          alignment: Alignment.center,
+          child: MotionSwap(
+            value: busy,
+            child: busy
+                ? BusyDots(label: label)
+                : Text(
+                    label,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+          ),
+        ),
       ),
     );
   }

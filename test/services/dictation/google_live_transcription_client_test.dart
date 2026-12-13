@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:test/test.dart';
+import 'package:transcriber/data/models/speech_preferences.dart';
 import 'package:transcriber/data/models/remote_provider.dart';
 import 'package:transcriber/services/dictation/google_live_transcription_client.dart';
 import 'package:transcriber/services/dictation/live_transcription.dart';
@@ -20,8 +21,9 @@ void main() {
         const LiveTranscriptionConfig(
           provider: RemoteProviderId.google,
           modelId: 'gemini-transcribe-live-1',
-          apiKey: 'secret-google-key',
+          credentials: DictationCredentials('secret-google-key'),
           languageCode: null,
+          speech: SpeechPreferences(words: ['GraphQL']),
         ),
         connector: connector.call,
       ),
@@ -42,6 +44,7 @@ void _registerTranscriptionTests() {
     expect(setup['setup']['inputAudioTranscription'], {
       'languageCodes': <String>[],
       'mode': 'VERBATIM',
+      'customVocabulary': ['GraphQL'],
     });
 
     client.addAudio(Uint8List.fromList([4, 5, 6]));

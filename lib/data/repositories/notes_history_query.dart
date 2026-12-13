@@ -55,6 +55,7 @@ final class NotesHistoryQuery {
         .get();
     final hasMore = rows.length > limit;
     final entries = rows.take(limit).map(_entry).toList();
+    if (cursor == null && !hasMore) filter.total = entries.length;
     return HistoryPage(
       entries: List.unmodifiable(previous ? entries.reversed : entries),
       hasNext: previous ? cursor != null : hasMore,

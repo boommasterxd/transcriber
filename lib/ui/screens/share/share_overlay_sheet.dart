@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/theme/app_palette.dart';
 import '../../../data/models/app_settings.dart';
 import '../../../data/models/transcript_note.dart';
 import '../../../services/processing/processing_profile.dart';
@@ -11,7 +10,9 @@ import '../../../state/note_summary_controller.dart';
 import '../../../state/processing_controller.dart';
 import '../../../state/settings_controller.dart';
 import '../../navigation.dart';
+import '../../widgets/state_message.dart';
 import '../../widgets/app_bottom_sheet.dart';
+import '../../widgets/motion_transition.dart';
 import '../processing/widgets/processing_error_view.dart';
 import '../processing/widgets/processing_controller_lifecycle.dart';
 import '../processing/widgets/processing_status_content.dart';
@@ -121,7 +122,7 @@ class _ShareSheetContentState extends ConsumerState<ShareSheetContent>
     if (_saving || _finishing || _openingSettings) return;
     _openingSettings = true;
     try {
-      await AppNavigator.openSettings(context);
+      await AppNavigator.openSettings(context, showUpdates: false);
       // This path is offered only for missing credentials, before any upload.
       if (mounted) startProcessing();
     } finally {
@@ -142,22 +143,26 @@ class _ShareSheetContentState extends ConsumerState<ShareSheetContent>
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (_issue case final message?)
-              Semantics(
-                liveRegion: true,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(22, 8, 22, 4),
-                  child: Text(
-                    message,
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.bodyMedium
-                        ?.copyWith(color: context.palette.coralInk),
-                  ),
-                ),
-              ),
+            MotionReveal(
+              child: _issue == null
+                  ? null
+                  : ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxHeight: media.size.height * .25,
+                      ),
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.fromLTRB(22, 8, 22, 8),
+                        child: InlineNotice(_issue!),
+                      ),
+                    ),
+            ),
             Flexible(
               fit: body.fill ? FlexFit.tight : FlexFit.loose,
-              child: body.content,
+              child: MotionSwap(
+                alignment: Alignment.topCenter,
+                value: (state.hasError, body.fill),
+                child: body.content,
+              ),
             ),
           ],
         ),
@@ -185,11 +190,17 @@ class _ShareSheetContentState extends ConsumerState<ShareSheetContent>
         ),
       );
     }
-    if (state.result != null) {
+    final note = state.result ?? state.preview;
+    if (note != null) {
       return _ShareBody(
         fill: true,
         content: ShareResultBody(
-          note: state.result!,
+          note: note,
+          automaticSummary: state.preview == null
+              ? null
+              : ProcessingProfile.resolve(
+                  state.settings ?? ref.watch(settingsControllerProvider),
+                ).summary,
           saving: _saving,
           onSave: _save,
         ),
@@ -197,6 +208,7 @@ class _ShareSheetContentState extends ConsumerState<ShareSheetContent>
     }
     return _ShareBody(
       content: _ShareProcessingBody(
+        state: state,
         settings: state.settings ?? ref.watch(settingsControllerProvider),
       ),
     );
@@ -211,14 +223,14 @@ class _ShareBody {
 }
 
 class _ShareProcessingBody extends ConsumerWidget {
-  const _ShareProcessingBody({required this.settings});
+  const _ShareProcessingBody({required this.state, required this.settings});
 
+  final ProcessingState state;
   final AppSettings settings;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final strings = ref.watch(stringsProvider);
-    final state = ref.watch(processingControllerProvider);
     final inset = MediaQuery.textScalerOf(context).scale(17) > 22 ? 16.0 : 34.0;
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(inset, 18, inset, 28),

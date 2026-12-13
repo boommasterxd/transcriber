@@ -34,13 +34,17 @@ Ein eigener API-Schlüssel und die jeweilige Audioaufnahme oder der Transkriptte
 
 Beim Kopieren legt die App das Transkript in der Android-Zwischenablage ab. Beim Teilen einer Notiz übergibt die App den Titel, das Transkript und eine gegebenenfalls vorhandene Kurzfassung an die von Ihnen gewählte Ziel-App. Ist der Titel oder die Kurzfassung nachweislich KI-generiert, kennzeichnet die App den jeweiligen Text und gibt dessen KI-Herkunft auch maschinenlesbar mit.
 
-Live-Diktat streamt das Mikrofonsignal an den gewählten Anbieter. Die App speichert dabei keine lokale Audiodatei. Der erkannte Text erscheint im geöffneten Textfeld.
+Die Diktier-Tastatur und die Diktier-Pille verwenden das ausgewählte Transkriptionsmodell. Beim Live-Diktat überträgt die App das Mikrofonsignal während des Diktats an den gewählten Anbieter. Bei anderen Modellen hält die App das Audio vorübergehend im Arbeitsspeicher und sendet es erst am Ende der Aufnahme, auch beim Erreichen des Zeitlimits. Verwerfen Sie die Aufnahme vorher, wird in diesem Fall kein Audio gesendet. Die App legt für Diktate keine lokale Audiodatei an. Der erkannte Text erscheint im aktiven Textfeld.
+
+Für die optionale Diktier-Pille aktivieren Sie den Bedienungshilfedienst von Transcriber in Android. Er prüft auf dem Gerät die Art des aktiven Eingabefelds und die Sichtbarkeit der Tastatur. Er liest keinen bestehenden Feldtext aus. Beim Live-Diktat fügt der Dienst bestätigte Textabschnitte bereits während des Diktats in das aktive Feld ein. Wenn Sie abbrechen, bleibt bereits eingefügter Text erhalten. Bei anderen Modellen fügt der Dienst den Text erst nach dem Ende der Aufnahme ein. Die App speichert die Position der Pille auf dem Gerät. Sie können den Dienst jederzeit in Android deaktivieren.
 
 Die weitere Verarbeitung durch die empfangende App richtet sich nach deren Einstellungen und Datenschutzinformationen.
 
 ## KI-Anbieter
 
 Die App übermittelt Audio und Sprach- oder Modelleinstellungen an Ihren Transkriptionsanbieter. Bei eingeschalteter Zusammenfassung übermittelt sie den Transkripttext und die dafür ausgewählten Einstellungen an Ihren Zusammenfassungsanbieter. Zusammenfassungen sind standardmäßig eingeschaltet und lassen sich in den Einstellungen ausschalten. Auch bei ausgeschalteter automatischer Zusammenfassung können Sie für ein einzelnes Transkript eine Zusammenfassung anfordern. Erst wenn Sie diese Aktion auswählen, übermittelt die App den Transkripttext und die ausgewählten Einstellungen an den angezeigten Zusammenfassungsanbieter.
+
+Die App speichert Ihr persönliches Wörterbuch auf dem Gerät. Wenn das gewählte Modell es unterstützt, übermittelt sie die Einträge bei der Transkription an Ihren Transkriptionsanbieter. Bei der erweiterten Textbereinigung erhält der von Ihnen für die Bereinigung ausgewählte Anbieter den erkannten Text und die Wörterbucheinträge. Sie können dafür einen anderen Anbieter als für die Transkription oder Zusammenfassung wählen. Beim Live-Diktat kann dies abschnittsweise geschehen. Für die Textbereinigung können zusätzliche Kosten entstehen.
 
 Wenn Sie in der App aufnehmen, startet die Verarbeitung, sobald Sie auf ‚Transkribieren‘ tippen. Wenn Sie eine Audiodatei auswählen, mit Transcriber öffnen oder an Transcriber teilen, startet die Verarbeitung automatisch. Die gewählten Empfänger sehen Sie in der Modellauswahl. Wird eine unterbrochene Dateiauswahl wiederhergestellt, startet die Verarbeitung erst nach Ihrer Bestätigung.
 
@@ -89,6 +93,14 @@ Für direkte Übermittlungen und Weiterübermittlungen in Länder außerhalb des
 ## Technische Protokolldaten und Download
 
 Die App überträgt Verbindungsdaten bei der Nutzung der Cloud-Funktionen direkt an die gewählten API-Anbieter. Informationen zu inhaltlichen Missbrauchsprotokollen und zu den Datenschutzregeln der Anbieter finden Sie im Abschnitt [KI-Anbieter](#ki-anbieter). BoomApps betreibt für diese Cloud-Funktionen keinen eigenen Anwendungsserver.
+
+### Updates über GitHub
+
+Beim Start der Haupt-App fragt Transcriber standardmäßig bei GitHub nach neuen Versionen. Sie können die automatische Prüfung unter „Einstellungen → Updates“ ausschalten und jederzeit manuell prüfen. GitHub erhält dabei technische Verbindungsdaten wie Ihre IP-Adresse und den Zeitpunkt der Anfrage. Der Versionsvergleich erfolgt auf Ihrem Gerät. Aufnahmen, Transkripte und API-Schlüssel werden dabei nicht übertragen. Rechtsgrundlage ist unser berechtigtes Interesse, Sie über verfügbare Aktualisierungen und Sicherheitskorrekturen zu informieren (Art. 6 Abs. 1 Buchst. f DSGVO).
+
+Erst auf Ihre Anforderung lädt die App die Installationsdatei von GitHub in den lokalen Zwischenspeicher. Die Installation bestätigen Sie in Android. Beim angeforderten Download dient die Übermittlung der Verbindungsdaten der Bereitstellung des Updates. Sie beruht auf unserem berechtigten Interesse, Ihnen die ausgewählte Aktualisierung sicher bereitzustellen (Art. 6 Abs. 1 Buchst. f DSGVO).
+
+Bei der Versionsprüfung und beim Download verarbeitet GitHub (GitHub B.V. oder GitHub, Inc.) die Verbindungsdaten in eigener Verantwortung. Die unten beschriebenen Aufbewahrungskriterien gelten auch dafür. GitHub verarbeitet Daten unter anderem in den USA und nennt für [internationale Übermittlungen](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement#international-data-transfers) je nach Fall das [EU-US Data Privacy Framework](https://www.dataprivacyframework.gov/participant/6174) oder die EU-Standardvertragsklauseln.
 
 Beim Aufruf des öffentlichen Repositorys, beim Download oder beim Öffnen dieser Erklärung auf GitHub verarbeitet GitHub als Plattformanbieter technische Daten wie IP-Adresse, Zeitpunkt und abgerufene Seiten. GitHub verwendet solche Daten unter anderem, um die Plattform bereitzustellen, zuverlässig zu betreiben, abzusichern und Missbrauch zu erkennen. Nach den [GitHub-Datenschutzinformationen zur Aufbewahrung](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement#security-and-retention) richtet sich die Speicherdauer nach dem Zweck und den gesetzlichen Pflichten. GitHub bewahrt Daten auch auf, soweit dies zur Erfüllung vertraglicher Pflichten, zur Beilegung von Streitigkeiten oder zur Durchsetzung von Vereinbarungen erforderlich ist.
 

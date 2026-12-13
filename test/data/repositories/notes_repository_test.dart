@@ -22,6 +22,41 @@ void main() {
     tearDown(() => database.close());
     _registerDeletionQueueTests(() => repository);
     _registerCrossConnectionRaceTest();
+
+    test('detail reads keep each ordered collection separate', () async {
+      final time = DateTime(2026, 6, 10);
+      await repository.add(_note('other', time));
+      final note = _note('chosen', time);
+      note.points.addAll(['Z', 'A', 'Z']);
+      note.todos.add(TodoItem(text: 'another'));
+      note.transcript.addAll(const [
+        TranscriptLine(text: 'second'),
+        TranscriptLine(text: 'third'),
+      ]);
+      await repository.add(note);
+      final read = await repository.findById(note.id);
+      expect(read!.toJson(), note.toJson());
+    });
+    test(
+      'new writes and same-ID replacements return independent persisted data',
+      () async {
+        final original = _note(
+          'one',
+          DateTime.utc(2025, 6, 8, 10, 4, 2, 1, 25),
+        );
+        final saved = await repository.add(original);
+        original.todos.single.done = false;
+        original.points.clear();
+        original.transcript.clear();
+        expect(saved.toJson(), (await repository.findById(saved.id))!.toJson());
+        expect(saved.todos.single.done, isTrue);
+        final replaced = await repository.add(original.copyWith(todos: []));
+        expect(replaced.toJson(), (await repository.load()).single.toJson());
+        expect(replaced.transcript, isEmpty);
+        expect(replaced.todos, isEmpty);
+        expect(replaced.points, isEmpty);
+      },
+    );
   });
 }
 

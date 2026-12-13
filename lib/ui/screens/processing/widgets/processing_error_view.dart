@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../services/service_exceptions.dart';
+import '../../../widgets/state_message.dart';
 import '../../../widgets/buttons.dart';
 import 'processing_screen_frame.dart';
 
@@ -15,15 +16,27 @@ class ProcessingErrorPresentation {
     required this.actionLabel,
     required this.dismissLabel,
     required this.opensSettings,
+    this.saving = false,
   });
 
   factory ProcessingErrorPresentation.resolve(
     Object error,
-    AppStrings strings,
-  ) {
+    AppStrings strings, {
+    bool saving = false,
+  }) {
+    if (saving) {
+      return ProcessingErrorPresentation(
+        title: strings.saveNoteFailed,
+        body: strings.retrySaveHint,
+        actionLabel: strings.shSave,
+        dismissLabel: strings.dismiss,
+        opensSettings: false,
+        saving: true,
+      );
+    }
     final opensSettings = error is MissingApiKeyException;
     return ProcessingErrorPresentation(
-      title: opensSettings ? strings.keyMissing : strings.errorTitle,
+      title: opensSettings ? strings.keyMissing : strings.transcribeFailed,
       body: switch (error) {
         MissingApiKeyException() => strings.addProviderKey,
         RemoteApiException(:final message) => message,
@@ -40,6 +53,7 @@ class ProcessingErrorPresentation {
   final String actionLabel;
   final String dismissLabel;
   final bool opensSettings;
+  final bool saving;
 }
 
 class ProcessingErrorActions {
@@ -98,12 +112,12 @@ class ProcessingErrorContent extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(
+        StateMark(
           presentation.opensSettings
               ? Icons.key_rounded
-              : Icons.error_outline_rounded,
-          size: 46,
-          color: context.palette.coralInk,
+              : presentation.saving
+              ? Icons.save_outlined
+              : Icons.graphic_eq_rounded,
         ),
         SizedBox(height: _isScreen ? 20 : 16),
         _ErrorMessage(presentation: presentation, layout: layout),
@@ -131,6 +145,8 @@ class ProcessingErrorContent extends StatelessWidget {
 
   IconData get _actionIcon => presentation.opensSettings
       ? Icons.settings_outlined
+      : presentation.saving
+      ? Icons.save_outlined
       : Icons.refresh_rounded;
 }
 
@@ -153,51 +169,19 @@ class _ErrorMessage extends StatelessWidget {
           child: Text(
             presentation.title,
             textAlign: TextAlign.center,
-            style: isScreen
-                ? Theme.of(context).textTheme.headlineMedium
+            style: MediaQuery.textScalerOf(context).scale(16) > 20
+                ? Theme.of(context).textTheme.titleMedium
                 : Theme.of(context).textTheme.titleLarge,
           ),
         ),
         SizedBox(height: isScreen ? 10 : 8),
-        if (isScreen && !presentation.opensSettings)
-          _ErrorDetail(body: presentation.body)
-        else
-          Text(
-            presentation.body,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 14,
-              height: isScreen ? 1.5 : 1.45,
-              color: palette.muted,
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-class _ErrorDetail extends StatelessWidget {
-  const _ErrorDetail({required this.body});
-
-  final String body;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: palette.surface,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 48),
-        child: SelectableText(
-          body,
-          style: TextStyle(fontSize: 15, height: 1.45, color: palette.body),
+        SelectableText(
+          presentation.body,
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.bodyMedium
+              ?.copyWith(height: 1.45, color: palette.muted),
         ),
-      ),
+      ],
     );
   }
 }

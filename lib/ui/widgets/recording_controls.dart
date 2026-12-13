@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/l10n/app_strings.dart';
 import '../../core/theme/app_palette.dart';
+import 'motion_transition.dart';
 import 'buttons.dart';
 import 'glass.dart';
 
@@ -41,21 +42,38 @@ class RecordControls extends StatelessWidget {
                 color: palette.coralInk,
                 icon: const Icon(Icons.delete_outline_rounded),
               ),
-            if (!compact && !finished)
-              IconButton(
-                tooltip: pauseLabel,
-                onPressed: actions.togglePause,
-                style: IconButton.styleFrom(minimumSize: const Size.square(56)),
-                icon: Icon(pauseIcon, size: 29),
-              ),
-            if (!finished) const SizedBox(width: 6),
+            if (!compact)
+              MotionReveal(
+                axis: Axis.horizontal,
+                child: finished
+                    ? null
+                    : Padding(
+                        padding: const EdgeInsetsDirectional.only(end: 6),
+                        child: IconButton(
+                          tooltip: pauseLabel,
+                          onPressed: actions.togglePause,
+                          style: IconButton.styleFrom(
+                            minimumSize: const Size.square(56),
+                          ),
+                          icon: MotionSwap(
+                            value: paused,
+                            child: Icon(pauseIcon, size: 29),
+                          ),
+                        ),
+                      ),
+              )
+            else
+              const SizedBox(width: 6),
             Expanded(child: _stopButton(context)),
             if (compact) ...[
               const SizedBox(width: 6),
               IconButton(
                 tooltip: pauseLabel,
                 onPressed: actions.togglePause,
-                icon: Icon(pauseIcon, size: 26),
+                icon: MotionSwap(
+                  value: paused,
+                  child: Icon(pauseIcon, size: 26),
+                ),
               ),
             ],
           ],

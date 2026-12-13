@@ -6,7 +6,7 @@ import 'data/repositories/settings_repository.dart';
 import 'ui/keyboard/keyboard_app.dart';
 
 /// Starts the lightweight app surface embedded in Android's input method.
-Future<void> runKeyboardEntrypoint() async {
+Future<void> runKeyboardEntrypoint({bool pill = false}) async {
   WidgetsFlutterBinding.ensureInitialized();
   final database = AppDatabase.defaults();
   final repository = SettingsRepository(database);
@@ -18,6 +18,7 @@ Future<void> runKeyboardEntrypoint() async {
   }
   runApp(
     KeyboardApp(
+      pill: pill,
       database: database,
       settingsRepository: repository,
       initialSettings: settings,

@@ -28,35 +28,41 @@ class _TopBar extends StatelessWidget {
           icon: const Icon(Icons.keyboard_alt_outlined),
         ),
         Expanded(
-          child: Column(
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
+          child: MotionSize(
+            alignment: Alignment.center,
+            child: MotionSwap(
+              value: (provider, state.modelId),
+              child: Column(
                 children: [
-                  if (provider != null && !large) ...[
-                    ProviderLogo(provider: provider, size: 18),
-                    const SizedBox(width: 7),
-                  ],
-                  Flexible(
-                    child: Text(
-                      name,
-                      style: Theme.of(context).textTheme.titleSmall,
-                      textAlign: TextAlign.center,
-                    ),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      if (provider != null && !large) ...[
+                        ProviderLogo(provider: provider, size: 18),
+                        const SizedBox(width: 7),
+                      ],
+                      Flexible(
+                        child: Text(
+                          name,
+                          style: Theme.of(context).textTheme.titleSmall,
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    ],
                   ),
+                  if (state.modelId.isNotEmpty && !large)
+                    Tooltip(
+                      message: state.modelId,
+                      child: Text(
+                        '${modelName(state.modelId)} · ${strings.dictationTiming(state.mode)}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ),
                 ],
               ),
-              if (state.modelId.isNotEmpty && !large)
-                Tooltip(
-                  message: state.modelId,
-                  child: Text(
-                    state.modelId,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ),
-            ],
+            ),
           ),
         ),
         _RepeatingDeleteButton(
@@ -166,6 +172,15 @@ class _Controls extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final controls = _controls();
+    return MotionSwap(
+      value: controls.runtimeType,
+      alignment: Alignment.bottomCenter,
+      child: controls,
+    );
+  }
+
+  Widget _controls() {
     if (state.phase == DictationPhase.connecting) {
       return _ConnectionCancelControl(
         label: strings.keyboardCancel,
@@ -254,16 +269,18 @@ class _Timer extends StatelessWidget {
   }
 }
 
-String _statusText(DictationState state, AppStrings strings) {
+String dictationStatusText(DictationState state, AppStrings strings) {
   return switch (state.phase) {
-    DictationPhase.loading => strings.keyboardConnect,
+    DictationPhase.loading => strings.loading,
     DictationPhase.ready => strings.keyboardReady,
-    DictationPhase.connecting => strings.keyboardConnect,
+    DictationPhase.connecting =>
+      state.mode.streamsAudio ? strings.keyboardConnect : strings.loading,
     DictationPhase.recording => strings.keyboardRecording,
     DictationPhase.correcting => strings.keyboardCorrecting,
     DictationPhase.paused => strings.recPaused,
     DictationPhase.reconnecting => strings.keyboardReconnect,
-    DictationPhase.stopping => strings.keyboardStopping,
+    DictationPhase.stopping =>
+      state.mode.streamsAudio ? strings.keyboardStopping : strings.shTranscribe,
     DictationPhase.unavailable => strings.keyboardSensitiveField,
     DictationPhase.error => _errorStatusText(state.errorCode, strings),
   };

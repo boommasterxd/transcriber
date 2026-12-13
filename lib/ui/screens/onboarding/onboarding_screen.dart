@@ -6,6 +6,7 @@ import '../../../data/models/remote_provider.dart';
 import '../../../state/connections_controller.dart';
 import '../../../state/remote_models_provider.dart';
 import '../../../state/settings_controller.dart';
+import '../../../state/update_controller.dart';
 import 'onboarding_step_gate.dart';
 import 'widgets/onboarding_layout.dart';
 
@@ -38,20 +39,25 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       }
       if (!mounted) return;
       if (forward && _step == SetupStep.preferences) {
+        final preference = ref.read(updatePreferenceProvider).asData?.value;
+        if (preference != null) {
+          await ref.read(updatePreferenceProvider.notifier).save(preference);
+        }
+        if (!mounted) return;
         await ref
             .read(settingsControllerProvider.notifier)
             .completeOnboarding();
         return;
       }
       final target = previous?.index ?? _step.index + (forward ? 1 : -1);
-      final duration = AppTheme.motion(context, 260);
+      final duration = AppTheme.motion(context, 335);
       if (duration == Duration.zero) {
         _controller.jumpToPage(target);
       } else {
         await _controller.animateToPage(
           target,
           duration: duration,
-          curve: Curves.easeOutCubic,
+          curve: Curves.easeInOutCubic,
         );
       }
     } finally {
@@ -128,7 +134,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         back: () => _navigate(forward: false),
         returnToStep: (previous) =>
             _navigate(forward: false, previous: previous),
-        next: _ready() && !_changing ? () => _navigate(forward: true) : null,
+        changing: _changing,
+        next: _ready() ? () => _navigate(forward: true) : null,
         pageChanged: (index) => setState(() => _step = SetupStep.values[index]),
       ),
     ),

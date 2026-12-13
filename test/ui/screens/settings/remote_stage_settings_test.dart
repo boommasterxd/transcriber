@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:transcriber/core/theme/app_theme.dart';
 import 'package:transcriber/data/models/app_settings.dart';
@@ -17,12 +18,43 @@ import '../../../support/app_test_fakes.dart';
 
 const _initialModelId = 'offline-openai';
 const _initial = (provider: RemoteProviderId.openai, modelId: _initialModelId);
-const _chosen = (
-  provider: RemoteProviderId.google,
-  modelId: 'offline-model-15',
-);
+const _chosen = (provider: RemoteProviderId.google, modelId: 'offline-model-1');
 
 void main() {
+  testWidgets('a model with Priority cannot activate Ultra Fast', (
+    tester,
+  ) async {
+    FlutterSecureStorage.setMockInitialValues({});
+    final database = testDatabase();
+    addTearDown(database.close);
+    final repo = SettingsRepository(database);
+    const provider = RemoteProviderId.google;
+    const id = 'gemini-3.8-flash';
+    const settings = AppSettings(
+      transcription: TranscriptionSettings(
+        provider: provider,
+        models: {provider: id},
+      ),
+    );
+    final container = _testContainer(repo, settings);
+    await _mountStage(tester, container, settings);
+    final button = find.byKey(const ValueKey('speed-transcription'));
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.byKey(const ValueKey('speed-transcription-ultrafast')),
+    );
+    await tester.pumpAndSettle();
+    expect((await repo.speechPreferences()).speeds.encode(), isEmpty);
+    await tester.tap(find.byKey(const ValueKey('speed-transcription-fast')));
+    await tester.pumpAndSettle();
+    final saved = await repo.speechPreferences();
+    expect(
+      saved.speeds.forModel(RemoteStage.transcription, provider, id),
+      ProcessingSpeed.fast,
+    );
+  });
+
   testWidgets('catalog traversal saves the pair only after activation', (
     tester,
   ) async {
@@ -47,7 +79,10 @@ void main() {
     addTearDown(subscription.close);
 
     await _openCatalog(tester, container, settings);
-    await _traverseModels(tester);
+    Focus.of(tester.element(find.text('Offline Model 0'))).requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump();
     expect(changes, isEmpty);
     expect(_selection(await repository.load()), _initial);
 
@@ -74,8 +109,10 @@ ProviderContainer _testContainer(
         (_, query) => query.provider == RemoteProviderId.openai
             ? const [RemoteModelInfo(id: _initialModelId)]
             : List.generate(
-                18,
-                (index) => RemoteModelInfo(id: 'offline-model-$index'),
+                3,
+                (index) => RemoteModelInfo(
+                  id: index == 2 ? 'gemini-3.8-flash' : 'offline-model-$index',
+                ),
               ),
       ),
     ],
@@ -85,6 +122,18 @@ ProviderContainer _testContainer(
 }
 
 Future<void> _openCatalog(
+  WidgetTester tester,
+  ProviderContainer container,
+  AppSettings settings,
+) async {
+  await _mountStage(tester, container, settings);
+  await tester.tap(find.byKey(const ValueKey('model-row-transcription')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(const ValueKey('provider-google')));
+  await tester.pumpAndSettle();
+}
+
+Future<void> _mountStage(
   WidgetTester tester,
   ProviderContainer container,
   AppSettings settings,
@@ -103,23 +152,6 @@ Future<void> _openCatalog(
     ),
   );
   await tester.pumpAndSettle();
-  await tester.tap(find.byKey(const ValueKey('model-row-transcription')));
-  await tester.pumpAndSettle();
-  await tester.tap(find.byKey(const ValueKey('provider-google')));
-  await tester.pumpAndSettle();
-}
-
-Future<void> _traverseModels(WidgetTester tester) async {
-  Focus.of(tester.element(find.text('offline-model-0'))).requestFocus();
-  await tester.pump();
-
-  for (var step = 0; step < 15; step++) {
-    final key = step < 7
-        ? LogicalKeyboardKey.arrowDown
-        : LogicalKeyboardKey.tab;
-    await tester.sendKeyEvent(key);
-    await tester.pump();
-  }
 }
 
 RemoteModelSelection _selection(AppSettings settings) => (

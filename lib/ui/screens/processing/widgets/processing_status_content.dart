@@ -6,6 +6,7 @@ import '../../../../services/processing/processing_pipeline.dart';
 import '../../../../services/processing/processing_profile.dart';
 import '../../../../state/processing_controller.dart';
 import '../../../widgets/motion.dart';
+import '../../../widgets/motion_transition.dart';
 import '../../../widgets/provider_logo.dart';
 import '../../../widgets/surfaces.dart';
 import '../../../widgets/voice_ribbon.dart';
@@ -29,7 +30,9 @@ class ProcessingStatusContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final second = state.step == ProcessingStep.summarizing;
+    final summary = state.step == ProcessingStep.summarizing;
+    final cleaning = state.step == ProcessingStep.cleaning;
+    final editor = state.editor;
     final type = Theme.of(context).textTheme;
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -39,22 +42,39 @@ class ProcessingStatusContent extends StatelessWidget {
         Semantics(
           header: true,
           liveRegion: true,
-          child: Text(
-            second ? strings.shSummarize : strings.shTranscribe,
-            style: type.headlineMedium,
-            textAlign: TextAlign.center,
+          child: MotionSize(
+            alignment: Alignment.center,
+            child: MotionSwap(
+              value: state.step,
+              child: SizedBox(
+                width: double.infinity,
+                child: Text(
+                  switch (state.step) {
+                    ProcessingStep.transcribing => strings.shTranscribe,
+                    ProcessingStep.cleaning => strings.cleanupTitle,
+                    ProcessingStep.summarizing => strings.shSummarize,
+                  },
+                  style: type.headlineMedium,
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            ),
           ),
         ),
-        if (fileName?.isNotEmpty ?? false) ...[
-          const SizedBox(height: 8),
-          Text(
-            fileName!,
-            style: type.bodySmall,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
-          ),
-        ],
+        MotionReveal(
+          child: fileName?.isNotEmpty == true
+              ? Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    fileName!,
+                    style: type.bodySmall,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                  ),
+                )
+              : null,
+        ),
         const SizedBox(height: 28),
         SurfaceCard(
           padding: EdgeInsets.symmetric(
@@ -67,15 +87,33 @@ class ProcessingStatusContent extends StatelessWidget {
               _Stage(
                 label: strings.shStep1,
                 info: profile.asr,
-                active: !second,
-                completed: second,
+                active: !summary && !cleaning,
+                completed: summary || cleaning,
+              ),
+              MotionReveal(
+                child: editor != null
+                    ? Column(
+                        children: [
+                          Divider(height: 1, color: context.palette.line),
+                          _Stage(
+                            label: strings.cleanupTitle,
+                            info: StageInfo(
+                              name: editor.modelId,
+                              provider: editor.provider,
+                            ),
+                            active: cleaning,
+                            completed: summary,
+                          ),
+                        ],
+                      )
+                    : null,
               ),
               if (summarize) ...[
                 Divider(height: 1, color: context.palette.line),
                 _Stage(
                   label: strings.shStep2,
                   info: profile.summary,
-                  active: second,
+                  active: summary,
                 ),
               ],
             ],
@@ -128,7 +166,7 @@ class _Stage extends StatelessWidget {
                     TextSpan(
                       text: [
                         info.providerName,
-                        if (info.name.isNotEmpty) info.name,
+                        if (info.name.isNotEmpty) info.displayName,
                       ].join(' · '),
                     ),
                   ],
@@ -159,13 +197,16 @@ class _Stage extends StatelessWidget {
   Widget _marker(AppPalette palette) => ExcludeSemantics(
     child: SizedBox.square(
       dimension: 24,
-      child: active
-          ? const Center(child: BusyDots(width: 24))
-          : Icon(
-              completed ? Icons.check_circle_rounded : Icons.circle_outlined,
-              size: 23,
-              color: completed ? palette.accentDeep : palette.muted,
-            ),
+      child: MotionSwap(
+        value: (active, completed),
+        child: active
+            ? const Center(child: BusyDots(width: 24))
+            : Icon(
+                completed ? Icons.check_circle_rounded : Icons.circle_outlined,
+                size: 23,
+                color: completed ? palette.accentDeep : palette.muted,
+              ),
+      ),
     ),
   );
 }

@@ -10,17 +10,35 @@ final class StoragePaths {
   final Directory supportRoot;
   final Directory cacheRoot;
 
-  static Future<StoragePaths> create() async => StoragePaths(
-    supportRoot: await getApplicationSupportDirectory(),
-    cacheRoot: await getTemporaryDirectory(),
-  );
+  static Future<StoragePaths> create() async {
+    final (support, cache) = await (
+      getApplicationSupportDirectory(),
+      getTemporaryDirectory(),
+    ).wait;
+    return StoragePaths(supportRoot: support, cacheRoot: cache);
+  }
 
-  Future<Directory> importCacheDir() => _ensure(cacheRoot, 'audio/import');
+  static const _import = 'audio/import';
+  static const _shared = 'shared';
+  static const _recording = 'audio/recording';
 
-  Future<Directory> sharedCacheDir() => _ensure(cacheRoot, 'shared');
+  /// Narrow the search before opening any directories. The owner must still
+  /// check real paths to reject links that escape the candidate directory.
+  Future<Directory?> temporaryRootFor(File file) async {
+    final path = p.normalize(file.absolute.path);
+    for (final name in const [_recording, _shared, _import]) {
+      if (p.isWithin(p.join(cacheRoot.absolute.path, name), path)) {
+        return _ensure(cacheRoot, name);
+      }
+    }
+    return null;
+  }
 
-  Future<Directory> recordingCacheDir() =>
-      _ensure(cacheRoot, 'audio/recording');
+  Future<Directory> importCacheDir() => _ensure(cacheRoot, _import);
+
+  Future<Directory> sharedCacheDir() => _ensure(cacheRoot, _shared);
+
+  Future<Directory> recordingCacheDir() => _ensure(cacheRoot, _recording);
 
   Future<Directory> retentionStagingDir() =>
       _ensure(cacheRoot, 'audio/retention-staging');

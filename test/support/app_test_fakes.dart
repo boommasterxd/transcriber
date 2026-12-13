@@ -2,7 +2,6 @@ import 'dart:io';
 
 import 'package:drift/native.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:transcriber/data/database/app_database.dart';
@@ -44,30 +43,6 @@ final class TestNotesController extends NotesController {
   List<TranscriptNote> build() => const [];
 }
 
-final class TestPermissionChannel {
-  TestPermissionChannel({this.granted = true});
-
-  bool granted;
-  final _channel = const MethodChannel(
-    'flutter.baseflow.com/permissions/methods',
-  );
-
-  void install() {
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(_channel, (call) async {
-          if (call.method == 'checkPermissionStatus') {
-            return granted ? 1 : 0;
-          }
-          return null;
-        });
-  }
-
-  Future<void> uninstall() async {
-    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(_channel, null);
-  }
-}
-
 AppDatabase testDatabase() => AppDatabase(NativeDatabase.memory());
 
 Widget appScope({
@@ -82,7 +57,7 @@ Widget appScope({
     initialConnectionsProvider.overrideWithValue(const {}),
     initialNotesProvider.overrideWithValue(const []),
     audioCacheManagerProvider.overrideWithValue(
-      cacheManager ?? _testAudioCacheManager(),
+      cacheManager ?? testAudioCacheManager(),
     ),
     settingsControllerProvider.overrideWith(
       () => TestSettingsController(settings),
@@ -93,7 +68,7 @@ Widget appScope({
   child: child,
 );
 
-AudioCacheManager _testAudioCacheManager() {
+AudioCacheManager testAudioCacheManager() {
   final root = Directory.systemTemp.createTempSync('transcriber_app_test_');
   addTearDown(() async {
     if (await root.exists()) await root.delete(recursive: true);

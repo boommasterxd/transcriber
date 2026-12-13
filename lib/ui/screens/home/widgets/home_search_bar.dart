@@ -4,16 +4,19 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../widgets/motion_transition.dart';
 
-/// Rounded search field that filters the transcript history.
+/// Rounded search field for transcripts and dictionary entries.
 class HomeSearchBar extends StatefulWidget {
   const HomeSearchBar({
     super.key,
     required this.hint,
     required this.onChanged,
     this.query = '',
+    this.autofocus = false,
   });
 
+  final bool autofocus;
   final String hint;
   final ValueChanged<String> onChanged;
   final String query;
@@ -72,6 +75,8 @@ class _HomeSearchBarState extends State<HomeSearchBar> {
       valueListenable: _controller,
       builder: (context, value, _) => TextField(
         controller: _controller,
+        autofocus: widget.autofocus,
+        enableIMEPersonalizedLearning: false,
         onChanged: _scheduleSearch,
         onSubmitted: _submitSearch,
         textInputAction: TextInputAction.search,
@@ -88,16 +93,21 @@ class _HomeSearchBarState extends State<HomeSearchBar> {
             horizontal: 18,
           ),
           prefixIcon: const Icon(Icons.search_rounded, size: 23),
-          suffixIcon: value.text.isEmpty
-              ? null
-              : IconButton(
-                  tooltip: MaterialLocalizations.of(context).clearButtonTooltip,
-                  onPressed: () {
-                    _controller.clear();
-                    _submitSearch('');
-                  },
-                  icon: const Icon(Icons.cancel_rounded, size: 20),
-                ),
+          suffixIcon: MotionReveal(
+            axis: Axis.horizontal,
+            alignment: AlignmentDirectional.centerEnd,
+            child: value.text.isEmpty
+                ? null
+                : IconButton(
+                    tooltip: MaterialLocalizations.of(context)
+                        .clearButtonTooltip,
+                    onPressed: () {
+                      _controller.clear();
+                      _submitSearch('');
+                    },
+                    icon: const Icon(Icons.cancel_rounded, size: 20),
+                  ),
+          ),
           border: _outline(BorderSide.none),
           focusedBorder: _outline(palette.fieldFocus(context)),
           constraints: const BoxConstraints(minHeight: 48),

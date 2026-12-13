@@ -3,22 +3,26 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../widgets/glass.dart';
+import '../../../widgets/motion_transition.dart';
+import '../../../widgets/navigation_title.dart';
 
 class DetailHeader extends StatelessWidget {
   const DetailHeader({
     super.key,
     required this.strings,
+    required this.title,
     required this.copied,
     required this.actions,
   });
 
+  final String title;
   final AppStrings strings;
   final bool copied;
   final ({
     VoidCallback? back,
     VoidCallback share,
     VoidCallback copy,
-    VoidCallback delete,
+    VoidCallback? delete,
   })
   actions;
 
@@ -29,9 +33,26 @@ class DetailHeader extends StatelessWidget {
       children: [
         if (actions.back case final back?)
           _group([
-            _action(Icons.arrow_back_ios_new_rounded, strings.actionBack, back),
+            _action(
+              actions.delete == null
+                  ? Icons.close_rounded
+                  : Icons.arrow_back_ios_new_rounded,
+              actions.delete == null ? strings.cancel : strings.actionBack,
+              back,
+            ),
           ]),
-        const Spacer(),
+        if (actions.back != null) const SizedBox(width: 12),
+        Expanded(
+          child: MotionSize(
+            alignment: Alignment.centerLeft,
+            child: MotionSwap(
+              alignment: Alignment.centerLeft,
+              value: title,
+              child: NavigationTitle(title),
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
         _group([
           Semantics(
             liveRegion: true,
@@ -48,14 +69,22 @@ class DetailHeader extends StatelessWidget {
           ),
           _action(Icons.ios_share_rounded, strings.actionShare, actions.share),
         ]),
-        const SizedBox(width: 9),
-        _group([
-          _action(
-            Icons.delete_outline_rounded,
-            strings.actionDelete,
-            actions.delete,
-          ),
-        ]),
+        MotionReveal(
+          axis: Axis.horizontal,
+          alignment: Alignment.centerRight,
+          child: actions.delete == null
+              ? null
+              : Padding(
+                  padding: const EdgeInsets.only(left: 9),
+                  child: _group([
+                    _action(
+                      Icons.delete_outline_rounded,
+                      strings.actionDelete,
+                      actions.delete!,
+                    ),
+                  ]),
+                ),
+        ),
       ],
     ),
   );
@@ -79,7 +108,7 @@ class DetailHeader extends StatelessWidget {
       onPressed: onTap,
       iconSize: 22,
       color: color,
-      icon: Icon(icon),
+      icon: MotionSwap(value: icon, child: Icon(icon)),
     ),
   );
 }

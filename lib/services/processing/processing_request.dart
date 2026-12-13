@@ -1,11 +1,12 @@
 import '../../core/l10n/app_strings.dart';
 import '../../data/models/app_settings.dart';
+import '../../data/models/speech_preferences.dart';
 import '../../data/models/transcript_note.dart';
 import '../remote/remote_cancellation.dart';
 import '../storage/managed_audio_file.dart';
 
-/// The two visible steps of the processing flow.
-enum ProcessingStep { transcribing, summarizing }
+/// The provider stages shown while processing a recording.
+enum ProcessingStep { transcribing, cleaning, summarizing }
 
 typedef ProcessingStepCallback = void Function(ProcessingStep step);
 
@@ -40,10 +41,12 @@ final class ProcessingCredentials {
   const ProcessingCredentials({
     required this.asrApiKey,
     required this.summaryApiKey,
+    this.editorApiKey = '',
   });
 
   final String asrApiKey;
   final String summaryApiKey;
+  final String editorApiKey;
 }
 
 /// Immutable input for one cloud-processing run.
@@ -52,11 +55,13 @@ final class ProcessingRequest {
     required this.input,
     required this.settings,
     required this.credentials,
+    this.speech = const SpeechPreferences(),
   });
 
   final ProcessingInput input;
   final AppSettings settings;
   final ProcessingCredentials credentials;
+  final SpeechPreferences speech;
 
   AppStrings get strings => AppStrings.of(settings.language);
 
@@ -64,14 +69,22 @@ final class ProcessingRequest {
     input: input.withKnownDuration(durationSec),
     settings: settings,
     credentials: credentials,
+    speech: speech,
   );
 }
 
 /// Optional observer callbacks for the visible cloud processing stages.
 final class ProcessingCallbacks {
-  const ProcessingCallbacks({this.onStep, this.cancellation});
+  const ProcessingCallbacks({
+    this.onStep,
+    this.onTranscript,
+    this.cancellation,
+  });
 
   final ProcessingStepCallback? onStep;
+
+  /// Read-only, in-memory preview. Only the pipeline result may be committed.
+  final void Function(TranscriptNote note)? onTranscript;
   final RemoteCancellation? cancellation;
 
   void throwIfCancelled() => cancellation?.throwIfCancelled();

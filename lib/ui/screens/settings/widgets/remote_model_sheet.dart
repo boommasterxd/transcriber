@@ -10,8 +10,10 @@ import '../../../../services/remote/remote_api_client.dart';
 import '../../../../state/connections_controller.dart';
 import '../../../../state/remote_models_provider.dart';
 import '../../../../state/settings_controller.dart';
+import '../../../widgets/state_message.dart';
 import '../../../widgets/app_bottom_sheet.dart';
 import '../../../widgets/buttons.dart';
+import '../../../widgets/motion_transition.dart';
 import '../../../widgets/provider_logo.dart';
 import '../../../widgets/segmented_control.dart';
 import 'remote_model_options.dart';
@@ -158,6 +160,29 @@ class _RemoteModelSheetState extends ConsumerState<RemoteModelSheet> {
     ),
   );
 
+  Widget _refreshButton(
+    AppStrings strings,
+    AsyncValue<List<RemoteModelInfo>>? catalog,
+  ) {
+    final visible =
+        catalog?.isLoading == false &&
+        (catalog?.asData?.value.isNotEmpty ?? false);
+    return SizedBox.square(
+      dimension: kMinInteractiveDimension,
+      child: MotionSwap(
+        value: visible,
+        child: visible
+            ? IconCircleButton(
+                icon: Icons.refresh_rounded,
+                semanticLabel: strings.refreshModels,
+                onTap: _refreshModels,
+                size: 36,
+              )
+            : const SizedBox.shrink(),
+      ),
+    );
+  }
+
   Widget _catalogScrollView(
     AppStrings strings,
     List<RemoteProviderId> providers,
@@ -175,25 +200,14 @@ class _RemoteModelSheetState extends ConsumerState<RemoteModelSheet> {
               Expanded(
                 child: Semantics(
                   header: true,
-                  child: Text(
-                    _transcription
-                        ? strings.transcriptionTaskTitle
-                        : strings.setLlm,
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
+                  child: Text(switch (widget.stage) {
+                    RemoteStage.transcription => strings.transcriptionTaskTitle,
+                    RemoteStage.summary => strings.setLlm,
+                    RemoteStage.cleanup => strings.cleanupModel,
+                  }, style: Theme.of(context).textTheme.titleLarge),
                 ),
               ),
-              if (catalog != null &&
-                  !catalog.isLoading &&
-                  (catalog.asData?.value.isNotEmpty ?? false))
-                IconCircleButton(
-                  icon: Icons.refresh_rounded,
-                  semanticLabel: strings.refreshModels,
-                  onTap: _refreshModels,
-                  size: 36,
-                )
-              else
-                const SizedBox(height: 48),
+              _refreshButton(strings, catalog),
             ],
           ),
         ),
@@ -210,15 +224,23 @@ class _RemoteModelSheetState extends ConsumerState<RemoteModelSheet> {
           ),
         ),
       if (catalog == null)
-        SliverToBoxAdapter(child: Text(strings.connectFirst))
+        SliverToBoxAdapter(
+          child: StateMessage(
+            icon: Icons.key_rounded,
+            title: strings.connectFirst,
+          ),
+        )
       else
         RemoteModelOptions(
+          query: query,
           catalog: catalog,
           selectedModelId: _provider == widget.selection.provider
               ? widget.selection.modelId
               : null,
-          onSelect: (modelId) => _selectModel(query, catalog, modelId),
-          onRefresh: _refreshModels,
+          actions: (
+            select: (modelId) => _selectModel(query, catalog, modelId),
+            refresh: _refreshModels,
+          ),
           strings: strings,
         ),
     ],

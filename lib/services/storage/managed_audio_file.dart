@@ -6,6 +6,17 @@ export '../../data/models/audio_ownership.dart';
 final class ManagedAudioFile {
   const ManagedAudioFile({required this.path, required this.ownership});
 
+  // ShareAudioCache prefixes managed filenames to avoid name collisions.
+  static final _importId = RegExp(
+    r'^\d{13}_[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}_',
+  );
+  String get displayName {
+    final name = path.split('/').last;
+    return ownership == AudioOwnership.temporary
+        ? name.replaceFirst(_importId, '')
+        : name;
+  }
+
   final String path;
   final AudioOwnership ownership;
 }

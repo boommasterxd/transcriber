@@ -6,6 +6,7 @@ import '../../../../core/theme/app_palette.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/formatting.dart';
 import '../../../../state/recording_controller.dart';
+import '../../../widgets/motion_transition.dart';
 import '../../../widgets/waveforms.dart';
 import 'record_limit_hint.dart';
 
@@ -32,10 +33,14 @@ class RecordBody extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (active) ...[
-              RecordStatusPill(paused: paused, strings: strings),
-              SizedBox(height: short ? 6 : 16),
-            ],
+            MotionReveal(
+              child: active
+                  ? Padding(
+                      padding: EdgeInsets.only(bottom: short ? 6 : 16),
+                      child: RecordStatusPill(paused: paused, strings: strings),
+                    )
+                  : null,
+            ),
             const _RecordTimer(),
             const SizedBox(height: 6),
             RecordLimitHint(strings: strings),
@@ -65,34 +70,42 @@ class RecordStatusPill extends StatelessWidget {
     final color = paused ? palette.muted : palette.coralInk;
     final dot = paused ? palette.faint : palette.coral;
     final background = paused ? palette.chip : palette.coralSoft;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(AppTheme.radiusPill),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 9,
-            height: 9,
-            decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
-          ),
-          const SizedBox(width: 8),
-          Semantics(
-            container: true,
-            liveRegion: true,
-            child: Text(
-              paused ? strings.recPaused : strings.recording,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: color,
+    return MotionSize(
+      alignment: Alignment.center,
+      child: AnimatedContainer(
+        duration: AppTheme.motion(context, 180),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+        decoration: BoxDecoration(
+          color: background,
+          borderRadius: BorderRadius.circular(AppTheme.radiusPill),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AnimatedContainer(
+              duration: AppTheme.motion(context, 180),
+              width: 9,
+              height: 9,
+              decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
+            ),
+            const SizedBox(width: 8),
+            Semantics(
+              container: true,
+              liveRegion: true,
+              child: MotionSwap(
+                value: paused,
+                child: Text(
+                  paused ? strings.recPaused : strings.recording,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: color,
+                  ),
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

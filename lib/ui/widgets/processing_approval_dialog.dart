@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/l10n/app_strings.dart';
+import '../../core/theme/app_theme.dart';
 import '../../data/models/app_settings.dart';
 import 'processing_recipients.dart';
 
@@ -12,6 +13,7 @@ Future<bool> confirmRecoveredAudio(
   final strings = AppStrings.of(settings.language);
   final accepted = await showDialog<bool>(
     context: context,
+    animationStyle: AppTheme.overlayMotion(context),
     useRootNavigator: false,
     builder: (dialogContext) => AlertDialog(
       scrollable: true,

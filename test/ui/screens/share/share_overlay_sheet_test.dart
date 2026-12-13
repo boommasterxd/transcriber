@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:transcriber/data/models/transcript_note.dart';
 import 'package:transcriber/services/processing/processing_request.dart';
 import 'package:transcriber/services/service_exceptions.dart';
@@ -16,6 +17,7 @@ void main() {
   testWidgets(
     'share starts once and a failed save can be retried without another upload',
     (tester) async {
+      SharedPreferences.setMockInitialValues({});
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
       var finished = false;
       final controller = _FakeProcessingController([

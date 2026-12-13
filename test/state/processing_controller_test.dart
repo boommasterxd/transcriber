@@ -3,6 +3,9 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:transcriber/data/models/processing_speed.dart'
+    show ProcessingSpeeds;
+import 'package:transcriber/data/models/speech_preferences.dart';
 import 'package:transcriber/data/database/app_database.dart';
 import 'package:transcriber/data/models/app_settings.dart';
 import 'package:transcriber/data/models/remote_provider.dart';
@@ -30,6 +33,7 @@ part 'processing_controller_discard_cases.dart';
 part 'processing_controller_reentry_cases.dart';
 
 void main() {
+  _registerSpeechTests();
   _registerNoteSummaryTests();
   _registerCredentialTests();
   _registerCommitTests();
@@ -57,6 +61,85 @@ void main() {
       expect(await harness.notesRepository.load(), isEmpty);
     },
   );
+}
+
+SpeechPreferences _fastSummary() => SpeechPreferences(
+  speeds: const ProcessingSpeeds().select(RemoteStage.summary, (
+    provider: RemoteProviderId.google,
+    modelId: 'gemini-4-hydrogen',
+  ), ProcessingSpeed.fast),
+);
+
+void _registerSpeechTests() {
+  test(
+    'the automatic summary applies its own speed even without an editor',
+    () async {
+      final h = await _Harness.create();
+      addTearDown(h.dispose);
+      h.settingsRepository.speech = _fastSummary();
+      await h.run(save: true);
+      expect(h.clientFactory.requestedSpeed, ProcessingSpeed.fast);
+    },
+  );
+
+  test(
+    'explicit cleanup uses the ASR key even when summaries are off',
+    () async {
+      final harness = await _Harness.create(summaryEnabled: false);
+      addTearDown(harness.dispose);
+      harness.settingsRepository.speech = const SpeechPreferences(
+        recordings: CleanupMode.advanced,
+        editor: (provider: RemoteProviderId.openai, modelId: 'gpt-4.1-mini'),
+        words: ['BoomApps'],
+      );
+      harness.clientFactory.summaryResponse = '{"text":"Clean text"}';
+      await harness.run(save: true);
+      expect(harness.clientFactory.calls, [
+        (RemoteProviderId.openai, 'asr-key'),
+      ]);
+      expect(harness.clientFactory.summaryInput, contains('BoomApps'));
+      expect(harness.clientFactory.requestedModel, 'gpt-4.1-mini');
+      final note = (await harness.notesRepository.load()).single;
+      expect(note.fullTranscriptText, 'Clean text');
+      expect(note.gist, isEmpty);
+    },
+  );
+
+  test(
+    'a separate cleanup provider gets its own key and model with summaries off',
+    () async {
+      final harness = await _Harness.create(summaryEnabled: false);
+      addTearDown(harness.dispose);
+      harness.settingsRepository.speech = const SpeechPreferences(
+        recordings: CleanupMode.advanced,
+        editor: (
+          provider: RemoteProviderId.google,
+          modelId: 'gemini-2.5-flash',
+        ),
+      );
+      harness.clientFactory.summaryResponse = '{"text":"Clean text"}';
+      await harness.run(save: false);
+      expect(harness.clientFactory.calls, [
+        (RemoteProviderId.openai, 'asr-key'),
+        (RemoteProviderId.google, 'summary-key'),
+      ]);
+      expect(harness.clientFactory.requestedModel, 'gemini-2.5-flash');
+      expect(harness.state.result!.fullTranscriptText, 'Clean text');
+    },
+  );
+
+  test('a disconnected editor never falls back to another provider', () async {
+    final harness = await _Harness.create(summaryEnabled: false);
+    addTearDown(harness.dispose);
+    harness.settingsRepository.keys.remove(RemoteProviderId.google);
+    harness.settingsRepository.speech = const SpeechPreferences(
+      recordings: CleanupMode.advanced,
+      editor: (provider: RemoteProviderId.google, modelId: 'gemini-3.8-flash'),
+    );
+    await harness.run(save: false);
+    expect(harness.clientFactory.summaryInput, isNull);
+    expect(harness.state.result!.fullTranscriptText, 'Transcript');
+  });
 }
 
 void _registerSummaryFailureTests() {
@@ -285,9 +368,12 @@ final class _ObservingNotesRepository extends NotesRepository {
 
 final class _ClientFactory {
   final List<(RemoteProviderId, String)> calls = [];
+  int closed = 0;
   Object? summaryError;
   String? summaryResponse;
   String? summaryInput;
+  String? requestedModel;
+  ProcessingSpeed? requestedSpeed;
   Future<void> Function(ProcessingStep, RemoteCancellation?)? beforeStage;
 
   RemoteProviderClient create(RemoteProviderId provider, String apiKey) {
@@ -296,17 +382,19 @@ final class _ClientFactory {
   }
 }
 
-final class _RemoteClient implements RemoteProviderClient {
+final class _RemoteClient
+    with TranscriptionProviderClient
+    implements RemoteProviderClient {
   const _RemoteClient(this.factory);
 
   final _ClientFactory factory;
 
   @override
-  void close() {}
+  void close() => factory.closed++;
 
   @override
-  Future<TranscriptionResult> transcribe(
-    String audioPath, {
+  Future<TranscriptionResult> transcribeAudio(
+    AudioUpload file, {
     required String modelId,
     String? languageCode,
     RemoteCancellation? cancellation,
@@ -323,12 +411,16 @@ final class _RemoteClient implements RemoteProviderClient {
     required String systemPrompt,
     required String userPrompt,
     required String modelId,
+    int? outputTokens,
+    ProcessingSpeed speed = ProcessingSpeed.standard,
     RemoteCancellation? cancellation,
   }) async {
     await factory.beforeStage?.call(ProcessingStep.summarizing, cancellation);
     final failure = factory.summaryError;
     if (failure != null) throw failure;
     factory.summaryInput = userPrompt;
+    factory.requestedModel = modelId;
+    factory.requestedSpeed = speed;
     return factory.summaryResponse ??
         '{"title":"Summary","gist":"Gist","points":[],"todos":[]}';
   }

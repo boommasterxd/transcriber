@@ -222,9 +222,8 @@ final class AudioCacheManager {
     if (ownership == AudioOwnership.retained) {
       return _isWithin(await paths.retainedAudioDir(), file);
     }
-    return await _isWithin(await paths.importCacheDir(), file) ||
-        await _isWithin(await paths.sharedCacheDir(), file) ||
-        await _isWithin(await paths.recordingCacheDir(), file);
+    final root = await paths.temporaryRootFor(file);
+    return root != null && await _isWithin(root, file);
   }
 
   Future<bool> _isWithin(Directory root, File file) async {

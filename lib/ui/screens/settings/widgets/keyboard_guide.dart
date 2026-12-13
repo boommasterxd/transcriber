@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_palette.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../../state/settings_controller.dart';
 import '../../../widgets/surfaces.dart';
 
@@ -20,6 +21,7 @@ class KeyboardGuide extends ConsumerWidget {
     return SurfaceCard(
       clip: true,
       child: ExpansionTile(
+        expansionAnimationStyle: AppTheme.expansionMotion(context),
         leading: Icon(Icons.help_outline_rounded, color: context.palette.body),
         shape: const Border(),
         collapsedShape: const Border(),

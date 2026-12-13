@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/app_palette.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../../../widgets/motion_transition.dart';
 
 class RecordHeader extends StatelessWidget {
   const RecordHeader({
@@ -31,18 +33,30 @@ class RecordHeader extends StatelessWidget {
             tooltip: captured ? strings.recCancel : strings.cancel,
             onPressed: onCancel,
             color: context.palette.coralInk,
-            icon: Icon(
-              captured ? Icons.delete_outline_rounded : Icons.close_rounded,
+            icon: MotionSwap(
+              value: captured,
+              child: Icon(
+                captured ? Icons.delete_outline_rounded : Icons.close_rounded,
+              ),
             ),
           )
         else
           TextButton.icon(
             onPressed: onCancel,
-            icon: Icon(
-              captured ? Icons.delete_outline_rounded : Icons.close_rounded,
-              size: 19,
+            icon: MotionSwap(
+              value: captured,
+              child: Icon(
+                captured ? Icons.delete_outline_rounded : Icons.close_rounded,
+                size: 19,
+              ),
             ),
-            label: Text(captured ? strings.recCancel : strings.cancel),
+            label: MotionSize(
+              alignment: Alignment.centerRight,
+              child: MotionSwap(
+                value: captured,
+                child: Text(captured ? strings.recCancel : strings.cancel),
+              ),
+            ),
             style: TextButton.styleFrom(
               foregroundColor: captured
                   ? context.palette.coralInk
@@ -61,6 +75,7 @@ Future<bool> confirmDiscardRecording(
 ) async {
   final decision = await showDialog<bool>(
     context: context,
+    animationStyle: AppTheme.overlayMotion(context),
     builder: (context) => AlertDialog(
       scrollable: true,
       title: Text(strings.discardRecording),

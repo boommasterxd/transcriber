@@ -59,7 +59,10 @@ class InputMethodDeviceTest {
                 assertEquals(transcriber, ui.shell("settings get secure default_input_method"))
                 ui.launchFixture()
                 ui.tap(ExternalDeviceFixtureActivity.EDITOR_PREFIX)
-                ui.tap("Ready for live dictation", "Bereit für Live-Diktat")
+                // Android can expose the button before the IME has finished sliding into place.
+                ui.requireLabel("Start dictation", "Diktat starten")
+                instrumentation.uiAutomation.waitForIdle(imeIdleMillis, imeSetupTimeoutMillis)
+                ui.tap("Start dictation", "Diktat starten")
                 ui.requireLabel(
                     "Allow microphone access in app settings.",
                     "Erlaube den Mikrofonzugriff in den App-Einstellungen.",
@@ -67,8 +70,8 @@ class InputMethodDeviceTest {
                 verifyTextDelivery(ui, fixture.packageName)
                 ui.tap("Protected fixture editor")
                 ui.requireLabel(
-                    "Dictation is disabled in this protected text field.",
-                    "In diesem geschützten Textfeld ist Diktieren deaktiviert.",
+                    "You can’t dictate in this protected field.",
+                    "In diesem geschützten Feld kannst du nicht diktieren.",
                 )
             } finally {
                 ui.shell("ime set $previous")
@@ -182,6 +185,8 @@ class InputMethodDeviceTest {
     }
 
     private companion object {
+        const val imeIdleMillis = 300L
+        const val imeSetupTimeoutMillis = 5_000L
         const val editorTimeoutSeconds = 10L
         const val pollIntervalMillis = 25L
     }
