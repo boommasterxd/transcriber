@@ -8,34 +8,56 @@ const test = require('node:test');
 
 const root = path.resolve(__dirname, '../../../..');
 const policy = JSON.parse(fs.readFileSync(path.join(root, 'tool/ci/cache-lifecycle/policy.json'), 'utf8'));
-const covered = (file) => policy.producerInputs.some((input) =>
-  input.endsWith('/') ? file.startsWith(input) : file === input);
+const covered = (file) =>
+  policy.producerInputs.some((input) => (input.endsWith('/') ? file.startsWith(input) : file === input));
 
 test('every blocking workflow completion can resume deferred cache cleanup', () => {
   const directory = path.join(root, '.github/workflows');
   const source = fs.readFileSync(path.join(directory, 'cache-lifecycle.yml'), 'utf8');
-  const trigger = source.split('    workflows:\n')[1].split('    types:')[0];
-  const subscriptions = [...trigger.matchAll(/^ {6}- (.+)$/gm)].map((match) => match[1]);
-  const workflows = fs.readdirSync(directory).filter((file) => file.endsWith('.yml')
-    && file !== 'cache-lifecycle.yml').map((file) => {
-    return fs.readFileSync(path.join(directory, file), 'utf8').match(/^name: (.+)$/m)[1];
-  });
-  assert.deepEqual(subscriptions.toSorted(), workflows.toSorted());
+  const [trigger] = source.split('    workflows:\n')[1].split('    types:');
+  const subscriptions = [...trigger.matchAll(/^ {6}- (?<value>.+)$/gm)].map((match) => match.groups.value);
+  const workflows = fs
+    .readdirSync(directory)
+    .filter((file) => file.endsWith('.yml') && file !== 'cache-lifecycle.yml')
+    .map((file) => {
+      return fs.readFileSync(path.join(directory, file), 'utf8').match(/^name: (?<value>.+)$/m).groups.value;
+    });
+  assert.deepEqual(
+    subscriptions.toSorted((left, right) => left.localeCompare(right)),
+    workflows.toSorted((left, right) => left.localeCompare(right)),
+  );
 });
 
 test('producer ancestry proof covers native hash inputs and setup entrypoints', () => {
   const action = fs.readFileSync(path.join(root, '.github/actions/dependency-cache/action.yml'), 'utf8');
-  const patterns = [...action.matchAll(/hashFiles\(([^)]+)\)/g)]
-    .flatMap((match) => [...match[1].matchAll(/'([^']+)'/g)].map((part) => part[1]));
-  const files = childProcess.execFileSync('git', [
-    'ls-files', '--cached', '--others', '--exclude-standard', '-z', '--',
-    ...patterns.map((pattern) => `:(glob)${pattern}`),
-  ], { cwd: root, encoding: 'utf8', timeout: 5000 }).split('\0')
+  const patterns = [...action.matchAll(/hashFiles\((?<args>[^)]+)\)/g)].flatMap((match) =>
+    [...match.groups.args.matchAll(/'(?<path>[^']+)'/g)].map((part) => part.groups.path),
+  );
+  const files = childProcess
+    .execFileSync(
+      'git',
+      [
+        'ls-files',
+        '--cached',
+        '--others',
+        '--exclude-standard',
+        '-z',
+        '--',
+        ...patterns.map((pattern) => `:(glob)${pattern}`),
+      ],
+      { cwd: root, encoding: 'utf8', timeout: 5000 },
+    )
+    .split('\0')
     .filter((file) => file && fs.existsSync(path.join(root, file)));
   assert.ok(files.length > 0);
-  for (const file of [...files, '.github/actions/setup-node-tools/action.yml',
-    '.github/workflows/dependency-cache.yml', 'tool/ci/setup_android_ndk.sh',
-    'tool/ci/warm-gradle-cache.init.gradle', 'android/gradlew']) {
+  for (const file of [
+    ...files,
+    '.github/actions/setup-node-tools/action.yml',
+    '.github/workflows/dependency-cache.yml',
+    'tool/ci/setup_android_ndk.sh',
+    'tool/ci/warm-gradle-cache.init.gradle',
+    'android/gradlew',
+  ]) {
     assert.ok(covered(file), `Unprotected producer input: ${file}`);
   }
   assert.equal(covered('lib/main.dart'), false);
@@ -44,14 +66,25 @@ test('producer ancestry proof covers native hash inputs and setup entrypoints', 
 
 test('every protected producer input refreshes the trusted warmup', () => {
   const workflow = fs.readFileSync(path.join(root, '.github/workflows/dependency-cache.yml'), 'utf8');
-  const trigger = workflow.split('    paths:\n')[1].split('  workflow_dispatch:')[0];
-  const patterns = [...trigger.matchAll(/^ {6}- (.+)$/gm)].map((match) => match[1]);
+  const [trigger] = workflow.split('    paths:\n')[1].split('  workflow_dispatch:');
+  const patterns = [...trigger.matchAll(/^ {6}- (?<value>.+)$/gm)].map((match) => match.groups.value);
   for (const input of policy.producerInputs) {
     const candidate = input.endsWith('/') ? `${input}file` : input;
     const matched = patterns.some((pattern) => {
-      const expression = pattern.split('**/').map((segment) => segment.split('**')
-        .map((part) => part.split('*').map((literal) =>
-          literal.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[^/]*')).join('.*')).join('(?:.*/)?');
+      const expression = pattern
+        .split('**/')
+        .map((segment) =>
+          segment
+            .split('**')
+            .map((part) =>
+              part
+                .split('*')
+                .map((literal) => literal.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+                .join('[^/]*'),
+            )
+            .join('.*'),
+        )
+        .join('(?:.*/)?');
       return new RegExp(`^${expression}$`).test(candidate);
     });
     assert.ok(matched, `Producer input does not refresh its cache: ${input}`);
@@ -61,12 +94,15 @@ test('every protected producer input refreshes the trusted warmup', () => {
 test('cleanup alone can delete caches and read private pull-request state', () => {
   for (const file of ['cache-lifecycle.yml', 'dependency-cache.yml']) {
     const source = fs.readFileSync(path.join(root, '.github/workflows', file), 'utf8');
-    const cleanup = source.split('\n  cleanup:\n')[1];
-    const permissions = cleanup.split('    permissions:\n')[1].split('    steps:')[0];
-    const entries = [...permissions.matchAll(/^ {6}([a-z-]+): (read|write)$/gm)]
-      .map((match) => [match[1], match[2]]);
+    const [, cleanup] = source.split('\n  cleanup:\n');
+    const [permissions] = cleanup.split('    permissions:\n')[1].split('    steps:');
+    const entries = [...permissions.matchAll(/^ {6}(?<name>[a-z-]+): (?<access>read|write)$/gm)].map(
+      (match) => [match.groups.name, match.groups.access],
+    );
     assert.deepEqual(Object.fromEntries(entries), {
-      contents: 'read', actions: 'write', 'pull-requests': 'read',
+      contents: 'read',
+      actions: 'write',
+      'pull-requests': 'read',
     });
     assert.doesNotMatch(source.split('\n  cleanup:\n')[0], /actions: write/);
   }

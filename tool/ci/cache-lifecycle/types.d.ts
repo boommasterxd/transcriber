@@ -37,7 +37,7 @@ export interface Run {
   status: string;
   conclusion: string | null;
   run_attempt: number;
-  pull_requests?: { number: number }[];
+  pull_requests?: { number: number }[] | null;
 }
 export interface Api {
   read(path: string): unknown;

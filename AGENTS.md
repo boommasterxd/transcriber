@@ -56,7 +56,7 @@ Run the checks documented in [`docs/code-quality.md`](docs/code-quality.md). Pul
 - Dart formatting and `flutter analyze --fatal-infos`;
 - function size, file size, cyclomatic complexity, cognitive complexity, parameter count, and nesting depth;
 - Detekt metrics, formatting, and unused-private-code checks for maintained Kotlin;
-- ESLint correctness, formatting, unused-code and size/complexity limits for maintained Node tooling, with locked development dependencies and jscpd at 50 tokens and at most 5% duplication;
+- type-aware Oxlint correctness, performance, unused-code and size/complexity limits plus Oxfmt formatting for maintained Node tooling, with locked development dependencies and jscpd at 50 tokens and at most 5% duplication;
 - unused Dart declarations and files as the Dart equivalent of `knip`;
 - critical tests selected from the change plan, including applicable JVM and Android unit tests. Run device instrumentation and picker recovery locally, outside CI;
 - `jscpd` for Dart with `minTokens: 50` and zero accepted duplication;
