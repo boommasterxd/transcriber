@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../data/catalog/model_name.dart';
 import '../data/models/remote_provider.dart';
 import '../services/remote/remote_api_client.dart';
 import '../services/remote/remote_client_factory.dart';
@@ -116,4 +117,21 @@ class _CatalogSnapshot {
     final age = DateTime.now().difference(_loadedAt);
     return age.isNegative || age >= _catalogFreshness;
   }
+}
+
+/// Read a previously loaded catalog without starting a request or retaining it.
+String availableModelName(
+  Ref ref,
+  RemoteProviderId provider,
+  String id, {
+  required bool transcription,
+}) {
+  final query = _remoteModelCatalogProvider(provider);
+  if (ref.read(query.exists)) {
+    final snapshot = ref.read(query).asData?.value;
+    final models = snapshot?.catalog.modelsFor(forTranscription: transcription);
+    final model = models?.where((entry) => entry.id == id).firstOrNull;
+    if (model != null) return model.display;
+  }
+  return modelName(id);
 }

@@ -17,6 +17,12 @@ class RemoteCatalog {
 
   /// Default chat/summary model id per provider (used until the user picks one).
   static const Map<RemoteProviderId, String> defaultChatModelId = {
+    RemoteProviderId.openai: 'gpt-6-luna',
+    RemoteProviderId.google: 'gemini-4-hydrogen',
+  };
+
+  /// Also identifies the provider for legacy cleanup approvals.
+  static const cleanupDefaults = {
     RemoteProviderId.openai: 'gpt-5.6-luna',
     RemoteProviderId.google: 'gemini-3.8-flash',
   };
@@ -24,7 +30,7 @@ class RemoteCatalog {
   /// Default transcription model id per ASR-capable provider.
   static const Map<RemoteProviderId, String> defaultAsrModelId = {
     RemoteProviderId.openai: 'gpt-transcribe',
-    RemoteProviderId.google: 'gemini-3.5-transcribe',
+    RemoteProviderId.google: 'gemini-transcribe-1',
   };
 
   static String chatDefault(RemoteProviderId id) =>

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/toast.dart';
 import '../../../data/models/app_settings.dart';
+import '../../../data/models/speech_preferences.dart';
 import '../../../data/models/transcript_note.dart';
 import '../../../services/processing/processing_profile.dart';
 import '../../../services/processing/processing_request.dart';
@@ -14,6 +15,7 @@ import '../../../state/processing_controller.dart';
 import '../../../state/providers.dart';
 import '../../../state/settings_controller.dart';
 import '../../navigation_routes.dart';
+import '../../widgets/motion_transition.dart';
 import '../../widgets/processing_approval_dialog.dart';
 import '../detail/transcript_detail_screen.dart';
 import 'widgets/processing_controller_lifecycle.dart';
@@ -21,16 +23,15 @@ import 'widgets/processing_error_view.dart';
 import 'widgets/processing_screen_frame.dart';
 import 'widgets/processing_status_content.dart';
 
-/// Full-screen processing view. Runs the pipeline and, on success, replaces
-/// itself with the transcript detail screen.
-class ProcessingScreen extends ConsumerStatefulWidget {
-  const ProcessingScreen({
-    super.key,
+/// Input needed to open the processing flow for one managed audio file.
+final class ProcessingNavigationRequest {
+  const ProcessingNavigationRequest({
     required this.audio,
     required this.source,
     required this.settings,
     this.fileName,
     this.knownDurationSec,
+    this.approvedSpeech,
   });
 
   final ManagedAudioFile audio;
@@ -38,6 +39,14 @@ class ProcessingScreen extends ConsumerStatefulWidget {
   final AppSettings settings;
   final String? fileName;
   final int? knownDurationSec;
+  final SpeechPreferences? approvedSpeech;
+}
+
+/// Full-screen processing view that keeps the reader mounted through saving.
+class ProcessingScreen extends ConsumerStatefulWidget {
+  const ProcessingScreen({super.key, required this.request});
+
+  final ProcessingNavigationRequest request;
 
   @override
   ConsumerState<ProcessingScreen> createState() => _ProcessingScreenState();
@@ -46,7 +55,9 @@ class ProcessingScreen extends ConsumerStatefulWidget {
 class _ProcessingScreenState extends ConsumerState<ProcessingScreen>
     with ProcessingControllerLifecycle<ProcessingScreen> {
   late final AudioCacheManager _cacheManager;
-  late AppSettings _approvedSettings = widget.settings;
+  late AppSettings _settings = widget.request.settings;
+  late SpeechPreferences? _approvedSpeech = widget.request.approvedSpeech;
+  TranscriptNote? _savedNote;
   bool _submitted = false;
   bool _discardedBeforeSubmission = false;
   bool _retrying = false;
@@ -64,12 +75,13 @@ class _ProcessingScreenState extends ConsumerState<ProcessingScreen>
     if (_discardedBeforeSubmission) return;
     processingController.run(
       ProcessingInput(
-        audio: widget.audio,
-        source: widget.source,
-        knownDurationSec: widget.knownDurationSec,
-        settings: _approvedSettings,
+        audio: widget.request.audio,
+        source: widget.request.source,
+        knownDurationSec: widget.request.knownDurationSec,
+        settings: _settings,
+        approvedSpeech: _approvedSpeech,
       ),
-      fileName: widget.fileName,
+      fileName: widget.request.fileName,
       owner: processingOwner,
     );
     _submitted = _ownsProcessing;
@@ -81,7 +93,9 @@ class _ProcessingScreenState extends ConsumerState<ProcessingScreen>
       super.discardProcessing();
     } else if (!_discardedBeforeSubmission) {
       _discardedBeforeSubmission = true;
-      unawaited(_cacheManager.discard(widget.audio).catchError((Object _) {}));
+      unawaited(
+        _cacheManager.discard(widget.request.audio).catchError((Object _) {}),
+      );
     }
   }
 
@@ -99,20 +113,8 @@ class _ProcessingScreenState extends ConsumerState<ProcessingScreen>
         await openSettingsRoute(context);
         if (!mounted || !_canRetryCloud) return;
       }
-      final settings = await ref
-          .read(settingsControllerProvider.notifier)
-          .readCurrent();
-      if (!mounted || !_canRetryCloud) return;
-      if (openSettings ||
-          !hasSameProcessingRecipients(_approvedSettings, settings)) {
-        final approved = await showProcessingApproval(
-          context,
-          settings: settings,
-        );
-        if (!mounted || !approved || !_canRetryCloud) return;
-        _approvedSettings = settings;
-      }
-      startProcessing();
+      if (!await _refreshRetrySettings(openSettings)) return;
+      if (mounted && _canRetryCloud) startProcessing();
     } on Object {
       if (!mounted || !_canRetryCloud) return;
       showAppToast(
@@ -125,13 +127,24 @@ class _ProcessingScreenState extends ConsumerState<ProcessingScreen>
     }
   }
 
-  void _onResult(TranscriptNote note) {
-    if (ModalRoute.of(context)?.isCurrent != true) return;
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute(
-        builder: (_) => TranscriptDetailScreen(noteId: note.id),
-      ),
-    );
+  Future<bool> _refreshRetrySettings(bool openedSettings) async {
+    if (_approvedSpeech != null && !openedSettings) return true;
+    final settings = await ref
+        .read(settingsControllerProvider.notifier)
+        .readCurrent();
+    if (!mounted || !_canRetryCloud) return false;
+    if (_approvedSpeech != null) {
+      final repository = ref.read(settingsRepositoryProvider);
+      final speech = (await repository.speechPreferences()).forProvider(
+        settings.asrProvider,
+      );
+      if (!mounted || !_canRetryCloud) return false;
+      final confirmed = await confirmRecoveredAudio(context, settings, speech);
+      if (!mounted || !_canRetryCloud || !confirmed) return false;
+      _approvedSpeech = speech;
+    }
+    _settings = settings;
+    return true;
   }
 
   @override
@@ -139,28 +152,33 @@ class _ProcessingScreenState extends ConsumerState<ProcessingScreen>
     final t = ref.watch(stringsProvider);
     final current = ref.watch(processingControllerProvider);
     final state = _ownsProcessing ? current : const ProcessingState();
-    final settings = state.settings ?? _approvedSettings;
+    final settings = state.settings ?? _settings;
     final profile = ProcessingProfile.resolve(settings);
-    final presentation = ProcessingStatusPresentation.forScreen(
-      strings: t,
-      state: state,
-      profile: profile,
-      summarizeEnabled: settings.summarizeEnabled,
-    );
-
-    ref.listen(processingControllerProvider, (prev, next) {
-      if (next.result != null && _ownsProcessing) {
-        _onResult(next.result!);
-      }
+    ref.listen(processingControllerProvider, (_, next) {
+      if (next.result != null && _ownsProcessing) _savedNote = next.result;
     });
 
+    final saved = _savedNote ?? state.result;
+    final preview = state.preview;
     final Widget content;
-    if (state.hasError) {
+    if (saved != null || preview != null) {
+      content = TranscriptDetailScreen(
+        noteId: (saved ?? preview!).id,
+        initialNote: saved,
+        pending: saved != null || preview == null
+            ? null
+            : (note: preview, summary: profile.summary),
+      );
+    } else if (state.hasError) {
       final canRetryLocalSave = processingController.canRetryLocalSave(
         processingOwner,
       );
       content = ProcessingErrorView(
-        presentation: ProcessingErrorPresentation.resolve(state.error!, t),
+        presentation: ProcessingErrorPresentation.resolve(
+          state.error!,
+          t,
+          saveFailed: canRetryLocalSave,
+        ),
         actions: ProcessingErrorActions(
           onRetry: canRetryLocalSave
               ? () => processingController.retryLocalSave(processingOwner)
@@ -172,10 +190,12 @@ class _ProcessingScreenState extends ConsumerState<ProcessingScreen>
     } else {
       content = ProcessingScreenFrame(
         child: ProcessingStatusContent(
-          presentation: presentation,
+          state: state,
+          profile: profile,
+          summarize: settings.summarizeEnabled,
           strings: t,
           fileName: state.fileName.isEmpty
-              ? (widget.fileName ?? '')
+              ? (widget.request.fileName ?? '')
               : state.fileName,
         ),
       );
@@ -184,7 +204,7 @@ class _ProcessingScreenState extends ConsumerState<ProcessingScreen>
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) discardProcessing();
       },
-      child: content,
+      child: MotionPane(value: state.hasError, child: content),
     );
   }
 }

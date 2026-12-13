@@ -1,53 +1,105 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_palette.dart';
-import '../../../state/history_controller.dart';
-import '../home/audio_import.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../widgets/motion_transition.dart';
+import '../detail/transcript_detail_screen.dart';
+import '../home/home_screen.dart';
+import '../record/record_transition.dart';
+import '../../widgets/app_scaffold.dart';
 import '../home/widgets/tablet_empty_pane.dart';
-import '../home/widgets/tablet_sidebar.dart';
-import 'tablet_detail_pane.dart';
 
-/// Tablet master-detail layout with a persistent history sidebar.
-class TabletHomeScreen extends ConsumerStatefulWidget {
-  const TabletHomeScreen({super.key});
+/// The library grows with the viewport but always leaves room for reading.
+class TabletHomeScreen extends StatelessWidget {
+  const TabletHomeScreen({required this.recording, super.key});
+
+  final ProxyAnimation recording;
 
   @override
-  ConsumerState<TabletHomeScreen> createState() => _TabletHomeScreenState();
+  Widget build(BuildContext context) => RecordPaneScope(
+    progress: recording,
+    child: MediaQuery.viewInsetsOf(context).bottom > 0
+        ? const _SplitLibrary(typing: true)
+        : const _SplitLibrary(typing: false),
+  );
 }
 
-class _TabletHomeScreenState extends ConsumerState<TabletHomeScreen> {
+class _SplitLibrary extends StatefulWidget {
+  const _SplitLibrary({required this.typing});
+
+  final bool typing;
+
+  @override
+  State<_SplitLibrary> createState() => _SplitLibraryState();
+}
+
+class _SplitLibraryState extends State<_SplitLibrary> {
   String? _selectedId;
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: context.palette.bg,
+    final recording = context
+        .dependOnInheritedWidgetOfExactType<RecordPaneScope>()!
+        .progress;
+    // The IME changes height on each frame. Only the divider and the pane
+    // bounds participate in that layout, not the list or the reader contents.
+    final library = TranscriptLibrary(
+      keyboardVisible: widget.typing,
+      selectedId: _selectedId,
+      onSelect: (id) {
+        if (_selectedId != id) setState(() => _selectedId = id);
+      },
+    );
+    final reader = MotionPane(
+      value: _selectedId,
+      child: _selectedId == null
+          ? const TabletEmptyPane()
+          : TranscriptDetailScreen(
+              key: ValueKey(_selectedId),
+              noteId: _selectedId!,
+              emptyPane: const TabletEmptyPane(),
+            ),
+    );
+    return AppScaffold(
       body: SafeArea(
-        child: Row(
-          children: [
-            SizedBox(
-              width: 344,
-              child: TabletSidebar(
-                selectedId: _selectedId,
-                actions: TabletSidebarActions(
-                  onQueryChanged: (query) {
-                    ref.read(historyControllerProvider.notifier).search(query);
-                  },
-                  onSelect: (id) => setState(() => _selectedId = id),
-                  onPickFile: () => pickHomeAudio(context, ref),
+        child: LayoutBuilder(
+          builder: (_, constraints) => Row(
+            children: [
+              SizedBox(
+                width: AppTheme.libraryWidth(constraints.maxWidth),
+                child: RepaintBoundary(child: library),
+              ),
+              VerticalDivider(
+                width: 1,
+                thickness: 1,
+                color: context.palette.line,
+              ),
+              Expanded(
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: _selectedId == null
+                          ? AppTheme.readingWidth
+                          : AppTheme.readingWidth * 2,
+                    ),
+                    child: FadeTransition(
+                      opacity: ReverseAnimation(
+                        recording.drive(
+                          CurveTween(
+                            curve: MediaQuery.disableAnimationsOf(context)
+                                ? const Threshold(.001)
+                                : const Interval(0, .34, curve: Curves.easeIn),
+                          ),
+                        ),
+                      ),
+                      child: reader,
+                    ),
+                  ),
                 ),
               ),
-            ),
-            Expanded(
-              child: _selectedId == null
-                  ? const TabletEmptyPane()
-                  : TabletDetailPane(
-                      key: ValueKey(_selectedId),
-                      noteId: _selectedId!,
-                    ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

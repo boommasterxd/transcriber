@@ -26,7 +26,7 @@ runs:
           rm -rf -- "$sdk"
         fi
     - name: Install Flutter
-      uses: flutter-actions/setup-flutter@6e2468fd827c4a7337cd4b835a6049b78bc0bd1f # v4.3 + SDK checksum verification
+      uses: flutter-actions/setup-flutter@0e3ac53a5126c46be01612423cf26b5d59018adc # v5.0
       with:
         version: ${{ steps.version.outputs.version }}
         channel: stable

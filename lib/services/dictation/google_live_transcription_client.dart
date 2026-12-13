@@ -67,7 +67,11 @@ final class GoogleLiveTranscriptionClient
         },
         'inputAudioTranscription': {
           'languageCodes': languageCodes,
-          'mode': 'SMART',
+          // SMART rewrites earlier turns. A pill can append but cannot safely
+          // replace text already committed to another app.
+          'mode': 'VERBATIM',
+          if (_config.speech.words.isNotEmpty)
+            'customVocabulary': _config.speech.words,
         },
       },
     };

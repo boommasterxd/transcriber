@@ -1,9 +1,13 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/l10n/app_strings.dart';
-import '../../../../core/theme/app_palette.dart';
+import '../../../../data/catalog/dictation_mode.dart';
+import '../../../../state/remote_models_provider.dart';
 import '../../../../services/remote/remote_api_client.dart';
+import '../../../widgets/content_loading.dart';
+import '../../../widgets/state_message.dart';
+import '../../../widgets/motion_transition.dart';
 import 'remote_model_option.dart';
 
 /// Scrollable, accessible choices from the provider's live task-specific catalog.
@@ -11,81 +15,79 @@ class RemoteModelOptions extends StatelessWidget {
   const RemoteModelOptions({
     super.key,
     required this.catalog,
+    required this.query,
     required this.selectedModelId,
-    required this.onSelect,
-    required this.onRefresh,
+    required this.actions,
     required this.strings,
   });
 
+  final RemoteModelsQuery query;
   final AsyncValue<List<RemoteModelInfo>> catalog;
   final String? selectedModelId;
-  final ValueChanged<String> onSelect;
-  final VoidCallback onRefresh;
+  final ({ValueChanged<String> select, VoidCallback refresh}) actions;
   final AppStrings strings;
 
   @override
-  Widget build(BuildContext context) {
-    final models = catalog.isLoading || catalog.hasError
-        ? const <RemoteModelInfo>[]
-        : catalog.requireValue;
-    final message = _statusMessage(models);
-    final retry = message != null && !catalog.isLoading;
-    return SliverMainAxisGroup(
-      slivers: [
-        SliverToBoxAdapter(
-          child: Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: TextButton.icon(
-              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-              onPressed: onRefresh,
-              icon: const Icon(Icons.refresh_rounded),
-              label: Text(retry ? strings.retry : strings.refreshModels),
+  Widget build(BuildContext context) => MotionPane.sliver(
+    value: (
+      query,
+      catalog.isLoading,
+      catalog.hasError,
+      catalog.asData?.value.isEmpty,
+    ),
+    sliver: _options(),
+  );
+
+  Widget _options() {
+    if (catalog.isLoading) {
+      return SliverToBoxAdapter(
+        child: SizedBox(
+          height: 216,
+          child: Center(
+            child: ContentLoading(
+              label: strings.modelsLoading,
+              shape: LoadingShape.models,
             ),
           ),
         ),
-        if (message != null)
-          SliverToBoxAdapter(child: _CatalogMessage(message: message))
-        else
-          SliverList.separated(
-            itemCount: models.length,
-            separatorBuilder: (_, _) => Divider(color: context.palette.line),
-            itemBuilder: (context, index) {
-              final model = models[index];
-              return RemoteModelOption(
-                key: ValueKey(model.id),
-                model: model,
-                selected: model.id == selectedModelId,
-                onActivate: () => onSelect(model.id),
-              );
-            },
-          ),
-      ],
+      );
+    }
+    if (catalog.hasError || catalog.requireValue.isEmpty) {
+      return SliverToBoxAdapter(child: _recovery());
+    }
+    final models = catalog.requireValue;
+    return SliverList.builder(
+      itemCount: models.length,
+      itemBuilder: (context, index) {
+        final model = models[index];
+        return RemoteModelOption(
+          key: ValueKey(model.id),
+          model: model,
+          timing: query.forTranscription
+              ? strings.dictationTiming(
+                  DictationMode.forModel(query.provider, model.id),
+                )
+              : null,
+          selected: model.id == selectedModelId,
+          onActivate: () => actions.select(model.id),
+        );
+      },
     );
   }
 
-  String? _statusMessage(List<RemoteModelInfo> models) {
-    if (catalog.isLoading) return strings.modelsLoading;
-    if (catalog.hasError) return strings.modelLoadFailed;
-    return models.isEmpty ? strings.noModels : null;
-  }
-}
-
-class _CatalogMessage extends StatelessWidget {
-  const _CatalogMessage({required this.message});
-
-  final String message;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    container: true,
-    liveRegion: true,
-    child: Padding(
-      padding: const EdgeInsets.symmetric(vertical: 20),
-      child: Text(
-        message,
-        textAlign: TextAlign.center,
-        style: TextStyle(color: context.palette.body),
+  Widget _recovery() {
+    final failed = catalog.hasError;
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 216),
+      child: StateMessage(
+        icon: failed ? Icons.cloud_off_rounded : Icons.search_off_rounded,
+        title: failed ? strings.modelLoadFailed : strings.noModels,
+        detail: failed ? strings.modelLoadHelp : null,
+        action: StateAction(
+          onPressed: actions.refresh,
+          label: failed ? strings.retry : strings.refreshModels,
+        ),
       ),
-    ),
-  );
+    );
+  }
 }

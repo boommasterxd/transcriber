@@ -19,6 +19,7 @@ final class FakeDictationPlatform implements DictationPlatform {
   int pauseCount = 0;
   int resumeCount = 0;
   Completer<bool>? compositionGate;
+  Completer<bool>? commitGate;
 
   @override
   Stream<DictationPlatformEvent> get events => controller.stream;
@@ -55,6 +56,8 @@ final class FakeDictationPlatform implements DictationPlatform {
   @override
   Future<bool> commitText(String sessionId, String text) async {
     commits.add((sessionId: sessionId, text: text));
+    final gate = commitGate;
+    if (gate != null) return gate.future;
     return true;
   }
 
@@ -106,8 +109,12 @@ final class FakeLiveTranscriptionClient implements LiveTranscriptionClient {
   @override
   void addAudio(Uint8List pcm) => audio.add(Uint8List.fromList(pcm));
 
+  LiveTranscriptionEvent? onFinish;
+
   @override
-  Future<void> finish() async {}
+  Future<void> finish() async {
+    if (onFinish case final event?) controller.add(event);
+  }
 
   @override
   Future<void> close() async {

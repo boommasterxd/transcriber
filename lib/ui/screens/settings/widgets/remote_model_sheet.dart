@@ -4,14 +4,18 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/l10n/app_strings.dart';
-import '../../../../core/theme/app_palette.dart';
 import '../../../../data/catalog/remote_catalog.dart';
 import '../../../../data/models/remote_provider.dart';
 import '../../../../services/remote/remote_api_client.dart';
 import '../../../../state/connections_controller.dart';
 import '../../../../state/remote_models_provider.dart';
 import '../../../../state/settings_controller.dart';
+import '../../../widgets/state_message.dart';
 import '../../../widgets/app_bottom_sheet.dart';
+import '../../../widgets/buttons.dart';
+import '../../../widgets/motion_transition.dart';
+import '../../../widgets/provider_logo.dart';
+import '../../../widgets/segmented_control.dart';
 import 'remote_model_options.dart';
 import 'remote_stage.dart';
 
@@ -141,20 +145,53 @@ class _RemoteModelSheetState extends ConsumerState<RemoteModelSheet> {
     List<RemoteProviderId> providers,
     AsyncValue<List<RemoteModelInfo>>? catalog,
     RemoteModelsQuery query,
-  ) => CallbackShortcuts(
-    bindings: {const SingleActivator(LogicalKeyboardKey.f5): _refreshModels},
-    child: Semantics(
-      customSemanticsActions: {
-        if (catalog != null)
-          CustomSemanticsAction(label: strings.refreshModels): _refreshModels,
-      },
-      child: RefreshIndicator(
-        onRefresh: _refreshModels,
-        semanticsLabel: strings.refreshModels,
-        child: _catalogScrollView(strings, providers, catalog, query),
+  ) {
+    final scrollView = _catalogScrollView(strings, providers, catalog, query);
+    // The catalog's loading state supplies static feedback in reduced motion.
+    final refresh = MediaQuery.disableAnimationsOf(context)
+        ? RefreshIndicator.noSpinner(
+            onRefresh: _refreshModels,
+            child: scrollView,
+          )
+        : RefreshIndicator(
+            onRefresh: _refreshModels,
+            semanticsLabel: strings.refreshModels,
+            child: scrollView,
+          );
+    return CallbackShortcuts(
+      bindings: {const SingleActivator(LogicalKeyboardKey.f5): _refreshModels},
+      child: Semantics(
+        customSemanticsActions: {
+          if (catalog != null)
+            CustomSemanticsAction(label: strings.refreshModels): _refreshModels,
+        },
+        child: refresh,
       ),
-    ),
-  );
+    );
+  }
+
+  Widget _refreshButton(
+    AppStrings strings,
+    AsyncValue<List<RemoteModelInfo>>? catalog,
+  ) {
+    final visible =
+        catalog?.isLoading == false &&
+        (catalog?.asData?.value.isNotEmpty ?? false);
+    return SizedBox.square(
+      dimension: kMinInteractiveDimension,
+      child: MotionSwap(
+        value: visible,
+        child: visible
+            ? IconCircleButton(
+                icon: Icons.refresh_rounded,
+                semanticLabel: strings.refreshModels,
+                onTap: _refreshModels,
+                size: 36,
+              )
+            : const SizedBox.shrink(),
+      ),
+    );
+  }
 
   Widget _catalogScrollView(
     AppStrings strings,
@@ -167,25 +204,27 @@ class _RemoteModelSheetState extends ConsumerState<RemoteModelSheet> {
     slivers: [
       SliverToBoxAdapter(
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          child: Semantics(
-            header: true,
-            child: Text(
-              _transcription
-                  ? strings.transcriptionModelTitle
-                  : strings.summaryModelTitle,
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w800,
-                color: context.palette.ink,
+          padding: const EdgeInsetsDirectional.only(start: 6, bottom: 14),
+          child: Row(
+            children: [
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  child: Text(switch (widget.stage) {
+                    RemoteStage.transcription => strings.transcriptionTaskTitle,
+                    RemoteStage.summary => strings.setLlm,
+                    RemoteStage.cleanup => strings.cleanupModel,
+                  }, style: Theme.of(context).textTheme.titleLarge),
+                ),
               ),
-            ),
+              _refreshButton(strings, catalog),
+            ],
           ),
         ),
       ),
       if (providers.isNotEmpty)
         SliverPadding(
-          padding: const EdgeInsets.symmetric(vertical: 12),
+          padding: const EdgeInsets.only(bottom: 14),
           sliver: SliverToBoxAdapter(
             child: _ProviderChoices(
               providers: providers,
@@ -195,15 +234,23 @@ class _RemoteModelSheetState extends ConsumerState<RemoteModelSheet> {
           ),
         ),
       if (catalog == null)
-        SliverToBoxAdapter(child: Text(strings.connectFirst))
+        SliverToBoxAdapter(
+          child: StateMessage(
+            icon: Icons.key_rounded,
+            title: strings.connectFirst,
+          ),
+        )
       else
         RemoteModelOptions(
+          query: query,
           catalog: catalog,
           selectedModelId: _provider == widget.selection.provider
               ? widget.selection.modelId
               : null,
-          onSelect: (modelId) => _selectModel(query, catalog, modelId),
-          onRefresh: _refreshModels,
+          actions: (
+            select: (modelId) => _selectModel(query, catalog, modelId),
+            refresh: _refreshModels,
+          ),
           strings: strings,
         ),
     ],
@@ -228,8 +275,13 @@ class _RemoteModelSheetState extends ConsumerState<RemoteModelSheet> {
         ? null
         : ref.watch(remoteModelsProvider(query));
     return AppBottomSheetFrame(
-      contentPadding: const EdgeInsets.fromLTRB(20, 8, 20, 14),
-      child: _catalogBody(strings, providers, catalog, query),
+      contentPadding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
+      // Reserve the header and four rows so short lists and retries keep
+      // the provider switch under the user's finger.
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: providers.length > 1 ? 348 : 0),
+        child: _catalogBody(strings, providers, catalog, query),
+      ),
     );
   }
 }
@@ -248,32 +300,26 @@ class _ProviderChoices extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (providers.length == 1) {
-      return Text(
-        RemoteCatalog.provider(providers.single).name,
-        style: TextStyle(color: context.palette.body),
+      return Padding(
+        padding: const EdgeInsetsDirectional.only(start: 6),
+        child: Row(
+          children: [
+            ProviderLogo(provider: selected, size: 20),
+            const SizedBox(width: 8),
+            Expanded(child: Text(RemoteCatalog.provider(selected).name)),
+          ],
+        ),
       );
     }
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: [
+    return AnimatedSegmentedControl(
+      selectedIndex: providers.indexOf(selected),
+      onChanged: (index) => onSelect(providers[index]),
+      options: [
         for (final provider in providers)
-          Semantics(
-            selected: provider == selected,
-            child: TextButton(
-              key: ValueKey('provider-${provider.id}'),
-              style: TextButton.styleFrom(
-                minimumSize: const Size(48, 48),
-                foregroundColor: provider == selected
-                    ? context.palette.accentDeep
-                    : context.palette.body,
-                backgroundColor: provider == selected
-                    ? context.palette.accentSoft
-                    : context.palette.chip,
-              ),
-              onPressed: () => onSelect(provider),
-              child: Text(RemoteCatalog.provider(provider).name),
-            ),
+          SegmentOption(
+            RemoteCatalog.provider(provider).name,
+            key: ValueKey('provider-${provider.id}'),
+            icon: ProviderLogo(provider: provider, size: 18),
           ),
       ],
     );

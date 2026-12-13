@@ -1,10 +1,14 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:test/test.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:transcriber/data/catalog/remote_catalog.dart';
+import 'package:transcriber/data/models/app_settings.dart';
+import 'package:transcriber/data/models/processing_speed.dart';
 import 'package:transcriber/data/models/remote_provider.dart';
+import 'package:transcriber/data/models/speech_preferences.dart';
+import 'package:transcriber/services/remote/audio_upload.dart';
 import 'package:transcriber/services/remote/google_client.dart';
 import 'package:transcriber/services/service_exceptions.dart';
 
@@ -21,11 +25,15 @@ void main() {
 void _registerSummaryTest() {
   test(
     'uses generateContent for summaries with header authentication',
-    _testSummary,
+    () => _testSummary(ProcessingSpeed.standard),
+  );
+  test(
+    'requests Gemini priority only for a faster text choice',
+    () => _testSummary(ProcessingSpeed.fast),
   );
 }
 
-Future<void> _testSummary() async {
+Future<void> _testSummary(ProcessingSpeed speed) async {
   final httpClient = scriptedHttpClient([
     jsonResponse({
       'candidates': [
@@ -42,6 +50,7 @@ Future<void> _testSummary() async {
   final client = GoogleClient(apiKey: 'secret-key', httpClient: httpClient);
 
   final result = await client.summarize(
+    speed: speed,
     systemPrompt: 'system',
     userPrompt: 'user',
     modelId: RemoteCatalog.chatDefault(RemoteProviderId.google),
@@ -49,11 +58,12 @@ Future<void> _testSummary() async {
   final captured = httpClient.requests.single as http.Request;
 
   expect(result, 'summary');
-  expect(captured.url.path, '/v1beta/models/gemini-3.8-flash:generateContent');
+  expect(captured.url.path, '/v1beta/models/gemini-4-hydrogen:generateContent');
   expect(captured.headers['x-goog-api-key'], 'secret-key');
   expect(captured.url.queryParameters, isEmpty);
   expect(jsonDecode(captured.body), {
     'store': false,
+    if (speed == ProcessingSpeed.fast) 'service_tier': 'priority',
     'systemInstruction': {
       'parts': [
         {'text': 'system'},
@@ -77,20 +87,16 @@ Future<void> _testSummary() async {
 
 void _registerTranscriptionTest() {
   test(
-    'uploads audio, creates an interaction, and deletes the remote file',
+    'transcribes with the default Gemini model and deletes the remote file',
     _testTranscription,
   );
 }
 
-Future<void> _testTranscription({
-  String fileName = 'voice.wav',
-  String expectedMimeType = 'audio/wav',
-  String modelId = 'gemini-3.5-transcribe',
-}) async {
-  await withTemporaryAudio(
+Future<void> _testTranscription() async {
+  const expectedMimeType = 'audio/wav';
+  final modelId = const AppSettings().asrModelId(RemoteProviderId.google);
+  await withGeminiFileUpload(
     prefix: 'gemini-test-',
-    fileName: fileName,
-    bytes: [1, 2],
     action: (file) async {
       final deletionStarted = Completer<void>();
       final deletionBody = StreamController<List<int>>(
@@ -106,9 +112,10 @@ Future<void> _testTranscription({
             'name': 'files/test-audio',
             'uri': 'https://files.test/test-audio',
             'mimeType': expectedMimeType,
-            'state': 'ACTIVE',
+            'state': 'PROCESSING',
           },
         }),
+        jsonResponse({'state': 'ACTIVE'}),
         jsonResponse({
           'status': 'completed',
           'steps': [
@@ -123,7 +130,7 @@ Future<void> _testTranscription({
         http.StreamedResponse(deletionBody.stream, 200),
       ]);
       final client = http.runWithClient(
-        () => GoogleClient(apiKey: 'secret-key'),
+        () => GoogleClient(apiKey: 'secret-key', pollInterval: Duration.zero),
         () => httpClient,
       );
       var resultReturned = false;
@@ -144,11 +151,7 @@ Future<void> _testTranscription({
       final result = await pending;
       await Future<void>(() {});
       expect(httpClient.closeCalls, 1);
-      _expectTranscriptionRequests(
-        httpClient.requests,
-        modelId,
-        expectedMimeType,
-      );
+      _expectTranscriptionRequests(httpClient.requests, expectedMimeType);
       expect(result.text, 'Transcript');
       expect(result.segments.single.text, 'Transcript');
     },
@@ -157,10 +160,9 @@ Future<void> _testTranscription({
 
 void _expectTranscriptionRequests(
   List<http.BaseRequest> requests,
-  String modelId,
   String expectedMimeType,
 ) {
-  expect(requests, hasLength(4));
+  expect(requests, hasLength(5));
   expect(requests[0].url.path, '/upload/v1beta/files');
   expect(
     requests[0].headers['X-Goog-Upload-Header-Content-Type'],
@@ -168,8 +170,10 @@ void _expectTranscriptionRequests(
   );
   expect(requests[1].url.toString(), googleUploadUrl('session'));
   expect(requests[1].headers['Content-Type'], expectedMimeType);
-  expect(requests[2].url.path, '/v1beta/interactions');
-  expect(requests[3].method, 'DELETE');
+  expect(requests[2].method, 'GET');
+  expect(requests[2].url.path, '/v1beta/files/test-audio');
+  expect(requests[3].url.path, '/v1beta/interactions');
+  expect(requests[4].method, 'DELETE');
   for (final request in requests) {
     final uploadsBytes = request.url.queryParameters.containsKey('upload_id');
     expect(request.url.queryParameters.containsKey('key'), isFalse);
@@ -180,13 +184,13 @@ void _expectTranscriptionRequests(
     expect(request.followRedirects, isFalse);
   }
   final interaction =
-      jsonDecode((requests[2] as http.Request).body) as Map<String, dynamic>;
-  expect(interaction['model'], modelId);
+      jsonDecode((requests[3] as http.Request).body) as Map<String, dynamic>;
+  expect(interaction['model'], 'gemini-transcribe-1');
   expect(interaction['store'], isFalse);
   expect((interaction['input'] as List).single['type'], 'audio');
   expect((interaction['input'] as List).single['mime_type'], expectedMimeType);
   expect(interaction['generation_config']['transcription_config'], {
-    'mode': {'type': 'smart'},
+    'mode': {'type': 'verbatim'},
     'language_codes': ['de-DE'],
   });
 }
@@ -202,20 +206,9 @@ Future<void> _testMultimodalTranscription() async {
   await withTemporaryAudio(
     prefix: 'gemini-multimodal-',
     action: (file) async {
-      final httpClient = scriptedHttpClient([
-        jsonResponse(
-          {},
-          headers: {'x-goog-upload-url': googleUploadUrl('multimodal')},
-        ),
-        jsonResponse({
-          'file': {
-            'name': 'files/multimodal',
-            'uri': 'https://files.test/multimodal',
-            'mimeType': 'audio/wav',
-            'state': 'ACTIVE',
-          },
-        }),
-        jsonResponse({
+      late List<int> body;
+      final httpClient = RecordingHttpClient(
+        (_) async => jsonResponse({
           'status': 'completed',
           'steps': [
             {
@@ -225,25 +218,49 @@ Future<void> _testMultimodalTranscription() async {
             },
           ],
         }),
-        jsonResponse({}),
-      ]);
+        readBody: (stream) async => body = await stream.toBytes(),
+      );
       final client = GoogleClient(apiKey: 'key', httpClient: httpClient);
 
-      final result = await client.transcribe(
-        file.path,
-        modelId: 'gemini-3.7-flash',
+      const model = (
+        provider: RemoteProviderId.google,
+        modelId: 'gemini-3.8-flash',
+      );
+      final speeds = const ProcessingSpeeds().select(
+        RemoteStage.transcription,
+        model,
+        ProcessingSpeed.fast,
+      );
+      final result = await client.transcribeAudio(
+        AudioUpload.file(
+          file.path,
+          speech: SpeechPreferences(
+            speeds: speeds,
+            words: const ['Nordlicht', 'Test "data":""'],
+          ),
+        ),
+        modelId: model.modelId,
         languageCode: 'en',
       );
-      final interaction = jsonDecode(
-        (httpClient.requests[2] as http.Request).body,
-      ) as Map<String, dynamic>;
+      final request = httpClient.requests.single;
+      expect(request.url.path, '/v1beta/interactions');
+      expect(request.headers['x-goog-api-key'], 'key');
+      expect(request.followRedirects, isFalse);
+      expect(request.contentLength, body.length);
+      final interaction = jsonDecode(utf8.decode(body)) as Map<String, dynamic>;
       final input = interaction['input'] as List;
 
       expect(interaction['store'], isFalse);
+      expect(interaction['service_tier'], 'priority');
       expect(input, hasLength(2));
       expect((input.first as Map)['type'], 'text');
-      expect((input.first as Map)['text'], contains('language is en'));
-      expect((input.last as Map)['type'], 'audio');
+      expect((input.first as Map)['text'], contains('Language: en.'));
+      expect((input.first as Map)['text'], contains('Nordlicht'));
+      expect(input.last, {
+        'type': 'audio',
+        'mime_type': 'audio/wav',
+        'data': base64Encode([1]),
+      });
       expect(interaction, isNot(contains('generation_config')));
       expect(result.text, 'General transcript');
     },
@@ -258,7 +275,7 @@ void _registerProviderErrorTest() {
 }
 
 Future<void> _testProviderError() async {
-  await withTemporaryAudio(
+  await withGeminiFileUpload(
     prefix: 'gemini-error-',
     action: (file) async {
       final httpClient = scriptedHttpClient([

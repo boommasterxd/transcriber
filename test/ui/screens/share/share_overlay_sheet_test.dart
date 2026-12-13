@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -14,13 +16,32 @@ import 'share_test_support.dart';
 
 void main() {
   testWidgets(
-    'share reconfirms uploads and saves only after an explicit action',
+    'share starts once and a failed save can be retried without another upload',
     (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
       var finished = false;
-      final controller = _FakeProcessingController([
-        const MissingApiKeyException('Provider key unavailable'),
-        shareTestNote(gist: 'Recovered after connecting'),
-      ]);
+      final finishSummary = Completer<TranscriptNote>();
+      final lines = List.generate(
+        24,
+        (index) => TranscriptLine(text: 'Transcript paragraph ${index + 1}'),
+      );
+      final controller = _FakeProcessingController(
+        [
+          const MissingApiKeyException('Provider key unavailable'),
+          finishSummary.future,
+        ],
+        preview: shareTestNote(
+          gist: '',
+          points: [],
+          todos: [],
+          transcript: lines,
+        ),
+      );
       await tester.pumpWidget(
         _shareApp(
           createProcessing: () => controller,
@@ -34,8 +55,15 @@ void main() {
         ),
       );
       expect(controller.runCalls, 0);
-      await _confirmShare(tester);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      expect(controller.runCalls, 1);
       expect(controller.lastSave, isFalse);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      expect(controller.runCalls, 1);
 
       await tester.tap(find.text(shareTestStrings.goToSettings));
       await tester.pumpAndSettle();
@@ -47,26 +75,61 @@ void main() {
       await tester.pageBack();
       await tester.pumpAndSettle();
 
-      expect(controller.runCalls, 1);
-      expect(find.text(shareTestStrings.shareConfirmTitle), findsOneWidget);
-      await _confirmShare(tester);
       expect(controller.runCalls, 2);
       expect(controller.lastSave, isFalse);
-      expect(find.text('Recovered after connecting'), findsOneWidget);
-      expect(controller.commitCalls, 0);
       expect(finished, isFalse);
+      await _finishWhileReading(tester, controller, finishSummary);
 
       await tester.tap(find.text(shareTestStrings.shSave));
       await tester.pumpAndSettle();
       expect(controller.commitCalls, 1);
+      expect(finished, isFalse);
+      expect(find.text(shareTestStrings.shareSaveFailed), findsOneWidget);
+      expect(find.text('Recovered after connecting'), findsOneWidget);
+
+      await tester.tap(find.text(shareTestStrings.shSave));
+      await tester.pumpAndSettle();
+      expect(controller.commitCalls, 2);
+      expect(controller.runCalls, 2);
       expect(finished, isTrue);
     },
   );
 }
 
-Future<void> _confirmShare(WidgetTester tester) async {
-  await tester.tap(find.text(shareTestStrings.shareConfirmAction));
-  await tester.pump();
+Future<void> _finishWhileReading(
+  WidgetTester tester,
+  _FakeProcessingController controller,
+  Completer<TranscriptNote> finishSummary,
+) async {
+  final lines = controller.preview.transcript;
+  final save = find.text(shareTestStrings.shSave);
+  Finder paragraphText(TranscriptLine line) => find.byWidgetPredicate(
+    (widget) => widget is Text && widget.data?.trim() == line.text,
+  );
+  expect(paragraphText(lines.first), findsOneWidget);
+  expect(find.text(shareTestStrings.shSummarize), findsOneWidget);
+  await tester.tap(save);
+  expect(controller.commitCalls, 0);
+
+  await tester.drag(find.byType(CustomScrollView), const Offset(0, -510));
+  await tester.pumpAndSettle();
+  final paragraph = lines
+      .map(paragraphText)
+      .firstWhere(
+        (finder) =>
+            finder.hitTestable().evaluate().isNotEmpty &&
+            tester.getCenter(finder).dy > 160,
+      );
+  final before = tester.getCenter(paragraph).dy;
+  finishSummary.complete(
+    shareTestNote(gist: 'Recovered after connecting', transcript: lines),
+  );
+  await tester.pumpAndSettle();
+  expect(tester.getCenter(paragraph).dy, closeTo(before, 1));
+  expect(find.text('Recovered after connecting'), findsNothing);
+  await tester.tap(find.text(shareTestStrings.overview));
+  await tester.pumpAndSettle();
+  expect(find.text('Recovered after connecting'), findsOneWidget);
 }
 
 Widget _shareApp({
@@ -89,9 +152,11 @@ Widget _shareApp({
 }
 
 final class _FakeProcessingController extends ProcessingController {
-  _FakeProcessingController(this._outcomes);
+  _FakeProcessingController(this._outcomes, {required this.preview});
 
   final List<Object> _outcomes;
+  final TranscriptNote preview;
+  Object? _owner;
   int runCalls = 0;
   int commitCalls = 0;
   int discardCalls = 0;
@@ -99,6 +164,9 @@ final class _FakeProcessingController extends ProcessingController {
 
   @override
   ProcessingState build() => const ProcessingState();
+
+  @override
+  bool isOwnedBy(Object owner) => identical(owner, _owner);
 
   @override
   Future<void> run(
@@ -109,15 +177,23 @@ final class _FakeProcessingController extends ProcessingController {
   }) async {
     runCalls++;
     lastSave = save;
+    _owner = owner;
     final outcome = _outcomes.removeAt(0);
-    state = outcome is TranscriptNote
-        ? ProcessingState(result: outcome)
-        : ProcessingState(error: outcome);
+    if (outcome is Future<TranscriptNote>) {
+      state = ProcessingState.summarizing(
+        ProcessingState(settings: shareTestSettings()),
+        preview,
+      );
+      state = ProcessingState(result: await outcome);
+    } else {
+      state = ProcessingState(error: outcome);
+    }
   }
 
   @override
   Future<void> commit() async {
     commitCalls++;
+    if (commitCalls == 1) throw StateError('Local write failed');
   }
 
   @override

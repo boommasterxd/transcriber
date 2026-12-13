@@ -21,7 +21,7 @@ List<HistoryGroup> groupNotesByAge(
   };
 
   for (final note in notes) {
-    grouped[_periodFor(note.createdAt, now, startOfToday)]!.add(note);
+    grouped[historyPeriod(note.createdAt, now, startOfToday)]!.add(note);
   }
 
   return HistoryPeriod.values
@@ -35,7 +35,7 @@ List<HistoryGroup> groupNotesByAge(
       .toList(growable: false);
 }
 
-HistoryPeriod _periodFor(
+HistoryPeriod historyPeriod(
   DateTime createdAt,
   DateTime now,
   DateTime startOfToday,

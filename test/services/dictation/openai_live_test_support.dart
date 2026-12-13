@@ -1,17 +1,24 @@
 import 'package:transcriber/data/models/remote_provider.dart';
+import 'package:transcriber/data/models/speech_preferences.dart';
 import 'package:transcriber/services/dictation/live_transcription.dart';
 import 'package:transcriber/services/dictation/openai_live_transcription_client.dart';
 
 import 'live_test_support.dart';
 
 LiveClientTestHarness<OpenAiLiveTranscriptionClient> createOpenAiHarness({
+  String modelId = 'gpt-live-transcribe',
+  bool requireFinalSegments = false,
+  SpeechPreferences speech = const SpeechPreferences(),
   Duration finalizationTimeout = const Duration(seconds: 4),
 }) => LiveClientTestHarness.create(
   (connector) => OpenAiLiveTranscriptionClient(
-    const LiveTranscriptionConfig(
+    LiveTranscriptionConfig(
       provider: RemoteProviderId.openai,
-      apiKey: 'secret-openai-key',
+      modelId: modelId,
+      requireFinalSegments: requireFinalSegments,
+      credentials: const DictationCredentials('secret-openai-key'),
       languageCode: 'de',
+      speech: speech,
     ),
     connector: connector.call,
     finalizationTimeout: finalizationTimeout,

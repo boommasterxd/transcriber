@@ -6,6 +6,7 @@ import '../../../core/toast.dart';
 import '../../../data/models/app_settings.dart';
 import '../../../data/models/audio_import_selection.dart';
 import '../../../data/models/transcript_note.dart';
+import '../../../data/models/speech_preferences.dart';
 import '../../../services/storage/audio_cache_manager.dart';
 import '../../../services/storage/managed_audio_file.dart';
 import '../../../state/providers.dart';
@@ -49,7 +50,7 @@ Future<void> startAudioImport(
       await discardPickedAudio(cacheManager, selection);
       return;
     }
-    await _approveImport(
+    await _processImport(
       context,
       cacheManager,
       selection,
@@ -72,7 +73,7 @@ Future<void> startAudioImport(
   }
 }
 
-Future<void> _approveImport(
+Future<void> _processImport(
   BuildContext context,
   AudioCacheManager cacheManager,
   AudioImportSelection selection,
@@ -91,18 +92,30 @@ Future<void> _approveImport(
     if (!context.mounted || !canContinue()) return;
     final settings = await readSettings();
     if (!context.mounted || !canContinue()) return;
-    final approved = await showProcessingApproval(
-      context,
-      settings: settings,
-      recovered: recoveryIsCurrent != null,
-    );
-    if (!approved || !context.mounted || !canContinue()) return;
+    SpeechPreferences? approvedSpeech;
+    if (recoveryIsCurrent != null) {
+      final repository = ProviderScope.containerOf(
+        context,
+        listen: false,
+      ).read(settingsRepositoryProvider);
+      approvedSpeech = (await repository.speechPreferences()).forProvider(
+        settings.asrProvider,
+      );
+      if (!context.mounted || !canContinue()) return;
+      final resume = await confirmRecoveredAudio(
+        context,
+        settings,
+        approvedSpeech,
+      );
+      if (!resume || !context.mounted || !canContinue()) return;
+    }
     await starter(
       context,
       ProcessingNavigationRequest(
         audio: imported,
         source: NoteSource.file,
         settings: settings,
+        approvedSpeech: approvedSpeech,
         fileName: selection.fileName,
       ),
     );

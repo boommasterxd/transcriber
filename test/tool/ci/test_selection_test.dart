@@ -1,4 +1,4 @@
-import 'package:test/test.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 import '../../../tool/ci/test_selection.dart';
 import 'git_fixture.dart';

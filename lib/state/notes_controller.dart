@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/models/audio_ownership.dart';
 import '../data/models/transcript_note.dart';
+import '../data/repositories/notes_repository.dart';
 import 'history_controller.dart';
 import 'providers.dart';
 
@@ -52,6 +53,17 @@ class NotesController extends Notifier<List<TranscriptNote>> {
     _cache(await ref.read(notesRepositoryProvider).add(note));
     _invalidateHistory();
   });
+
+  Future<bool> attachOverview(TranscriptNote note, SavedOverview overview) =>
+      _enqueue(() async {
+        final saved = await ref
+            .read(notesRepositoryProvider)
+            .attachOverview(note, overview);
+        if (saved == null) return false;
+        _cache(saved);
+        _invalidateHistory();
+        return true;
+      });
 
   Future<void> addWithStagedAudio(
     TranscriptNote note,

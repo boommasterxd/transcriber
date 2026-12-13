@@ -1,5 +1,7 @@
 # Operations
 
+For everyday use, see [Using Transcriber](using-transcriber.md). For a new installation, start with the [Android download and setup guide](../README.md#get-started).
+
 ## Interrupted Android Audio Selection
 
 When Android recreates the app while the system document picker is open, the normal entry point offers the recovered audio once onboarding is complete. Confirming starts processing the validated app-owned copy. Cancelling or dismissing the offer removes that copy and leaves the original with its document provider. A new selection supersedes pending recovery. Recovery errors use the generic import error and permit a fresh selection.
@@ -22,11 +24,21 @@ flutter pub get --enforce-lockfile
 flutter run
 ```
 
-On first launch, expand a provider row on **Connect a provider** to connect OpenAI or Google Gemini. Each provider key is shared by both tasks and is saved after its provider accepts an authenticated model-list request. The next screen shows **Speech to text** and optional **Summary** task cards. Open a card's model row and choose a connected provider if needed. Tap a model or focus it and press Enter or Space to save it and close the picker. Moving focus and dismissing the picker preserve the saved model. Use **Refresh models**, pull to refresh, F5, or the TalkBack refresh action to reload the list. Continue after choosing available models and configuring appearance. The recording screen requests microphone access when you choose to record. File import and share remain available with microphone access denied. Later, **Settings > Model selection** offers the same cards without the wizard. Open its **Providers & API keys** entry to manage credentials. **Settings > General** combines language and region, appearance, and privacy. The overview footer shows the installed app version and build number.
+1. On **Connect a provider**, expand OpenAI or Google Gemini. The question mark in the key field opens instructions for that provider. See [provider setup](provider-setup.md) for billing and permissions. Tap **Connect** to validate the key with a model-list request. After a successful connection, tap **Next**.
+2. On **Choose models**, select a **Speech to text** model. Select a **Summary** model or disable summaries. Tap **Next**.
+3. On **Language & style**, select the app language, audio language and appearance. Tap **Done**. Recording asks for microphone access separately. Importing and sharing work without it.
 
-To enable keyboard dictation, open **Settings > Transcriber keyboard** and select **Start setup**. The setup screen shows the live provider and guides you through **Enable in Android** and **Select the keyboard**. Android owns the keyboard switcher shown by Samsung Keyboard and Gboard. Once selected, use the microphone permission control in keyboard setup to enable dictation. Return through **Manage keyboard** to review that permission later.
+Later, use **Settings → Model selection** to change models and **Settings → Providers & API keys** to manage connections. Tap a model or focus it and press Enter or Space to save it. Dismissing the picker without selecting a model preserves the current choice. Use **Refresh models**, pull to refresh, F5 or the TalkBack refresh action to reload the list.
 
-When another app sends audio to Transcriber, check the audio and transcript recipients on the confirmation sheet before starting. If you change processing settings after an error, check the updated recipients and confirm again. Save the finished note when you want to keep it, or dismiss the sheet to discard the result.
+Appearance, language and privacy are on the settings overview on phones and under **General** on tablets. The overview footer shows the installed app version and build number.
+
+Select an icon under **Accent color & app icon** to change the app accent and the Android launcher icon together. The launcher controls the icon outline, refresh timing and optional system tint.
+
+On a test installation, change the color after opening the app from the launcher. Settings must stay open. Check that the selected icon reopens the existing task, survives a cold start and leaves one target for audio sharing. If `flutter run` tries to start the disabled blue alias on a development install, open the active icon and select blue before relaunching with Flutter.
+
+For dictation, open **Settings > Dictation keyboard**. Check the default model, then follow **Allow microphone**, **Open keyboard list** and **Choose keyboard**. Test **Settings > Dictation pill** separately and confirm that **Open Accessibility** appears only after granting microphone access. Android owns the input-method picker. The same page displays the current status and offers a collapsible dictation guide.
+
+Check the audio and transcript recipients under **Model selection**. Selecting a file, opening it with Transcriber or sharing it from another app starts processing automatically. Verify that each stage shows its provider and model. Save the finished share result to keep it. Use Android Back or drag down to discard the preview. If saving fails, tap **Save** again to retry without resending the audio.
 
 ## Validation
 
@@ -67,7 +79,7 @@ JAVA_HOME=/path/to/jdk17 android/gradlew -p android \
   :app:connectedDebugAndroidTest
 ```
 
-The [CI device runner](../tool/ci/run_android_device_tests.sh) creates a disposable, offline API 35 emulator and runs instrumentation. It then runs the separate picker recovery fixture against the debug APK. That fixture clears its test package data before and after the scenario and requires the designated disposable emulator. For an attached test device, follow the [manual picker recovery procedure](#interrupted-android-audio-selection) separately from the Gradle instrumentation command.
+The [local device runner](../tool/ci/run_android_device_tests.sh) creates a disposable, offline API 35 emulator and runs instrumentation. It then runs the separate picker recovery fixture against the debug APK. That fixture clears its test package data before and after the scenario and requires the designated disposable emulator. For an attached test device, follow the [manual picker recovery procedure](#interrupted-android-audio-selection) separately from the Gradle instrumentation command.
 
 ## Android Gradle Migration
 
@@ -77,9 +89,15 @@ The current build uses built-in Kotlin and pins `android.newDsl=false` to match 
 2. Resolve any incompatible consumers through supported upstream releases or interfaces. Once the pinned Flutter release and resolved plugins support the public DSL together, verify an ordinary Flutter build with the public DSL before removing the compatibility flag. Leave shared SDK files and compiler warning settings intact.
 3. Clean the affected application build output. If the dependency graph changes, regenerate the Gradle locks and verify the locked native test command.
 4. Build both debug and release APKs with the pinned Flutter SDK. Verify both resolved runtime dependency graphs use AndroidX and both builds succeed with Jetifier disabled.
-5. Verify recording, file import/recovery, and share/open-file flows on a supported Android device or emulator. Hosted JVM tests and instrumented-test compilation do not establish actual OS or Flutter-engine behavior.
+5. Verify recording, file import/recovery, and share/open-file flows on a supported Android device or emulator. Hosted unit tests do not establish actual OS or Flutter-engine behavior.
 
 Use the existing local native validation commands above. Adopt AGP 10 after the stable release and compatible versions of Flutter and its native plugins are available.
+
+## Floating dictation verification
+
+On an isolated Android 13+ device with a synthetic editor and an offline provider fixture, enable both dictation options. Open a normal field with Gboard or Samsung Keyboard. Check tap and hold, pause, resume, discard, final insertion, movement over the keyboard and position restoration. Check reduced motion and both themes. Switch to the Transcriber keyboard and verify the floating controls disappear. Switch fields or hide the keyboard during capture and confirm no late text reaches another field. Disable the accessibility service and confirm the keyboard remains available.
+
+Check that unavailable or enabled features are never suggested. Hide a tip permanently, reopen settings and verify the individual and global tip switches independently.
 
 ## Keyboard Dictation Verification
 
@@ -94,7 +112,7 @@ Use non-production speech without personal information. Verify the complete matr
 - tap backspace to delete one code point, delete a selected range, and hold it to verify accelerated repeat deletion stops immediately on release;
 - pause and resume dictation within one minute, confirming the timer and waveform freeze, no paused audio is sent, and the existing live session continues;
 - let a session reach its time limit or remain paused for one minute, and verify that capture stops and available text is committed to the same editor;
-- block network access before starting and confirm the keyboard leaves the connecting state with a timeout message within the bounded connection deadline;
+- for a live model, block network access before starting and confirm the keyboard leaves the connecting state with a timeout message within the bounded connection deadline;
 - stop while a partial segment exists and verify the last segment is finalized;
 - change fields, switch applications, hide or replace the keyboard, and confirm recording stops immediately;
 - press Home, lock and unlock the display, and immediately reopen the previous editor, confirming the keyboard returns ready instead of showing a stale unavailable surface;
@@ -103,7 +121,8 @@ Use non-production speech without personal information. Verify the complete matr
 - confirm password fields, PIN fields, and other sensitive editors cannot start dictation;
 - inspect light and dark themes, large system text, landscape constraints, visible focus, and TalkBack labels.
 
-Provider smoke tests must cover both `gpt-live-transcribe` and `gemini-3.5-transcribe-live`, including denied microphone permission, missing or invalid keys, provider rejection, network timeout, explicit cancel, and normal stop.
+Use isolated provider fixtures for `gpt-transcribe` and `gemini-transcribe-1`, including denied microphone permission, missing or invalid keys, provider rejection, network timeout, explicit cancel, and normal stop.
+Switch the saved Google transcription model from `gemini-3.5-transcribe` to `gemini-transcribe-1`. Verify that both surfaces show **Gemini Transcribe 1**. Confirm zero network traffic during recording and on discard. Stop a new session and verify exactly one transfer using `gemini-transcribe-1`. With `gpt-transcribe`, verify both surfaces open `gpt-live-transcribe` and files still use `gpt-transcribe`. Check that the keyboard previews text and commits it on stop. The pill should insert each confirmed phrase once, in order, while recording. Stop must add only the remaining text. Cancel must leave inserted phrases intact and drop pending results.
 
 ## Database Migration Verification
 
@@ -132,7 +151,9 @@ Use non-production audio without personal information. Test all selected combina
 
 Also test summary disabled, key replacement failure, provider throttling, network timeout, malformed provider responses, cancellation, and retry.
 
-Force a summary failure after successful transcription and verify that the regular screen saves a transcript-only note with a visible warning and expandable transcript. In the share popup, verify both explicit save and discard. Reopen a saved note and confirm that the warning and sanitized diagnostic remain, summary sections are hidden, and the full transcript is readable. Check phone and tablet layouts, keyboard operation, and TalkBack. With long transcript text and task lists, verify scrolling and full-text copy. For retained audio, verify play, pause and seeking with touch, keyboard and TalkBack. Transcription failures must still show the processing error screen without creating a note.
+With a mock provider, paste a list of synthetic names under **Text & dictionary**. Check case-insensitive duplicates, the 200-entry limit and persistence after restarting. Exercise recordings, sharing, keyboard and pill with cleanup off and on. Verify that only Advanced sends an extra text request, that live previews never trigger one and that a change of editor requires a new confirmation. Reject a cleanup request and check that the original text survives.
+
+Force a summary failure after successful transcription and verify that the regular screen saves a transcript-only note with a visible warning and immediately readable transcript. In the share popup, verify both explicit save and discard. Reopen a saved note and confirm that the warning and sanitized diagnostic remain, summary sections are hidden, and the full transcript is readable. Check phone and tablet layouts, keyboard operation, and TalkBack. With long transcript text and task lists, verify scrolling and full-text copy. For retained audio, verify play, pause and seeking with touch, keyboard and TalkBack. Transcription failures must still show the processing error screen without creating a note.
 
 ## Troubleshooting
 
@@ -143,7 +164,7 @@ Force a summary failure after successful transcription and verify that the regul
 - Processing times out: retry on a stable network and inspect provider status without logging credentials or transcript content.
 - Processing is interrupted after leaving the app: keep Transcriber visible and retry. Cloud requests intentionally do not run in an Android foreground service.
 - Keyboard recording does not start: confirm microphone permission, a valid key for the selected transcription provider, and a normal non-sensitive text field.
-- The keyboard does not appear in the picker: use the Transcriber settings card to open Android's input-method settings and enable it first.
+- The keyboard does not appear in the picker: open **Settings > Dictation keyboard > Open keyboard list** first.
 - Live setup is rejected: follow the keyboard's specific authentication, quota, model-access, configuration, or timeout message. Gemini language hints must use supported BCP-47 values such as `de-DE` and `en-US`; OpenAI live transcription may require billing or model access beyond basic key validation.
 - Live setup cannot connect on a proxy-only network: the keyboard uses a direct TLS connection to its provider. Try a network that permits that connection.
 - Live text stops updating: stop the session and retry on a stable network. Switching fields or hiding the keyboard intentionally terminates the current session.
@@ -153,7 +174,7 @@ Force a summary failure after successful transcription and verify that the regul
 
 ### Signing prerequisites
 
-The [Release workflow](../.github/workflows/release.yml) builds an unsigned APK, signs it in `release-signing`, and publishes it in `release`. Configure both GitHub environments to accept only the `main` branch. Keep repository write access exclusive to the owner so GitHub restricts manual workflow dispatch and direct release creation to that account. With this access policy, configure both environments without required reviewers so signing and publication proceed automatically. Store the established Android signing key only in the `release-signing` environment using these secrets.
+The [Release workflow](../.github/workflows/release.yml) builds Standard and Full in parallel, signs both in `release-signing`, and publishes them in `release`. Configure both GitHub environments to accept only the `main` branch. Keep repository write access exclusive to the owner so GitHub restricts manual workflow dispatch and direct release creation to that account. With this access policy, configure both environments without required reviewers so signing and publication proceed automatically. Store the established Android signing key only in the `release-signing` environment using these secrets.
 
 | Secret | Value |
 |---|---|
@@ -174,12 +195,12 @@ Publication jobs are serialized by the normalized version without interrupting a
 
 ### Artifacts and verification
 
-The unsigned APK passes to the signing job in the `android-unsigned` Actions artifact. The signing job produces exactly `transcriber-<version>-android.apk` and its `SHA256SUMS` in `android-signed`. The publication job verifies the file set and checksum. The GitHub CLI then creates a draft with generated release notes, uploads both files, and publishes GitHub Release `v<version>`. This order also supports [immutable releases](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases). An already published version is rejected. The workflow attempts to delete the intermediate Actions artifacts after publication. Any remaining artifacts expire after three days.
+The matrix produces `android-unsigned-standard` and `android-unsigned-full`. Standard sets `--dart-define=STANDARD_EDITION=true` to remove the pill service from the merged manifest and hide its controls. Full sets it to false. The signing job checks both manifests and signs each APK with the established key. The publisher requires exactly the [two APKs](../README.md#choose-your-apk) and both matching checksum files in `android-signed`. The GitHub CLI then creates a draft with generated release notes, uploads all four files, and publishes GitHub Release `v<version>`. This order also supports [immutable releases](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases). An already published version is rejected. The workflow attempts to delete the intermediate Actions artifacts after publication. Any remaining artifacts expire after three days.
 
-Download the APK and `SHA256SUMS` from the same release into one directory. From that directory, verify the download before installing:
+Download your APK and its checksum file (`SHA256SUMS-standard` for Standard or `SHA256SUMS` for Full) from the same release into one directory. From that directory, verify the download before installing:
 
 ```bash
-sha256sum --check SHA256SUMS
+sha256sum --check SHA256SUMS-standard  # for Full use SHA256SUMS
 ```
 
 The checksum verifies the downloaded file. The protected signing job verifies the APK's package and certificate. Before release acceptance, install or upgrade on an arm64 Android device and complete the device checks above.
@@ -193,6 +214,10 @@ ANDROID_BUILD_TOOLS="$ANDROID_HOME/build-tools/36.0.0" \
 
 ### Preview APK
 
-The manual [Build APK workflow](../.github/workflows/build-apk.yml) builds an AOT release-mode preview with `TRANSCRIBER_TEST_APK=true`. Like Release, it checks the original `boommasterxd` account ID and the account requesting any rerun. Download `transcriber-preview-android.apk` from the three-day `transcriber-preview-android` Actions artifact. It installs alongside the public app as `Transcriber Test` with the separate package ID `com.transcriber.app.preview` and its own local data. It is signed with the runner's debug key. The workflow checks the package ID and validates the APK signature. If another run uses a different debug key, reinstall the preview to test that build. The public package uses the protected Release workflow.
+The manual [Build APK workflow](../.github/workflows/build-apk.yml) builds Standard and Full previews in parallel on separate runners with `TRANSCRIBER_TEST_APK=true`. Like Release, it checks the original `boommasterxd` account ID and the account requesting any rerun. Download `transcriber-preview-standard-android` or `transcriber-preview-full-android` within three days. Each contains the matching APK. It installs alongside the public app as `Transcriber Test` with the separate package ID `com.transcriber.app.preview` and its own local data. It is signed with the runner's debug key. The workflow checks the package ID and validates the APK signature. The runners may use different debug keys. Switching previews can require uninstalling the previous preview, which deletes its local data. Use the protected Release workflow for public releases.
 
-The Android package remains arm64-only. Preserve release signing, checksum verification, and minimal Android permissions. The main activity is exported for the launcher. The exported share activity imports one URI from audio `VIEW`, `SEND`, and `SEND_MULTIPLE` intents into bounded, sanitized app-private storage. `SEND_MULTIPLE` uses the first URI, so share each file separately to process every file. Explicit media intents to the main activity are forwarded to the share activity. The exported input-method service requires `android.permission.BIND_INPUT_METHOD`.
+For the historical Full-only candidate, run **Build APK** on protected `main` with **Sign 47677ed** selected. The build checks out only commit `47677edcd7f40f547da7a8f75d5a2ddafd29a38c`. A separate runner uses the signing scripts from the protected workflow revision and the `release-signing` environment. Download the APK and `SHA256SUMS` from `transcriber-signed-47677ed` within one day. The workflow creates no tag or release. Anyone signed into GitHub with repository read access can download the artifacts.
+
+This candidate uses the production identity and shares the installed app’s data. Use a test device or profile. Version `1.7.2-rc.1` reuses build number 1017 from 1.7.1 so the next stable release can still increase the build number.
+
+The Android package remains arm64-only. Preserve release signing, checksum verification, and minimal Android permissions. The active launcher alias opens the main activity through a short-lived launcher activity. The exported share activity imports one URI from audio `VIEW`, `SEND`, and `SEND_MULTIPLE` intents into bounded, sanitized app-private storage. `SEND_MULTIPLE` uses the first URI, so share each file separately to process every file. Explicit media intents to the main activity are forwarded to the share activity. The exported input-method service requires `android.permission.BIND_INPUT_METHOD`.

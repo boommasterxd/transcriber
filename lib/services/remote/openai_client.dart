@@ -1,16 +1,15 @@
-import 'dart:convert';
-import 'dart:io';
-
 import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
 
+import '../../data/models/processing_speed.dart'
+    show RemoteStage, supportsSpeed;
 import '../../data/models/remote_provider.dart';
 import '../../data/models/transcript_note.dart';
 import '../../data/models/transcription_result.dart';
 import '../service_exceptions.dart';
+import 'inline_audio_request.dart';
 import 'mime_utils.dart';
 import 'model_catalog_listing.dart';
-import 'openai_inline_audio_request.dart';
 import 'provider_model_capabilities.dart';
 import 'remote_api_client.dart';
 import 'remote_audio_limits.dart';
@@ -18,7 +17,9 @@ import 'remote_http.dart';
 import 'transcription_prompt.dart';
 
 /// Direct REST client for OpenAI's chat and transcription endpoints.
-class OpenAiClient with ModelCatalogListing implements RemoteProviderClient {
+class OpenAiClient
+    with ModelCatalogListing, TranscriptionProviderClient
+    implements RemoteProviderClient {
   OpenAiClient({required this.apiKey, http.Client? httpClient})
     : _http = httpClient ?? http.Client(),
       _ownsHttp = httpClient == null;
@@ -55,6 +56,8 @@ class OpenAiClient with ModelCatalogListing implements RemoteProviderClient {
     required String systemPrompt,
     required String userPrompt,
     required String modelId,
+    int? outputTokens,
+    ProcessingSpeed speed = ProcessingSpeed.standard,
     RemoteCancellation? cancellation,
   }) async {
     if (!ProviderModelCapabilities.isOpenAiSummaryModel(modelId)) {
@@ -62,15 +65,49 @@ class OpenAiClient with ModelCatalogListing implements RemoteProviderClient {
         'The selected OpenAI model does not support text summaries.',
       );
     }
+    final supported = supportsSpeed(
+      RemoteStage.summary,
+      RemoteProviderId.openai,
+      modelId,
+      speed,
+    );
+    if (speed == ProcessingSpeed.ultrafast && supported) {
+      final result = await _postJson(
+        '/responses',
+        {
+          'model': modelId,
+          'service_tier': 'ultrafast',
+          'store': false,
+          'instructions': systemPrompt,
+          'input': userPrompt,
+          'max_output_tokens': ?outputTokens,
+          if (outputTokens != null)
+            'text': {
+              'format': {'type': 'json_object'},
+            },
+        },
+        textLength: userPrompt.length,
+        timeout: remoteChatTimeout,
+        cancellation: cancellation,
+      );
+      return _responseText(result);
+    }
     final json = await _postJson(
       '/chat/completions',
       {
         'model': modelId,
+        if (speed == ProcessingSpeed.fast && supported) 'service_tier': 'fast',
+        'max_completion_tokens': ?outputTokens,
+        if (outputTokens != null) ...{
+          'store': false,
+          'response_format': {'type': 'json_object'},
+        },
         'messages': [
           {'role': 'system', 'content': systemPrompt},
           {'role': 'user', 'content': userPrompt},
         ],
       },
+      textLength: userPrompt.length,
       timeout: remoteChatTimeout,
       cancellation: cancellation,
     );
@@ -78,15 +115,13 @@ class OpenAiClient with ModelCatalogListing implements RemoteProviderClient {
   }
 
   @override
-  Future<TranscriptionResult> transcribe(
-    String audioPath, {
+  Future<TranscriptionResult> transcribeAudio(
+    AudioUpload file, {
     required String modelId,
     String? languageCode,
     RemoteCancellation? cancellation,
   }) async {
-    final file = File(audioPath);
-    final length = await validateRemoteAudioFile(
-      file,
+    final length = await file.validate(
       maxBytes: remoteAudioLimit(RemoteProviderId.openai, modelId),
       cancellation: cancellation,
     );
@@ -106,7 +141,8 @@ class OpenAiClient with ModelCatalogListing implements RemoteProviderClient {
       );
     }
     return _transcribeWithAudioEndpoint(
-      audioPath,
+      file,
+      length: length,
       modelId: modelId,
       languageCode: languageCode,
       cancellation: cancellation,
@@ -114,7 +150,8 @@ class OpenAiClient with ModelCatalogListing implements RemoteProviderClient {
   }
 
   Future<TranscriptionResult> _transcribeWithAudioEndpoint(
-    String audioPath, {
+    AudioUpload file, {
+    required int length,
     required String modelId,
     String? languageCode,
     RemoteCancellation? cancellation,
@@ -134,22 +171,31 @@ class OpenAiClient with ModelCatalogListing implements RemoteProviderClient {
     if (languageCode != null &&
         languageCode.isNotEmpty &&
         languageCode != 'auto') {
-      request.fields['language'] = languageCode;
+      request.fields[modelId == 'gpt-transcribe' ? 'languages[]' : 'language'] =
+          languageCode;
+    }
+    if (modelId == 'gpt-transcribe') {
+      for (final word in file.speech.words) {
+        request.files.add(http.MultipartFile.fromString('keywords[]', word));
+      }
+    } else if (spellingPrompt(modelId, file.speech.words) case final prompt?) {
+      request.fields['prompt'] = prompt;
     }
     cancellation?.throwIfCancelled();
-    final extension = p.extension(audioPath).toLowerCase();
+    final extension = p.extension(file.path).toLowerCase();
     final contentType = extension == '.opus'
         ? 'audio/ogg'
-        : audioMimeType(audioPath);
+        : audioMimeType(file.path);
     final uploadExtension = switch (contentType) {
       'application/octet-stream' => '',
       _ when extension == '.opus' => '.ogg',
       _ => extension,
     };
     request.files.add(
-      await http.MultipartFile.fromPath(
+      http.MultipartFile(
         'file',
-        audioPath,
+        file.openRead(length),
+        length,
         filename: 'audio$uploadExtension',
         contentType: http.MediaType.parse(contentType),
       ),
@@ -162,14 +208,13 @@ class OpenAiClient with ModelCatalogListing implements RemoteProviderClient {
       cancellation: cancellation,
     );
     validateRemoteResponse(
-      statusCode: response.statusCode,
-      body: response.body,
+      response: response,
       errorLabel: 'OpenAI transcription error',
       secret: apiKey,
       preferScalarError: true,
     );
-    final json = decodeRemoteJsonObject(
-      response.body,
+    final json = await decodeRemoteJsonObject(
+      response.bodyBytes,
       'OpenAI transcription response',
     );
     final text = (json['text'] as String? ?? '').trim();
@@ -177,7 +222,7 @@ class OpenAiClient with ModelCatalogListing implements RemoteProviderClient {
   }
 
   Future<TranscriptionResult> _transcribeWithAudioChat(
-    File file, {
+    AudioUpload file, {
     required int length,
     required String modelId,
     String? languageCode,
@@ -190,13 +235,29 @@ class OpenAiClient with ModelCatalogListing implements RemoteProviderClient {
       );
     }
     cancellation?.throwIfCancelled();
-    final request = OpenAiInlineAudioRequest(
+    final request = InlineAudioRequest(
       Uri.parse('$_baseUrl/chat/completions'),
       file,
       length,
-      modelId: modelId,
-      prompt: buildTranscriptionPrompt(languageCode),
-      format: format,
+      {
+        'model': modelId,
+        'modalities': ['text'],
+        'messages': [
+          {
+            'role': 'user',
+            'content': [
+              {
+                'type': 'text',
+                'text': buildTranscriptionPrompt(languageCode, file),
+              },
+              {
+                'type': 'input_audio',
+                'input_audio': {'format': format, 'data': ''},
+              },
+            ],
+          },
+        ],
+      },
     )..headers['Authorization'] = 'Bearer $apiKey';
     final json = await _requestJson(
       request,
@@ -212,6 +273,21 @@ class OpenAiClient with ModelCatalogListing implements RemoteProviderClient {
       text: text,
       segments: text.isEmpty ? const [] : [TranscriptLine(text: text)],
     );
+  }
+
+  String _responseText(Map<String, dynamic> response) {
+    if (response case {'status': 'completed', 'output': final List items}) {
+      final parts = <String>[
+        for (final item in items)
+          if (item case {'type': 'message', 'content': final List content})
+            for (final part in content)
+              if (part case {'type': 'output_text', 'text': final String value})
+                value,
+      ];
+      final text = parts.join().trim();
+      if (text.isNotEmpty) return text;
+    }
+    throw const RemoteApiException('OpenAI returned an incomplete response.');
   }
 
   String _messageText(Map<String, dynamic> json) {
@@ -242,19 +318,17 @@ class OpenAiClient with ModelCatalogListing implements RemoteProviderClient {
   Future<Map<String, dynamic>> _postJson(
     String path,
     Map<String, dynamic> payload, {
+    required int textLength,
     required Duration timeout,
     RemoteCancellation? cancellation,
   }) async {
-    return _requestJson(
-      http.Request('POST', Uri.parse('$_baseUrl$path'))
-        ..headers.addAll({
-          'Authorization': 'Bearer $apiKey',
-          'Content-Type': 'application/json',
-        })
-        ..body = jsonEncode(payload),
-      timeout,
-      cancellation: cancellation,
+    final request = await jsonPostRequest(
+      Uri.parse('$_baseUrl$path'),
+      payload,
+      textLength: textLength,
     );
+    request.headers['Authorization'] = 'Bearer $apiKey';
+    return _requestJson(request, timeout, cancellation: cancellation);
   }
 
   Future<Map<String, dynamic>> _requestJson(
@@ -269,12 +343,11 @@ class OpenAiClient with ModelCatalogListing implements RemoteProviderClient {
       cancellation: cancellation,
     );
     validateRemoteResponse(
-      statusCode: response.statusCode,
-      body: response.body,
+      response: response,
       errorLabel: 'OpenAI error',
       secret: apiKey,
       preferScalarError: true,
     );
-    return decodeRemoteJsonObject(response.body, 'OpenAI response');
+    return decodeRemoteJsonObject(response.bodyBytes, 'OpenAI response');
   }
 }

@@ -1,25 +1,38 @@
 'use strict';
 
-const REQUIRED_JOBS = [
-  'workflow-lint', 'dart-quality', 'jvm-quality', 'kotlin-quality', 'dependency-audit',
+const REQUIRED_JOBS = ['workflow-lint', 'dart-quality', 'jvm-quality', 'kotlin-quality', 'dependency-audit'];
+const FLAGS = [
+  'docs_only',
+  'workflow',
+  'dart',
+  'jvm',
+  'native',
+  'build',
+  'dependency_audit',
+  'gitleaks_updater_only',
 ];
-const FLAGS = ['docs_only', 'workflow', 'dart', 'jvm', 'native', 'device', 'build', 'dependency_audit',
-  'gitleaks_updater_only'];
 const REVISIONS = ['base_sha', 'head_sha', 'merge_sha'];
 
 function validateRevisionBinding(outputs, revisions) {
   for (const key of REVISIONS) {
     const value = outputs?.[key];
-    if (typeof value !== 'string' || !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(value)
-      || /^0+$/.test(value) || value !== revisions?.[key]) {
+    if (
+      typeof value !== 'string' ||
+      !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(value) ||
+      /^0+$/.test(value) ||
+      value !== revisions?.[key]
+    ) {
       throw new Error(`CI plan revision ${key} must match the current workflow.`);
     }
   }
 }
 
 function jobPlan(outputs) {
-  if (!outputs || Object.keys(outputs).length !== FLAGS.length + REVISIONS.length
-    || FLAGS.some((flag) => !['true', 'false'].includes(outputs[flag]))) {
+  if (
+    !outputs ||
+    Object.keys(outputs).length !== FLAGS.length + REVISIONS.length ||
+    FLAGS.some((flag) => !['true', 'false'].includes(outputs[flag]))
+  ) {
     throw new Error('Change classification must produce a complete boolean plan.');
   }
   const flags = Object.fromEntries(FLAGS.map((flag) => [flag, outputs[flag] === 'true']));
@@ -32,17 +45,16 @@ function jobPlan(outputs) {
   if (flags.native && !flags.jvm) {
     throw new Error('Android checks must include the JVM test scope.');
   }
-  if (flags.device && !flags.native) {
-    throw new Error('Android device tests require the Android quality job.');
-  }
-  if (flags.gitleaks_updater_only
-    && (!flags.workflow || ['dart', 'jvm', 'native', 'device', 'build'].some((flag) => flags[flag]))) {
+  if (
+    flags.gitleaks_updater_only &&
+    (!flags.workflow || ['dart', 'jvm', 'native', 'build'].some((flag) => flags[flag]))
+  ) {
     throw new Error('The Gitleaks updater test-only plan requires only workflow lint and dependency audit.');
   }
   return {
     'workflow-lint': flags.workflow,
     'dart-quality': flags.dart || (flags.build && !flags.native),
-    'jvm-quality': flags.jvm && !flags.native,
+    'jvm-quality': flags.jvm && (!flags.native || flags.workflow),
     'kotlin-quality': flags.native,
     'dependency-audit': flags.dependency_audit,
   };
@@ -65,16 +77,18 @@ function requireCiSuccess(needs, revisions) {
     }
   }
   if (plan['workflow-lint']) {
-    const expected = needs.changes.outputs.gitleaks_updater_only === 'true' ? 'success' : 'skipped';
-    if (needs['workflow-lint'].outputs?.gitleaks_updater_tests !== expected) {
-      throw new Error(`The dedicated Gitleaks updater test step must be ${expected}.`);
+    const updaterOnly = needs.changes.outputs.gitleaks_updater_only === 'true';
+    const updater = updaterOnly ? 'success' : 'skipped';
+    const integration = updaterOnly ? 'skipped' : 'success';
+    if (needs['workflow-lint'].outputs?.gitleaks_updater_tests !== updater) {
+      throw new Error(`The dedicated Gitleaks updater test step must be ${updater}.`);
+    }
+    if (needs['workflow-lint'].outputs?.gitleaks_integration !== integration) {
+      throw new Error(`The proposed Gitleaks integration test step must be ${integration}.`);
     }
   }
-  if (plan['kotlin-quality']) {
-    const expected = needs.changes.outputs.device === 'true' ? 'success' : 'skipped';
-    if (needs['kotlin-quality'].outputs?.device_tests !== expected) {
-      throw new Error(`Android device tests must be ${expected}.`);
-    }
+  if (plan['kotlin-quality'] && needs['kotlin-quality'].outputs?.native_tests !== 'success') {
+    throw new Error('Android unit tests must succeed.');
   }
 }
 

@@ -1,21 +1,159 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
+import '../../../core/l10n/app_strings.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../state/history_controller.dart';
+import '../../../state/settings_controller.dart';
+import '../../widgets/app_scaffold.dart';
+import '../../widgets/motion_transition.dart';
+import '../../widgets/state_message.dart';
 import 'audio_import.dart';
-import 'widgets/phone_home_view.dart';
+import 'widgets/feature_tip_card.dart';
+import 'widgets/history_scroll.dart';
+import 'widgets/home_actions.dart';
+import 'widgets/library_header.dart';
+import 'widgets/transcript_history.dart';
 
-/// App home: search, active model, manual file import, history, and recording.
-class HomeScreen extends ConsumerWidget {
+/// Both layouts share search, status, continuous history and capture controls.
+class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return PhoneHomeView(
-      onQueryChanged: (query) {
-        ref.read(historyControllerProvider.notifier).search(query);
-      },
-      onPickFile: () => pickHomeAudio(context, ref),
+  Widget build(BuildContext context) => AppScaffold(
+    body: SafeArea(
+      child: MediaQuery.viewInsetsOf(context).bottom > 0
+          ? const TranscriptLibrary(keyboardVisible: true)
+          : const TranscriptLibrary(keyboardVisible: false),
+    ),
+  );
+}
+
+class TranscriptLibrary extends ConsumerStatefulWidget {
+  const TranscriptLibrary({
+    super.key,
+    required this.keyboardVisible,
+    this.selectedId,
+    this.onSelect,
+  });
+
+  final bool keyboardVisible;
+  final String? selectedId;
+  final ValueChanged<String>? onSelect;
+
+  @override
+  ConsumerState<TranscriptLibrary> createState() => _TranscriptLibraryState();
+}
+
+class _TranscriptLibraryState extends ConsumerState<TranscriptLibrary> {
+  late bool _searching = ref
+      .read(historyControllerProvider.notifier)
+      .query
+      .isNotEmpty;
+
+  void _closeSearch() {
+    if (!_searching) return;
+    FocusScope.of(context).unfocus();
+    setState(() => _searching = false);
+    ref.read(historyControllerProvider.notifier).search('');
+  }
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+    canPop: !_searching,
+    onPopInvokedWithResult: (didPop, _) {
+      if (!didPop) _closeSearch();
+    },
+    child: _library(context),
+  );
+
+  Widget _library(BuildContext context) {
+    final page = ref.watch(historyControllerProvider);
+    final history = ref.read(historyControllerProvider.notifier);
+    final feed = history.feedForQuery(page);
+    final strings = ref.watch(stringsProvider);
+    final bottom = widget.keyboardVisible
+        ? 16.0
+        : CaptureDock.clearance(context);
+    final split = widget.onSelect != null;
+    return Stack(
+      children: [
+        HistoryScroll(
+          strings: strings,
+          emptyView: _emptyView(strings, history, split),
+          trailingSpace: bottom,
+          slivers: [
+            SliverToBoxAdapter(
+              child: LibraryHeader(
+                title: (count: feed?.totalCount, compact: split),
+                query: history.query,
+                searching: _searching,
+                onSearch: (query) {
+                  if (_searching) history.search(query);
+                },
+                onToggleSearch: _searching
+                    ? _closeSearch
+                    : () => setState(() => _searching = true),
+              ),
+            ),
+            SliverToBoxAdapter(
+              child: FeatureTipCard(
+                visible:
+                    !_searching &&
+                    !widget.keyboardVisible &&
+                    !page.hasError &&
+                    feed != null,
+              ),
+            ),
+            TranscriptHistory(
+              key: ValueKey(history.query.toLowerCase()),
+              feed: feed,
+              history: history,
+              strings: strings,
+              selectedId: widget.selectedId,
+              onSelect: widget.onSelect,
+            ),
+          ],
+        ),
+        Positioned(
+          bottom: AppTheme.dockInset,
+          left: AppTheme.dockInset,
+          right: AppTheme.dockInset,
+          child: MotionReveal(
+            alignment: Alignment.bottomCenter,
+            child: widget.keyboardVisible ? null : _dock(context, strings),
+          ),
+        ),
+      ],
     );
   }
+
+  Widget? _emptyView(
+    AppStrings strings,
+    HistoryController history,
+    bool split,
+  ) {
+    if (history.query.isEmpty) {
+      return split ? null : HomeEmptyState(title: strings.emptyTitle);
+    }
+    return StateMessage(
+      icon: Icons.search_off_rounded,
+      title: strings.noResults,
+      action: StateAction(
+        label: strings.clearFilter,
+        icon: Icons.backspace_outlined,
+        onPressed: () => history.search(''),
+      ),
+    );
+  }
+
+  Widget _dock(BuildContext context, AppStrings strings) => Center(
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: AppTheme.dockWidth),
+      child: CaptureDock(
+        strings: strings,
+        onPickFile: () => pickHomeAudio(context, ref),
+      ),
+    ),
+  );
 }

@@ -30,21 +30,37 @@ The app needs Android's microphone permission for new recordings and live dictat
 
 The cloud feature you choose requires your own API key and the relevant audio recording or transcript text. You are under no obligation to provide these. Without them, the corresponding cloud feature cannot run. Summaries and live dictation are optional.
 
-### Clipboard, sharing and live dictation
+### Clipboard and sharing
 
-When you copy, the app puts the transcript on the Android clipboard. When you share a note, the app passes its title, transcript and any short summary to the destination app you choose. If the app knows that the title or short summary was AI-generated, it labels the relevant text and includes its AI origin in machine-readable form.
+When you copy, the app puts the transcript or the selected passage on the Android clipboard. When you share a note, the app passes its title, transcript and any short summary to the destination app you choose. If the app knows that the title or short summary was AI-generated, it labels the relevant text and includes its AI origin in machine-readable form.
 
-Live dictation streams the microphone signal to the selected provider. The app does not store a local audio file for dictation. The recognized text appears in the open text field.
+### Dictation
+
+The dictation keyboard and dictation pill use the selected transcription model. For live dictation, the app streams microphone audio to the selected provider during dictation. For other models, the app temporarily holds the audio in memory and sends it only when recording ends, including when the time limit is reached. If you discard the recording beforehand, no audio is sent in this case. The app does not create a local audio file for dictation. The recognized text appears in the active text field.
+
+To use the optional dictation pill, enable Transcriber’s accessibility service in Android. It checks the type of the active input field and whether the keyboard is visible on your device. It does not read existing text from the field. During live dictation, the service inserts confirmed text segments into the active field as you speak. If you cancel, text already inserted remains in the field. For other models, the service inserts the text only after recording ends. The app stores the pill’s position on your device. You can disable the service at any time in Android.
 
 What the receiving app does with this data is governed by its settings and privacy information.
 
 ## AI providers
 
-The app sends audio and language or model settings to your transcription provider. When summaries are enabled, it sends the transcript text and the settings selected for summarization to your summary provider. Summaries are enabled by default and can be turned off in the settings.
+### Transcription and summaries
 
-When you record or select an audio file, or share an audio file to Transcriber, the app shows who will receive the audio and, if applicable, the transcript text before sending them. Processing starts after you confirm. If a recipient changes when you retry, the app asks you to confirm the recipients again.
+The app sends audio and language or model settings to your transcription provider. Automatic summaries are on by default. After transcription, the app sends the text and selected settings to your summary provider for this purpose. You can turn off automatic summaries in Settings.
 
-When you connect a provider, the app sends the newly entered API key to that provider for verification. It saves the key in secure device storage only after successful verification. The app uses the stored key to authenticate with the provider when you test the connection again, retrieve the model list or submit processing requests. The provider also receives technical information about the connection, such as your IP address and the time of the request.
+When automatic summaries are off, the app sends the text and selected settings to the displayed summary provider only if you request a summary for that individual transcript.
+
+### Dictionary and text cleanup
+
+The app stores your personal dictionary on your device. If the selected model supports it, the app sends the entries to your transcription provider during transcription. With advanced text cleanup, the provider you select for cleanup receives the recognized text and dictionary entries. You can choose a different provider for cleanup than for transcription or summarization. During live dictation, this may happen in segments. Text cleanup may incur additional charges.
+
+### When processing starts
+
+When you record in the app, processing starts when you tap ‘Transcribe’ or release after holding the record or resume button. Sliding to the pause icon only pauses the recording. When you select an audio file, open it with Transcriber or share it to Transcriber, processing starts automatically. You can see the selected recipients in Model selection. If an interrupted file selection is recovered, processing starts only after you confirm.
+
+### API keys and connections
+
+When you connect a provider, the app sends the newly entered API key to that provider for verification. It saves the key in secure device storage only after successful verification. The app uses the stored key to authenticate with the provider when you test the connection again, retrieve the model list or submit processing requests. The provider also receives technical information about the connection, such as your IP address and the time of the request. When you disconnect a provider, the app removes the key from this device. To invalidate the key with the provider, revoke it there as well.
 
 Your agreement with your provider determines the roles and conditions for its processing. If you process other people's data for work, check what is required before recording or sending it. You may only record or share another person's privately spoken words if you have the necessary authority.
 
@@ -52,23 +68,33 @@ Your agreement with your provider determines the roles and conditions for its pr
 
 Under its standard API terms, the contracting party for API customers based in the European Economic Area or Switzerland is OpenAI Ireland Ltd., 1st Floor, The Liffey Trust Centre, 117–126 Sheriff Street Upper, Dublin 1, D01 YC43, Ireland. The [Data Processing Addendum](https://openai.com/policies/data-processing-addendum/) applies to customer data that OpenAI processes on behalf of the API customer.
 
-By default, OpenAI does not use API data to train its models. This may change if you opt in to sharing in your provider account. OpenAI says that its standard audio file transcription endpoint does not retain data in abuse monitoring logs. For live dictation and requests to the chat endpoint, which is also used for summaries or certain audio models, the default abuse monitoring retention period can be up to 30 days. Account settings, legal requirements and specific safety cases can affect retention.
+By default, OpenAI does not use API data to train its models. This may change if you opt in to sharing in your provider account. OpenAI says that its standard audio file transcription endpoint does not retain data in abuse monitoring logs. For live dictation and requests to the Chat Completions and Responses endpoints, OpenAI may keep abuse monitoring logs for up to 30 days by default. For certain audio models, the app also sends audio files for transcription through the Chat Completions endpoint. The same logging policy applies to these requests. For summaries and advanced text cleanup, the app uses the Chat Completions or Responses endpoint depending on the selected speed. Account settings, legal requirements and specific safety cases can affect retention.
 
 The app connects to the global API address. This means that processing may take place outside the European Economic Area, particularly in the United States. [OpenAI's privacy policy](https://openai.com/policies/eu-privacy-policy/) and [OpenAI's API data controls](https://developers.openai.com/api/docs/guides/your-data) explain account data, processing and retention. The international safeguards under the API agreement include the standard contractual clauses incorporated in that agreement.
 
 ### Google Gemini
 
-Your Google contracting entity depends on the billing address of your cloud project. Under the standard terms for Germany, it is Google Cloud EMEA Limited, 70 Sir John Rogerson’s Quay, Dublin 2, Ireland. Google allows use of the Gemini API from age 18 for professional or business purposes. In the European Economic Area, Switzerland and the United Kingdom, Google requires a project with active billing.
+Your Google contracting entity depends on the billing address of your cloud project. Under the standard terms for Germany, it is Google Cloud EMEA Limited, 70 Sir John Rogerson’s Quay, Dublin 2, Ireland. In the European Economic Area, Switzerland and the United Kingdom, Google requires a project with active billing.
 
-Under the [Gemini API terms](https://ai.google.dev/gemini-api/terms), Google processes content from paid services under its [Data Processing Addendum](https://business.safety.google/processorterms/) and does not use that content to improve its products. For safety and abuse checks, Google retains inputs, context and responses for 55 days under its [abuse monitoring policy](https://aistudio.google.com/docs/usage-policies#how-we-handle-data). Authorized staff may review flagged content. Google may also process this data outside the European Economic Area. The terms include standard contractual clauses for relevant international transfers.
+Google processes account, billing and usage data separately under its [privacy policy](https://policies.google.com/privacy?hl=en).
+
+Under the [Gemini API terms](https://ai.google.dev/gemini-api/terms), Google processes content from paid services under its [Data Processing Addendum](https://business.safety.google/processorterms/) and does not use that content to improve its products.
+
+### Google abuse monitoring
+
+For safety and abuse checks, Google retains inputs, context and responses for 55 days under its [abuse monitoring policy](https://aistudio.google.com/docs/usage-policies#how-we-handle-data). Authorized staff may review flagged content. Google may also process this data outside the European Economic Area. The terms include standard contractual clauses for relevant international transfers.
+
+### Temporary audio files at Google
 
 Google says its [Gemini file service](https://aistudio.google.com/docs/files#delete-uploaded) automatically deletes uploaded audio files after 48 hours. Transcriber attempts to delete these files once processing has finished.
 
-For audio file transcription and summary requests, the app turns off additional logging in the Google Cloud project. This does not affect the abuse monitoring described above. Under [Google's project logging policy](https://aistudio.google.com/docs/logs-policy), entries stored in your project are marked for deletion after a maximum of 55 days, depending on the setting. Entries saved in datasets have no fixed retention period.
+### Google project logs and datasets
+
+The app disables additional logging for each individual request for audio file transcription, summarization and advanced text cleanup. This does not change your Google Cloud project settings. Google’s [abuse monitoring](https://aistudio.google.com/docs/usage-policies#how-we-handle-data) is unaffected. Under [Google's project logging policy](https://aistudio.google.com/docs/logs-policy), entries stored in your project are marked for deletion after a maximum of 55 days, depending on the setting. Entries saved in datasets have no fixed retention period.
 
 If you share such datasets with Google through your project, Google may use their content to improve its products and train its models. Google prohibits sharing personal, sensitive or confidential data, as well as data from apps available to users in the European Economic Area, Switzerland or the United Kingdom.
 
-Google processes account, billing and usage data separately under its [privacy policy](https://policies.google.com/privacy?hl=en).
+### Unpaid Gemini services
 
 If you use Gemini outside the European Economic Area, Switzerland and the United Kingdom through an unpaid service, Google uses the content you submit and the responses to provide, improve and develop its products and services. Human reviewers may read, annotate and process the content and responses. Google prohibits submitting sensitive, confidential or personal information to these services.
 
@@ -80,15 +106,29 @@ We delete emails once we have finished dealing with the inquiry and no longer ne
 
 ### Hostinger Mail
 
-We use Hostinger Mail to receive and deliver emails and filter spam. For customers based in Germany, the [Hostinger Terms of Service](https://www.hostinger.com/legal/universal-terms-of-service-agreement) identify Hostinger International Ltd., 61 Lordou Vironos Str., 6023 Larnaca, Cyprus, as the contracting party. Hostinger processes customer data on our behalf under Section 2.1 of its [Data Processing Addendum](https://www.hostinger.com/legal/dpa). The service processes messages, addresses and technical delivery data. Hostinger identifies Proofpoint, Inc., Cloudflare, Inc. and MailChannels Corporation as subprocessors for the mail service. According to the [Hostinger Mail documentation](https://www.hostinger.com/support/hostinger-mail-data-location-backups-and-subprocessors/), mailbox data and backups are stored in Germany and France.
+We use Hostinger Mail to receive and deliver emails and filter spam. The service processes messages, addresses and technical delivery data.
 
-Hostinger says it removes messages from the [spam and trash folders](https://www.hostinger.com/support/5240863-what-happens-to-emails-in-the-spam-folder/) after 30 days. Its [guidance on deleted mailboxes](https://www.hostinger.com/support/1583466-how-to-restore-a-deleted-hostinger-email-account/) describes restoring a mailbox within 30 days of its deletion.
+For customers based in Germany, the [Hostinger Terms of Service](https://www.hostinger.com/legal/universal-terms-of-service-agreement) identify Hostinger International Ltd., 61 Lordou Vironos Str., 6023 Larnaca, Cyprus, as the contracting party. Hostinger processes customer data on our behalf under its [Data Processing Addendum](https://www.hostinger.com/legal/dpa).
 
-For direct and onward transfers to countries outside the European Economic Area that are not covered by an adequacy decision, Section 9.1 of the Data Processing Addendum provides for the [EU standard contractual clauses](https://eur-lex.europa.eu/eli/dec_impl/2021/914/oj/eng) unless another recognized mechanism makes the transfer lawful.
+Hostinger identifies Proofpoint, Inc., Cloudflare, Inc. and MailChannels Corporation as subprocessors for the mail service. According to the [Hostinger Mail documentation](https://www.hostinger.com/support/hostinger-mail-data-location-backups-and-subprocessors/), mailbox data and backups are stored in Germany and France.
+
+Hostinger says it removes messages from the [spam and trash folders](https://www.hostinger.com/support/5240863-what-happens-to-emails-in-the-spam-folder/) after 30 days. Data from [deleted mailboxes](https://www.hostinger.com/support/1583466-how-to-restore-a-deleted-hostinger-email-account/) remains stored for recovery for 30 days after deletion.
+
+For direct and onward transfers to countries outside the European Economic Area that are not covered by an adequacy decision, the Data Processing Addendum provides for the [EU standard contractual clauses](https://eur-lex.europa.eu/eli/dec_impl/2021/914/oj/eng) unless another recognized mechanism makes the transfer lawful.
 
 ## Technical logs and downloads
 
 When you use cloud features, the app sends connection data directly to the API providers you choose. See [AI providers](#ai-providers) for information on abuse monitoring logs that can contain content and on the providers' privacy rules. BoomApps does not operate its own application server for these cloud features.
+
+### Updates via GitHub
+
+By default, Transcriber checks GitHub for new versions when the main app starts. You can turn off automatic checks during setup before the first check. If the app is already set up and no update preference has been saved, a notice lets you turn off automatic checks before the first automatic request. You can turn off automatic checks under ‘Settings → Updates’ and check manually at any time. GitHub receives technical connection data such as your IP address and the time of the request. Versions are compared on your device. No recordings, transcripts or API keys are sent during this check. The legal basis is our legitimate interest in informing you about available updates and security fixes (Article 6(1)(f) GDPR).
+
+The app downloads the installation file from GitHub to its local cache only at your request. You confirm installation in Android. When you request a download, connection data is transmitted to deliver the update. This is based on our legitimate interest in providing the update you selected securely (Article 6(1)(f) GDPR).
+
+For version checks and downloads, GitHub (GitHub B.V. or GitHub, Inc.) processes connection data as an independent controller. GitHub’s [retention criteria](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement#security-and-retention) also apply to these requests. GitHub processes data in the United States and elsewhere and identifies the [EU-U.S. Data Privacy Framework](https://www.dataprivacyframework.gov/participant/6174) or EU standard contractual clauses as applicable safeguards for [international transfers](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement#international-data-transfers).
+
+### Public pages on GitHub
 
 When you visit the public repository, download the app or open this policy on GitHub, GitHub processes technical data as the platform provider. Examples include your IP address, the time of access and the pages requested. GitHub uses such data to provide the platform, keep it reliable and secure, and detect abuse, among other purposes. Under [GitHub's privacy statement on retention](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement#security-and-retention), the retention period depends on the purpose and any legal obligations. GitHub also retains data as needed to fulfil contractual obligations, resolve disputes or enforce agreements.
 

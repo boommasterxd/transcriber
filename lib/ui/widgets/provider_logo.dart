@@ -17,6 +17,8 @@ class ProviderLogo extends StatelessWidget {
         height: size,
         child: Image.asset(
           _assetPath(provider, Theme.of(context).brightness),
+          // Share one decoded size for the 15–38 dp marks, including 4x screens.
+          cacheWidth: 160,
           fit: BoxFit.contain,
           filterQuality: FilterQuality.high,
         ),

@@ -1,6 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../../../widgets/content_loading.dart';
+import '../../../widgets/load_failure.dart';
+import '../../../widgets/state_message.dart';
 
 class NoteDetailStatus extends StatelessWidget {
   const NoteDetailStatus({
@@ -12,18 +16,42 @@ class NoteDetailStatus extends StatelessWidget {
 
   final bool loading;
   final AppStrings strings;
-  final VoidCallback retry;
+  final VoidCallback? retry;
 
   @override
-  Widget build(BuildContext context) => Center(
-    child: loading
-        ? const CircularProgressIndicator()
-        : Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(strings.errorTitle),
-              TextButton(onPressed: retry, child: Text(strings.retry)),
-            ],
+  Widget build(BuildContext context) {
+    if (loading) {
+      return Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 744),
+          child: SingleChildScrollView(
+            primary: false,
+            padding: const EdgeInsets.all(AppTheme.gutter),
+            child: ContentLoading(
+              label: strings.loading,
+              shape: LoadingShape.reader,
+            ),
           ),
-  );
+        ),
+      );
+    }
+    final reload = retry;
+    return Center(
+      child: SingleChildScrollView(
+        primary: false,
+        child: reload == null
+            ? StateMessage(
+                icon: Icons.description_outlined,
+                title: strings.noteGone,
+              )
+            : LoadFailure(
+                message: strings.noteLoadFailed,
+                icon: Icons.description_outlined,
+                strings: strings,
+                retry: reload,
+              ),
+      ),
+    );
+  }
 }

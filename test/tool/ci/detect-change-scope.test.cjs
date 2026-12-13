@@ -6,31 +6,53 @@ const os = require('node:os');
 const path = require('node:path');
 const childProcess = require('node:child_process');
 const test = require('node:test');
-const { detectDocsOnly, detectChangeScope, classifyPaths, parseJvmClasses, createChangePlan } = require('../../../tool/ci/detect-change-scope.cjs');
+const {
+  detectDocsOnly,
+  detectChangeScope,
+  classifyPaths,
+  parseJvmClasses,
+  createChangePlan,
+} = require('../../../tool/ci/detect-change-scope.cjs');
 
 function scope(...checks) {
-  return { docs_only: checks.length === 0, gitleaks_updater_only: checks.includes('gitleaks_updater_only'),
-    ...Object.fromEntries(['workflow', 'dart', 'jvm', 'native', 'device', 'build', 'dependency_audit']
-      .map((name) => [name, checks.includes(name)
-        || (name === 'jvm' && checks.includes('native'))
-        || (name === 'dependency_audit' && checks.length > 0)])) };
+  return {
+    docs_only: checks.length === 0,
+    gitleaks_updater_only: checks.includes('gitleaks_updater_only'),
+    ...Object.fromEntries(
+      ['workflow', 'dart', 'jvm', 'native', 'build', 'dependency_audit'].map((name) => [
+        name,
+        checks.includes(name) ||
+          (name === 'jvm' && checks.includes('native')) ||
+          (name === 'dependency_audit' && checks.length > 0),
+      ]),
+    ),
+  };
 }
 
 test('JVM mappings accept only a nonempty manifest of unique qualified classes', () => {
-  assert.deepEqual(parseJvmClasses('com.transcriber.app.EditorSessionGate\r\n'), ['com.transcriber.app.EditorSessionGate']);
-  for (const text of ['', '\n', 'android.foo.Class', '../outside',
-    'com.transcriber.app.Bad_Class', 'com.transcriber.app.BoundedWaveWriter\ncom.transcriber.app.BoundedWaveWriter']) {
+  assert.deepEqual(parseJvmClasses('com.transcriber.app.EditorSessionGate\r\n'), [
+    'com.transcriber.app.EditorSessionGate',
+  ]);
+  for (const text of [
+    '',
+    '\n',
+    'android.foo.Class',
+    '../outside',
+    'com.transcriber.app.Bad_Class',
+    'com.transcriber.app.BoundedWaveWriter\ncom.transcriber.app.BoundedWaveWriter',
+  ]) {
     assert.throws(() => parseJvmClasses(text));
   }
 });
 
 test('known paths request precisely their relevant checks', () => {
+  /** @type {[string, string[]][]} */
   const cases = [
     ['docs/nested/guide.md', []],
-    ['.github/workflows/release.yml', ['workflow', 'dart', 'jvm', 'native', 'device', 'build']],
-    ['.github/workflows/build-apk.yml', ['workflow', 'dart', 'jvm', 'native', 'device', 'build']],
-    ['.github/workflows/codeql.yml', ['workflow', 'dart', 'jvm', 'native', 'device', 'build']],
-    ['.github/dependabot.yml', ['workflow', 'dart', 'jvm', 'native', 'device', 'build']],
+    ['.github/workflows/release.yml', ['workflow', 'dart', 'jvm', 'native', 'build']],
+    ['.github/workflows/build-apk.yml', ['workflow', 'dart', 'jvm', 'native', 'build']],
+    ['.github/workflows/codeql.yml', ['workflow', 'dart', 'jvm', 'native', 'build']],
+    ['.github/dependabot.yml', ['workflow', 'dart', 'jvm', 'native', 'build']],
     ['tool/ci/check-native-file-length.cjs', ['workflow']],
     ['test/tool/ci/check-native-file-length.test.cjs', ['workflow']],
     ['tool/ci/check-osv-npm-scope.cjs', ['workflow']],
@@ -39,47 +61,52 @@ test('known paths request precisely their relevant checks', () => {
     ['test/tool/ci/gradle-cache.integration.cjs', ['workflow', 'jvm']],
     ['test/tool/ci/jvm_fixture.cjs', ['workflow', 'jvm']],
     ['test/tool/ci/kotlin-quality.integration.cjs', ['workflow', 'jvm']],
-    ['test/tool/ci/android-picker-device.integration.cjs', ['workflow', 'native', 'device']],
-    ['android/app/src/main/kotlin/Example.kt', ['dart', 'native', 'device']],
-    ['android/app/src/main/AndroidManifest.xml', ['dart', 'native', 'device']],
-    ['android/app/src/main/res/values/strings.xml', ['dart', 'native', 'device']],
-    ['android/app/build.gradle.kts', ['dart', 'native', 'device']],
+    ['test/tool/ci/android-picker-device.integration.cjs', ['workflow', 'native']],
+    ['android/app/src/main/kotlin/Example.kt', ['dart', 'native']],
+    ['android/app/src/main/AndroidManifest.xml', ['dart', 'native']],
+    ['android/app/src/main/res/values/strings.xml', ['dart', 'native']],
+    ['android/app/build.gradle.kts', ['dart', 'native']],
     ['android/app/src/test/kotlin/ExampleTest.kt', ['native']],
-    ['android/app/src/androidTest/kotlin/ExampleTest.kt', ['native', 'device']],
-    ['android/app/src/main/kotlin/com/transcriber/app/EditorFieldPolicy.kt', ['native', 'device']],
-    ['android/app/src/main/kotlin/com/transcriber/app/EditorSessionGate.kt', ['jvm', 'native', 'device']],
-    ['android/app/src/main/kotlin/com/transcriber/app/ImeNavigationBarAppearance.kt', ['native', 'device']],
-    ['android/app/src/main/kotlin/com/transcriber/app/BoundedWaveWriter.kt', ['jvm', 'native', 'device']],
+    ['android/app/src/androidTest/kotlin/ExampleTest.kt', ['native']],
+    ['android/app/src/main/kotlin/com/transcriber/app/EditorFieldPolicy.kt', ['native']],
+    ['android/app/src/main/kotlin/com/transcriber/app/EditorSessionGate.kt', ['jvm', 'native']],
+    ['android/app/src/main/kotlin/com/transcriber/app/ImeNavigationBarAppearance.kt', ['native']],
+    ['android/app/src/main/kotlin/com/transcriber/app/BoundedWaveWriter.kt', ['jvm', 'native']],
     ['android/app/src/test/kotlin/com/transcriber/app/EditorSessionGateTest.kt', ['jvm']],
     ['android/app/src/test/kotlin/com/transcriber/app/BoundedWaveWriterTest.kt', ['jvm']],
     ['android/app/src/test/kotlin/com/transcriber/app/NavigationBarAppearanceTest.kt', ['native']],
     ['android/app/src/test/kotlin/com/transcriber/app/EditorFieldPolicyTest.kt', ['native']],
-    ['android/app/src/main/kotlin/com/transcriber/app/ShareFileNamePolicy.kt', ['jvm', 'native', 'device']],
-    ['android/app/src/main/kotlin/com/transcriber/app/PcmAudioRecorder.kt', ['dart', 'native', 'device']],
-    ['android/app/src/main/kotlin/com/transcriber/app/ImeMethodHandler.kt', ['dart', 'native', 'device']],
-    ['android/app/src/main/kotlin/com/transcriber/app/ShareActivity.kt', ['dart', 'native', 'device']],
+    ['android/app/src/main/kotlin/com/transcriber/app/ShareFileNamePolicy.kt', ['jvm', 'native']],
+    ['android/app/src/main/kotlin/com/transcriber/app/PcmAudioRecorder.kt', ['dart', 'native']],
+    ['android/app/src/main/kotlin/com/transcriber/app/ImeMethodHandler.kt', ['dart', 'native']],
+    ['android/app/src/main/kotlin/com/transcriber/app/ShareActivity.kt', ['dart', 'native']],
     ['config/detekt.yml', ['native']],
     ['tool/quality/check_kotlin_quality.sh', ['workflow', 'native']],
     ['tool/package/version.sh', ['workflow', 'dart', 'build']],
-    ['lib/main.dart', ['dart', 'native', 'device', 'build']],
-    ['lib/app.dart', ['dart', 'native', 'device', 'build']],
-    ['lib/app_bootstrap.dart', ['dart', 'native', 'device', 'build']],
-    ['lib/share_entrypoint.dart', ['dart', 'native', 'device', 'build']],
-    ['lib/keyboard_entrypoint.dart', ['dart', 'native', 'device', 'build']],
-    ['lib/services/dictation/dictation_platform.dart', ['dart', 'native', 'device', 'build']],
-    ['lib/services/audio/audio_recorder_service.dart', ['dart', 'native', 'device', 'build']],
-    ['lib/data/models/audio_import_selection.dart', ['dart', 'native', 'device', 'build']],
-    ['lib/services/audio/audio_import_picker.dart', ['dart', 'native', 'device', 'build']],
-    ['lib/ui/screens/home/home_screen.dart', ['dart', 'native', 'device', 'build']],
-    ['lib/ui/screens/home/audio_import.dart', ['dart', 'native', 'device', 'build']],
-    ['lib/ui/screens/home/audio_import_recovery_gate.dart', ['dart', 'native', 'device', 'build']],
-    ['lib/ui/screens/share/share_overlay_sheet.dart', ['dart', 'native', 'device', 'build']],
-    ['lib/ui/screens/share/widgets/share_processing_confirmation.dart', ['dart', 'native', 'device', 'build']],
-    ['lib/ui/keyboard/keyboard_components.dart', ['dart', 'native', 'device', 'build']],
-    ['lib/ui/widgets/keyboard_action_target.dart', ['dart', 'native', 'device', 'build']],
+    ['lib/main.dart', ['dart', 'native', 'build']],
+    ['lib/app.dart', ['dart', 'native', 'build']],
+    ['lib/app_bootstrap.dart', ['dart', 'native', 'build']],
+    ['lib/share_entrypoint.dart', ['dart', 'native', 'build']],
+    ['lib/keyboard_entrypoint.dart', ['dart', 'native', 'build']],
+    ['lib/services/dictation/dictation_platform.dart', ['dart', 'native', 'build']],
+    ['lib/services/audio/audio_recorder_service.dart', ['dart', 'native', 'build']],
+    ['lib/data/models/audio_import_selection.dart', ['dart', 'native', 'build']],
+    ['lib/services/audio/audio_import_picker.dart', ['dart', 'native', 'build']],
+    ['lib/ui/screens/home/home_screen.dart', ['dart', 'native', 'build']],
+    ['lib/ui/screens/home/audio_import.dart', ['dart', 'native', 'build']],
+    ['lib/ui/screens/home/audio_import_recovery_gate.dart', ['dart', 'native', 'build']],
+    ['lib/ui/screens/share/share_overlay_sheet.dart', ['dart', 'native', 'build']],
+    ['lib/ui/screens/share/widgets/share_result_body.dart', ['dart', 'native', 'build']],
+    ['lib/ui/keyboard/keyboard_components.dart', ['dart', 'native', 'build']],
+    ['lib/ui/keyboard/pill_surface.dart', ['dart', 'native', 'build']],
+    ['lib/ui/screens/settings/widgets/pill_setup.dart', ['dart', 'native', 'build']],
+    ['lib/ui/widgets/keyboard_action_target.dart', ['dart', 'native', 'build']],
+    ['lib/ui/widgets/pill_face.dart', ['dart', 'native', 'build']],
     ['lib/services/example.dart', ['dart', 'build']],
     ['test/services/example_test.dart', ['dart']],
     ['assets/images/example.png', ['dart', 'build']],
+    ['docs/privacy-policy.md', ['dart', 'build']],
+    ['docs/privacy-policy-en.md', ['dart', 'build']],
   ];
   for (const [name, checks] of cases) {
     assert.deepEqual(classifyPaths([name]), scope(...checks), name);
@@ -87,23 +114,40 @@ test('known paths request precisely their relevant checks', () => {
 });
 
 test('shared foundations, unknown paths and incomplete inputs require every check', () => {
-  const full = scope('workflow', 'dart', 'jvm', 'native', 'device', 'build', 'dependency_audit');
-  for (const name of ['pubspec.yaml', 'pubspec.lock', 'android/app/gradle.lockfile',
-    '.fvmrc', 'analysis_options.yaml',
-    'test/flutter_test_config.dart', 'test/nested/flutter_test_config.dart', '.github/workflows/ci.yml',
-    '.github/workflows/gitleaks.yml', '.github/workflows/update-gitleaks.yml',
-    '.github/workflows/dependency-audit.yml', '.gitleaks.toml',
+  const full = scope('workflow', 'dart', 'jvm', 'native', 'build', 'dependency_audit');
+  for (const name of [
+    'pubspec.yaml',
+    'pubspec.lock',
+    'android/app/gradle.lockfile',
+    '.fvmrc',
+    'analysis_options.yaml',
+    'test/flutter_test_config.dart',
+    'test/nested/flutter_test_config.dart',
+    '.github/workflows/ci.yml',
+    '.github/workflows/gitleaks.yml',
+    '.github/workflows/update-gitleaks.yml',
+    '.github/workflows/dependency-audit.yml',
+    '.gitleaks.toml',
     'tool/quality/node/osv-scanner.toml',
-    'tool/ci/detect-change-scope.cjs', 'test/tool/ci/detect-change-scope.test.cjs',
-    'tool/ci/require-ci-success.cjs', 'test/tool/ci/require-ci-success.test.cjs',
+    'tool/ci/detect-change-scope.cjs',
+    'test/tool/ci/detect-change-scope.test.cjs',
+    'tool/ci/require-ci-success.cjs',
+    'test/tool/ci/require-ci-success.test.cjs',
+    'tool/ci/run_gitleaks_integration.sh',
     'test/tool/ci/gitleaks.integration.cjs',
-    '.github/actions/setup-flutter/action.yml', '.github/actions/new/action.yml',
-    '.github/new-config.toml', 'tool/ci/jvm/build.gradle.kts', 'tool/ci/jvm/sources.txt',
-    'README.md', 'new/config.toml', '']) {
+    '.github/actions/setup-flutter/action.yml',
+    '.github/actions/new/action.yml',
+    '.github/new-config.toml',
+    'tool/ci/jvm/build.gradle.kts',
+    'tool/ci/jvm/sources.txt',
+    'README.md',
+    'new/config.toml',
+    '',
+  ]) {
     assert.deepEqual(classifyPaths([name]), full, name);
   }
   assert.deepEqual(classifyPaths([]), full);
-  assert.deepEqual(classifyPaths(['docs/a.md', 'test/a_test.dart', 'android/a.kt']), scope('dart', 'native', 'device'));
+  assert.deepEqual(classifyPaths(['docs/a.md', 'test/a_test.dart', 'android/a.kt']), scope('dart', 'native'));
 });
 
 /** @param {string} cwd @param {string[]} args */
@@ -147,12 +191,14 @@ test('the complete Git range distinguishes pure JVM tests from production consum
   assert.deepEqual(detectChangeScope('pull_request', base, testHead, cwd), scope('jvm'));
   write(cwd, source, '// Updated helper API\n');
   const head = commit(cwd);
-  assert.deepEqual(detectChangeScope('pull_request', base, head, cwd), scope('jvm', 'native', 'device'));
+  assert.deepEqual(detectChangeScope('pull_request', base, head, cwd), scope('jvm', 'native'));
   write(cwd, 'docs/dirty-local.md', 'An uncommitted file cannot hide the PR changes.\n');
-  assert.deepEqual(detectChangeScope('pull_request', base, head, cwd), scope('jvm', 'native', 'device'));
+  assert.deepEqual(detectChangeScope('pull_request', base, head, cwd), scope('jvm', 'native'));
   for (const candidate of ['', 'f'.repeat(40), head]) {
-    assert.deepEqual(detectChangeScope('pull_request', candidate, head, cwd),
-      scope('workflow', 'dart', 'jvm', 'native', 'device', 'build', 'dependency_audit'));
+    assert.deepEqual(
+      detectChangeScope('pull_request', candidate, head, cwd),
+      scope('workflow', 'dart', 'jvm', 'native', 'build', 'dependency_audit'),
+    );
   }
 });
 
@@ -210,7 +256,16 @@ test('empty ranges and invalid, missing or unavailable commit inputs run full CI
   assert.equal(detectDocsOnly('push', base, base, cwd), false);
   assert.equal(detectDocsOnly('workflow_dispatch', base, base, cwd), false);
   assert.equal(detectDocsOnly(undefined, base, base, cwd), false);
-  for (const invalid of [undefined, '', 'HEAD', '--help', 'a'.repeat(39), 'z'.repeat(40), '0'.repeat(40), '0'.repeat(64)]) {
+  for (const invalid of [
+    undefined,
+    '',
+    'HEAD',
+    '--help',
+    'a'.repeat(39),
+    'z'.repeat(40),
+    '0'.repeat(40),
+    '0'.repeat(64),
+  ]) {
     assert.equal(detectDocsOnly('push', invalid, base, cwd), false);
     assert.equal(detectDocsOnly('push', base, invalid, cwd), false);
   }
@@ -255,14 +310,16 @@ test('plans bind the checkout and narrow only a modified updater test with optio
   assert.deepEqual(plan, { ...scope(), base_sha: base, head_sha: head, merge_sha: head });
   const manual = createChangePlan('workflow_dispatch', undefined, undefined, cwd);
   assert.deepEqual(manual, {
-    ...scope('workflow', 'dart', 'jvm', 'native', 'device', 'build', 'dependency_audit'),
-    base_sha: head, head_sha: head, merge_sha: head,
+    ...scope('workflow', 'dart', 'jvm', 'native', 'build', 'dependency_audit'),
+    base_sha: head,
+    head_sha: head,
+    merge_sha: head,
   });
   assert.throws(() => createChangePlan('pull_request', '', head, cwd), /valid.*revisions/);
   assert.throws(() => createChangePlan('pull_request', base, head, path.join(cwd, 'missing')));
 
   const updaterTest = 'test/tool/ci/gitleaks-release.test.cjs';
-  const full = scope('workflow', 'dart', 'jvm', 'native', 'device', 'build');
+  const full = scope('workflow', 'dart', 'jvm', 'native', 'build');
   write(cwd, updaterTest, '// New test\n');
   const added = commit(cwd);
   assert.deepEqual(detectChangeScope('pull_request', head, added, cwd), full);
@@ -284,7 +341,9 @@ test('planning CLI cannot emit an unbound plan when comparison revisions are mis
   const { cwd } = fixture(context);
   const script = path.join(__dirname, '../../../tool/ci/detect-change-scope.cjs');
   const result = childProcess.spawnSync(process.execPath, [script], {
-    cwd, encoding: 'utf8', timeout: 5000,
+    cwd,
+    encoding: 'utf8',
+    timeout: 5000,
     env: { ...process.env, CHANGE_EVENT: 'pull_request', CHANGE_BASE_SHA: '', CHANGE_HEAD_SHA: '' },
   });
   assert.equal(result.status, 1);

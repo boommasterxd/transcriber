@@ -217,14 +217,40 @@ final class AudioCacheManager {
     return extension;
   }
 
+  static final _legacyName = RegExp(r'^rec_[0-9]{13}\.wav$');
+
+  /// Recognizes the exact path used by the v1.3.3 private WAV recorder.
+  Future<bool> ownsLegacyRecording(String path) async {
+    final name = p.basename(path);
+    if (!p.isAbsolute(path) || !_legacyName.hasMatch(name)) return false;
+    final support = (await _paths).supportRoot.path;
+    final directory = p.join(support, 'audio');
+    if (path != p.join(directory, name)) return false;
+    return await _isDirectoryWithoutFollowingLinks(support) &&
+        await _isDirectoryWithoutFollowingLinks(directory) &&
+        await FileSystemEntity.type(path, followLinks: false) ==
+            FileSystemEntityType.file;
+  }
+
+  Future<bool> _isDirectoryWithoutFollowingLinks(String path) async =>
+      await FileSystemEntity.type(path, followLinks: false) ==
+      FileSystemEntityType.directory;
+
   Future<bool> _isOwned(File file, AudioOwnership ownership) async {
     final paths = await _paths;
     if (ownership == AudioOwnership.retained) {
-      return _isWithin(await paths.retainedAudioDir(), file);
+      if (await ownsLegacyRecording(file.path)) return true;
+      final root = p.join(paths.supportRoot.path, 'audio', 'retained');
+      if (p.dirname(file.path) != root || p.normalize(file.path) != file.path) {
+        return false;
+      }
+      return await _isDirectoryWithoutFollowingLinks(p.dirname(root)) &&
+          await _isDirectoryWithoutFollowingLinks(root) &&
+          await FileSystemEntity.type(file.path, followLinks: false) ==
+              FileSystemEntityType.file;
     }
-    return await _isWithin(await paths.importCacheDir(), file) ||
-        await _isWithin(await paths.sharedCacheDir(), file) ||
-        await _isWithin(await paths.recordingCacheDir(), file);
+    final root = await paths.temporaryRootFor(file);
+    return root != null && await _isWithin(root, file);
   }
 
   Future<bool> _isWithin(Directory root, File file) async {

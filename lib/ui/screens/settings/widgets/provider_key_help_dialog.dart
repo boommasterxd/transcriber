@@ -5,6 +5,7 @@ import '../../../../core/theme/app_palette.dart';
 import '../../../../data/catalog/remote_catalog.dart';
 import '../../../../data/models/remote_provider.dart';
 import '../../../../state/settings_controller.dart';
+import '../../../widgets/provider_logo.dart';
 
 class ProviderKeyHelpDialog extends ConsumerWidget {
   const ProviderKeyHelpDialog({
@@ -22,21 +23,29 @@ class ProviderKeyHelpDialog extends ConsumerWidget {
     final t = ref.watch(stringsProvider);
     final providerName = RemoteCatalog.provider(provider).name;
     return AlertDialog(
-      backgroundColor: palette.surface,
-      title: Text(
-        t.keyHelpTitle(providerName),
-        style: TextStyle(
-          color: palette.ink,
-          fontSize: 17,
-          fontWeight: FontWeight.w800,
-        ),
+      scrollable: true,
+      title: Row(
+        children: [
+          ProviderLogo(provider: provider, size: 23),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              t.keyHelpTitle(providerName),
+              style: TextStyle(
+                color: palette.ink,
+                fontSize: 21,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
       ),
       content: _ProviderKeyHelpContent(provider: provider),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
           child: Text(
-            t.cancel,
+            t.actionClose,
             style: TextStyle(color: palette.muted, fontWeight: FontWeight.w700),
           ),
         ),

@@ -6,44 +6,93 @@ import '../data/models/note_history.dart';
 import '../data/repositories/notes_repository.dart';
 import 'providers.dart';
 
-typedef _PagePosition = ({HistoryCursor? cursor, bool previous});
-const _firstPage = (cursor: null, previous: false);
+enum HistoryLoadStatus {
+  idle,
+  loadingMore,
+  loadingPrevious,
+  loadPreviousFailed,
+  loadMoreFailed,
+}
 
-/// Retains one metadata page and loads its exact total after publishing it.
-class HistoryController extends AsyncNotifier<HistoryPage> {
+final class HistoryFeed {
+  const HistoryFeed(
+    this._page, [
+    this.loadStatus = HistoryLoadStatus.idle,
+    this.offset = 0,
+  ]);
+
+  final HistoryPage _page;
+  final HistoryLoadStatus loadStatus;
+
+  List<NoteHistoryEntry> get entries => _page.entries;
+  int? get totalCount => _page.totalCount;
+
+  bool get canLoadMore => _page.hasNext && loadStatus == HistoryLoadStatus.idle;
+
+  static const capacity = 200;
+  final int offset;
+  bool get paged => offset > 0 || _page.hasNext || entries.length > 50;
+  bool get canLoadPrevious =>
+      _page.hasPrevious && loadStatus == HistoryLoadStatus.idle;
+
+  HistoryFeed _withStatus(HistoryLoadStatus status) =>
+      HistoryFeed(_page, status, offset);
+
+  HistoryFeed _merge(HistoryPage next, bool previous) {
+    final extra = next.entries;
+    final overflow = (entries.length + extra.length - capacity).clamp(
+      0,
+      entries.length,
+    );
+    final items = previous
+        ? extra.followedBy(entries.take(entries.length - overflow))
+        : entries.skip(overflow).followedBy(extra);
+    return HistoryFeed(
+      HistoryPage(
+        entries: List.unmodifiable(items),
+        hasNext: previous ? _page.hasNext || overflow > 0 : next.hasNext,
+        hasPrevious: previous
+            ? next.hasPrevious
+            : _page.hasPrevious || overflow > 0,
+        filter: next.filter,
+        revision: next.revision,
+        totalCount: totalCount ?? next.totalCount,
+      ),
+      HistoryLoadStatus.idle,
+      previous ? offset - extra.length : offset + overflow,
+    );
+  }
+}
+
+/// Keeps a bounded window of metadata and loads the exact total separately.
+class HistoryController extends AsyncNotifier<HistoryFeed> {
   String _query = '';
   int _generation = 0;
-  int? _loadedRevision;
-  _PagePosition _position = _firstPage;
-  HistoryPage? _counting;
+  int? _countingGeneration;
 
   String get query => _query;
 
-  HistoryPage? pageForQuery(AsyncValue<HistoryPage> value) {
-    final page = value.value;
-    return page?.filter == _query.toLowerCase() ? page : null;
+  HistoryFeed? feedForQuery(AsyncValue<HistoryFeed> value) {
+    final feed = value.value;
+    return feed?._page.filter == _query.toLowerCase() ? feed : null;
   }
 
   @override
-  Future<HistoryPage> build() {
+  Future<HistoryFeed> build() async {
+    _generation++;
     final repository = ref.read(notesRepositoryProvider);
-    listenSelf((_, next) {
-      _ensureTotal(repository, next);
-    });
-    return _loadPage(repository, _position, ++_generation);
+    listenSelf((_, next) => _ensureTotal(repository, next));
+    return HistoryFeed(await repository.loadHistoryPage(query: _query));
   }
 
   void search(String query) {
     final changed = query.toLowerCase() != _query.toLowerCase();
     _query = query;
-    if (!changed) return;
-    _position = _firstPage;
-    _loadedRevision = null;
-    retry();
+    if (changed) retry();
   }
 
   void refreshIfChanged(int revision) {
-    if (_loadedRevision == revision) {
+    if (feedForQuery(state)?._page.revision == revision) {
       _ensureTotal(ref.read(notesRepositoryProvider), state);
     } else {
       retry();
@@ -55,63 +104,65 @@ class HistoryController extends AsyncNotifier<HistoryPage> {
     ref.invalidateSelf();
   }
 
-  Future<void> next() => _move(previous: false);
-  Future<void> previous() => _move(previous: true);
+  void loadAdjacent(HistoryFeed? window, {bool previous = false}) {
+    if (window != null && ref.mounted && identical(state.value, window)) {
+      unawaited(loadMore(previous: previous));
+    }
+  }
 
-  Future<void> _move({required bool previous}) async {
-    final page = state.asData?.value;
-    if (state.isLoading || page == null || page.entries.isEmpty) return;
-    if (previous ? !page.hasPrevious : !page.hasNext) return;
-    final entry = previous ? page.entries.first : page.entries.last;
-    final position = (
-      cursor: HistoryCursor.fromEntry(entry),
-      previous: previous,
-    );
-    final generation = ++_generation;
-    final repository = ref.read(notesRepositoryProvider);
+  Future<void> loadMore({
+    bool retryFailed = false,
+    bool previous = false,
+  }) async {
+    final feed = feedForQuery(state);
+    if (state.isLoading || feed == null || feed.entries.isEmpty) return;
+    final failure = previous
+        ? HistoryLoadStatus.loadPreviousFailed
+        : HistoryLoadStatus.loadMoreFailed;
+    final available = previous ? feed.canLoadPrevious : feed.canLoadMore;
+    if (!available && !(retryFailed && feed.loadStatus == failure)) return;
+
+    final generation = _generation;
     final scope = ref;
-    state = const AsyncLoading<HistoryPage>();
+    final repository = scope.read(notesRepositoryProvider);
+    state = AsyncData(
+      feed._withStatus(
+        previous
+            ? HistoryLoadStatus.loadingPrevious
+            : HistoryLoadStatus.loadingMore,
+      ),
+    );
     final result = await AsyncValue.guard(
-      () => _loadPage(repository, position, generation),
+      () => repository.loadHistoryPage(
+        query: feed._page.filter,
+        previous: previous,
+        cursor: HistoryCursor.fromEntry(
+          previous ? feed.entries.first : feed.entries.last,
+        ),
+      ),
     );
-    if (scope.mounted && generation == _generation) state = result;
+    if (!scope.mounted || generation != _generation) return;
+    final current = state.requireValue;
+    final next = result.value;
+    if (next == null) {
+      state = AsyncData(current._withStatus(failure));
+    } else if (next.revision != current._page.revision) {
+      retry();
+    } else {
+      state = AsyncData(current._merge(next, previous));
+    }
   }
 
-  Future<HistoryPage> _loadPage(
-    NotesRepository repository,
-    _PagePosition position,
-    int generation,
-  ) async {
-    final scope = ref;
-    final query = _query;
-    var page = await repository.loadHistoryPage(
-      query: query,
-      cursor: position.cursor,
-      previous: position.previous,
-    );
-    if (!scope.mounted || generation != _generation) return page;
-    var loadedPosition = position;
-    if (page.entries.isEmpty && position.cursor != null) {
-      page = await repository.loadHistoryPage(query: query);
-      loadedPosition = _firstPage;
-    }
-    if (scope.mounted && generation == _generation) {
-      _position = loadedPosition;
-      _loadedRevision = page.revision;
-    }
-    return page;
-  }
-
-  void _ensureTotal(NotesRepository repository, AsyncValue<HistoryPage> value) {
-    final page = value.asData?.value;
+  void _ensureTotal(NotesRepository repository, AsyncValue<HistoryFeed> value) {
+    final feed = value.asData?.value;
     if (value.isLoading ||
-        page == null ||
-        page.totalCount != null ||
-        identical(_counting, page)) {
+        feed == null ||
+        feed.totalCount != null ||
+        _countingGeneration == _generation) {
       return;
     }
-    _counting = page;
-    unawaited(_loadTotal(repository, page, _generation));
+    _countingGeneration = _generation;
+    unawaited(_loadTotal(repository, feed._page, _generation));
   }
 
   Future<void> _loadTotal(
@@ -124,24 +175,27 @@ class HistoryController extends AsyncNotifier<HistoryPage> {
     try {
       count = await repository.loadHistoryTotal(page);
     } catch (_) {
-      // A failed count leaves the page and its navigation usable.
+      // A failed count leaves the transcript list usable.
       return;
     } finally {
-      if (identical(_counting, page)) _counting = null;
+      if (_countingGeneration == generation) _countingGeneration = null;
     }
-    if (count == null || !scope.mounted) return;
-    final current = state;
-    if (scope.mounted &&
-        generation == _generation &&
-        !current.isLoading &&
-        identical(current.value, page)) {
-      state = AsyncData(page.withTotal(count));
+    if (count == null || !scope.mounted || generation != _generation) return;
+    final current = state.requireValue;
+    if (current.totalCount == null) {
+      state = AsyncData(
+        HistoryFeed(
+          current._page.withTotal(count),
+          current.loadStatus,
+          current.offset,
+        ),
+      );
     }
   }
 }
 
 final historyControllerProvider =
-    AsyncNotifierProvider<HistoryController, HistoryPage>(
+    AsyncNotifierProvider<HistoryController, HistoryFeed>(
       HistoryController.new,
       retry: (_, _) => null,
     );

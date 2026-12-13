@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:record/record.dart';
 
+import '../services/storage/managed_audio_file.dart';
 import '../services/audio/audio_recorder_service.dart';
 import '../services/audio/recording_limits.dart';
 import 'providers.dart';
@@ -145,21 +146,48 @@ class RecordingController extends Notifier<RecordingState> {
 
   Future<void> togglePause() async {
     if (!state.active) return;
+    final generation = _generation;
+    final pausing = !state.paused;
     final recorder = ref.read(audioRecorderProvider);
-    if (state.paused) {
-      await recorder.resume();
-      state = state.copyWith(paused: false);
-    } else {
-      await recorder.pause();
-      state = state.copyWith(paused: true);
+    await (pausing ? recorder.pause() : recorder.resume());
+    if (ref.mounted && generation == _generation && state.active) {
+      state = state.copyWith(paused: pausing);
     }
+  }
+
+  /// Never leave the microphone running after the finger reaches Pause.
+  /// If the device rejects pausing, keep the take for local review.
+  Future<bool> pauseHold() async {
+    if (!state.active || state.paused) return true;
+    final generation = _generation;
+    try {
+      await togglePause();
+      return true;
+    } catch (_) {
+      if (ref.mounted && generation == _generation) await finishHold();
+      return false;
+    }
+  }
+
+  // Save the native stop result for a single handoff or a local discard.
+  String? _finished;
+
+  Future<void> finishHold() async {
+    final generation = _generation;
+    final path = await ref.read(audioRecorderProvider).stop();
+    if (!ref.mounted || generation != _generation) return;
+    if (path == null) throw StateError('Missing recording');
+    _teardown();
+    _finished = path;
+    state = state.copyWith(active: false, paused: true);
   }
 
   /// Stops and returns (path, durationSec), or null if nothing was captured.
   Future<({String path, int durationSec})?> stop() async {
     final recorder = ref.read(audioRecorderProvider);
     final duration = state.elapsedSec;
-    final path = await recorder.stop();
+    final path = _finished ?? await recorder.stop();
+    _finished = null;
     _teardown();
     state = const RecordingState();
     if (path == null) return null;
@@ -168,7 +196,20 @@ class RecordingController extends Notifier<RecordingState> {
 
   Future<void> cancel() async {
     _generation++;
-    await ref.read(audioRecorderProvider).cancel();
+    final finished = _finished;
+    if (finished == null) {
+      await ref.read(audioRecorderProvider).cancel();
+    } else {
+      await ref
+          .read(audioCacheManagerProvider)
+          .discard(
+            ManagedAudioFile(
+              path: finished,
+              ownership: AudioOwnership.temporary,
+            ),
+          );
+      _finished = null;
+    }
     _teardown();
     state = const RecordingState();
   }

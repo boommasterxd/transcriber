@@ -6,10 +6,13 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/app_palette.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../../../../core/toast.dart';
 import '../../../../data/catalog/remote_catalog.dart';
 import '../../../../data/models/remote_provider.dart';
 import '../../../../state/connections_controller.dart';
 import '../../../../state/settings_controller.dart';
+import '../../../widgets/motion_transition.dart';
 import '../../../widgets/provider_logo.dart';
 import '../../../widgets/surfaces.dart';
 import 'provider_credential_form.dart';
@@ -129,7 +132,12 @@ class _ProviderConnectCardState extends ConsumerState<ProviderConnectCard> {
       if (!mounted || !identical(_keyController, controller)) return;
       if (controller.text != candidate) return;
       _loadedKey = candidate;
-      if (!_isExpanded) _closeEditor();
+      if (!_isExpanded) {
+        _closeEditor();
+      } else if (widget.onExpansionChanged != null) {
+        FocusScope.of(context).unfocus();
+        widget.onExpansionChanged!(false);
+      }
     });
   }
 
@@ -154,7 +162,9 @@ class _ProviderConnectCardState extends ConsumerState<ProviderConnectCard> {
     try {
       await action();
       if (!mounted || provider != widget.provider) return;
-      setState(() => _verified = true);
+      setState(() {
+        _verified = ref.read(connectionsControllerProvider)[provider] ?? false;
+      });
     } catch (_) {
       if (!mounted || provider != widget.provider) return;
       setState(() => _failed = true);
@@ -165,16 +175,27 @@ class _ProviderConnectCardState extends ConsumerState<ProviderConnectCard> {
 
   Future<void> _openKeyPage() async {
     try {
-      await launchUrl(
+      if (await launchUrl(
         Uri.parse(RemoteCatalog.keyUrlFor(widget.provider)),
         mode: LaunchMode.externalApplication,
-      );
-    } catch (_) {}
+      )) {
+        return;
+      }
+    } on Exception {
+      // Use the same recovery message if Android cannot launch a browser.
+    }
+    if (!mounted) return;
+    showAppToast(
+      ref.read(stringsProvider).keyPageError,
+      isError: true,
+      messenger: ScaffoldMessenger.of(context),
+    );
   }
 
   void _showKeyHelp() {
     showDialog<void>(
       context: context,
+      animationStyle: AppTheme.overlayMotion(context),
       builder: (_) => ProviderKeyHelpDialog(
         provider: widget.provider,
         onOpenPage: _openKeyPage,
@@ -248,13 +269,7 @@ class _ProviderConnectCardState extends ConsumerState<ProviderConnectCard> {
             ),
           )
         : const SizedBox(width: double.infinity);
-    if (MediaQuery.disableAnimationsOf(context)) return child;
-    return AnimatedSize(
-      duration: const Duration(milliseconds: 220),
-      curve: Curves.easeOutCubic,
-      alignment: Alignment.topCenter,
-      child: child,
-    );
+    return MotionSize(child: child);
   }
 
   Widget _connectionRow(bool connected, bool expanded, AppStrings strings) {
@@ -265,32 +280,52 @@ class _ProviderConnectCardState extends ConsumerState<ProviderConnectCard> {
         ? strings.providerConnectionFailed
         : connected
         ? strings.connected
-        : strings.keyMissing;
+        : strings.addKey;
     return Semantics(
       expanded: expanded,
+      liveRegion: _busy || _failed || _verified,
       child: Material(
         color: Colors.transparent,
         child: ListTile(
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(22),
           ),
-          contentPadding: const EdgeInsets.all(16),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 20,
+            vertical: 8,
+          ),
           onTap: _toggleExpanded,
-          leading: ProviderLogo(provider: widget.provider, size: 34),
+          leading: ProviderLogo(provider: widget.provider, size: 32),
           title: Text(
             RemoteCatalog.provider(widget.provider).name,
-            style: TextStyle(fontWeight: FontWeight.w700, color: palette.ink),
+            style: Theme.of(context).textTheme.titleMedium,
           ),
-          subtitle: Text(
-            status,
-            style: TextStyle(
-              fontSize: 12,
-              color: _failed ? palette.coralInk : palette.muted,
+          subtitle: MotionSwap(
+            value: status,
+            alignment: AlignmentDirectional.centerStart,
+            child: Text(
+              status,
+              style: TextStyle(
+                fontSize: 13,
+                color: _failed
+                    ? palette.coralInk
+                    : connected
+                    ? palette.mintInk
+                    : palette.muted,
+              ),
             ),
           ),
-          trailing: Icon(
-            expanded ? Icons.expand_less : Icons.expand_more,
-            color: palette.muted,
+          trailing: MotionSwap(
+            value: (expanded, connected),
+            child: Icon(
+              expanded
+                  ? Icons.expand_less_rounded
+                  : connected
+                  ? Icons.check_circle_rounded
+                  : Icons.add_circle_rounded,
+              color: connected ? palette.mintInk : palette.action,
+              size: 28,
+            ),
           ),
         ),
       ),

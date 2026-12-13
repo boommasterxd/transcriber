@@ -3,68 +3,73 @@ import 'package:material_ui/material_ui.dart';
 import 'app_accent.dart';
 import 'color_utils.dart';
 
-/// Semantic colors derived from the selected brightness and accent.
+/// Neutral surfaces keep the selected accent independent of the canvas.
 @immutable
 class AppPalette extends ThemeExtension<AppPalette> {
-  const AppPalette._(this.brightness, this.accent);
+  const AppPalette._(
+    this.brightness,
+    this.accent, {
+    double? shade,
+    this._action,
+  }) : _shade = shade ?? (brightness == Brightness.dark ? 1 : 0);
+
+  final double _shade;
+  final Color? _action;
+
+  Color _tone(Color light, Color dark) {
+    if (_shade == 0) return light;
+    if (_shade == 1) return dark;
+    return Color.lerp(light, dark, _shade)!;
+  }
 
   final Brightness brightness;
   final Color accent;
-
   bool get isDark => brightness == Brightness.dark;
 
-  /// Contrasting outline colors for keyboard focus on accent-colored controls.
-  List<Color> get focusIndicatorColors => isDark ? [surface, ink] : [ink];
+  Color get bg => _tone(Colors.white, Colors.black);
+  Color get surface => _tone(const Color(0xFFF5F5F7), const Color(0xFF171719));
+  Color get elevated => _tone(Colors.white, const Color(0xFF38383C));
+  Color get ink => _tone(const Color(0xFF121214), const Color(0xFFF9F9FA));
+  Color get body => _tone(const Color(0xFF323236), const Color(0xFFDEDEE2));
+  Color get muted => _tone(const Color(0xFF5F6069), const Color(0xFFB4B4BB));
+  Color get faint => _tone(const Color(0xFF64646E), const Color(0xFFA8A8B0));
+  Color get line => _tone(const Color(0xFFE5E5EA), const Color(0xFF2C2C30));
+  Color get line2 => _tone(const Color(0xFFD4D4DA), const Color(0xFF404046));
+  Color get chip => _tone(const Color(0xFFEAEAEF), const Color(0xFF27272B));
 
-  /// Accent foreground for text and state indicators on neutral or tinted surfaces.
-  Color get accentDeep => isDark
-      ? mixSrgb(accent, const Color(0xFFFFFFFF), 0.58)
-      : mixSrgb(accent, const Color(0xFF000000), 0.65);
-  Color get accentSoft => isDark
-      ? mixSrgb(accent, const Color(0xFF1B1828), 0.24)
-      : mixSrgb(accent, const Color(0xFFFFFFFF), 0.11);
-  Color get accentSoft2 => isDark
-      ? mixSrgb(accent, const Color(0xFF1B1828), 0.15)
-      : mixSrgb(accent, const Color(0xFFFFFFFF), 0.06);
+  List<Color> get focusIndicatorColors => [bg, action];
 
-  /// Chooses the higher-contrast monochrome foreground for the accent fill.
-  Color get onAccent => accent.computeLuminance() <= 0.179
-      ? const Color(0xFFFFFFFF)
-      : const Color(0xFF000000);
-  Color get bg => isDark ? const Color(0xFF100E18) : const Color(0xFFF7F6FB);
-  Color get surface =>
-      isDark ? const Color(0xFF1B1828) : const Color(0xFFFFFFFF);
-  Color get ink => isDark ? const Color(0xFFF3F1FA) : const Color(0xFF16131F);
-  Color get body => isDark ? const Color(0xFFC4C0D2) : const Color(0xFF3A3645);
-  Color get muted => isDark ? const Color(0xFFADA9BC) : const Color(0xFF615D72);
-  Color get faint => isDark ? const Color(0xFF9A96AC) : const Color(0xFF6B677A);
-  Color get line => isDark ? const Color(0xFF262234) : const Color(0xFFF1EFF6);
-  Color get line2 => isDark ? const Color(0xFF322E42) : const Color(0xFFE4E1EE);
-  Color get chip => isDark ? const Color(0xFF272338) : const Color(0xFFF2F0F7);
-  Color get coral => const Color(0xFFFF6B57);
-  Color get coralInk =>
-      isDark ? const Color(0xFFFF8B79) : const Color(0xFFB63824);
+  BorderSide fieldFocus(BuildContext context) =>
+      MediaQuery.highContrastOf(context)
+      ? BorderSide(color: action, width: 2)
+      : BorderSide(color: action.withValues(alpha: isDark ? 0.40 : 0.30));
+
+  /// Adjust the swatch only where text needs a contrasting background.
+  Color get action =>
+      _action ??
+      (isDark ? mixSrgb(accent, Colors.white, 0.79) : _darkenForWhite(accent));
+  Color get onAction => _tone(Colors.white, Colors.black);
+  Color get accentDeep => mixSrgb(action, ink, 0.85 - 0.03 * _shade);
+  Color get accentSoft => mixSrgb(accent, bg, 0.12 + 0.13 * _shade);
+
+  static Color _darkenForWhite(Color color) {
+    // All five persisted swatches stay recognizable on the light canvas.
+    final luminance = color.computeLuminance();
+    if (luminance <= 0.18) return color;
+    return mixSrgb(color, Colors.black, luminance < 0.23 ? 0.88 : 0.72);
+  }
+
+  Color get coral => const Color(0xFFFF5349);
+  Color get coralInk => _tone(const Color(0xFFB82924), const Color(0xFFFF918A));
   Color get coralSoft =>
-      isDark ? const Color(0xFF33232E) : const Color(0xFFFFF4F1);
-  Color get mint => const Color(0xFF12B886);
-  Color get mintInk =>
-      isDark ? const Color(0xFF64DDB3) : const Color(0xFF116D50);
-  Color get mintSoft =>
-      isDark ? const Color(0xFF14302A) : const Color(0xFFE6FAF1);
-  Color get skel1 => isDark ? const Color(0xFF262234) : const Color(0xFFECEAF5);
-  Color get skel2 => isDark ? const Color(0xFF322E44) : const Color(0xFFF8F7FC);
-  Color get waveOff =>
-      isDark ? const Color(0xFF3A3550) : const Color(0xFFDAD5EA);
-  Color get shadow =>
-      isDark ? const Color(0x73000000) : const Color(0x0F141028);
-  Color get shadowLg =>
-      isDark ? const Color(0x8C000000) : const Color(0x1A141028);
-  Color get chatBg =>
-      isDark ? const Color(0xFF0B141A) : const Color(0xFFE7E0D6);
-  Color get chatBubble =>
-      isDark ? const Color(0xFF1F2C34) : const Color(0xFFFFFFFF);
-  Color get chatInk =>
-      isDark ? const Color(0xFFE9E6EC) : const Color(0xFF16131F);
+      _tone(const Color(0xFFFFEFED), const Color(0xFF371A1A));
+  Color get mint => const Color(0xFF2AC281);
+  Color get mintInk => _tone(const Color(0xFF086648), const Color(0xFF70E3B0));
+  Color get mintSoft => _tone(const Color(0xFFE5F7EF), const Color(0xFF113127));
+  // Keep the unplayed track achromatic for every accent and playback state.
+  Color get waveOff => _tone(const Color(0xFFC0C0C0), const Color(0xFF525252));
+  Color get shadow => _tone(const Color(0x10111217), const Color(0x80000000));
+  Color get shadowLg => _tone(const Color(0x22111217), const Color(0x99000000));
 
   factory AppPalette.light(AppAccent accent) =>
       AppPalette._(Brightness.light, accent.color);
@@ -81,11 +86,17 @@ class AppPalette extends ThemeExtension<AppPalette> {
   @override
   AppPalette lerp(ThemeExtension<AppPalette>? other, double t) {
     if (other is! AppPalette) return this;
-    return t < 0.5 ? this : other;
+    if (t <= 0 || identical(this, other)) return this;
+    if (t >= 1) return other;
+    return AppPalette._(
+      t < 0.5 ? brightness : other.brightness,
+      Color.lerp(accent, other.accent, t)!,
+      shade: _shade + (other._shade - _shade) * t,
+      action: Color.lerp(action, other.action, t),
+    );
   }
 }
 
 extension AppPaletteX on BuildContext {
-  /// Convenience accessor for the active [AppPalette].
   AppPalette get palette => Theme.of(this).extension<AppPalette>()!;
 }

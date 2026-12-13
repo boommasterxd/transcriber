@@ -4,6 +4,7 @@ import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../services/service_exceptions.dart';
 import '../../../widgets/buttons.dart';
+import '../../../widgets/state_message.dart';
 import 'processing_screen_frame.dart';
 
 enum ProcessingErrorLayout { screen, sheet }
@@ -15,17 +16,29 @@ class ProcessingErrorPresentation {
     required this.actionLabel,
     required this.dismissLabel,
     required this.opensSettings,
+    this.saveFailed = false,
   });
 
   factory ProcessingErrorPresentation.resolve(
     Object error,
-    AppStrings strings,
-  ) {
+    AppStrings strings, {
+    bool saveFailed = false,
+  }) {
+    if (saveFailed) {
+      return ProcessingErrorPresentation(
+        title: strings.saveNoteFailed,
+        body: strings.retrySaveHint,
+        actionLabel: strings.shSave,
+        dismissLabel: strings.dismiss,
+        opensSettings: false,
+        saveFailed: true,
+      );
+    }
     final opensSettings = error is MissingApiKeyException;
     return ProcessingErrorPresentation(
-      title: opensSettings ? strings.keyMissing : strings.errorTitle,
+      title: opensSettings ? strings.keyMissing : strings.transcribeFailed,
       body: switch (error) {
-        MissingApiKeyException() => strings.connectFirst,
+        MissingApiKeyException() => strings.addProviderKey,
         RemoteApiException(:final message) => message,
         _ => strings.processingFailedBody,
       },
@@ -40,17 +53,18 @@ class ProcessingErrorPresentation {
   final String actionLabel;
   final String dismissLabel;
   final bool opensSettings;
+  final bool saveFailed;
 }
 
 class ProcessingErrorActions {
   const ProcessingErrorActions({
     required this.onRetry,
-    required this.onClose,
+    this.onClose,
     required this.onOpenSettings,
   });
 
   final VoidCallback onRetry;
-  final VoidCallback onClose;
+  final VoidCallback? onClose;
   final VoidCallback onOpenSettings;
 
   VoidCallback actionFor(ProcessingErrorPresentation presentation) {
@@ -98,56 +112,42 @@ class ProcessingErrorContent extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _ErrorIcon(size: _isScreen ? 76 : 72),
+        StateMark(
+          presentation.opensSettings
+              ? Icons.key_rounded
+              : presentation.saveFailed
+              ? Icons.save_outlined
+              : Icons.graphic_eq_rounded,
+        ),
         SizedBox(height: _isScreen ? 20 : 16),
         _ErrorMessage(presentation: presentation, layout: layout),
         SizedBox(height: _isScreen ? 28 : 22),
         PillButton(
           label: presentation.actionLabel,
-          icon: _isScreen ? _actionIcon : null,
+          icon: _actionIcon,
           height: _isScreen ? 56 : 52,
           onTap: actions.actionFor(presentation),
         ),
-        SizedBox(height: _isScreen ? 14 : 6),
-        TextButton(
-          onPressed: actions.onClose,
-          style: TextButton.styleFrom(
-            minimumSize: const Size(48, 48),
-            foregroundColor: context.palette.muted,
+        if (actions.onClose case final close?) ...[
+          const SizedBox(height: 14),
+          TextButton(
+            onPressed: close,
+            style: TextButton.styleFrom(
+              minimumSize: const Size(48, 48),
+              foregroundColor: context.palette.muted,
+            ),
+            child: Text(presentation.dismissLabel),
           ),
-          child: Text(presentation.dismissLabel),
-        ),
+        ],
       ],
     );
   }
 
   IconData get _actionIcon => presentation.opensSettings
       ? Icons.settings_outlined
+      : presentation.saveFailed
+      ? Icons.save_outlined
       : Icons.refresh_rounded;
-}
-
-class _ErrorIcon extends StatelessWidget {
-  const _ErrorIcon({required this.size});
-
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        color: palette.coralSoft,
-        borderRadius: BorderRadius.circular(24),
-      ),
-      child: Icon(
-        Icons.error_outline_rounded,
-        color: palette.coralInk,
-        size: size == 76 ? 34 : 32,
-      ),
-    );
-  }
 }
 
 class _ErrorMessage extends StatelessWidget {
@@ -169,50 +169,19 @@ class _ErrorMessage extends StatelessWidget {
           child: Text(
             presentation.title,
             textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: isScreen ? 20 : 18,
-              fontWeight: FontWeight.w800,
-              color: palette.ink,
-            ),
+            style: MediaQuery.textScalerOf(context).scale(16) > 20
+                ? Theme.of(context).textTheme.titleMedium
+                : Theme.of(context).textTheme.titleLarge,
           ),
         ),
         SizedBox(height: isScreen ? 10 : 8),
-        if (isScreen && !presentation.opensSettings)
-          _ErrorDetail(body: presentation.body)
-        else
-          Text(
-            presentation.body,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 14,
-              height: isScreen ? 1.5 : 1.45,
-              color: palette.muted,
-            ),
-          ),
+        SelectableText(
+          presentation.body,
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.bodyMedium
+              ?.copyWith(height: 1.45, color: palette.muted),
+        ),
       ],
-    );
-  }
-}
-
-class _ErrorDetail extends StatelessWidget {
-  const _ErrorDetail({required this.body});
-
-  final String body;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: palette.chip,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: SelectableText(
-        body,
-        style: TextStyle(fontSize: 13, height: 1.45, color: palette.body),
-      ),
     );
   }
 }

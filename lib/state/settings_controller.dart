@@ -9,6 +9,7 @@ import '../data/models/app_settings.dart';
 import '../data/models/remote_provider.dart';
 import '../data/models/transcription_language.dart';
 import 'connections_controller.dart';
+import 'remote_models_provider.dart';
 import 'providers.dart';
 
 /// Holds and persists [AppSettings]. Seeded synchronously from
@@ -204,11 +205,12 @@ final stringsProvider = Provider<AppStrings>((ref) {
 
 /// Status of the currently configured models for the home/sidebar chip.
 class HomeModelStatus {
-  const HomeModelStatus({required this.label, required this.warning});
+  const HomeModelStatus({required this.label, this.missingKeyProvider});
   final String label;
+  final RemoteProviderId? missingKeyProvider;
 
   /// True when a selected cloud stage has no API key yet (needs attention).
-  final bool warning;
+  bool get warning => missingKeyProvider != null;
 }
 
 /// Computes a state-aware label for the active cloud models and credentials.
@@ -217,25 +219,37 @@ final homeModelStatusProvider = Provider<HomeModelStatus>((ref) {
   final connections = ref.watch(connectionsControllerProvider);
   final t = ref.watch(stringsProvider);
 
-  String? issueFor(RemoteProviderId provider) {
-    final connected = connections[provider] ?? false;
-    return connected
-        ? null
-        : '${RemoteCatalog.provider(provider).name} · ${t.keyMissing}';
+  for (final provider in [
+    s.asrProvider,
+    if (s.summarizeEnabled) s.summaryProvider,
+  ]) {
+    if (connections[provider] != true) {
+      return HomeModelStatus(
+        label: '${RemoteCatalog.provider(provider).name} · ${t.keyMissing}',
+        missingKeyProvider: provider,
+      );
+    }
   }
 
-  final asrIssue = issueFor(s.asrProvider);
-  // When summarization is off, the summary model/key doesn't matter.
-  final summaryIssue = s.summarizeEnabled ? issueFor(s.summaryProvider) : null;
-
-  final issue = asrIssue ?? summaryIssue;
-  if (issue != null) {
-    return HomeModelStatus(label: issue, warning: true);
-  }
-
-  final asr = s.asrModelId(s.asrProvider);
+  final asr = ref.watch(transcriptionNameProvider);
   final summary = !s.summarizeEnabled
       ? t.summaryOff
-      : s.summaryModelId(s.summaryProvider);
-  return HomeModelStatus(label: '$asr · $summary', warning: false);
+      : availableModelName(
+          ref,
+          s.summaryProvider,
+          s.summaryModelId(s.summaryProvider),
+          transcription: false,
+        );
+  return HomeModelStatus(label: '$asr · $summary');
+});
+
+final transcriptionNameProvider = Provider<String>((ref) {
+  final settings = ref.watch(settingsControllerProvider);
+  final provider = settings.asrProvider;
+  return availableModelName(
+    ref,
+    provider,
+    settings.asrModelId(provider),
+    transcription: true,
+  );
 });

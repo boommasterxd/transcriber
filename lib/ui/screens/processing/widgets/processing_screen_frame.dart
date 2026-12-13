@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../core/theme/app_palette.dart';
+import '../../../widgets/app_scaffold.dart';
 
 class ProcessingScreenFrame extends StatelessWidget {
   const ProcessingScreenFrame({super.key, required this.child});
@@ -8,15 +8,19 @@ class ProcessingScreenFrame extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: context.palette.bg,
+  Widget build(BuildContext context) => AppScaffold(
     body: SafeArea(
       child: LayoutBuilder(
         builder: (context, constraints) => SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 34),
+          padding: const EdgeInsets.symmetric(horizontal: 22),
           child: ConstrainedBox(
             constraints: BoxConstraints(minHeight: constraints.maxHeight),
-            child: Center(child: child),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 480),
+                child: child,
+              ),
+            ),
           ),
         ),
       ),

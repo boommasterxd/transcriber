@@ -1,8 +1,9 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:test/test.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:transcriber/data/models/remote_provider.dart';
+import 'package:transcriber/data/models/speech_preferences.dart';
 import 'package:transcriber/services/dictation/google_live_transcription_client.dart';
 import 'package:transcriber/services/dictation/live_transcription.dart';
 
@@ -19,8 +20,10 @@ void main() {
       (connector) => GoogleLiveTranscriptionClient(
         const LiveTranscriptionConfig(
           provider: RemoteProviderId.google,
-          apiKey: 'secret-google-key',
+          modelId: 'gemini-transcribe-live-1',
+          credentials: DictationCredentials('secret-google-key'),
           languageCode: null,
+          speech: SpeechPreferences(words: ['BigQuery']),
         ),
         connector: connector.call,
       ),
@@ -33,8 +36,16 @@ void main() {
 }
 
 void _registerTranscriptionTests() {
-  test('streams 16 kHz PCM and emits interim and final text', () async {
+  test('uses Gemini Transcribe Live 1 for 16 kHz dictation', () async {
     await _connectGoogleClient();
+
+    final setup = jsonDecode(socket.sent.first) as Map<String, dynamic>;
+    expect(setup['setup']['model'], 'models/gemini-transcribe-live-1');
+    expect(setup['setup']['inputAudioTranscription'], {
+      'languageCodes': <String>[],
+      'mode': 'VERBATIM',
+      'customVocabulary': ['BigQuery'],
+    });
 
     client.addAudio(Uint8List.fromList([4, 5, 6]));
     socket.controller.add(

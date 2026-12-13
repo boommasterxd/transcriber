@@ -1,8 +1,100 @@
 part of 'dictation_controller_test.dart';
 
+void _registerSpeechConfigurationTest() {
+  test('reloads dictionary and uses only the approved cleanup key', () async {
+    const speech = SpeechPreferences(
+      dictation: CleanupMode.advanced,
+      words: ['Lübeck'],
+      editor: (provider: RemoteProviderId.google, modelId: 'gemini-3.8-flash'),
+    );
+    await repository.saveSpeechPreferences(speech);
+    await controller.start();
+    final first = configurations.single;
+    expect(first.speech.dictation, CleanupMode.off);
+    expect(first.speech.words, speech.words);
+    expect(first.credentials.cleanup, isEmpty);
+    await controller.stop();
+
+    await repository.setApiKey(RemoteProviderId.google, 'synthetic-editor-key');
+    await repository.saveSpeechPreferences(speech.copyWith(words: ['Kiel']));
+    await controller.start();
+    final next = configurations.last;
+    expect(next.speech.dictation, CleanupMode.advanced);
+    expect(next.speech.editor, speech.editor);
+    expect(next.speech.words, ['Kiel']);
+    expect(next.credentials.cleanup, 'synthetic-editor-key');
+    expect(next.apiKey, 'test-key');
+    expect(first.speech.words, ['Lübeck']);
+    await controller.stop();
+  });
+}
+
 void _registerSessionLifecycleTests() {
+  _registerLiveModelSelectionTest();
+  test(
+    'buffered dictation only uploads at stop and writes the result once',
+    () => _verifyBufferedSession(pill: false),
+  );
   _registerAutomaticFinalizationTest();
   _registerCompositionSessionChangeTest();
+}
+
+void _registerLiveModelSelectionTest() {
+  test('OpenAI uses its live counterpart only for default dictation', () async {
+    final settings = await repository.load();
+    expect(settings.asrModelId(RemoteProviderId.openai), 'gpt-transcribe');
+    controller.updateIdleModel(settings);
+    expect(controller.state.modelId, 'gpt-live-transcribe');
+    await controller.start();
+    expect(configurations.single.modelId, 'gpt-live-transcribe');
+    await controller.stop();
+    await repository.update(
+      (s) => s.copyWith(
+        transcription: s.transcription.copyWith(
+          models: const {RemoteProviderId.openai: 'whisper-1'},
+        ),
+      ),
+    );
+    await controller.start();
+    expect(configurations.last.modelId, 'whisper-1');
+    await controller.stop();
+  });
+
+  test('uses the exact saved Gemini model for each new dictation', () async {
+    await repository.setApiKey(RemoteProviderId.google, 'synthetic-google-key');
+    final previous = await repository.update(
+      (settings) => settings.copyWith(
+        transcription: const TranscriptionSettings(
+          provider: RemoteProviderId.google,
+          models: {RemoteProviderId.google: 'gemini-3.5-transcribe'},
+        ),
+      ),
+    );
+    await controller.start();
+    expect(configurations.single.modelId, 'gemini-3.5-transcribe');
+    expect(controller.state.modelId, 'gemini-3.5-transcribe');
+
+    final updated = await repository.update(
+      (settings) => settings.copyWith(
+        transcription: settings.transcription.copyWith(
+          models: {RemoteProviderId.google: 'gemini-transcribe-1'},
+        ),
+      ),
+    );
+    controller.updateIdleModel(updated);
+    expect(controller.state.modelId, 'gemini-3.5-transcribe');
+    await controller.stop();
+
+    await controller.start();
+    expect(configurations.last.modelId, 'gemini-transcribe-1');
+    expect(controller.state.modelId, 'gemini-transcribe-1');
+    expect(platform.starts.last.sampleRate, 16000);
+    await controller.stop();
+
+    await repository.save(previous);
+    controller.updateIdleModel(await repository.load());
+    expect(controller.state.modelId, 'gemini-3.5-transcribe');
+  });
 }
 
 void _registerAutomaticFinalizationTest() {
@@ -78,4 +170,58 @@ void _registerCompositionSessionChangeTest() {
       text: 'Neuer Text',
     ));
   });
+}
+
+Future<void> _verifyBufferedSession({required bool pill}) async {
+  controller.dispose();
+  await repository.update(
+    (settings) => settings.copyWith(
+      transcription: const TranscriptionSettings(
+        provider: RemoteProviderId.openai,
+        models: {RemoteProviderId.openai: 'gpt-audio'},
+      ),
+    ),
+  );
+  controller = DictationController(
+    settingsRepository: repository,
+    platform: platform,
+    appendConfirmed: pill,
+  );
+  await controller.initialize();
+  var calls = 0;
+  final mock = MockClient((request) async {
+    calls++;
+    expect(jsonDecode(request.body)['model'], 'gpt-audio');
+    return http.Response(
+      jsonEncode({
+        'choices': [
+          {
+            'message': {'content': 'One result'},
+          },
+        ],
+      }),
+      200,
+    );
+  });
+  await http.runWithClient(() async {
+    await controller.start();
+    platform.emitAudio([1, 2]);
+    await pumpEventQueue();
+    await controller.cancel();
+    expect(calls, 0);
+    expect(platform.commits, isEmpty);
+    await controller.start();
+    expect(platform.starts.last.sampleRate, 16000);
+    platform.emitAudio([3, 4, 5, 6]);
+    await pumpEventQueue();
+    expect(calls, 0);
+    await Future.wait([controller.stop(), controller.stop()]);
+    expect(calls, 1);
+    expect(platform.compositions, isEmpty);
+    expect(platform.commits.single, (
+      sessionId: 'editor-1',
+      text: 'One result',
+    ));
+    expect(controller.state.phase, DictationPhase.ready);
+  }, () => mock);
 }

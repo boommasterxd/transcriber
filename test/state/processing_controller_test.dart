@@ -5,27 +5,36 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:transcriber/data/database/app_database.dart';
 import 'package:transcriber/data/models/app_settings.dart';
+import 'package:transcriber/data/models/processing_speed.dart'
+    show ProcessingSpeeds, RemoteStage;
 import 'package:transcriber/data/models/remote_provider.dart';
+import 'package:transcriber/data/models/speech_preferences.dart';
 import 'package:transcriber/data/models/transcript_note.dart';
 import 'package:transcriber/data/models/transcription_result.dart';
 import 'package:transcriber/data/repositories/notes_repository.dart';
 import 'package:transcriber/services/audio/audio_metadata.dart';
 import 'package:transcriber/services/processing/processing_pipeline.dart';
+import 'package:transcriber/services/processing/processing_profile.dart';
 import 'package:transcriber/services/remote/remote_api_client.dart';
 import 'package:transcriber/services/service_exceptions.dart';
 import 'package:transcriber/services/storage/audio_cache_manager.dart';
 import 'package:transcriber/services/storage/managed_audio_file.dart';
 import 'package:transcriber/services/storage/storage_paths.dart';
+import 'package:transcriber/state/note_summary_controller.dart';
 import 'package:transcriber/state/processing_controller.dart';
+import 'package:transcriber/state/settings_controller.dart';
 import 'package:transcriber/state/providers.dart';
 
 import 'state_test_fakes.dart';
 
+part 'note_summary_cases.dart';
 part 'processing_controller_commit_cases.dart';
 part 'processing_controller_discard_cases.dart';
 part 'processing_controller_reentry_cases.dart';
+part 'processing_controller_speech_cases.dart';
 
 void main() {
+  _registerNoteSummaryTests();
   _registerCredentialTests();
   _registerCommitTests();
   _registerDiscardTests();
@@ -33,6 +42,8 @@ void main() {
   _registerSummaryFailureTests();
   _registerRunningDiscardTests();
   _registerReplacementTests();
+  _registerSpeechPreferenceTests();
+  _registerAdvancedCleanupTests();
 
   test(
     'rejects audio just over the Gemini Transcribe limit before upload',
@@ -61,15 +72,36 @@ void _registerSummaryFailureTests() {
     harness.clientFactory.summaryError = const RemoteApiException(
       'Gemini error (400): Thinking is unavailable for summary-key.',
     );
+    final summaryStarted = Completer<void>();
+    final finishSummary = Completer<void>();
+    harness.clientFactory.beforeStage = (stage, _) async {
+      if (stage == ProcessingStep.summarizing) {
+        summaryStarted.complete();
+        await finishSummary.future;
+      }
+    };
 
-    await harness.run(save: true);
+    final processing = harness.run(save: true);
+    await summaryStarted.future;
+    final preview = harness.state.preview;
+    try {
+      expect(harness.state.running, isTrue);
+      expect(harness.state.result, isNull);
+      expect(preview?.fullTranscriptText, 'Transcript');
+      expect(await harness.notesRepository.load(), isEmpty);
+    } finally {
+      finishSummary.complete();
+      await processing;
+    }
 
     expect(harness.state.hasError, isFalse);
+    expect(harness.state.preview, isNull);
     expect(harness.clientFactory.calls, [
       (RemoteProviderId.openai, 'asr-key'),
       (RemoteProviderId.google, 'summary-key'),
     ]);
     final saved = (await harness.notesRepository.load()).single;
+    expect(saved.id, preview!.id);
     expect(saved.fullTranscriptText, 'Transcript');
     expect(saved.summaryError, contains('Thinking'));
     expect(saved.summaryError, isNot(contains('summary-key')));
@@ -80,6 +112,29 @@ void _registerSummaryFailureTests() {
 }
 
 void _registerCredentialTests() {
+  test(
+    'reads one key when transcription and summary use the same provider',
+    () async {
+      final harness = await _Harness.create();
+      addTearDown(harness.dispose);
+      final settings = await harness.settingsRepository.load();
+
+      await harness.run(
+        save: false,
+        settings: settings.copyWith(
+          summary: settings.summary.copyWith(provider: settings.asrProvider),
+        ),
+      );
+
+      expect(harness.state.result?.gist, 'Gist');
+      expect(harness.settingsRepository.requestedProviders, [
+        settings.asrProvider,
+      ]);
+      expect(harness.clientFactory.calls, [(settings.asrProvider, 'asr-key')]);
+      expect(harness.clientFactory.closes, 1);
+    },
+  );
+
   test('uses the settings confirmed for the shared input', () async {
     final harness = await _Harness.create();
     addTearDown(harness.dispose);
@@ -199,6 +254,7 @@ final class _Harness {
         settingsRepositoryProvider.overrideWithValue(settingsRepository),
         notesRepositoryProvider.overrideWithValue(notesRepository),
         processingPipelineProvider.overrideWithValue(pipeline),
+        summaryClientProvider.overrideWithValue(clientFactory.create),
         audioCacheManagerProvider.overrideWithValue(cacheManager),
       ],
     );
@@ -279,7 +335,14 @@ final class _ObservingNotesRepository extends NotesRepository {
 
 final class _ClientFactory {
   final List<(RemoteProviderId, String)> calls = [];
+  AudioUpload? upload;
+  String transcript = 'Transcript';
   Object? summaryError;
+  String? summaryResponse;
+  String? summaryInput;
+  String? summaryModel;
+  ProcessingSpeed? summarySpeed;
+  var closes = 0;
   Future<void> Function(ProcessingStep, RemoteCancellation?)? beforeStage;
 
   RemoteProviderClient create(RemoteProviderId provider, String apiKey) {
@@ -288,25 +351,28 @@ final class _ClientFactory {
   }
 }
 
-final class _RemoteClient implements RemoteProviderClient {
+final class _RemoteClient
+    with TranscriptionProviderClient
+    implements RemoteProviderClient {
   const _RemoteClient(this.factory);
 
   final _ClientFactory factory;
 
   @override
-  void close() {}
+  void close() => factory.closes++;
 
   @override
-  Future<TranscriptionResult> transcribe(
-    String audioPath, {
+  Future<TranscriptionResult> transcribeAudio(
+    AudioUpload audio, {
     required String modelId,
     String? languageCode,
     RemoteCancellation? cancellation,
   }) async {
     await factory.beforeStage?.call(ProcessingStep.transcribing, cancellation);
-    return const TranscriptionResult(
-      text: 'Transcript',
-      segments: [TranscriptLine(text: 'Transcript')],
+    factory.upload = audio;
+    return TranscriptionResult(
+      text: factory.transcript,
+      segments: [TranscriptLine(text: factory.transcript)],
     );
   }
 
@@ -315,12 +381,18 @@ final class _RemoteClient implements RemoteProviderClient {
     required String systemPrompt,
     required String userPrompt,
     required String modelId,
+    int? outputTokens,
+    ProcessingSpeed speed = ProcessingSpeed.standard,
     RemoteCancellation? cancellation,
   }) async {
     await factory.beforeStage?.call(ProcessingStep.summarizing, cancellation);
     final failure = factory.summaryError;
     if (failure != null) throw failure;
-    return '{"title":"Summary","gist":"Gist","points":[],"todos":[]}';
+    factory.summaryInput = userPrompt;
+    factory.summaryModel = modelId;
+    factory.summarySpeed = speed;
+    return factory.summaryResponse ??
+        '{"title":"Summary","gist":"Gist","points":[],"todos":[]}';
   }
 
   @override

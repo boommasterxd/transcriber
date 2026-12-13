@@ -22,7 +22,7 @@ Paths are created through `StoragePaths`. Ownership checks resolve filesystem al
 
 ## Limits
 
-- maximum input: 250 MiB
+- maximum input for file selection and sharing: 100 MiB
 - temporary TTL: 24 hours
 - combined picker, share, path import and recording quota: 512 MiB
 - quota eviction: least recently modified first
@@ -35,11 +35,13 @@ Empty files, unsupported extensions, traversal outside managed roots, and symlin
 
 ## Lifecycle
 
-Recordings use the recording cache. The Android document picker and share flow stream each file to the shared import cache before processing. Dart validates and registers the existing copy. An unsaved share result keeps its input in temporary storage and can play it when audio retention is enabled. Audio retention is enabled by default. The processing run uses its approved settings snapshot to decide whether to promote a copy to retained storage. After a successful save, the app discards the temporary input.
+Recordings use the recording cache. The Android document picker and share flow stream each file to the shared import cache before processing. Dart validates and registers the existing copy. An unsaved share result keeps its input in temporary storage and can play it when audio retention is enabled. Audio retention is enabled by default. The processing run uses its settings snapshot to decide whether to promote a copy to retained storage. After a successful save, the app discards the temporary input.
 
 The Android picker and the share activity use the same bounded background worker. Path handoff waits asynchronously with a 60-second deadline after file selection or share import start. Before handoff, native cancellation closes descriptors and streams and deletes partial files on a best-effort basis. After handoff, Dart owns the working copy and discards it on cancellation. An uncooperative provider may occupy the single process-wide worker slot until its I/O returns.
 
 Cancellation and abandoned share previews discard their app-owned working copy. A processing failure can keep the copy for retry while the lease remains active. On startup, both flows attempt expiration of eligible files, and the normal app also reclaims eligible files above the quota. Later reservations enforce the budget in both flows.
+
+A one-time repair recognizes legacy recordings only in the private support directory under `audio/rec_<13-digit timestamp>.wav`. It checks the recording source and rejects symbolic links. External originals remain outside the deletion queue.
 
 Deleting a note records its retained-audio path as a pending deletion in the same database transaction. For undoable deletions, that transaction also captures the current note and its children. Undo restores that snapshot and clears the candidate. Recovery skips paths protected by an active undo or retry. Once the user lets undo expire or dismisses a failed restore, the app checks for another note reference and attempts ownership-checked deletion. Normal app startup retries at most 128 queued candidates in insertion order. Unsuccessful attempts move to the end of the queue so they cannot indefinitely block later candidates. The share entry point skips this recovery, and cleanup never sweeps unrelated retained files, which may belong to an unsaved share preview.
 

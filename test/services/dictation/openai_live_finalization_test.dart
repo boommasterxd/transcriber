@@ -2,7 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:test/test.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:transcriber/data/models/speech_preferences.dart';
 import 'package:transcriber/services/dictation/live_transcription.dart';
 import 'package:transcriber/services/dictation/openai_live_transcription_client.dart';
 
@@ -13,7 +14,9 @@ late LiveClientTestHarness<OpenAiLiveTranscriptionClient> harness;
 
 void main() {
   setUp(() async {
-    harness = createOpenAiHarness();
+    harness = createOpenAiHarness(
+      speech: const SpeechPreferences(words: ['Lübeck']),
+    );
     await connectLiveClient(harness.client, harness.socket, {
       'type': 'session.updated',
     });
@@ -21,6 +24,14 @@ void main() {
   tearDown(() => harness.close());
 
   _registerLateTurnTests();
+  test(
+    'keeps the selected OpenAI model and drains the tail after a pause',
+    () => _verifyTurns(continuous: false),
+  );
+  test(
+    'the pill obtains confirmed phrases from continuous OpenAI before stop',
+    () => _verifyTurns(continuous: true),
+  );
   test(
     'a missing final response fails within the configured timeout',
     () async {
@@ -56,6 +67,7 @@ void _registerLateTurnTests() {
               'model': 'gpt-live-transcribe',
               'delay': 'low',
               'languages': ['de'],
+              'keywords': ['Lübeck'],
             },
             'turn_detection': null,
           },
@@ -111,3 +123,35 @@ List<String> _finals() => harness.events
     .whereType<LiveTranscriptionFinal>()
     .map((event) => event.text)
     .toList();
+
+Future<void> _verifyTurns({required bool continuous}) async {
+  await harness.close();
+  final model = continuous ? 'gpt-live-transcribe' : 'gpt-transcribe';
+  harness = createOpenAiHarness(
+    modelId: model,
+    requireFinalSegments: continuous,
+  );
+  await connectLiveClient(harness.client, harness.socket, {
+    'type': 'session.updated',
+  });
+  final setup = jsonDecode(harness.socket.sent.first);
+  expect(setup['session']['audio']['input']['transcription'], {
+    'model': model,
+    if (continuous) 'delay': 'low',
+    'languages': ['de'],
+  });
+  harness.client.addAudio(Uint8List(32000)..fillRange(0, 32000, 42));
+  harness.client.addAudio(Uint8List(16000));
+  await pumpEventQueue();
+  expect(harness.socket.sent.last, contains('input_audio_buffer.commit'));
+  await _committed('speech');
+  harness.client.addAudio(Uint8List(6400));
+  final finish = harness.client.finish();
+  await _completed('speech', 'One');
+  expect(_finals(), ['One']);
+  expect(harness.socket.sent.last, contains('input_audio_buffer.commit'));
+  await _committed('tail');
+  await _completed('tail', 'Two');
+  await finish;
+  expect(_finals(), ['One', 'Two']);
+}

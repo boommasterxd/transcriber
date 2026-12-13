@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/models/app_settings.dart';
+import '../data/models/remote_provider.dart';
+import '../data/models/speech_preferences.dart';
 import '../data/models/transcript_note.dart';
 import '../services/processing/processing_pipeline.dart';
 import '../services/remote/remote_cancellation.dart';
@@ -13,43 +15,7 @@ import 'notes_controller.dart';
 import 'providers.dart';
 import 'settings_controller.dart';
 
-/// State of an in-progress (or finished) processing run.
-class ProcessingState {
-  const ProcessingState({
-    this.running = false,
-    this.step = ProcessingStep.transcribing,
-    this.fileName = '',
-    this.result,
-    this.error,
-    this.settings,
-  });
-
-  final bool running;
-  final ProcessingStep step;
-
-  final String fileName;
-  final TranscriptNote? result;
-  final Object? error;
-  final AppSettings? settings;
-
-  bool get isDone => result != null;
-  bool get hasError => error != null;
-
-  ProcessingState copyWith({
-    bool? running,
-    ProcessingStep? step,
-    TranscriptNote? result,
-    Object? error,
-    AppSettings? settings,
-  }) => ProcessingState(
-    running: running ?? this.running,
-    step: step ?? this.step,
-    fileName: fileName,
-    result: result ?? this.result,
-    error: error ?? this.error,
-    settings: settings ?? this.settings,
-  );
-}
+part 'processing_state.dart';
 
 /// Runs the [ProcessingPipeline] and exposes progress for the processing screen.
 class ProcessingController extends Notifier<ProcessingState> {
@@ -73,12 +39,6 @@ class ProcessingController extends Notifier<ProcessingState> {
   ProcessingState build() {
     ref.onDispose(() => _runCancellation?.cancel());
     return const ProcessingState();
-  }
-
-  void reset() {
-    if (_runOperation == null && _finalizeOperation == null) {
-      state = const ProcessingState();
-    }
   }
 
   bool isOwnedBy(Object owner) => identical(owner, _owner);
@@ -146,7 +106,9 @@ class ProcessingController extends Notifier<ProcessingState> {
   }) {
     state = ProcessingState(
       running: true,
-      fileName: fileName ?? input.audioPath.split('/').last,
+      fileName:
+          fileName ??
+          (input.source == NoteSource.recording ? '' : input.audio.displayName),
       settings: settings,
     );
   }
@@ -243,8 +205,19 @@ class ProcessingController extends Notifier<ProcessingState> {
     _processingSettings = settings;
     _retainAudio = !settings.autoDeleteAudio;
     state = state.copyWith(settings: settings);
-    final credentials = await _credentialsFor(settings, cancellation);
+    final speech =
+        (input.approvedSpeech ??
+                await ref.read(settingsRepositoryProvider).speechPreferences())
+            .forProvider(settings.asrProvider);
     cancellation.throwIfCancelled();
+    final editor = speech.recordings == CleanupMode.advanced
+        ? speech.editor
+        : null;
+    final credentials = await _credentialsFor(settings, editor);
+    cancellation.throwIfCancelled();
+    if (editor != null && credentials.editorApiKey.trim().isNotEmpty) {
+      state = state.copyWith(editor: editor);
+    }
     return ref
         .read(processingPipelineProvider)
         .process(
@@ -252,9 +225,11 @@ class ProcessingController extends Notifier<ProcessingState> {
             input: input,
             settings: settings,
             credentials: credentials,
+            speech: speech,
           ),
           callbacks: ProcessingCallbacks(
             onStep: _updateStep,
+            onTranscript: (note) => _publishTranscript(note, cancellation),
             cancellation: cancellation,
           ),
         );
@@ -319,22 +294,54 @@ class ProcessingController extends Notifier<ProcessingState> {
 
   Future<ProcessingCredentials> _credentialsFor(
     AppSettings settings,
-    RemoteCancellation cancellation,
+    CleanupEditor? editor,
   ) async {
     final connections = ref.read(connectionsControllerProvider.notifier);
-    final asrApiKey = await connections.apiKey(settings.asrProvider);
-    cancellation.throwIfCancelled();
-    final summaryApiKey = settings.summarizeEnabled
-        ? await connections.apiKey(settings.summaryProvider)
-        : '';
+    final editorProvider = editor?.provider;
+    final providers = <RemoteProviderId>{
+      settings.asrProvider,
+      if (settings.summarizeEnabled) settings.summaryProvider,
+      ?editorProvider,
+    };
+    final keys = Map.fromIterables(
+      providers,
+      await Future.wait(providers.map(connections.apiKey)),
+    );
     return ProcessingCredentials(
-      asrApiKey: asrApiKey,
-      summaryApiKey: summaryApiKey,
+      asrApiKey: keys[settings.asrProvider]!,
+      summaryApiKey: settings.summarizeEnabled
+          ? keys[settings.summaryProvider]!
+          : '',
+      editorApiKey: keys[editorProvider] ?? '',
     );
   }
 
   void _updateStep(ProcessingStep step) {
-    if (!_discardRequested) state = state.copyWith(step: step);
+    if (ref.mounted && !_discardRequested && state.step != step) {
+      state = state.copyWith(step: step);
+    }
+  }
+
+  void _publishTranscript(TranscriptNote note, RemoteCancellation token) {
+    if (ref.mounted &&
+        !_discardRequested &&
+        identical(_runCancellation, token)) {
+      state = ProcessingState.summarizing(state, note);
+    }
+  }
+
+  bool updatePreview(TranscriptNote note, SavedOverview overview) {
+    final pending = _pendingNote;
+    if (pending == null ||
+        !identical(state.result, note) ||
+        _discardRequested ||
+        _finalizeOperation != null ||
+        _committed) {
+      return false;
+    }
+    _pendingNote = pending.withOverview(overview);
+    state = state.copyWith(result: note.withOverview(overview));
+    return true;
   }
 
   /// Persists the current preview result (used by the share overlay's explicit
@@ -476,16 +483,6 @@ class ProcessingController extends Notifier<ProcessingState> {
         .read(pendingAudioDeletionRecoveryProvider)
         .finalize(staged.destination.path);
   }
-}
-
-final class _QueuedProcessingRun {
-  _QueuedProcessingRun(this.input, this.fileName, this.save, this.owner);
-
-  final ProcessingInput input;
-  final String? fileName;
-  final bool save;
-  final Object? owner;
-  final completed = Completer<void>();
 }
 
 final processingControllerProvider =

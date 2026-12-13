@@ -9,6 +9,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../data/models/app_accent.dart';
+import '../../widgets/app_scaffold.dart';
+import '../../widgets/buttons.dart';
+import '../../widgets/state_message.dart';
+import '../share/widgets/share_preparation.dart';
 
 /// Displays startup progress or recovery before persisted settings are available.
 class BootstrapStatus extends StatelessWidget {
@@ -29,6 +33,7 @@ class BootstrapStatus extends StatelessWidget {
       WidgetsBinding.instance.platformDispatcher.locale.languageCode,
     );
     final strings = AppStrings.of(language);
+    final dismiss = close;
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       theme: AppTheme.build(Brightness.light, AppAccent.blue),
@@ -41,41 +46,46 @@ class BootstrapStatus extends StatelessWidget {
         GlobalCupertinoLocalizations.delegate,
       ],
       home: PopScope<void>(
-        canPop: close == null,
+        canPop: dismiss == null,
         onPopInvokedWithResult: (didPop, _) {
-          if (!didPop) unawaited(close?.call());
+          if (!didPop) unawaited(dismiss?.call());
         },
-        child: Scaffold(
-          body: SafeArea(
-            child: Center(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(24),
-                child: _actions(strings),
+        child: failed || dismiss == null
+            ? _failure(strings, dismiss)
+            : Scaffold(
+                backgroundColor: Colors.transparent,
+                body: SharePreparation(strings: strings, onCancel: dismiss),
               ),
-            ),
-          ),
-        ),
       ),
     );
   }
 
-  Widget _actions(AppStrings strings) {
-    final dismiss = close;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (failed) ...[
-          Semantics(
-            header: true,
-            liveRegion: true,
-            child: Text(strings.errorTitle),
+  Widget _failure(AppStrings strings, VoidCallback? dismiss) => AppScaffold(
+    body: SafeArea(
+      child: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: StateMessage(
+            icon: Icons.restart_alt_rounded,
+            title: strings.startupFailed,
+            action: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                PillButton(
+                  icon: Icons.refresh_rounded,
+                  onTap: retry,
+                  label: strings.retry,
+                ),
+                if (dismiss != null)
+                  TextButton(
+                    onPressed: dismiss,
+                    child: Text(strings.actionClose),
+                  ),
+              ],
+            ),
           ),
-          TextButton(onPressed: retry, child: Text(strings.retry)),
-        ] else
-          const CircularProgressIndicator(),
-        if (dismiss != null)
-          TextButton(onPressed: dismiss, child: Text(strings.actionClose)),
-      ],
-    );
-  }
+        ),
+      ),
+    ),
+  );
 }

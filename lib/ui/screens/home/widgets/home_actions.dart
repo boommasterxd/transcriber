@@ -1,194 +1,170 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/app_palette.dart';
-import '../../../widgets/buttons.dart';
+import '../../../widgets/glass.dart';
+import '../../../widgets/motion.dart';
+import '../../../widgets/motion_transition.dart';
+import '../../../widgets/pressable_scale.dart';
+import '../../../widgets/voice_ribbon.dart';
+import 'hold_record_button.dart';
 
-class AudioFileTile extends StatelessWidget {
-  const AudioFileTile({
+/// Primary actions stay in reach while the transcript list moves underneath.
+class CaptureDock extends StatelessWidget {
+  const CaptureDock({
     super.key,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
+    required this.strings,
+    required this.onPickFile,
   });
 
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
+  final AppStrings strings;
+  final Future<void> Function() onPickFile;
 
   @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    return PressableScale(
-      action: (
-        label: '$title. $subtitle',
-        onActivate: onTap,
-        focusBorderRadius: BorderRadius.circular(20),
-        selected: null,
-        inMutuallyExclusiveGroup: false,
-      ),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-        decoration: BoxDecoration(
-          color: palette.surface,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: palette.line2, width: 1.5),
-          boxShadow: [
-            BoxShadow(
-              color: palette.shadow,
-              blurRadius: 12,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final compact =
+          constraints.maxWidth < 342 ||
+          MediaQuery.textScalerOf(context).scale(16) > 18;
+      return GlassSurface(
+        floating: true,
+        padding: const EdgeInsets.all(6),
         child: Row(
           children: [
-            const _AudioFileIcon(),
-            const SizedBox(width: 14),
-            Expanded(
-              child: _AudioFileText(title: title, subtitle: subtitle),
+            _ImportButton(
+              strings: strings,
+              compact: compact,
+              onTap: onPickFile,
             ),
-            Icon(Icons.chevron_right_rounded, color: palette.faint),
+            const SizedBox(width: 4),
+            Expanded(
+              child: HoldRecordButton(strings: strings, dock: context),
+            ),
           ],
         ),
-      ),
-    );
-  }
+      );
+    },
+  );
+
+  static double clearance(BuildContext context) =>
+      88 + MediaQuery.textScalerOf(context).scale(18) * 2;
 }
 
-class _AudioFileIcon extends StatelessWidget {
-  const _AudioFileIcon();
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    return Container(
-      width: 46,
-      height: 46,
-      decoration: BoxDecoration(
-        color: palette.accentSoft,
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Icon(Icons.file_upload_outlined, color: palette.accent, size: 22),
-    );
-  }
-}
-
-class _AudioFileText extends StatelessWidget {
-  const _AudioFileText({required this.title, required this.subtitle});
-
-  final String title;
-  final String subtitle;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          title,
-          style: TextStyle(
-            fontSize: 15.5,
-            fontWeight: FontWeight.w700,
-            color: palette.ink,
-          ),
-        ),
-        const SizedBox(height: 2),
-        Text(subtitle, style: TextStyle(fontSize: 12.5, color: palette.muted)),
-      ],
-    );
-  }
-}
-
-class RecordFab extends StatelessWidget {
-  const RecordFab({
-    super.key,
+class _ImportButton extends StatefulWidget {
+  const _ImportButton({
+    required this.strings,
     required this.onTap,
-    required this.semanticLabel,
+    required this.compact,
   });
 
-  final VoidCallback onTap;
-  final String semanticLabel;
+  final AppStrings strings;
+  final Future<void> Function() onTap;
+  final bool compact;
+
+  @override
+  State<_ImportButton> createState() => _ImportButtonState();
+}
+
+class _ImportButtonState extends State<_ImportButton> {
+  bool _busy = false;
+
+  Future<void> _pick() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await widget.onTap();
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final palette = context.palette;
-    return PressableScale(
-      action: (
-        label: semanticLabel,
-        onActivate: onTap,
-        focusBorderRadius: BorderRadius.circular(66),
-        selected: null,
-        inMutuallyExclusiveGroup: false,
-      ),
-      pressedScale: 0.9,
-      child: Container(
-        width: 66,
-        height: 66,
-        decoration: BoxDecoration(
-          color: palette.accent,
-          shape: BoxShape.circle,
-          boxShadow: [
-            BoxShadow(
-              color: palette.accent.withValues(alpha: 0.48),
-              blurRadius: 32,
-              offset: const Offset(0, 14),
-            ),
-          ],
+    final strings = widget.strings;
+    final compact = widget.compact;
+    final content = Padding(
+      padding: EdgeInsets.symmetric(horizontal: compact ? 4 : 12),
+      child: PressableScale(
+        liveRegion: _busy,
+        action: (
+          label: _busy ? strings.loading : strings.pickTitle,
+          onActivate: _busy ? null : _pick,
+          focusBorderRadius: BorderRadius.circular(28),
+          selected: null,
+          inMutuallyExclusiveGroup: false,
         ),
-        child: Icon(Icons.mic_rounded, color: palette.onAccent, size: 28),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 54, minWidth: 52),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              SizedBox.square(
+                dimension: 23,
+                child: MotionSwap(
+                  value: _busy,
+                  child: _busy
+                      ? const Center(child: BusyDots(width: 23))
+                      : Icon(
+                          Icons.file_upload_outlined,
+                          size: 23,
+                          color: context.palette.ink,
+                        ),
+                ),
+              ),
+              if (!compact) ...[
+                const SizedBox(width: 6),
+                Text(
+                  strings.importAudio,
+                  style: Theme.of(context).textTheme.titleMedium
+                      ?.copyWith(fontSize: 16),
+                ),
+              ],
+            ],
+          ),
+        ),
       ),
     );
+    return compact
+        ? Tooltip(
+            message: _busy ? strings.loading : strings.pickTitle,
+            excludeFromSemantics: true,
+            child: content,
+          )
+        : content;
   }
 }
 
 class HomeEmptyState extends StatelessWidget {
-  const HomeEmptyState({
-    super.key,
-    required this.title,
-    required this.subtitle,
-  });
-
+  const HomeEmptyState({super.key, required this.title});
   final String title;
-  final String subtitle;
 
   @override
   Widget build(BuildContext context) {
-    final palette = context.palette;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(34, 64, 34, 0),
-      child: Column(
-        children: [
-          Container(
-            width: 72,
-            height: 72,
-            decoration: BoxDecoration(
-              color: palette.accentSoft,
-              borderRadius: BorderRadius.circular(24),
-            ),
-            child: Icon(
-              Icons.graphic_eq_rounded,
-              color: palette.accent,
-              size: 32,
-            ),
+    final short = MediaQuery.heightOf(context) < 440;
+    final type = Theme.of(context).textTheme;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 440),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (!short) ...[
+                const VoiceRibbon(height: 106),
+                const SizedBox(height: 12),
+              ],
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  title,
+                  textAlign: TextAlign.center,
+                  style: short ? type.titleMedium : type.titleLarge,
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 18),
-          Text(
-            title,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w800,
-              color: palette.ink,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            subtitle,
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 14, height: 1.5, color: palette.muted),
-          ),
-        ],
+        ),
       ),
     );
   }

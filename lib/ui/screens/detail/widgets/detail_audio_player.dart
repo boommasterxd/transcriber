@@ -8,6 +8,10 @@ import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/formatting.dart';
+import '../../../widgets/glass.dart';
+import '../../../widgets/motion.dart';
+import '../../../widgets/motion_transition.dart';
+import '../../../widgets/state_message.dart';
 import '../../../widgets/waveforms.dart';
 
 typedef DetailAudioPlayerFactory = DetailAudioPlayerPort Function();
@@ -71,8 +75,7 @@ class _JustAudioPlayerPort implements DetailAudioPlayerPort {
   Future<void> dispose() => _player.dispose();
 }
 
-/// Audio player card with a seekable waveform. Falls back to a disabled state
-/// when the source audio was auto-deleted after processing.
+/// Audio player with a seekable waveform and recovery for inaccessible audio.
 class DetailAudioPlayer extends StatefulWidget {
   const DetailAudioPlayer({
     super.key,
@@ -90,6 +93,8 @@ class DetailAudioPlayer extends StatefulWidget {
 }
 
 class _DetailAudioPlayerState extends State<DetailAudioPlayer> {
+  static const _controlSize = 48.0;
+
   DetailAudioPlayerPort? _player;
   Future<DetailAudioPlayerPort?>? _initialization;
   StreamSubscription<Duration>? _positionSubscription;
@@ -98,7 +103,7 @@ class _DetailAudioPlayerState extends State<DetailAudioPlayer> {
   Future<void>? _seekOperation;
   double? _pendingSeek;
   int _sourceGeneration = 0;
-  bool _sourceAvailable = false;
+  bool? _sourceAvailable;
   bool _preparingPlayback = false;
   bool _playing = false;
   Duration _position = Duration.zero;
@@ -126,7 +131,7 @@ class _DetailAudioPlayerState extends State<DetailAudioPlayer> {
     if (oldWidget.audioPath == widget.audioPath) return;
     _sourceGeneration++;
     _releasePlayer();
-    _sourceAvailable = false;
+    _sourceAvailable = null;
     _preparingPlayback = false;
     _seekOperation = null;
     _pendingSeek = null;
@@ -139,13 +144,13 @@ class _DetailAudioPlayerState extends State<DetailAudioPlayer> {
 
   Future<void> _checkSource() async {
     final generation = _sourceGeneration;
+    var present = false;
     try {
-      if (await File(widget.audioPath).exists() && _isCurrent(generation)) {
-        setState(() => _sourceAvailable = true);
-      }
+      present = await File(widget.audioPath).exists();
     } on FileSystemException {
-      // An inaccessible file leaves playback disabled.
+      // The note remains readable even when its audio is no longer accessible.
     }
+    if (_isCurrent(generation)) setState(() => _sourceAvailable = present);
   }
 
   bool _isCurrent(int generation) => mounted && _sourceGeneration == generation;
@@ -177,8 +182,7 @@ class _DetailAudioPlayerState extends State<DetailAudioPlayer> {
 
   void _handlePosition(Duration position) {
     if (!mounted) return;
-    // The label and waveform only change at coarse visual boundaries. Skipping
-    // intermediate stream ticks avoids repainting every bar.
+    // Skip stream ticks that change neither the time label nor the track.
     final bucket = _bucketFor(position);
     final secondsChanged = position.inSeconds != _position.inSeconds;
     _position = position;
@@ -221,7 +225,7 @@ class _DetailAudioPlayerState extends State<DetailAudioPlayer> {
     final totalMilliseconds = _effectiveTotal.inMilliseconds;
     if (totalMilliseconds == 0) return 0;
     return ((position.inMilliseconds / totalMilliseconds) *
-            PlayerWave.defaultBars)
+            PlayerWave.progressSteps)
         .floor();
   }
 
@@ -253,7 +257,7 @@ class _DetailAudioPlayerState extends State<DetailAudioPlayer> {
   }
 
   Future<void> _toggle() async {
-    if (!_sourceAvailable || _preparingPlayback) return;
+    if (_sourceAvailable != true || _preparingPlayback) return;
     final generation = _sourceGeneration;
     final player = await _preparePlayback(generation);
     if (!_isCurrent(generation) || player == null) return;
@@ -265,7 +269,7 @@ class _DetailAudioPlayerState extends State<DetailAudioPlayer> {
   }
 
   Future<DetailAudioPlayerPort?> _preparePlayback(int generation) async {
-    _preparingPlayback = true;
+    setState(() => _preparingPlayback = true);
     try {
       final player = await _loadPlayer();
       await _completionOperation;
@@ -283,13 +287,14 @@ class _DetailAudioPlayerState extends State<DetailAudioPlayer> {
     } catch (_) {
       return null;
     } finally {
-      if (_isCurrent(generation)) _preparingPlayback = false;
+      if (_isCurrent(generation)) setState(() => _preparingPlayback = false);
     }
   }
 
   void _seek(double fraction) {
-    if (!_sourceAvailable) return;
-    _pendingSeek = fraction.clamp(0.0, 1.0);
+    if (_sourceAvailable != true) return;
+    // Follow the finger while the platform is still applying the previous seek.
+    setState(() => _pendingSeek = fraction.clamp(0.0, 1.0));
     _seekOperation ??= _applySeeks(_sourceGeneration);
   }
 
@@ -300,19 +305,51 @@ class _DetailAudioPlayerState extends State<DetailAudioPlayer> {
       if (player == null) return;
       while (_isCurrent(generation) && _pendingSeek != null) {
         final fraction = _pendingSeek!;
-        _pendingSeek = null;
+        final target = _effectiveTotal * fraction;
         try {
-          await player.seek(_effectiveTotal * fraction);
+          await player.seek(target);
+          if (_isCurrent(generation)) _position = target;
         } catch (_) {
           // A later input can still be applied if this seek was interrupted.
         }
+        if (_pendingSeek == fraction) break;
       }
     } finally {
       if (_isCurrent(generation)) {
         _seekOperation = null;
-        _pendingSeek = null;
+        setState(() => _pendingSeek = null);
       }
     }
+  }
+
+  Widget _playButton(AppPalette palette, AppStrings strings) {
+    return IconButton.filled(
+      onPressed: _sourceAvailable == true ? _toggle : null,
+      tooltip: _playing ? strings.audioPause : strings.audioPlay,
+      style:
+          IconButton.styleFrom(
+            minimumSize: const Size.square(_controlSize),
+            tapTargetSize: MaterialTapTargetSize.padded,
+            backgroundColor: palette.action,
+            foregroundColor: palette.onAction,
+          ).copyWith(
+            side: WidgetStateProperty.resolveWith(
+              (states) => states.contains(WidgetState.focused)
+                  ? BorderSide(color: palette.onAction, width: 2)
+                  : null,
+            ),
+          ),
+      icon: MotionSwap(
+        value: (_preparingPlayback, _playing),
+        child: _preparingPlayback
+            ? BusyDots(
+                color: palette.onAction,
+                width: 22,
+                label: strings.loading,
+              )
+            : Icon(_playing ? Icons.pause_rounded : Icons.play_arrow_rounded),
+      ),
+    );
   }
 
   @override
@@ -324,68 +361,126 @@ class _DetailAudioPlayerState extends State<DetailAudioPlayer> {
           : AppLanguage.en,
     );
     final total = _effectiveTotal;
-    final progress = total == Duration.zero
-        ? 0.0
-        : (_position.inMicroseconds / total.inMicroseconds).clamp(0.0, 1.0);
+    final progress =
+        _pendingSeek ??
+        (total == Duration.zero
+            ? 0.0
+            : (_position.inMicroseconds / total.inMicroseconds).clamp(
+                0.0,
+                1.0,
+              ));
     String positionLabel(double fraction) => formatDuration(
       (fraction * total.inMicroseconds / Duration.microsecondsPerSecond)
           .round(),
     );
     final totalLabel = positionLabel(1);
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: palette.chip,
-        borderRadius: BorderRadius.circular(18),
+    return GlassSurface(
+      radius: 35,
+      padding: const EdgeInsets.fromLTRB(10, 10, 18, 10),
+      child: MotionSize(
+        alignment: Alignment.center,
+        child: MotionPane(
+          value: _sourceAvailable == false,
+          child: _sourceAvailable == false
+              ? Row(
+                  children: [
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: InlineNotice(strings.audioUnavailable, info: true),
+                    ),
+                    IconButton(
+                      tooltip: strings.retry,
+                      icon: const Icon(Icons.refresh_rounded),
+                      onPressed: () {
+                        setState(() => _sourceAvailable = null);
+                        unawaited(_checkSource());
+                      },
+                    ),
+                  ],
+                )
+              : Row(
+                  children: [
+                    _playButton(palette, strings),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: _Timeline(
+                        position: positionLabel(progress),
+                        total: totalLabel,
+                        track: PlayerWave(
+                          progress: progress,
+                          playing: _playing && _pendingSeek == null,
+                          label: strings.audioPosition,
+                          semanticFormatterCallback: (fraction) =>
+                              strings.audioPositionValue(
+                                positionLabel(fraction),
+                                totalLabel,
+                              ),
+                          onSeek:
+                              _sourceAvailable == true && total > Duration.zero
+                              ? _seek
+                              : null,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+        ),
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          IconButton.filled(
-            onPressed: _sourceAvailable ? _toggle : null,
-            tooltip: _playing ? strings.audioPause : strings.audioPlay,
-            style:
-                IconButton.styleFrom(
-                  minimumSize: const Size.square(48),
-                  tapTargetSize: MaterialTapTargetSize.padded,
-                  backgroundColor: palette.accent,
-                  foregroundColor: palette.onAccent,
-                ).copyWith(
-                  side: WidgetStateProperty.resolveWith(
-                    (states) => states.contains(WidgetState.focused)
-                        ? BorderSide(color: palette.ink, width: 2)
-                        : null,
-                  ),
-                ),
-            icon: Icon(_playing ? Icons.pause : Icons.play_arrow),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                PlayerWave(
-                  progress: progress,
-                  label: strings.audioPosition,
-                  semanticFormatterCallback: (fraction) => strings
-                      .audioPositionValue(positionLabel(fraction), totalLabel),
-                  onSeek: _sourceAvailable && total > Duration.zero
-                      ? _seek
-                      : null,
-                ),
-                ExcludeSemantics(
-                  child: Text(
-                    '${positionLabel(progress)} / $totalLabel',
-                    textAlign: TextAlign.end,
-                    style: AppTheme.mono(color: palette.muted, size: 11.5),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
+    );
+  }
+}
+
+/// Keep the track and the play button on the same axis. In a narrow pane the
+/// two times share a trailing column so the seek target stays wide enough.
+class _Timeline extends StatelessWidget {
+  const _Timeline({
+    required this.position,
+    required this.total,
+    required this.track,
+  });
+
+  final String position;
+  final String total;
+  final Widget track;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = AppTheme.mono(
+      color: context.palette.muted,
+      size: 13,
+      weight: FontWeight.w500,
+    );
+    final labelSize = MediaQuery.textScalerOf(context).scale(style.fontSize!);
+    final elapsed = ExcludeSemantics(
+      child: Text(
+        // A figure space reserves the extra digit as playback passes 10:00.
+        position.padLeft(total.length, '\u2007'),
+        style: style.copyWith(color: context.palette.body),
       ),
+    );
+    final duration = ExcludeSemantics(child: Text(total, style: style));
+    return LayoutBuilder(
+      builder: (context, bounds) {
+        final compact = bounds.maxWidth < 136 + labelSize * total.length * 1.25;
+        return Row(
+          children: [
+            if (!compact) elapsed,
+            Expanded(child: track),
+            if (compact)
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: bounds.maxWidth * .45),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [elapsed, duration],
+                ),
+              )
+            else
+              duration,
+          ],
+        );
+      },
     );
   }
 }

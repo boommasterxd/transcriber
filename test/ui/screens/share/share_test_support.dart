@@ -15,6 +15,9 @@ TranscriptNote shareTestNote({
   required String gist,
   List<String> points = const ['First point'],
   List<TodoItem>? todos,
+  List<TranscriptLine> transcript = const [
+    TranscriptLine(text: 'Transcript line'),
+  ],
 }) => TranscriptNote(
   metadata: NoteMetadata(
     id: 'share-note',
@@ -36,7 +39,7 @@ TranscriptNote shareTestNote({
     gist: gist,
     points: points,
     todos: todos ?? [TodoItem(text: 'Follow up')],
-    transcript: const [TranscriptLine(text: 'Transcript line')],
+    transcript: transcript,
   ),
   audioPath: null,
 );

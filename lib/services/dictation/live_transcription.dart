@@ -1,6 +1,9 @@
 import 'dart:typed_data';
 
+import '../../data/catalog/dictation_mode.dart';
+import '../../data/models/app_settings.dart';
 import '../../data/models/remote_provider.dart';
+import '../../data/models/speech_preferences.dart';
 import '../../data/models/transcription_language.dart';
 
 abstract final class LiveTranscriptionLimits {
@@ -18,20 +21,15 @@ abstract final class LiveTranscriptionLimits {
       maximumSessionDuration.inSeconds * sampleRate * 2; // Mono PCM16.
 }
 
-/// Live models are intentionally separate from the file-transcription catalog.
-class LiveDictationModelCatalog {
-  const LiveDictationModelCatalog._();
-
-  static const Map<RemoteProviderId, String> modelByProvider = {
-    RemoteProviderId.openai: 'gpt-live-transcribe',
-    RemoteProviderId.google: 'gemini-3.5-transcribe-live',
+/// Only OpenAI's default file model has a dedicated dictation counterpart.
+abstract final class LiveDictationModelCatalog {
+  static String modelFor(AppSettings settings) => switch ((
+    settings.asrProvider,
+    settings.asrModelId(settings.asrProvider),
+  )) {
+    (RemoteProviderId.openai, 'gpt-transcribe') => 'gpt-live-transcribe',
+    (_, final model) => model,
   };
-
-  static String modelFor(RemoteProviderId provider) =>
-      modelByProvider[provider]!;
-
-  static int sampleRateFor(RemoteProviderId provider) =>
-      provider == RemoteProviderId.openai ? 24000 : 16000;
 
   static String? languageCodeFor(
     RemoteProviderId provider,
@@ -53,19 +51,34 @@ final class LiveConnectionException implements Exception {
   final String code;
 }
 
+final class DictationCredentials {
+  const DictationCredentials(this.transcription, {this.cleanup = ''});
+  final String transcription;
+  final String cleanup;
+}
+
 class LiveTranscriptionConfig {
   const LiveTranscriptionConfig({
     required this.provider,
-    required this.apiKey,
+    required this.modelId,
+    required this.credentials,
     required this.languageCode,
+    this.requireFinalSegments = false,
+    this.speech = const SpeechPreferences(),
   });
 
   final RemoteProviderId provider;
-  final String apiKey;
+  final String modelId;
+  final DictationCredentials credentials;
+  String get apiKey => credentials.transcription;
   final String? languageCode;
+  final bool requireFinalSegments;
+  final SpeechPreferences speech;
 
-  String get modelId => LiveDictationModelCatalog.modelFor(provider);
-  int get sampleRate => LiveDictationModelCatalog.sampleRateFor(provider);
+  DictationMode get mode => DictationMode.forModel(provider, modelId);
+
+  int get sampleRate =>
+      mode.streamsAudio && provider == RemoteProviderId.openai ? 24000 : 16000;
 }
 
 sealed class LiveTranscriptionEvent {

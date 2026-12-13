@@ -1,13 +1,40 @@
 import 'dart:async';
+import 'dart:typed_data';
 
+import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:test/test.dart';
 import 'package:transcriber/services/remote/remote_http.dart';
 import 'package:transcriber/services/service_exceptions.dart';
 
 void main() {
   _registerDeadlineTests();
   _registerOversizedResponseTest();
+
+  test(
+    'large transcript JSON preserves unicode and hides parser input',
+    () async {
+      final content = 'München ✨\n' * 16000;
+      final request = await jsonPostRequest(_url, {
+        'text': content,
+      }, textLength: content.length);
+      final bytes = request.bodyBytes;
+      final decoded = await decodeRemoteJsonObject(bytes, 'Fixture');
+      expect(decoded['text'], content);
+      await expectLater(
+        decodeRemoteJsonObject(
+          Uint8List.sublistView(bytes, 0, bytes.length - 1),
+          'Fixture',
+        ),
+        throwsA(
+          isA<RemoteApiException>().having(
+            (error) => error.message,
+            'message',
+            'Fixture was invalid.',
+          ),
+        ),
+      );
+    },
+  );
 }
 
 void _registerDeadlineTests() {

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'live_failure_classifier.dart';
 import 'live_socket_sender.dart';
@@ -28,10 +29,19 @@ Future<LiveSocket> connectLiveSocket(
 ]) => _openLiveSocket(uri, Map.of(headers), onCancellation);
 
 Future<LiveSocket> _openLiveSocket(
-  Uri uri,
+  Uri endpoint,
   Map<String, String> requestHeaders,
   void Function(void Function() abort)? onCancellation,
 ) async {
+  // Dart's Uri supplies port zero for ws/wss URLs without an explicit port.
+  // Resolve it before the upgrade so the custom dialer and origin check agree.
+  final uri = endpoint.port == 0
+      ? endpoint.replace(
+          port: endpoint.isScheme('wss')
+              ? HttpClient.defaultHttpsPort
+              : HttpClient.defaultHttpPort,
+        )
+      : endpoint;
   final transport = LiveSocketTransport.begin(uri);
   try {
     onCancellation?.call(() {
@@ -168,14 +178,7 @@ abstract base class LiveSocketTranscriptionClient
       write: socket.send,
       onFailure: _handleSendFailure,
     );
-    _subscription = socket.messages.listen(
-      _dispatchSocketMessage,
-      onError: (_) => handleTransportFailure(null),
-      onDone: () => handleTransportFailure(
-        classifyLiveSocketClosure(socket.closeCode, socket.closeReason),
-      ),
-      cancelOnError: false,
-    );
+    _listenToSocket(socket);
     _sender!.add(jsonEncode(setupMessage));
     final setupResult = await Future.any<Object>([
       attempt.setup.future.then((_) => _ConnectionSignal.setup),
@@ -184,6 +187,29 @@ abstract base class LiveSocketTranscriptionClient
     if (identical(setupResult, _ConnectionSignal.cancelled)) {
       throw const _LiveConnectionCancelled();
     }
+  }
+
+  void _listenToSocket(LiveSocket socket) {
+    // A worker future pauses the native subscription until its result is
+    // dispatched. Later frames and the close event stay in wire order.
+    _subscription = socket.messages
+        .asyncMap(_decodeIncomingFrame)
+        .listen(
+          (message) {
+            if (identical(activeSocket, socket)) {
+              _dispatchSocketMessage(message);
+            }
+          },
+          onError: (_) => _handleSocketFailure(socket, null),
+          onDone: () => _handleSocketFailure(
+            socket,
+            classifyLiveSocketClosure(socket.closeCode, socket.closeReason),
+          ),
+        );
+  }
+
+  void _handleSocketFailure(LiveSocket socket, String? code) {
+    if (identical(activeSocket, socket)) handleTransportFailure(code);
   }
 
   Future<void> connectWithSetup(
@@ -259,29 +285,11 @@ abstract base class LiveSocketTranscriptionClient
     unawaited(close());
   }
 
-  Map<String, dynamic>? decodeMessage(Object? raw) {
-    if (!_isBoundedFrame(raw)) {
-      rejectMalformedResponse();
-      return null;
-    }
-    try {
-      final text = switch (raw) {
-        String value => value,
-        List<int> bytes => utf8.decode(bytes),
-        _ => null,
-      };
-      if (text == null) {
-        rejectMalformedResponse();
-        return null;
-      }
-      final decoded = jsonDecode(text);
-      if (decoded is Map<String, dynamic>) return decoded;
-      rejectMalformedResponse();
-      return null;
-    } on FormatException {
-      rejectMalformedResponse();
-      return null;
-    }
+  /// Gives the provider its parsed message or rejects an invalid frame.
+  Map<String, dynamic>? decodeMessage(Object? message) {
+    if (message is Map<String, dynamic>) return message;
+    rejectMalformedResponse();
+    return null;
   }
 
   void rejectMalformedResponse() {
@@ -315,27 +323,17 @@ abstract base class LiveSocketTranscriptionClient
     );
   }
 
-  void handleSocketMessage(Object? raw);
+  void handleSocketMessage(Object? message);
 
   void onClosing() {}
 
-  void _dispatchSocketMessage(Object? raw) {
+  void _dispatchSocketMessage(Map<String, dynamic>? message) {
     try {
-      handleSocketMessage(raw);
+      handleSocketMessage(message);
     } on Object {
       rejectMalformedResponse();
     }
   }
-
-  bool _isBoundedFrame(Object? raw) => switch (raw) {
-    String value =>
-      value.length <= LiveTranscriptionLimits.maximumFrameBytes &&
-          utf8.encode(value).length <=
-              LiveTranscriptionLimits.maximumFrameBytes,
-    List<int> bytes =>
-      bytes.length <= LiveTranscriptionLimits.maximumFrameBytes,
-    _ => false,
-  };
 
   @override
   Future<void> close() => _closing ??= _close();
@@ -365,6 +363,55 @@ abstract base class LiveSocketTranscriptionClient
 
   Future<void> _closeSocket(LiveSocket socket) async {
     await _runBoundedCleanup(socket.close(), closeTimeout);
+  }
+}
+
+const _liveDecodeWorkerThreshold = 128 * 1024;
+final _liveJsonBytesDecoder = utf8.decoder.fuse(json.decoder);
+
+FutureOr<Map<String, dynamic>?> _decodeIncomingFrame(Object? raw) {
+  final length = switch (raw) {
+    String value => value.length,
+    List<int> value => value.length,
+    _ => null,
+  };
+  if (length == null || length > LiveTranscriptionLimits.maximumFrameBytes) {
+    return null;
+  }
+  return length < _liveDecodeWorkerThreshold
+      ? _parseIncomingFrame(raw)
+      : _decodeLargeFrame(raw);
+}
+
+Future<Map<String, dynamic>?> _decodeLargeFrame(Object? raw) async {
+  try {
+    return await Isolate.run(
+      () => _parseIncomingFrame(raw),
+      debugName: 'live socket JSON',
+    );
+  } catch (_) {
+    return null;
+  }
+}
+
+Map<String, dynamic>? _parseIncomingFrame(Object? raw) {
+  try {
+    // A UTF-16 code unit contributes at most three UTF-8 bytes. Only frames
+    // near the limit need an exact check, which already runs in the worker.
+    const limit = LiveTranscriptionLimits.maximumFrameBytes;
+    if (raw is String &&
+        raw.length > limit ~/ 3 &&
+        utf8.encode(raw).length > limit) {
+      return null;
+    }
+    final decoded = switch (raw) {
+      String text => jsonDecode(text),
+      List<int> bytes => _liveJsonBytesDecoder.convert(bytes),
+      _ => null,
+    };
+    return decoded is Map<String, dynamic> ? decoded : null;
+  } catch (_) {
+    return null;
   }
 }
 

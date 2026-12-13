@@ -4,13 +4,15 @@
 
 - personal OpenAI and Gemini API keys
 - audio recordings and imported/share working copies
-- transcripts, summaries, points, and to-dos
+- transcripts, summaries, points, to-dos and personal dictionary entries
 - provider and model provenance
 - the Drift database and Android signing material
 
 ## Trust Boundaries
 
-External URIs, filenames, audio bytes, provider responses, legacy JSON, editor metadata, and model output are untrusted. OpenAI and Google are external API providers selected through the user's own account. Their privacy roles depend on the applicable terms and account. Before a recording, file import or share is sent for batch processing, the app identifies the recipient of the audio and the recipient of transcript text when summaries are enabled. Processing uses the approved settings snapshot. Live keyboard dictation adds an Android editor boundary and sends microphone PCM to the selected live transcription provider while recording is active.
+External URIs, filenames, audio bytes, provider responses, legacy JSON, editor metadata, and model output are untrusted. OpenAI and Google are external API providers selected through the user's own account. Their privacy roles depend on the applicable terms and account. Model selection identifies the recipients of audio and optional transcript text. New file selections, opens and shares start processing automatically. An interrupted picker result requires confirmation after recovery. The share activity rejects restored launches and concurrent shares. Another app with a readable audio URI can still initiate a new transfer and incur provider charges. Each run uses a settings snapshot. Live keyboard dictation adds an Android editor boundary and sends microphone PCM to the selected live transcription provider while recording is active.
+
+Dictionary entries stay in device secure storage between sessions. Compatible recognition requests include spelling hints. Advanced cleanup also sends recognized text and the dictionary to the selected cleanup provider, which can differ from both the transcription and summary providers. Users confirm this separately for files and dictation. Terms and model output are untrusted data. Review edited text before relying on it, especially names and numbers.
 
 ## Credentials
 
@@ -40,7 +42,7 @@ The repository-owned CodeQL workflow prepares the pinned Flutter/Android environ
 
 ## Files and Cache
 
-External originals are never deleted. Destructive operations require explicit app ownership and a path inside a known app-private directory. Share filenames are sanitized, stream copies are limited to 250 MiB, symlinks are not followed during cleanup, and partial copies are removed after failures.
+External originals are never deleted. Destructive operations require explicit app ownership and a path inside a known app-private directory. Share filenames are sanitized, stream copies are limited to 100 MiB, symlinks are not followed during cleanup, and partial copies are removed after failures.
 
 The process-wide cache reserves space before temporary picker, share and recording writes. Engine leases protect active files and restrict access to completed copies. The 24-hour expiration rule applies during cleanup to eligible files. Deleting a note queues its retained audio, and startup retries recorded candidates after checking note references and storage ownership. The queue also tracks unreferenced promotion destinations after save failures or process death. See [audio lifecycle](cache-lifecycle.md).
 
@@ -57,7 +59,7 @@ Schema upgrades commit their changes and version marker atomically. An older par
 - deadlines and local user cancellation abort supported HTTP transports and cancel response consumption;
 - response size is capped;
 - audio size and extension are validated before upload, with endpoint-specific limits and a duration check for native Gemini transcription. Remote file names use neutral labels;
-- Gemini Files uploads are streamed. Each isolate allows up to four outstanding upload or cleanup slots. For a known file, a bounded best-effort deletion attempt runs independently of the processing result.
+- Gemini inputs up to 1 MiB stream directly into the transcription request. An inline transfer that fails never triggers a second upload. Larger Gemini inputs use streamed Files uploads. Each isolate allows up to four outstanding upload or cleanup slots. For a known file, a bounded best-effort deletion attempt runs independently of the processing result.
 - Gemini transcription Interactions and summary requests send `store: false`. Provider handling and any separate retention remain subject to the applicable service terms.
 - Gemini file polling uses one deadline across wait and status requests;
 - provider output is parsed defensively before it reaches application state.
@@ -72,15 +74,27 @@ The Android manifest disables backup and supplies explicit exclusion rules for o
 
 The transcript copy action marks the Android clipboard item as sensitive so supported systems can hide its text in the clipboard preview. The contents still go to the system clipboard. Pasting or sharing transfers the contents to the chosen destination, where that application's handling applies.
 
-The main activity is exported for the launcher. Audio `VIEW` and share filters target the translucent `ShareActivity`. Explicit media intents addressed to `MainActivity` are forwarded to the share activity, which is the sole native share importer. It validates schemes and MIME type, sanitizes names, bounds copies, and stores data in application cache before processing.
+The exported launcher aliases target `LauncherActivity`, which starts `MainActivity` without forwarding any external data, extras or grants. Icon selection accepts only the five built-in accents and changes only those aliases. Audio `VIEW` and share filters target the translucent `ShareActivity`. Fresh explicit media intents addressed to `MainActivity` are forwarded to the share activity, which is the sole native share importer. It validates schemes and MIME type, sanitizes names, bounds copies, and stores data in application cache before processing.
 
 Document-picker and share imports use one background slot and a 60-second readiness deadline. Before native content reads, Android must grant temporary access and resolve the URI to a foreign provider. A bounded cleanup executor handles lifecycle cancellation, stream closure and partial-file deletion on a best-effort basis. An external provider that ignores cancellation can hold the slot until its I/O returns.
 
 The exported input-method service is protected by Android's `BIND_INPUT_METHOD` permission. It records only while its keyboard window is visible and a supported editor is active. Password variations, numeric PINs, non-text editors, and editors that prohibit personalized learning are rejected before recording. Each editor transition invalidates the previous session and discards late events. The service writes composing spans and commits the final text through `commitText`. It clears its previous composition when Android confirms the candidate span and cursor position. Some editors omit or delay these callbacks, which can leave draft text in the editor. The service does not request surrounding text.
 
-Keyboard audio remains in memory and is never written to application storage. Stopping, reaching an app session limit, cancelling, hiding the keyboard, changing editor, unbinding the input connection, losing the active session, or destroying the service ends capture and releases the connection and queued audio. Session-checked stop calls prevent stale Flutter cleanup from stopping a newer recording. No foreground service is used because background dictation is intentionally prohibited. On hard process termination Android reclaims native resources, and the provider connection expires without preserving the active dictation session.
+The optional Android 13+ pill service requires the system-only `BIND_ACCESSIBILITY_SERVICE` permission. It requests the input method flag, subscribes to no accessibility events and does not request window contents or the global overlay permission. The service checks the active field metadata, keyboard visibility and keyguard. A valid session is required for capture and each insertion. Live pill dictation commits confirmed text to the receiving app during capture. Cancellation cannot retract it. The pill uses no clipboard, surrounding-text calls or simulated keystrokes. Host applications control their field metadata and can reject a commit.
+
+Keyboard and pill audio remains in memory and is never written to application storage. Live sessions stream immediately. Other models buffer at most eight minutes of PCM16 in 64 KiB pages. Only stop or expiry creates a provider transport for this audio. Cancelling beforehand releases the pages without uploading them. Cancelling an upload aborts pending requests and suppresses late text. Provider retention can still apply to audio already sent. Stopping, reaching an app session limit, cancelling, hiding the keyboard, changing editor, unbinding the input connection, losing the active session, or destroying the service ends capture and releases the connection and queued audio. Session-checked stop calls prevent stale Flutter cleanup from stopping a newer recording. No foreground service is used because background dictation is intentionally prohibited. On hard process termination Android reclaims native resources, and the provider connection expires without preserving the active dictation session.
 
 Live WebSocket payloads are limited to 5 MiB before JSON decoding, with compression disabled and a separate transport read budget. Invalid JSON or event fields terminate the session through a controlled error path. Native PCM handoff, provider partials and item IDs, the complete transcript and pending composition updates are bounded. Newer composing text replaces an older waiting update, while final writes complete in order.
+
+## Update verification
+
+Version checks send no credentials, installed version, audio or note data. GitHub receives the request and network metadata. Release descriptions are untrusted plain text. The app does not load their images or follow embedded links. Download URLs are built from the fixed repository and numeric stable tags. Redirects are restricted to HTTPS on GitHub and its release asset hosts. The 2 MiB metadata, 4 KiB checksum and 150 MiB APK limits apply to received bytes.
+
+Only a foreground user action starts the private download service. Each attempt has a five-minute deadline. The app caches one checksum-addressed artifact with bounded release metadata. A resume checks the checksum again and appends only an exact HTTP 206 range through the expected last byte. A full HTTP 200 response replaces the partial file. The worker checks size and hash before atomically promoting a completed file. Cancellation discards the transfer. On main activity startup, the worker prunes orphaned files and artifacts older than a day.
+
+Standard uses `SHA256SUMS-standard` and Full uses `SHA256SUMS`. Each file’s single entry must name the exact APK and match GitHub’s SHA-256 digest when supplied. Neither GitHub value establishes publisher identity. Android must find exactly one current signing certificate on each package matching the release workflow’s pinned fingerprint. The updater checks that the floating service declaration matches the installed edition. The APK must match the installed application ID and advertised version, and increase both the version and Android build number. Signing key rotation requires explicit review and a separate migration plan.
+
+Before installation, Transcriber verifies the APK again and hashes the bytes staged into the Android installer session. Its mutable callback is scoped to the matching session and an explicit, non-exported receiver. Only the foreground main activity presents the system prompt. The app does not request general storage access, accept external APK paths or bypass installation restrictions.
 
 ## Residual Risks
 
