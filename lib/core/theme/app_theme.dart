@@ -7,6 +7,7 @@ import 'app_palette.dart';
 class AppTheme {
   const AppTheme._();
 
+  static const fontFamily = 'Roboto';
   static const double tabletMinWidth = 720;
   static double libraryWidth(double width) => (width * .34).clamp(320.0, 420.0);
   static const double dockInset = 14;
@@ -138,7 +139,7 @@ class AppTheme {
         bodyLarge: TextStyle(fontSize: 16, height: 1.48, color: p.body),
         bodySmall: TextStyle(fontSize: 13, height: 1.4, color: p.muted),
       )
-      .apply(fontFamily: 'Roboto');
+      .apply(fontFamily: fontFamily);
 
   static TextStyle mono({
     required Color color,

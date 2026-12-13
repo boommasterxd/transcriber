@@ -16,6 +16,7 @@ import 'services/storage/audio_cache_manager.dart';
 import 'state/notes_controller.dart';
 import 'state/providers.dart';
 import 'ui/screens/startup/bootstrap_status.dart';
+import 'ui/screens/startup/launch_transition.dart';
 
 /// Fully initialized application dependencies and synchronous seed state.
 final class AppBootstrapData {
@@ -197,6 +198,14 @@ class _BootstrapGateState extends State<_BootstrapGate> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.shutdown != null) return _page();
+    return LaunchTransition(
+      animate: !_failed,
+      child: _bootstrap == null && !_failed ? null : _page(),
+    );
+  }
+
+  Widget _page() {
     final data = _bootstrap;
     if (data == null || (_closing != null && _container == null)) {
       return BootstrapStatus(
