@@ -16,6 +16,7 @@ import org.mockito.Mockito.doAnswer
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.mockConstruction
 import org.mockito.Mockito.mockStatic
+import org.mockito.Mockito.never
 import org.mockito.Mockito.verify
 import org.mockito.Mockito.`when`
 import org.robolectric.RobolectricTestRunner
@@ -49,6 +50,28 @@ class PcmAudioRecorderTest {
             mockConstruction(AudioRecord::class.java).use { records ->
                 assertFalse(recorder.start(16_000))
                 assertTrue(records.constructed().isEmpty())
+            }
+        }
+    }
+
+    @Test
+    fun cancellationDuringNativeStartReleasesTheMicrophoneBeforeAnyRead() {
+        allowMicrophone()
+        val events = PcmCaptureEvents(offer = { _, _ -> error("No audio expected") }, fail = { error(it) })
+        val recorder = PcmAudioRecorder(context) { error("The capture has already been prepared") }
+        audioMinimum(320).use {
+            mockConstruction(AudioRecord::class.java) { record, _ ->
+                `when`(record.state).thenReturn(AudioRecord.STATE_INITIALIZED)
+                doAnswer {
+                    events.cancel()
+                    null
+                }.`when`(record).startRecording()
+            }.use { records ->
+                assertFalse(recorder.start(16_000, events))
+                val record = records.constructed().single()
+                verify(record).stop()
+                verify(record).release()
+                verify(record, never()).read(any(ByteArray::class.java), anyInt(), anyInt(), anyInt())
             }
         }
     }

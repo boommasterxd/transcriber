@@ -20,6 +20,7 @@ class ImeSessionCoordinator(
     private lateinit var recorder: PcmAudioRecorder
     private lateinit var editor: ImeEditorContext
     private lateinit var events: ImeEventPublisher
+    private lateinit var methodHandler: ImeMethodHandler
 
     lateinit var inputView: View
         private set
@@ -29,8 +30,9 @@ class ImeSessionCoordinator(
         editor = ImeEditorContext(service)
         events = ImeEventPublisher(engine.dartExecutor.binaryMessenger, editor)
         recorder = events.createRecorder(service)
-        ImeMethodHandler(service, engine.dartExecutor.binaryMessenger, editor, recorder).register()
-        events.register(recorder)
+        methodHandler = ImeMethodHandler(service, engine.dartExecutor.binaryMessenger, editor, recorder)
+        methodHandler.register()
+        events.register(recorder, methodHandler::stopCapture)
         KeyboardSettingsChannel(
             service,
             engine.dartExecutor.binaryMessenger,
@@ -61,20 +63,21 @@ class ImeSessionCoordinator(
 
     fun windowHidden() {
         editor.setVisible(false)
-        recorder.stop()
+        methodHandler.stopCapture()
         editor.invalidate()
         events.emitEditorState(recorder)
         engine.lifecycleChannel.appIsInactive()
     }
 
     fun startInput(attribute: EditorInfo?) {
-        recorder.stop()
+        methodHandler.stopCapture()
         editor.setVisible(false)
         editor.start(attribute)
         events.emitEditorState(recorder)
     }
 
     fun startInputView() {
+        methodHandler.stopCapture()
         editor.start(service.currentInputEditorInfo)
         editor.setVisible(true)
         events.emitEditorState(recorder)
@@ -85,13 +88,13 @@ class ImeSessionCoordinator(
     }
 
     fun finishInput() {
-        recorder.stop()
+        methodHandler.stopCapture()
         editor.invalidate()
         events.emitEditorState(recorder)
     }
 
     fun destroy() {
-        recorder.stop()
+        methodHandler.dispose()
         editor.invalidate()
         engine.lifecycleChannel.appIsDetached()
         flutterView.detachFromFlutterEngine()
