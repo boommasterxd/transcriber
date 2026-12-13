@@ -33,9 +33,7 @@ function fixture() {
       ahead_by: 1,
       total_commits: 1,
       commits: [{ sha: HEAD }],
-      files: /** @type {{filename:string,previous_filename?:string}[]} */ ([
-        { filename: "src/page.ts" },
-      ]),
+      files: /** @type {{filename:string,previous_filename?:string}[]} */ ([{ filename: "src/page.ts" }]),
     },
   };
   const options = {
@@ -43,19 +41,22 @@ function fixture() {
       /** @param {string} route */
       list(route) {
         state.routes.push(route);
-        if (route.includes("/jobs?")) return state.jobs;
+        if (route.includes("/jobs?")) {
+          return state.jobs;
+        }
         throw new Error(`Unexpected paginated recovery request: ${route}`);
       },
       /** @param {string} route */
       read(route) {
         state.routes.push(route);
-        if (route.includes("/actions/runs?"))
+        if (route.includes("/actions/runs?")) {
           return {
             total_count: state.totalCount,
             workflow_runs: route.includes("head_sha=")
-              ? state.runs.filter((r) => r.head_sha === HEAD)
+              ? state.runs.filter((record) => record.head_sha === HEAD)
               : state.runs,
           };
+        }
         return state.comparison;
       },
       /** @param {number} id @param {number} attempt */
@@ -82,10 +83,7 @@ function registerRecoveryTests(test, assert, directory) {
     const { state, options, rules } = fixture();
     state.runs.unshift({ ...state.runs[0], id: 9, run_attempt: 1 });
     state.runs.push({ ...state.runs[0], id: 11, head_sha: OLD });
-    assert.deepEqual(
-      recoverReceipts(options, rules, "repos/example/project", HEAD),
-      state.receipts,
-    );
+    assert.deepEqual(recoverReceipts(options, rules, "repos/example/project", HEAD), state.receipts);
     assert.deepEqual(state.downloads, [[10, 2]]);
     assert.ok(state.routes[0].includes(`head_sha=${HEAD}&branch=main&status=success`));
     assert.ok(state.routes[1].endsWith("/runs/10/attempts/2/jobs?per_page=100"));
@@ -97,13 +95,27 @@ function registerRecoveryTests(test, assert, directory) {
   test("failed, PR and unlisted producers cannot supply recovery receipts", () => {
     for (const change of ["failure", "active", "pr", "branch", "name", "path", "empty"]) {
       const { state, options, rules } = fixture();
-      if (change === "failure") state.runs[0].conclusion = "failure";
-      if (change === "active") state.runs[0].status = "in_progress";
-      if (change === "pr") state.runs[0].event = "pull_request";
-      if (change === "branch") state.runs[0].head_branch = "feature";
-      if (change === "name") state.runs[0].name = "Other";
-      if (change === "path") state.runs[0].path = ".github/workflows/other.yml";
-      if (change === "empty") state.runs = [];
+      if (change === "failure") {
+        state.runs[0].conclusion = "failure";
+      }
+      if (change === "active") {
+        state.runs[0].status = "in_progress";
+      }
+      if (change === "pr") {
+        state.runs[0].event = "pull_request";
+      }
+      if (change === "branch") {
+        state.runs[0].head_branch = "feature";
+      }
+      if (change === "name") {
+        state.runs[0].name = "Other";
+      }
+      if (change === "path") {
+        state.runs[0].path = ".github/workflows/other.yml";
+      }
+      if (change === "empty") {
+        state.runs = [];
+      }
       assert.deepEqual(recoverReceipts(options, rules, "repos/example/project", HEAD), [], change);
       assert.deepEqual(state.downloads, []);
     }
@@ -121,28 +133,44 @@ function registerRecoveryTests(test, assert, directory) {
       "candidates",
     ]) {
       const { state, options, rules } = fixture();
-      if (change === "attempt") state.runs[0].run_attempt = 0;
-      if (change === "job") state.jobs[0].conclusion = "failure";
-      if (change === "job-status") state.jobs[0].status = "in_progress";
-      if (change === "job-name") state.jobs[0].name = "other";
-      if (change === "shape") state.receipts = {};
-      if (change === "size") state.receipts = Array(21).fill({});
-      if (change === "family")
-        state.receipts = [{ family: "other", key: "other-current", prefix: "other-" }];
-      if (change === "duplicate")
-        state.receipts = Array(2).fill({
-          family: "npm",
-          key: "npm-v1-Linux-X64-current",
-          prefix: "npm-v1-Linux-X64-",
-        });
-      if (change === "candidates") state.runs = Array(21).fill(state.runs[0]);
-      assert.throws(
-        () => recoverReceipts(options, rules, "repos/example/project", HEAD),
-        Error,
-        change,
-      );
-      if (["attempt", "job", "job-status", "job-name", "candidates"].includes(change))
+      const changes = {
+        attempt: () => {
+          state.runs[0].run_attempt = 0;
+        },
+        job: () => {
+          state.jobs[0].conclusion = "failure";
+        },
+        "job-status": () => {
+          state.jobs[0].status = "in_progress";
+        },
+        "job-name": () => {
+          state.jobs[0].name = "other";
+        },
+        shape: () => {
+          state.receipts = {};
+        },
+        size: () => {
+          state.receipts = Array.from({ length: 21 }, () => ({}));
+        },
+        family: () => {
+          state.receipts = [{ family: "other", key: "other-current", prefix: "other-" }];
+        },
+        duplicate: () => {
+          state.receipts = Array.from({ length: 2 }, () => ({
+            family: "npm",
+            key: "npm-v1-Linux-X64-current",
+            prefix: "npm-v1-Linux-X64-",
+          }));
+        },
+        candidates: () => {
+          state.runs = Array(21).fill(state.runs[0]);
+        },
+      };
+      changes[change]();
+      assert.throws(() => recoverReceipts(options, rules, "repos/example/project", HEAD), Error, change);
+      if (["attempt", "job", "job-status", "job-name", "candidates"].includes(change)) {
         assert.deepEqual(state.downloads, []);
+      }
     }
   });
 }
@@ -154,13 +182,10 @@ function registerAncestryTests(test, assert, directory) {
     const { state, options, rules } = fixture();
     state.runs[0].head_sha = OLD;
     state.totalCount = 1000;
-    state.runs.push(
-      ...[...Array(19).keys()].map((i) => ({ ...state.runs[0], id: 100 + i, name: "Other" })),
-    );
-    assert.deepEqual(
-      recoverReceipts(options, rules, "repos/example/project", HEAD),
-      state.receipts,
-    );
+    for (let i = 0; i < 19; i++) {
+      state.runs.push({ ...state.runs[0], id: 100 + i, name: "Other" });
+    }
+    assert.deepEqual(recoverReceipts(options, rules, "repos/example/project", HEAD), state.receipts);
     assert.deepEqual(state.downloads, [[10, 2]]);
     const searches = state.routes.filter((route) => route.includes("/actions/runs?"));
     assert.equal(searches.length, 2);
@@ -169,10 +194,7 @@ function registerAncestryTests(test, assert, directory) {
   test("unchanged producer inputs permit recovery after unrelated main commits", () => {
     const { state, options, rules } = fixture();
     state.runs[0].head_sha = OLD;
-    assert.deepEqual(
-      recoverReceipts(options, rules, "repos/example/project", HEAD),
-      state.receipts,
-    );
+    assert.deepEqual(recoverReceipts(options, rules, "repos/example/project", HEAD), state.receipts);
     assert.deepEqual(state.downloads, [[10, 2]]);
     assert.ok(state.routes.includes(`repos/example/project/compare/${OLD}...${HEAD}?per_page=100`));
   });
@@ -192,19 +214,42 @@ function registerAncestryTests(test, assert, directory) {
     ]) {
       const { state, options, rules } = fixture();
       state.runs[0].head_sha = OLD;
-      if (change === "lock") state.comparison.files = [{ filename: "package-lock.json" }];
-      if (change === "directory")
-        state.comparison.files = [{ filename: ".github/workflows/warm.yml" }];
-      if (change === "rename") state.comparison.files[0].previous_filename = "scripts/warm.cjs";
-      if (change === "files")
-        state.comparison.files = Array(300).fill({ filename: "src/other.ts" });
-      if (change === "commits") state.comparison.total_commits = 2;
-      if (change === "endpoint") state.comparison.commits[0].sha = OLD;
-      if (change === "base") state.comparison.base_commit.sha = HEAD;
-      if (change === "ancestor") state.comparison.merge_base_commit.sha = HEAD;
-      if (change === "status") state.comparison.status = "diverged";
-      if (change === "ahead") state.comparison.ahead_by = 2;
-      if (change === "limit") state.comparison.total_commits = 101;
+      const changes = {
+        lock: () => {
+          state.comparison.files = [{ filename: "package-lock.json" }];
+        },
+        directory: () => {
+          state.comparison.files = [{ filename: ".github/workflows/warm.yml" }];
+        },
+        rename: () => {
+          state.comparison.files[0].previous_filename = "scripts/warm.cjs";
+        },
+        files: () => {
+          state.comparison.files = Array.from({ length: 300 }, () => ({ filename: "src/other.ts" }));
+        },
+        commits: () => {
+          state.comparison.total_commits = 2;
+        },
+        endpoint: () => {
+          state.comparison.commits[0].sha = OLD;
+        },
+        base: () => {
+          state.comparison.base_commit.sha = HEAD;
+        },
+        ancestor: () => {
+          state.comparison.merge_base_commit.sha = HEAD;
+        },
+        status: () => {
+          state.comparison.status = "diverged";
+        },
+        ahead: () => {
+          state.comparison.ahead_by = 2;
+        },
+        limit: () => {
+          state.comparison.total_commits = 101;
+        },
+      };
+      changes[change]();
       assert.deepEqual(recoverReceipts(options, rules, "repos/example/project", HEAD), [], change);
       assert.deepEqual(state.downloads, []);
     }

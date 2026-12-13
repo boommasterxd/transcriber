@@ -486,16 +486,6 @@ class ProcessingController extends Notifier<ProcessingState> {
   }
 }
 
-final class _QueuedProcessingRun {
-  _QueuedProcessingRun(this.input, this.fileName, this.save, this.owner);
-
-  final ProcessingInput input;
-  final String? fileName;
-  final bool save;
-  final Object? owner;
-  final completed = Completer<void>();
-}
-
 final processingControllerProvider =
     NotifierProvider<ProcessingController, ProcessingState>(
       ProcessingController.new,

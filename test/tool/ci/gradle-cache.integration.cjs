@@ -13,15 +13,20 @@ test('warmup resolves external artifacts across projects without building projec
   const repository = path.resolve(__dirname, '../../..');
   const artifact = path.join(root, 'repo/example/cache-fixture/1.0');
   fs.mkdirSync(artifact, { recursive: true });
-  fs.writeFileSync(path.join(artifact, 'cache-fixture-1.0.pom'), `<project>
+  fs.writeFileSync(
+    path.join(artifact, 'cache-fixture-1.0.pom'),
+    `<project>
   <modelVersion>4.0.0</modelVersion><groupId>example</groupId>
   <artifactId>cache-fixture</artifactId><version>1.0</version>
-</project>`);
+</project>`,
+  );
   fs.writeFileSync(path.join(artifact, 'cache-fixture-1.0.jar'), 'synthetic artifact');
   fs.writeFileSync(path.join(root, 'settings.gradle'), "include 'plugin'\n");
   fs.writeFileSync(path.join(root, 'gradle.properties'), 'org.gradle.parallel=true\n');
   fs.mkdirSync(path.join(root, 'plugin'));
-  fs.writeFileSync(path.join(root, 'plugin/build.gradle'), `
+  fs.writeFileSync(
+    path.join(root, 'plugin/build.gradle'),
+    `
 configurations { exported { canBeConsumed = true; canBeResolved = false } }
 tasks.register('packagePlugin') {
     doLast { throw new GradleException('Warmup must not build project artifacts') }
@@ -29,8 +34,11 @@ tasks.register('packagePlugin') {
 artifacts { exported(file('build/plugin.jar')) { builtBy('packagePlugin') } }
 configurations.create('releaseRuntimeClasspath')
 dependencies.add('releaseRuntimeClasspath', 'example:cache-fixture:1.0')
-`);
-  fs.writeFileSync(path.join(root, 'build.gradle'), `
+`,
+  );
+  fs.writeFileSync(
+    path.join(root, 'build.gradle'),
+    `
 allprojects { repositories { maven { url = rootProject.file('repo').toURI() } } }
 configurations { compileClasspath; debugRuntimeClasspath; robolectricSdk0; lintClassPath }
 dependencies {
@@ -42,13 +50,19 @@ dependencies {
 if (providers.gradleProperty('missingDependency').isPresent()) {
     dependencies.add('debugRuntimeClasspath', 'example:missing:1.0')
 }
-`);
+`,
+  );
   const args = ['-I', path.join(repository, 'tool/ci/warm-gradle-cache.init.gradle')];
   const setup = { repository, project: root };
   const result = runJvmFixture(setup, ['warmDependencyCache'], args);
   assert.equal(result.status, 0, result.stdout + result.stderr);
-  for (const configuration of ['::compileClasspath', '::debugRuntimeClasspath',
-    '::robolectricSdk0', '::lintClassPath', ':plugin:releaseRuntimeClasspath']) {
+  for (const configuration of [
+    '::compileClasspath',
+    '::debugRuntimeClasspath',
+    '::robolectricSdk0',
+    '::lintClassPath',
+    ':plugin:releaseRuntimeClasspath',
+  ]) {
     assert.ok(result.stdout.includes(`Warming ${configuration}`), result.stdout);
   }
   assert.equal(fs.existsSync(path.join(root, 'plugin/build/plugin.jar')), false);

@@ -29,7 +29,10 @@ test('the independent JVM suite detects a real WAV header regression', { timeout
   fs.writeFileSync(writer, broken);
   const result = runJvm({ repository, project });
   assert.notEqual(result.status, 0, result.stdout);
-  const report = path.join(project, 'build/test-results/test/TEST-com.transcriber.app.BoundedWaveWriterTest.xml');
+  const report = path.join(
+    project,
+    'build/test-results/test/TEST-com.transcriber.app.BoundedWaveWriterTest.xml',
+  );
   assert.ok(fs.existsSync(report), `${result.stdout}\n${result.stderr}`);
   const xml = fs.readFileSync(report, 'utf8');
   assert.match(xml, /name="exactAndOversizedChunksNeverExceedTheCapAndFinalizeValidPcmHeaders"/);

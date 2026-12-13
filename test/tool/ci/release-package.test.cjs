@@ -13,25 +13,35 @@ const scripts = path.resolve(__dirname, '../../../tool/package');
 test('APK build, signing and publication jobs require the owner on dispatch and reruns', () => {
   for (const file of ['release.yml', 'build-apk.yml']) {
     const workflow = fs.readFileSync(path.join(__dirname, '../../../.github/workflows', file), 'utf8');
-    const buildJob = workflow.split('\n  android:\n')[1].split(/^ {2}\S/m)[0];
-    const condition = buildJob.match(/^ {4}if: (?:&owner_dispatch )?>-\n((?: {6}.+\n)+)/m)?.[1];
-    assert.equal(condition?.trim().split(/\n\s+/).join(' '), [
-      "github.repository == 'boommasterxd/transcriber'",
-      "github.actor_id == '62777283'",
-      "github.triggering_actor == 'boommasterxd'",
-    ].join(' && '), file);
+    const [buildJob] = workflow.split('\n  android:\n')[1].split(/^ {2}\S/m);
+    const condition = buildJob.match(/^ {4}if: (?:&owner_dispatch )?>-\n(?<condition>(?: {6}.+\n)+)/m)?.groups
+      .condition;
+    assert.equal(
+      condition?.trim().split(/\n\s+/).join(' '),
+      [
+        "github.repository == 'boommasterxd/transcriber'",
+        "github.actor_id == '62777283'",
+        "github.triggering_actor == 'boommasterxd'",
+      ].join(' && '),
+      file,
+    );
     if (file === 'build-apk.yml') {
-      const signer = workflow.split('\n  sign:\n')[1];
+      const [, signer] = workflow.split('\n  sign:\n');
       assert.doesNotMatch(buildJob, /secrets\.|release-signing/);
-      assert.ok(buildJob.includes("inputs.sign_47677ed && '47677edcd7f40f547da7a8f75d5a2ddafd29a38c' || github.sha"));
+      assert.ok(
+        buildJob.includes("inputs.sign_47677ed && '47677edcd7f40f547da7a8f75d5a2ddafd29a38c' || github.sha"),
+      );
       assert.ok(signer.includes(condition));
-      assert.match(signer, /inputs\.sign_47677ed &&\s+github\.ref == 'refs\/heads\/main' && github\.ref_protected &&/);
+      assert.match(
+        signer,
+        /inputs\.sign_47677ed &&\s+github\.ref == 'refs\/heads\/main' && github\.ref_protected &&/,
+      );
       assert.match(signer, /^ {4}environment: release-signing$/m);
     }
     if (file === 'release.yml') {
       assert.match(buildJob, /^ {4}if: &owner_dispatch >-$/m);
       for (const job of ['sign', 'release']) {
-        const jobSource = workflow.split(`\n  ${job}:\n`)[1].split(/^ {2}\S/m)[0];
+        const [jobSource] = workflow.split(`\n  ${job}:\n`)[1].split(/^ {2}\S/m);
         assert.match(jobSource, /^ {4}if: \*owner_dispatch$/m, job);
       }
     }
@@ -40,16 +50,22 @@ test('APK build, signing and publication jobs require the owner on dispatch and 
 
 function runScript(name, args = [], options = {}) {
   return spawnSync('bash', [path.join(scripts, name), ...args], {
-    encoding: 'utf8', timeout: 10000, ...options,
+    encoding: 'utf8',
+    timeout: 10000,
+    ...options,
   });
 }
 
-function releaseRepository(t) {
+function releaseRepository(context) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'transcriber-release-'));
-  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
-  const git = (...args) => execFileSync('git', args, {
-    cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 10000,
-  }).trim();
+  context.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const git = (...args) =>
+    execFileSync('git', args, {
+      cwd: root,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+      timeout: 10000,
+    }).trim();
   git('init', '--initial-branch=main');
   git('config', 'user.name', 'Release Test');
   git('config', 'user.email', 'release@example.invalid');
@@ -63,8 +79,8 @@ function releaseRepository(t) {
   return { root, git, built, current };
 }
 
-test('manual release retains the built commit after the default branch advances', (t) => {
-  const { root, git, built, current } = releaseRepository(t);
+test('manual release retains the built commit after the default branch advances', (context) => {
+  const { root, git, built, current } = releaseRepository(context);
   assert.notEqual(built, current);
   const result = runScript('verify_release_tag.sh', ['1.2.3', built], { cwd: root });
   assert.equal(result.status, 0, result.stderr);
@@ -72,8 +88,8 @@ test('manual release retains the built commit after the default branch advances'
   assert.equal(git('tag', '--list'), '');
 });
 
-test('workflow changes on main require a new dispatch before publishing', (t) => {
-  const { root, git, built } = releaseRepository(t);
+test('workflow changes on main require a new dispatch before publishing', (context) => {
+  const { root, git, built } = releaseRepository(context);
   const workflows = path.join(root, '.github', 'workflows');
   fs.mkdirSync(workflows, { recursive: true });
   fs.writeFileSync(path.join(workflows, 'release.yml'), 'name: Release\n');
@@ -90,8 +106,8 @@ test('workflow changes on main require a new dispatch before publishing', (t) =>
   assert.equal(current.stdout, 'v1.2.3\n');
 });
 
-test('existing lightweight and annotated tags must resolve to the built commit', (t) => {
-  const { root, git, built, current } = releaseRepository(t);
+test('existing lightweight and annotated tags must resolve to the built commit', (context) => {
+  const { root, git, built, current } = releaseRepository(context);
   git('tag', 'v1.2.3', built);
   git('tag', '-a', 'v1.2.4', built, '-m', 'Matching annotation');
   git('tag', 'v1.2.5', current);
@@ -109,8 +125,8 @@ test('existing lightweight and annotated tags must resolve to the built commit',
   }
 });
 
-test('unavailable authoritative remote refuses publication', (t) => {
-  const { root, git, built } = releaseRepository(t);
+test('unavailable authoritative remote refuses publication', (context) => {
+  const { root, git, built } = releaseRepository(context);
   git('remote', 'set-url', 'origin', path.join(root, 'missing-remote'));
   const result = runScript('verify_release_tag.sh', ['1.2.3', built], { cwd: root });
   assert.notEqual(result.status, 0);
@@ -120,8 +136,16 @@ test('unavailable authoritative remote refuses publication', (t) => {
 test('untrusted version and build inputs fail without output or pubspec changes', () => {
   const pubspecPath = path.join(scripts, '../../pubspec.yaml');
   const before = fs.readFileSync(pubspecPath, 'utf8');
-  for (const invalid of ['1.2.3\nname=other', '$(touch /tmp/injected)',
-    '1.2.3;false', '1.2.3/other', '01.2.3', '1.2.3-01', '1.2.3+4', '1. 2.3']) {
+  for (const invalid of [
+    '1.2.3\nname=other',
+    '$(touch /tmp/injected)',
+    '1.2.3;false',
+    '1.2.3/other',
+    '01.2.3',
+    '1.2.3-01',
+    '1.2.3+4',
+    '1. 2.3',
+  ]) {
     const result = runScript('version.sh', [], {
       env: { ...process.env, RELEASE_VERSION: invalid },
     });
@@ -134,8 +158,8 @@ test('untrusted version and build inputs fail without output or pubspec changes'
   assert.equal(fs.readFileSync(pubspecPath, 'utf8'), before);
 });
 
-test('release source requires a manual dispatch from protected main with reachable code', (t) => {
-  const { root, git, built, current } = releaseRepository(t);
+test('release source requires a manual dispatch from protected main with reachable code', (context) => {
+  const { root, git, built, current } = releaseRepository(context);
   const verify = (...args) => runScript('verify_release_source.sh', args, { cwd: root });
   git('update-ref', 'refs/remotes/origin/main', built);
   assert.match(verify('workflow_dispatch', 'refs/heads/main', 'true').stderr, /reachable from main/);
@@ -167,9 +191,9 @@ test('release version code supersedes old APKs and stays within Android bounds',
   }
 });
 
-test('publisher accepts exactly the expected APK and its verified checksum', (t) => {
+test('publisher accepts exactly the expected APK and its verified checksum', (context) => {
   const artifact = fs.mkdtempSync(path.join(os.tmpdir(), 'transcriber-artifact-'));
-  t.after(() => fs.rmSync(artifact, { recursive: true, force: true }));
+  context.after(() => fs.rmSync(artifact, { recursive: true, force: true }));
   const apk = 'transcriber-2.0.0-android.apk';
   const contents = 'APK fixture bytes';
   const checksum = createHash('sha256').update(contents).digest('hex');

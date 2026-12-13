@@ -6,25 +6,47 @@ const os = require('node:os');
 const path = require('node:path');
 const childProcess = require('node:child_process');
 const test = require('node:test');
-const { detectDocsOnly, detectChangeScope, classifyPaths, parseJvmClasses, createChangePlan } = require('../../../tool/ci/detect-change-scope.cjs');
+const {
+  detectDocsOnly,
+  detectChangeScope,
+  classifyPaths,
+  parseJvmClasses,
+  createChangePlan,
+} = require('../../../tool/ci/detect-change-scope.cjs');
 
 function scope(...checks) {
-  return { docs_only: checks.length === 0, gitleaks_updater_only: checks.includes('gitleaks_updater_only'),
-    ...Object.fromEntries(['workflow', 'dart', 'jvm', 'native', 'build', 'dependency_audit']
-      .map((name) => [name, checks.includes(name)
-        || (name === 'jvm' && checks.includes('native'))
-        || (name === 'dependency_audit' && checks.length > 0)])) };
+  return {
+    docs_only: checks.length === 0,
+    gitleaks_updater_only: checks.includes('gitleaks_updater_only'),
+    ...Object.fromEntries(
+      ['workflow', 'dart', 'jvm', 'native', 'build', 'dependency_audit'].map((name) => [
+        name,
+        checks.includes(name) ||
+          (name === 'jvm' && checks.includes('native')) ||
+          (name === 'dependency_audit' && checks.length > 0),
+      ]),
+    ),
+  };
 }
 
 test('JVM mappings accept only a nonempty manifest of unique qualified classes', () => {
-  assert.deepEqual(parseJvmClasses('com.transcriber.app.EditorSessionGate\r\n'), ['com.transcriber.app.EditorSessionGate']);
-  for (const text of ['', '\n', 'android.foo.Class', '../outside',
-    'com.transcriber.app.Bad_Class', 'com.transcriber.app.BoundedWaveWriter\ncom.transcriber.app.BoundedWaveWriter']) {
+  assert.deepEqual(parseJvmClasses('com.transcriber.app.EditorSessionGate\r\n'), [
+    'com.transcriber.app.EditorSessionGate',
+  ]);
+  for (const text of [
+    '',
+    '\n',
+    'android.foo.Class',
+    '../outside',
+    'com.transcriber.app.Bad_Class',
+    'com.transcriber.app.BoundedWaveWriter\ncom.transcriber.app.BoundedWaveWriter',
+  ]) {
     assert.throws(() => parseJvmClasses(text));
   }
 });
 
 test('known paths request precisely their relevant checks', () => {
+  /** @type {[string, string[]][]} */
   const cases = [
     ['docs/nested/guide.md', []],
     ['.github/workflows/release.yml', ['workflow', 'dart', 'jvm', 'native', 'build']],
@@ -93,18 +115,35 @@ test('known paths request precisely their relevant checks', () => {
 
 test('shared foundations, unknown paths and incomplete inputs require every check', () => {
   const full = scope('workflow', 'dart', 'jvm', 'native', 'build', 'dependency_audit');
-  for (const name of ['pubspec.yaml', 'pubspec.lock', 'android/app/gradle.lockfile',
-    '.fvmrc', 'analysis_options.yaml',
-    'test/flutter_test_config.dart', 'test/nested/flutter_test_config.dart', '.github/workflows/ci.yml',
-    '.github/workflows/gitleaks.yml', '.github/workflows/update-gitleaks.yml',
-    '.github/workflows/dependency-audit.yml', '.gitleaks.toml',
+  for (const name of [
+    'pubspec.yaml',
+    'pubspec.lock',
+    'android/app/gradle.lockfile',
+    '.fvmrc',
+    'analysis_options.yaml',
+    'test/flutter_test_config.dart',
+    'test/nested/flutter_test_config.dart',
+    '.github/workflows/ci.yml',
+    '.github/workflows/gitleaks.yml',
+    '.github/workflows/update-gitleaks.yml',
+    '.github/workflows/dependency-audit.yml',
+    '.gitleaks.toml',
     'tool/quality/node/osv-scanner.toml',
-    'tool/ci/detect-change-scope.cjs', 'test/tool/ci/detect-change-scope.test.cjs',
-    'tool/ci/require-ci-success.cjs', 'test/tool/ci/require-ci-success.test.cjs',
-    'tool/ci/run_gitleaks_integration.sh', 'test/tool/ci/gitleaks.integration.cjs',
-    '.github/actions/setup-flutter/action.yml', '.github/actions/new/action.yml',
-    '.github/new-config.toml', 'tool/ci/jvm/build.gradle.kts', 'tool/ci/jvm/sources.txt',
-    'README.md', 'new/config.toml', '']) {
+    'tool/ci/detect-change-scope.cjs',
+    'test/tool/ci/detect-change-scope.test.cjs',
+    'tool/ci/require-ci-success.cjs',
+    'test/tool/ci/require-ci-success.test.cjs',
+    'tool/ci/run_gitleaks_integration.sh',
+    'test/tool/ci/gitleaks.integration.cjs',
+    '.github/actions/setup-flutter/action.yml',
+    '.github/actions/new/action.yml',
+    '.github/new-config.toml',
+    'tool/ci/jvm/build.gradle.kts',
+    'tool/ci/jvm/sources.txt',
+    'README.md',
+    'new/config.toml',
+    '',
+  ]) {
     assert.deepEqual(classifyPaths([name]), full, name);
   }
   assert.deepEqual(classifyPaths([]), full);
@@ -156,8 +195,10 @@ test('the complete Git range distinguishes pure JVM tests from production consum
   write(cwd, 'docs/dirty-local.md', 'An uncommitted file cannot hide the PR changes.\n');
   assert.deepEqual(detectChangeScope('pull_request', base, head, cwd), scope('jvm', 'native'));
   for (const candidate of ['', 'f'.repeat(40), head]) {
-    assert.deepEqual(detectChangeScope('pull_request', candidate, head, cwd),
-      scope('workflow', 'dart', 'jvm', 'native', 'build', 'dependency_audit'));
+    assert.deepEqual(
+      detectChangeScope('pull_request', candidate, head, cwd),
+      scope('workflow', 'dart', 'jvm', 'native', 'build', 'dependency_audit'),
+    );
   }
 });
 
@@ -215,7 +256,16 @@ test('empty ranges and invalid, missing or unavailable commit inputs run full CI
   assert.equal(detectDocsOnly('push', base, base, cwd), false);
   assert.equal(detectDocsOnly('workflow_dispatch', base, base, cwd), false);
   assert.equal(detectDocsOnly(undefined, base, base, cwd), false);
-  for (const invalid of [undefined, '', 'HEAD', '--help', 'a'.repeat(39), 'z'.repeat(40), '0'.repeat(40), '0'.repeat(64)]) {
+  for (const invalid of [
+    undefined,
+    '',
+    'HEAD',
+    '--help',
+    'a'.repeat(39),
+    'z'.repeat(40),
+    '0'.repeat(40),
+    '0'.repeat(64),
+  ]) {
     assert.equal(detectDocsOnly('push', invalid, base, cwd), false);
     assert.equal(detectDocsOnly('push', base, invalid, cwd), false);
   }
@@ -261,7 +311,9 @@ test('plans bind the checkout and narrow only a modified updater test with optio
   const manual = createChangePlan('workflow_dispatch', undefined, undefined, cwd);
   assert.deepEqual(manual, {
     ...scope('workflow', 'dart', 'jvm', 'native', 'build', 'dependency_audit'),
-    base_sha: head, head_sha: head, merge_sha: head,
+    base_sha: head,
+    head_sha: head,
+    merge_sha: head,
   });
   assert.throws(() => createChangePlan('pull_request', '', head, cwd), /valid.*revisions/);
   assert.throws(() => createChangePlan('pull_request', base, head, path.join(cwd, 'missing')));
@@ -289,7 +341,9 @@ test('planning CLI cannot emit an unbound plan when comparison revisions are mis
   const { cwd } = fixture(context);
   const script = path.join(__dirname, '../../../tool/ci/detect-change-scope.cjs');
   const result = childProcess.spawnSync(process.execPath, [script], {
-    cwd, encoding: 'utf8', timeout: 5000,
+    cwd,
+    encoding: 'utf8',
+    timeout: 5000,
     env: { ...process.env, CHANGE_EVENT: 'pull_request', CHANGE_BASE_SHA: '', CHANGE_HEAD_SHA: '' },
   });
   assert.equal(result.status, 1);

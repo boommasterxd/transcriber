@@ -7,7 +7,7 @@
     "node": "26.x"
   },
   "scripts": {
-    "lint": "cd ../../.. && tool/quality/node/node_modules/.bin/eslint --config tool/quality/node/eslint.config.js --max-warnings 0 tool test/tool",
+    "lint": "cd ../../.. && node tool/quality/node/check-directives.cjs && tool/quality/node/node_modules/.bin/oxlint --disable-nested-config --no-ignore -c tool/quality/node/.oxlintrc.json tool test/tool && tool/quality/node/node_modules/.bin/oxfmt --disable-nested-config --ignore-path /dev/null -c tool/quality/node/.oxfmtrc.json --check \"tool/**/*.{js,mjs,cjs,ts}\" \"test/tool/**/*.{js,mjs,cjs,ts}\"",
     "duplicates": "cd ../../.. && tool/quality/node/node_modules/.bin/jscpd --config tool/quality/node/jscpd.json --fail-on-empty tool test/tool",
     "duplicates:dart": "cd ../../.. && tool/quality/node/node_modules/.bin/jscpd --config tool/quality/node/jscpd-dart.json --fail-on-empty lib test tool",
     "test": "cd ../../.. && node --test test/tool/quality/node_quality.test.cjs",
@@ -15,11 +15,10 @@
     "audit": "npm audit --omit=dev --audit-level=high"
   },
   "devDependencies": {
-    "@eslint/js": "10.0.1",
-    "@stylistic/eslint-plugin": "6.0.1",
-    "eslint": "10.16.0",
-    "eslint-plugin-sonarjs": "4.2.3",
-    "globals": "17.15.0",
-    "jscpd": "5.4.3"
+    "jscpd": "5.4.3",
+    "oxfmt": "0.82.0",
+    "oxlint": "1.97.0",
+    "oxlint-plugin-complexity": "4.2.0",
+    "oxlint-tsgolint": "7.0.2009"
   }
 }

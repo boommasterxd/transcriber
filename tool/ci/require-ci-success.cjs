@@ -1,25 +1,38 @@
 'use strict';
 
-const REQUIRED_JOBS = [
-  'workflow-lint', 'dart-quality', 'jvm-quality', 'kotlin-quality', 'dependency-audit',
+const REQUIRED_JOBS = ['workflow-lint', 'dart-quality', 'jvm-quality', 'kotlin-quality', 'dependency-audit'];
+const FLAGS = [
+  'docs_only',
+  'workflow',
+  'dart',
+  'jvm',
+  'native',
+  'build',
+  'dependency_audit',
+  'gitleaks_updater_only',
 ];
-const FLAGS = ['docs_only', 'workflow', 'dart', 'jvm', 'native', 'build', 'dependency_audit',
-  'gitleaks_updater_only'];
 const REVISIONS = ['base_sha', 'head_sha', 'merge_sha'];
 
 function validateRevisionBinding(outputs, revisions) {
   for (const key of REVISIONS) {
     const value = outputs?.[key];
-    if (typeof value !== 'string' || !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(value)
-      || /^0+$/.test(value) || value !== revisions?.[key]) {
+    if (
+      typeof value !== 'string' ||
+      !/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(value) ||
+      /^0+$/.test(value) ||
+      value !== revisions?.[key]
+    ) {
       throw new Error(`CI plan revision ${key} must match the current workflow.`);
     }
   }
 }
 
 function jobPlan(outputs) {
-  if (!outputs || Object.keys(outputs).length !== FLAGS.length + REVISIONS.length
-    || FLAGS.some((flag) => !['true', 'false'].includes(outputs[flag]))) {
+  if (
+    !outputs ||
+    Object.keys(outputs).length !== FLAGS.length + REVISIONS.length ||
+    FLAGS.some((flag) => !['true', 'false'].includes(outputs[flag]))
+  ) {
     throw new Error('Change classification must produce a complete boolean plan.');
   }
   const flags = Object.fromEntries(FLAGS.map((flag) => [flag, outputs[flag] === 'true']));
@@ -32,8 +45,10 @@ function jobPlan(outputs) {
   if (flags.native && !flags.jvm) {
     throw new Error('Android checks must include the JVM test scope.');
   }
-  if (flags.gitleaks_updater_only
-    && (!flags.workflow || ['dart', 'jvm', 'native', 'build'].some((flag) => flags[flag]))) {
+  if (
+    flags.gitleaks_updater_only &&
+    (!flags.workflow || ['dart', 'jvm', 'native', 'build'].some((flag) => flags[flag]))
+  ) {
     throw new Error('The Gitleaks updater test-only plan requires only workflow lint and dependency audit.');
   }
   return {
