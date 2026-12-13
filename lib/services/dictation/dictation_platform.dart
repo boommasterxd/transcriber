@@ -3,7 +3,16 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 
 class KeyboardStatus {
-  const KeyboardStatus({required this.enabled, required this.selected});
+  const KeyboardStatus({
+    required this.enabled,
+    required this.selected,
+    this.pill,
+    this.pillLabel,
+    this.keyboardLabel,
+  });
+  final bool? pill;
+  final String? pillLabel;
+  final String? keyboardLabel;
   final bool enabled;
   final bool selected;
 }
@@ -180,7 +189,20 @@ final class KeyboardSettingsPlatform {
     return KeyboardStatus(
       enabled: raw?['enabled'] as bool? ?? false,
       selected: raw?['selected'] as bool? ?? false,
+      pill: raw?['pill'] as bool?,
+      pillLabel: raw?['pillLabel'] as String?,
+      keyboardLabel: raw?['keyboardLabel'] as String?,
     );
+  }
+
+  Future<bool> positionPill(int index) async =>
+      await channel.invokeMethod<bool>('positionPill', index) == true;
+
+  Future<void> configurePill({required bool enable}) async {
+    if (!enable && await channel.invokeMethod<bool>("disablePill") == true) {
+      return;
+    }
+    await channel.invokeMethod<void>("openPillSettings");
   }
 
   Future<void> openInputMethodSettings() =>

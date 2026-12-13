@@ -6,14 +6,18 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_theme.dart';
+import '../../data/catalog/model_name.dart';
 import '../../data/catalog/remote_catalog.dart';
 import '../../state/dictation_controller.dart';
 import '../../state/dictation_state.dart';
+import '../widgets/state_message.dart';
 import '../widgets/app_scaffold.dart';
 import '../widgets/buttons.dart';
+import '../widgets/recording_slide.dart';
+import 'dictation_hold.dart';
 import '../widgets/motion.dart';
+import '../widgets/motion_transition.dart';
 import '../widgets/recording_controls.dart';
-import '../widgets/voice_ribbon.dart';
 import '../widgets/provider_logo.dart';
 import '../widgets/waveforms.dart';
 
@@ -32,30 +36,52 @@ class KeyboardScreen extends StatelessWidget {
   final VoidCallback? openAppSettings;
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: controller,
-    builder: (context, _) => KeyboardView(
-      state: controller.state,
-      strings: strings,
-      waveform: ValueListenableBuilder(
-        valueListenable: controller.waveformLevels,
-        builder: (context, levels, _) => RecordWave(
-          levels: levels,
-          paused: controller.state.phase == DictationPhase.paused,
-          height: 64,
-        ),
+  Widget build(BuildContext context) {
+    // Interim hypotheses update the editor, not the keyboard. Limit this
+    // cache to one parent build so theme and language changes still apply.
+    (DictationPhase, DictationModelSelection, int, String?)? displayed;
+    late Widget keyboard;
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (_, _) {
+        final state = controller.state;
+        final key = (
+          state.phase,
+          state.selection,
+          state.elapsed.inSeconds,
+          state.errorCode,
+        );
+        if (key != displayed) {
+          displayed = key;
+          keyboard = _view(state);
+        }
+        return keyboard;
+      },
+    );
+  }
+
+  Widget _view(DictationState state) => KeyboardView(
+    state: state,
+    strings: strings,
+    waveform: ValueListenableBuilder(
+      valueListenable: controller.waveformLevels,
+      builder: (context, levels, _) => RecordWave(
+        levels: levels,
+        paused: controller.state.phase == DictationPhase.paused,
+        standby: KeyboardView.standby(controller.state.phase),
+        height: 64,
       ),
-      actions: KeyboardActions(
-        start: controller.start,
-        recording: RecordingActions(
-          stop: controller.stop,
-          togglePause: controller.togglePause,
-          cancel: controller.cancel,
-        ),
-        deleteBackward: controller.deleteBackward,
-        switchBack: controller.switchBack,
-        openAppSettings: openAppSettings ?? controller.start,
+    ),
+    actions: KeyboardActions(
+      start: controller.start,
+      recording: RecordingActions(
+        stop: controller.stop,
+        togglePause: controller.togglePause,
+        cancel: controller.cancel,
       ),
+      deleteBackward: controller.deleteBackward,
+      switchBack: controller.switchBack,
+      openAppSettings: openAppSettings ?? controller.start,
     ),
   );
 }
@@ -91,6 +117,14 @@ class KeyboardView extends StatelessWidget {
   final AppStrings strings;
   final KeyboardActions actions;
   final Widget waveform;
+
+  static WaveStandby? standby(DictationPhase phase) => switch (phase) {
+    DictationPhase.ready => WaveStandby.idle,
+    DictationPhase.loading ||
+    DictationPhase.connecting ||
+    DictationPhase.stopping => WaveStandby.waiting,
+    _ => null,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -128,16 +162,26 @@ class KeyboardView extends StatelessWidget {
                   child: SingleChildScrollView(
                     primary: false,
                     padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: _StatusPanel(
-                      state: state,
-                      strings: strings,
-                      showWave: showWave,
-                      waveform: waveform,
+                    child: MotionSize(
+                      alignment: Alignment.center,
+                      child: _StatusPanel(
+                        state: state,
+                        strings: strings,
+                        showWave: showWave,
+                        waveform: waveform,
+                      ),
                     ),
                   ),
                 ),
               ),
-              _Controls(state: state, strings: strings, actions: actions),
+              MotionSize(
+                alignment: Alignment.bottomCenter,
+                child: _Controls(
+                  state: state,
+                  strings: strings,
+                  actions: actions,
+                ),
+              ),
             ],
           ),
         ),
@@ -172,41 +216,65 @@ class _StatusPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final status = _statusText(state, strings);
-    if (state.phase == DictationPhase.ready) {
-      return showWave ? const VoiceRibbon(height: 76) : const SizedBox.shrink();
-    }
+    final status = dictationStatusText(state, strings);
+    final ready = state.phase == DictationPhase.ready;
     final unavailable = state.phase == DictationPhase.unavailable;
     final error = state.phase == DictationPhase.error;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (unavailable || error)
-          Icon(
-            unavailable
-                ? Icons.lock_outline_rounded
-                : Icons.error_outline_rounded,
-            size: 23,
-            color: error ? context.palette.coralInk : context.palette.muted,
-          ),
-        if (_waiting && showWave) const VoiceRibbon(height: 74, moving: true),
-        Semantics(
-          liveRegion: true,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            child: Text(
+    if (error || unavailable) {
+      return ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 350),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+          child: MotionPane(
+            enter: true,
+            value: status,
+            child: InlineNotice(
               status,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                fontWeight: FontWeight.w500,
-                color: error ? context.palette.coralInk : context.palette.body,
-              ),
+              info: unavailable,
+              icon: unavailable ? Icons.lock_outline_rounded : null,
             ),
           ),
         ),
-        if (_busy) const BusyDots(),
-        if (state.isActive && !_connecting) _Timer(elapsed: state.elapsed),
-        if (state.isActive && !_waiting && showWave) waveform,
+      );
+    }
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        MotionReveal(
+          child: ready
+              ? null
+              : Semantics(
+                  liveRegion: true,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    child: MotionSwap(
+                      value: status,
+                      child: Text(
+                        status,
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w500,
+                          color: context.palette.body,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+        ),
+        MotionReveal(child: _busy ? const BusyDots() : null),
+        MotionReveal(
+          child: state.isActive && !_connecting
+              ? _Timer(elapsed: state.elapsed)
+              : null,
+        ),
+        MotionReveal(
+          child: showWave && (ready || state.isActive || _waiting)
+              ? waveform
+              : null,
+        ),
       ],
     );
   }

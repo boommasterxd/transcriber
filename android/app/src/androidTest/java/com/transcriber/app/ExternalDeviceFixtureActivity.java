@@ -16,6 +16,7 @@ import android.widget.LinearLayout;
 /** Runs as the separate test APK, using only its own Android framework libraries. */
 public final class ExternalDeviceFixtureActivity extends Activity {
     static final String EDITOR_PREFIX = "Fixture prefix:";
+    static final String PROTECTED_EDITOR_HINT = "Protected fixture editor";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -35,7 +36,7 @@ public final class ExternalDeviceFixtureActivity extends Activity {
             ordinary.setText(EDITOR_PREFIX);
             ordinary.setSelection(ordinary.length());
             controls.addView(ordinary);
-            controls.addView(editor("Protected fixture editor", InputType.TYPE_TEXT_VARIATION_PASSWORD));
+            controls.addView(editor(PROTECTED_EDITOR_HINT, InputType.TYPE_TEXT_VARIATION_PASSWORD));
         } else {
             controls.addView(action("Send fixture audio", () -> share(target, Intent.ACTION_SEND)));
             controls.addView(action("Open fixture audio", () -> share(target, Intent.ACTION_VIEW)));

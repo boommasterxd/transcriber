@@ -2,6 +2,40 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/app_theme.dart';
 
+/// Resizes in place. Keep the anchor at the control that triggered the change.
+class MotionSize extends StatefulWidget {
+  const MotionSize({
+    super.key,
+    required this.child,
+    this.alignment = Alignment.topCenter,
+  });
+
+  final Widget child;
+  final AlignmentGeometry alignment;
+
+  @override
+  State<MotionSize> createState() => _MotionSizeState();
+}
+
+class _MotionSizeState extends State<MotionSize> {
+  final _contentKey = GlobalKey();
+
+  @override
+  Widget build(BuildContext context) {
+    // Keep editors and players mounted across preference changes. A zero
+    // duration AnimatedSize can mark itself dirty during layout.
+    final content = KeyedSubtree(key: _contentKey, child: widget.child);
+    if (MediaQuery.disableAnimationsOf(context)) return content;
+    return AnimatedSize(
+      alignment: widget.alignment,
+      duration: const Duration(milliseconds: 260),
+      reverseDuration: const Duration(milliseconds: 210),
+      curve: Curves.easeOutCubic,
+      child: content,
+    );
+  }
+}
+
 /// A single reversible track for optional rows, including their spacing.
 /// A disappearing row stops receiving input immediately, even on a quick retap.
 class MotionReveal extends StatefulWidget {
@@ -165,3 +199,90 @@ Widget motionContent(bool inactive, Widget child) => IgnorePointer(
     ),
   ),
 );
+
+/// Change the visible page without keeping a second active screen or editor.
+class MotionPane extends StatefulWidget {
+  const MotionPane({
+    super.key,
+    required this.value,
+    required this.child,
+    this.enter = false,
+  }) : _sliver = false;
+
+  /// Lazily display new search results as a unit, never on a scroll tick.
+  const MotionPane.sliver({
+    super.key,
+    required this.value,
+    required Widget sliver,
+  }) : _sliver = true,
+       enter = true,
+       child = sliver;
+
+  final Object? value;
+  final Widget child;
+  final bool enter;
+  final bool _sliver;
+
+  @override
+  State<MotionPane> createState() => _MotionPaneState();
+}
+
+class _MotionPaneState extends State<MotionPane>
+    with SingleTickerProviderStateMixin {
+  late final _clock = AnimationController(vsync: this, value: 1);
+  late final _entry = _clock.drive(CurveTween(curve: Curves.easeOutCubic));
+  bool _started = false;
+  bool _reduced = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _reduced = MediaQuery.disableAnimationsOf(context);
+    if (_reduced) {
+      _clock.value = 1;
+    } else if (!_started && widget.enter) {
+      _play();
+    }
+    _started = true;
+  }
+
+  @override
+  void didUpdateWidget(MotionPane oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!_reduced && oldWidget.value != widget.value) _play();
+  }
+
+  void _play() {
+    _clock.duration = Duration(milliseconds: widget._sliver ? 205 : 230);
+    _clock.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _clock.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final key = ValueKey(widget.value);
+    if (widget._sliver) {
+      return SliverFadeTransition(
+        key: key,
+        opacity: _entry,
+        sliver: widget.child,
+      );
+    }
+    // Move the opacity layer. The page itself keeps its display list.
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: _entry,
+        builder: (_, child) => Transform.translate(
+          offset: Offset(0, 9 * (1 - _entry.value)),
+          child: child,
+        ),
+        child: FadeTransition(key: key, opacity: _entry, child: widget.child),
+      ),
+    );
+  }
+}

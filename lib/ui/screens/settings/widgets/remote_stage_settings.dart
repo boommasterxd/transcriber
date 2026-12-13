@@ -23,62 +23,6 @@ class RemoteStageSettings extends ConsumerWidget {
   final RemoteStage stage;
   final List<RemoteProviderId>? allowedProviders;
 
-  Future<void> _choose(
-    BuildContext context,
-    WidgetRef ref,
-    RemoteModelSelection selection,
-    List<RemoteProviderId> providers,
-  ) async {
-    final choice = await showRemoteModelSheet(
-      context,
-      stage: stage,
-      selection: selection,
-      allowedProviders: providers,
-    );
-    if (choice == null || !context.mounted) return;
-    final connections = ref.read(connectionsControllerProvider.notifier);
-    bool credentialIsCurrent() =>
-        connections.isConnected(choice.provider) &&
-        connections.catalogRevision(choice.provider) ==
-            choice.credentialRevision;
-
-    final catalog = ref.read(
-      remoteModelsProvider((
-        provider: choice.provider,
-        forTranscription: stage.forTranscription,
-      )),
-    );
-    if (!credentialIsCurrent() ||
-        catalog.isLoading ||
-        catalog.hasError ||
-        !(catalog.asData?.value.any((model) => model.id == choice.modelId) ??
-            false)) {
-      _showUnavailable(context, ref);
-      return;
-    }
-    final controller = ref.read(settingsControllerProvider.notifier);
-    final saved = stage.forTranscription
-        ? await controller.setAsrSelection(
-            choice.provider,
-            choice.modelId,
-            credentialRevision: choice.credentialRevision,
-          )
-        : await controller.setSummarySelection(
-            choice.provider,
-            choice.modelId,
-            credentialRevision: choice.credentialRevision,
-          );
-    if (!saved && context.mounted && !credentialIsCurrent()) {
-      _showUnavailable(context, ref);
-    }
-  }
-
-  void _showUnavailable(BuildContext context, WidgetRef ref) => showAppToast(
-    ref.read(stringsProvider).modelLoadFailed,
-    isError: true,
-    messenger: ScaffoldMessenger.maybeOf(context),
-  );
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(settingsControllerProvider);
@@ -124,7 +68,13 @@ class RemoteStageSettings extends ConsumerWidget {
                 key: ValueKey('model-row-${stage.name}'),
                 selection: selection,
                 catalog: catalog,
-                onTap: () => _choose(context, ref, selection, providers),
+                onTap: () => chooseRemoteModel(
+                  stage,
+                  context,
+                  ref,
+                  selection,
+                  providers,
+                ),
               ),
           ],
         ),
@@ -132,3 +82,59 @@ class RemoteStageSettings extends ConsumerWidget {
     );
   }
 }
+
+Future<void> chooseRemoteModel(
+  RemoteStage stage,
+  BuildContext context,
+  WidgetRef ref,
+  RemoteModelSelection selection,
+  List<RemoteProviderId> providers,
+) async {
+  final choice = await showRemoteModelSheet(
+    context,
+    stage: stage,
+    selection: selection,
+    allowedProviders: providers,
+  );
+  if (choice == null || !context.mounted) return;
+  final connections = ref.read(connectionsControllerProvider.notifier);
+  bool credentialIsCurrent() =>
+      connections.isConnected(choice.provider) &&
+      connections.catalogRevision(choice.provider) == choice.credentialRevision;
+
+  final catalog = ref.read(
+    remoteModelsProvider((
+      provider: choice.provider,
+      forTranscription: stage.forTranscription,
+    )),
+  );
+  if (!credentialIsCurrent() ||
+      catalog.isLoading ||
+      catalog.hasError ||
+      !(catalog.asData?.value.any((model) => model.id == choice.modelId) ??
+          false)) {
+    _showUnavailable(context, ref);
+    return;
+  }
+  final controller = ref.read(settingsControllerProvider.notifier);
+  final saved = stage.forTranscription
+      ? await controller.setAsrSelection(
+          choice.provider,
+          choice.modelId,
+          credentialRevision: choice.credentialRevision,
+        )
+      : await controller.setSummarySelection(
+          choice.provider,
+          choice.modelId,
+          credentialRevision: choice.credentialRevision,
+        );
+  if (!saved && context.mounted && !credentialIsCurrent()) {
+    _showUnavailable(context, ref);
+  }
+}
+
+void _showUnavailable(BuildContext context, WidgetRef ref) => showAppToast(
+  ref.read(stringsProvider).modelLoadFailed,
+  isError: true,
+  messenger: ScaffoldMessenger.maybeOf(context),
+);

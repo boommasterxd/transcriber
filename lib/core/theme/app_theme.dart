@@ -21,6 +21,13 @@ class AppTheme {
       ? Duration.zero
       : Duration(milliseconds: milliseconds);
 
+  static AnimationStyle expansionMotion(BuildContext context) => AnimationStyle(
+    duration: motion(context),
+    reverseDuration: motion(context, 155),
+    curve: Curves.easeOutCubic,
+    reverseCurve: Curves.easeInCubic,
+  );
+
   static ThemeData build(Brightness brightness, AppAccent accent) {
     final p = AppPalette.from(brightness, accent);
     final scheme =

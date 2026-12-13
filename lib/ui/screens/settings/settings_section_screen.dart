@@ -11,7 +11,7 @@ import 'widgets/language_section.dart';
 import 'widgets/privacy_section.dart';
 import 'widgets/settings_page.dart';
 
-enum SettingsCategory { keyboard, general }
+enum SettingsCategory { keyboard, pill, general }
 
 List<Widget> generalPreferences(AppStrings strings) => [
   SectionLabel(strings.setAppear),
@@ -30,12 +30,19 @@ class SettingsSectionScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final strings = ref.watch(stringsProvider);
-    final keyboard = category == SettingsCategory.keyboard;
+    final pill = category == SettingsCategory.pill;
     return SettingsPage(
-      title: keyboard ? strings.keyboardSection : strings.setGeneral,
-      children: keyboard
-          ? const [KeyboardSection(), SizedBox(height: 16), KeyboardGuide()]
-          : generalPreferences(strings),
+      title: switch (category) {
+        SettingsCategory.keyboard => strings.keyboardSection,
+        SettingsCategory.pill => strings.pillSection,
+        SettingsCategory.general => strings.setGeneral,
+      },
+      children: category == SettingsCategory.general
+          ? generalPreferences(strings)
+          : [
+              KeyboardSection(pill: pill),
+              if (!pill) ...[const SizedBox(height: 16), const KeyboardGuide()],
+            ],
     );
   }
 }

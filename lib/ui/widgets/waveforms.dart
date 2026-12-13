@@ -70,6 +70,8 @@ class PlayerWave extends StatelessWidget {
   }
 }
 
+enum WaveStandby { idle, waiting }
+
 /// Follow the last few microphone readings with a fast attack and soft release.
 class RecordWave extends StatefulWidget {
   const RecordWave({
@@ -77,8 +79,10 @@ class RecordWave extends StatefulWidget {
     required this.levels,
     required this.paused,
     this.height = 96,
+    this.standby,
   });
 
+  final WaveStandby? standby;
   final List<double> levels;
   final bool paused;
   final double height;
@@ -93,6 +97,8 @@ class _RecordWaveState extends State<RecordWave>
   bool _reduceMotion = false;
 
   double get _amplitude {
+    if (widget.standby == WaveStandby.idle) return 1;
+    if (widget.standby == WaveStandby.waiting) return .6;
     final samples = widget.levels;
     var peak = 0.0;
     for (var i = 0; i < math.min(samples.length, 4); i++) {
@@ -114,7 +120,9 @@ class _RecordWaveState extends State<RecordWave>
     super.didUpdateWidget(oldWidget);
     if (widget.paused) {
       _meter.stop();
-    } else if (oldWidget.paused || oldWidget.levels != widget.levels) {
+    } else if (oldWidget.paused ||
+        oldWidget.levels != widget.levels ||
+        oldWidget.standby != widget.standby) {
       final next = _amplitude;
       if (_reduceMotion) {
         _meter.value = next;
@@ -139,5 +147,6 @@ class _RecordWaveState extends State<RecordWave>
     level: _meter.view,
     height: widget.height,
     paused: widget.paused,
+    stationary: widget.standby == WaveStandby.idle,
   );
 }
