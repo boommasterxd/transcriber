@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../widgets/content_loading.dart';
 import '../../../widgets/motion.dart';
 
 /// Mirrors history row geometry without reserving or announcing fake notes.
@@ -63,24 +64,22 @@ class _ListPainter extends CustomPainter {
       paint.color = palette.accentSoft.withValues(alpha: pulse);
       canvas.drawCircle(Offset(22, center), 22, paint);
       paint.color = palette.line.withValues(alpha: pulse);
-      _line(canvas, paint, Offset(58, center - 15), space * widths[index], 12);
-      _line(canvas, paint, Offset(58, center + 7), space * .43, 9);
-      _line(canvas, paint, Offset(size.width - 30, center - 5), 30, 10);
+      paintPlaceholderLine(
+        canvas,
+        paint,
+        Offset(58, center - 15) & Size(space * widths[index], 12),
+      );
+      paintPlaceholderLine(
+        canvas,
+        paint,
+        Offset(58, center + 7) & Size(space * .43, 9),
+      );
+      paintPlaceholderLine(
+        canvas,
+        paint,
+        Offset(size.width - 30, center - 5) & const Size(30, 10),
+      );
     }
-  }
-
-  void _line(
-    Canvas canvas,
-    Paint paint,
-    Offset origin,
-    double width,
-    double height,
-  ) {
-    final bounds = origin & Size(width, height);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(bounds, const Radius.circular(8)),
-      paint,
-    );
   }
 
   @override

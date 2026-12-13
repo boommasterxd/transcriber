@@ -33,6 +33,56 @@ class AppStrings {
   String get setupModels => _string(_StringKey.setupModels);
   String get setupPreferences => _string(_StringKey.setupPreferences);
   String get appName => _string(_StringKey.appName);
+  String get speechTitle => _string(_StringKey.speechTitle);
+  String get cleanupTitle => _string(_StringKey.cleanupTitle);
+  String get cleanupTab => _string(_StringKey.cleanupTab);
+  String get dictionaryTitle => _string(_StringKey.dictionaryTitle);
+  String get cleanupRecordings => _string(_StringKey.cleanupRecordings);
+  String get cleanupOff => _string(_StringKey.cleanupOff);
+  String get cleanupAuto => _string(_StringKey.cleanupAuto);
+  String get cleanupAdvanced => _string(_StringKey.cleanupAdvanced);
+  String get cleanupOffBody => _string(_StringKey.cleanupOffBody);
+  String get cleanupAutoBody => _string(_StringKey.cleanupAutoBody);
+  String get cleanupSmartBody => _string(_StringKey.cleanupSmartBody);
+  String get cleanupAdvancedBody => _string(_StringKey.cleanupAdvancedBody);
+  String get cleanupModel => _string(_StringKey.cleanupModel);
+  String get cleanupInactive => _string(_StringKey.cleanupInactive);
+  String get cleanupDelay => _string(_StringKey.cleanupDelay);
+  String get cleanupConfirm => _string(_StringKey.cleanupConfirm);
+  String get cleanupCost => _string(_StringKey.cleanupCost);
+  String get cleanupExample => _string(_StringKey.cleanupExample);
+  String get cleanupBefore => _string(_StringKey.cleanupBefore);
+  String get cleanupAfter => _string(_StringKey.cleanupAfter);
+  String get wordSearch => _string(_StringKey.wordSearch);
+  String get wordCapacity => _string(_StringKey.wordCapacity);
+  String get wordSaveError => _string(_StringKey.wordSaveError);
+  String get wordHint => _string(_StringKey.wordHint);
+  String get wordAdd => _string(_StringKey.wordAdd);
+  String get wordEdit => _string(_StringKey.wordEdit);
+  String get wordDuplicate => _string(_StringKey.wordDuplicate);
+  String get wordInvalid => _string(_StringKey.wordInvalid);
+  String get wordFull => _string(_StringKey.wordFull);
+  String wordNotice(String provider) =>
+      _string(_StringKey.wordNotice).replaceAll('{provider}', provider);
+  String get wordLimited => _string(_StringKey.wordLimited);
+  String get wordUnsupported => _string(_StringKey.wordUnsupported);
+  String get wordsSaved => _string(_StringKey.wordsSaved);
+  String get wordRemove => _string(_StringKey.wordRemove);
+  String get wordRemoved => _string(_StringKey.wordRemoved);
+  String get speedStandard => _string(_StringKey.speedStandard);
+  String get speedStandardShort => _string(_StringKey.speedStandardShort);
+  String get speedFast => _string(_StringKey.speedFast);
+  String get speedUltra => _string(_StringKey.speedUltra);
+  String get speedUnavailable => _string(_StringKey.speedUnavailable);
+  String get speedCost => _string(_StringKey.speedCost);
+  String get speedGroup => _string(_StringKey.speedGroup);
+  String get speechReadFailed => _string(_StringKey.speechReadFailed);
+  String get wordEmpty => _string(_StringKey.wordEmpty);
+  String get clearFilter => _string(_StringKey.clearFilter);
+  String shareCleanupRecipient(String provider) =>
+      _string(_StringKey.shareCleanupRecipient)
+          .replaceAll('{provider}', provider);
+
   String get loading => _string(_StringKey.loading);
   String get languageAuto => _string(_StringKey.languageAuto);
   String get addKey => _string(_StringKey.addKey);

@@ -115,11 +115,7 @@ final class ProcessingPipeline {
     final fallbackTitle = _fallbackTitle(request);
     callbacks.onStep?.call(ProcessingStep.transcribing);
     callbacks.throwIfCancelled();
-    final transcription = await _transcribe(
-      request,
-      clients,
-      callbacks.cancellation,
-    );
+    final transcription = await _transcribe(request, clients, callbacks);
     callbacks.throwIfCancelled();
     late SummaryResult summary;
     String? summaryError;
@@ -163,8 +159,9 @@ final class ProcessingPipeline {
   Future<TranscriptionResult> _transcribe(
     ProcessingRequest request,
     RemoteClientScope clients,
-    RemoteCancellation? cancellation,
+    ProcessingCallbacks callbacks,
   ) async {
+    final cancellation = callbacks.cancellation;
     final settings = request.settings;
     final provider = settings.asrProvider;
     final client = clients.open(provider, request.credentials.asrApiKey);
@@ -186,6 +183,9 @@ final class ProcessingPipeline {
         );
     cancellation?.throwIfCancelled();
     if (mode == CleanupMode.off || result.text.trim().isEmpty) return result;
+    if (mode == CleanupMode.advanced) {
+      callbacks.onStep?.call(ProcessingStep.cleaning);
+    }
     final cleaned = await _clean(
       result.text,
       speech,
