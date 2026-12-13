@@ -24,7 +24,7 @@ class RemoteSummarizationService implements SummarizationService {
   }) async {
     final raw = await client.summarize(
       systemPrompt: SummaryPrompt.system(german),
-      userPrompt: SummaryPrompt.user(transcript, german: german),
+      userPrompt: transcript,
       modelId: apiModelId,
       cancellation: cancellation,
     );

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
@@ -27,10 +28,11 @@ Future<int> validateRemoteAudioFile(
   RemoteCancellation? cancellation,
 }) async {
   cancellation?.throwIfCancelled();
-  if (!await file.exists()) {
+  final stat = await file.stat();
+  if (stat.type != FileSystemEntityType.file) {
     throw const RemoteApiException('The audio file could not be found.');
   }
-  final length = await file.length();
+  final length = stat.size;
   cancellation?.throwIfCancelled();
   if (length <= 0 || length > maxBytes) {
     throw const RemoteApiException('The audio file is too large.');
@@ -44,61 +46,42 @@ Future<int> validateRemoteAudioFile(
 /// provider can return headers and then stall while streaming the body.
 /// Injected clients must support [http.Abortable] to terminate their transport;
 /// response consumption is cancelled independently of transport support.
-Future<RemoteHttpResponse> sendRemoteRequest(
+Future<http.Response> sendRemoteRequest(
   http.Client client,
   http.BaseRequest request, {
   required Duration timeout,
   RemoteCancellation? cancellation,
-}) async {
-  final response = await RemoteRequestOperation(
-    client,
-    request,
-    maxRemoteResponseBytes,
-  ).run(timeout, cancellation);
-  return RemoteHttpResponse(
-    statusCode: response.statusCode,
-    headers: response.headers,
-    body: await readRemoteResponseBody(response),
-  );
-}
-
-/// Buffered, size-limited response returned by [sendRemoteRequest].
-final class RemoteHttpResponse {
-  const RemoteHttpResponse({
-    required this.statusCode,
-    required this.headers,
-    required this.body,
-  });
-
-  final int statusCode;
-  final Map<String, String> headers;
-  final String body;
-}
+}) => RemoteRequestOperation(
+  client,
+  request,
+  maxRemoteResponseBytes,
+).run(timeout, cancellation);
 
 /// Validates a provider response while preserving its provider-specific label.
 void validateRemoteResponse({
-  required int statusCode,
-  required String body,
+  required http.Response response,
   required String errorLabel,
   String? secret,
   bool preferScalarError = false,
 }) {
+  final statusCode = response.statusCode;
   if (statusCode >= 200 && statusCode < 300) return;
   throw RemoteApiException(
     '$errorLabel ($statusCode): '
-    '${remoteErrorMessage(body, secret: secret, preferScalarError: preferScalarError)}',
+    '${_remoteErrorMessage(response.bodyBytes, secret: secret, preferScalarError: preferScalarError)}',
     statusCode: statusCode,
   );
 }
 
 /// Extracts a provider error while preventing credentials from escaping.
-String remoteErrorMessage(
-  String body, {
+String _remoteErrorMessage(
+  Uint8List bytes, {
   String? secret,
   bool preferScalarError = false,
 }) {
   try {
-    final json = jsonDecode(body) as Map<String, dynamic>;
+    if (bytes.length > 64 * 1024) return 'The provider returned an error.';
+    final json = _decoder.convert(bytes) as Map<String, dynamic>;
     final error = json['error'];
     final message = error is Map
         ? error['message']?.toString()
@@ -133,43 +116,40 @@ String sanitizeRemoteErrorMessage(
   return result.length > 512 ? '${result.substring(0, 512)}...' : result;
 }
 
-void validateResponseSize(List<int> bytes) {
-  if (bytes.length > maxRemoteResponseBytes) {
-    throw const RemoteApiException('The provider response was too large.');
-  }
+// Normal requests avoid isolate startup. Large transcripts and catalogs are
+// converted away from animation frames. Only payload data crosses the boundary.
+const _workerThreshold = 128 * 1024;
+final _decoder = utf8.decoder.fuse(json.decoder);
+final _encoder = JsonUtf8Encoder();
+
+Future<http.Request> jsonPostRequest(
+  Uri url,
+  Map<String, dynamic> payload, {
+  int textLength = 0,
+}) async {
+  final bytes = textLength < _workerThreshold
+      ? _encoder.convert(payload)
+      : await Isolate.run(() => _encoder.convert(payload));
+  return http.Request('POST', url)
+    ..headers['Content-Type'] = 'application/json'
+    ..bodyBytes = bytes;
 }
 
-/// Reads a buffered or streamed HTTP response within the shared size limit.
-Future<String> readRemoteResponseBody(http.BaseResponse response) async {
-  final bytes = response is http.Response
-      ? response.bodyBytes
-      : await _readBounded(response as http.StreamedResponse);
-  validateResponseSize(bytes);
+/// Decode directly from the bounded bytes without an intermediate string.
+Future<Map<String, dynamic>> decodeRemoteJsonObject(
+  Uint8List bytes,
+  String label,
+) async {
+  if (bytes.length < _workerThreshold) return _decode(bytes, label);
+  return Isolate.run(() => _decode(bytes, label));
+}
+
+Map<String, dynamic> _decode(Uint8List bytes, String label) {
   try {
-    return utf8.decode(bytes);
-  } on FormatException {
-    throw const RemoteApiException('The provider response was invalid.');
-  }
-}
-
-Future<Uint8List> _readBounded(http.StreamedResponse response) async {
-  final bytes = BytesBuilder(copy: false);
-  await for (final chunk in response.stream) {
-    if (bytes.length + chunk.length > maxRemoteResponseBytes) {
-      throw const RemoteApiException('The provider response was too large.');
-    }
-    bytes.add(chunk);
-  }
-  return bytes.takeBytes();
-}
-
-/// Decodes a JSON object without exposing a parser error or response content.
-Map<String, dynamic> decodeRemoteJsonObject(String body, String label) {
-  try {
-    final decoded = jsonDecode(body);
+    final decoded = _decoder.convert(bytes);
     if (decoded is Map<String, dynamic>) return decoded;
   } catch (_) {
-    // Fall through to a provider-safe error.
+    // Never return parser errors containing provider data to the caller.
   }
   throw RemoteApiException('$label was invalid.');
 }
