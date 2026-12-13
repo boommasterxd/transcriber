@@ -47,6 +47,9 @@ class _RootGate extends ConsumerStatefulWidget {
 
 class _RootGateState extends ConsumerState<_RootGate>
     with WidgetsBindingObserver {
+  final _recordingPane = ProxyAnimation(kAlwaysDismissedAnimation);
+  late final _tablet = TabletHomeScreen(recording: _recordingPane);
+
   @override
   void initState() {
     super.initState();
@@ -125,6 +128,7 @@ class _RootGateState extends ConsumerState<_RootGate>
 
   @override
   void dispose() {
+    _recordingPane.parent = null;
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -165,7 +169,7 @@ class _RootGateState extends ConsumerState<_RootGate>
             child: !onboarded
                 ? const OnboardingScreen()
                 : isTablet
-                ? const TabletHomeScreen()
+                ? _tablet
                 : const HomeScreen(),
           );
         },

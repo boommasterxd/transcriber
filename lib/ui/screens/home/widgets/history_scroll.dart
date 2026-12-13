@@ -9,7 +9,7 @@ import '../../../widgets/motion_transition.dart';
 import '../../../widgets/surfaces.dart';
 import 'library_loading.dart';
 
-class HistoryScroll extends ConsumerWidget {
+class HistoryScroll extends ConsumerStatefulWidget {
   const HistoryScroll({
     super.key,
     required this.slivers,
@@ -24,7 +24,14 @@ class HistoryScroll extends ConsumerWidget {
   final double trailingSpace;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<HistoryScroll> createState() => _HistoryScrollState();
+}
+
+class _HistoryScrollState extends ConsumerState<HistoryScroll> {
+  String _filter = '';
+
+  @override
+  Widget build(BuildContext context) {
     final value = ref.watch(historyControllerProvider);
     final history = ref.read(historyControllerProvider.notifier);
     final feed = history.feedForQuery(value);
@@ -41,8 +48,8 @@ class HistoryScroll extends ConsumerWidget {
                   child: SingleChildScrollView(
                     primary: false,
                     child: LoadFailure(
-                      message: strings.historyLoadFailed,
-                      strings: strings,
+                      message: widget.strings.historyLoadFailed,
+                      strings: widget.strings,
                       compact: true,
                       retry: () =>
                           history.loadMore(previous: true, retryFailed: true),
@@ -64,8 +71,9 @@ class HistoryScroll extends ConsumerWidget {
     final autoLoad = !value.isLoading && (feed?.canLoadMore ?? false);
     return FadeEdges(
       topHeight: 16,
-      bottomHeight: trailingSpace,
+      bottomHeight: widget.trailingSpace,
       builder: (context, controller) {
+        _resetScrollOnFilterChange(history.query.toLowerCase(), controller);
         var scheduled = false;
         void requestMoreAfterLayout() {
           if (scheduled) return;
@@ -94,10 +102,9 @@ class HistoryScroll extends ConsumerWidget {
             return false;
           },
           child: CustomScrollView(
-            key: ValueKey(history.query.toLowerCase()),
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             controller: controller,
-            slivers: [...slivers, ..._status(value, feed, history)],
+            slivers: [...widget.slivers, ..._status(value, feed, history)],
           ),
         );
       },
@@ -107,11 +114,24 @@ class HistoryScroll extends ConsumerWidget {
   bool _nearEnd(ScrollMetrics metrics) =>
       metrics.extentAfter <= metrics.viewportDimension / 2;
 
+  // Keep the search editor mounted when replacing the scroll contents.
+  void _resetScrollOnFilterChange(String filter, ScrollController controller) {
+    if (_filter == filter) return;
+    _filter = filter;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _filter == filter && controller.hasClients) {
+        controller.jumpTo(0);
+      }
+    });
+  }
+
   Iterable<Widget> _status(
     AsyncValue<HistoryFeed> value,
     HistoryFeed? feed,
     HistoryController history,
   ) sync* {
+    final strings = widget.strings;
+    final emptyView = widget.emptyView;
     final empty = feed == null || feed.entries.isEmpty;
     if (value.isLoading || feed?.loadStatus == HistoryLoadStatus.loadingMore) {
       if (empty) {
@@ -138,19 +158,21 @@ class HistoryScroll extends ConsumerWidget {
         yield _fill(failure);
         return;
       }
-      yield SliverToBoxAdapter(child: failure);
+      yield SliverToBoxAdapter(
+        child: MotionPane(enter: true, value: true, child: failure),
+      );
     } else if (empty && emptyView != null) {
-      yield SliverToBoxAdapter(child: emptyView);
+      yield _fill(emptyView);
       return;
     }
-    yield SliverToBoxAdapter(child: SizedBox(height: trailingSpace));
+    yield SliverToBoxAdapter(child: SizedBox(height: widget.trailingSpace));
   }
 
   Widget _fill(Widget child) {
     return SliverFillRemaining(
       hasScrollBody: false,
       child: Padding(
-        padding: EdgeInsets.only(bottom: trailingSpace),
+        padding: EdgeInsets.only(bottom: widget.trailingSpace),
         child: MotionSwap(value: child.runtimeType, child: child),
       ),
     );

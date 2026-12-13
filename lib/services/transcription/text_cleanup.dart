@@ -92,8 +92,8 @@ final class TextCleanup {
     final timer = Stopwatch()..start();
     final deadline = Duration(seconds: live ? 6 : 90);
     final chunks = source.length < _workerThreshold
-        ? _plan(source, budget)
-        : await _planInWorker(source, budget);
+        ? _plan(source, live, budget)
+        : await _planInWorker(source, live, budget);
     cancellation?.throwIfCancelled();
     if (chunks == null) return source;
     final output = StringBuffer();
@@ -114,17 +114,20 @@ final class TextCleanup {
   }
 
   // Keep the worker closure independent of the client and its credentials.
-  static Future<List<(int, int)>?> _planInWorker(String source, int budget) =>
-      Isolate.run(() => _plan(source, budget));
+  static Future<List<(int, int)>?> _planInWorker(
+    String source,
+    bool live,
+    int budget,
+  ) => Isolate.run(() => _plan(source, live, budget));
 
   // A partial edit is never used. Check that the entire text can be split
   // within the remaining call budget before paying for the first chunk.
-  static List<(int, int)>? _plan(String text, int budget) {
+  static List<(int, int)>? _plan(String text, bool live, int budget) {
     final ranges = <(int, int)>[];
     var start = 0;
     while (start < text.length) {
       if (ranges.length >= budget) return null;
-      final end = _boundary(text, start);
+      final end = _boundary(text, start, live);
       if (end <= start) return null;
       var next = end;
       while (next < text.length && text[next].trim().isEmpty) {
@@ -137,16 +140,14 @@ final class TextCleanup {
   }
 
   // Longer, ordinary Latin prose can often finish in one request. Preserve
-  // the smaller window for scripts with denser tokenization.
-  static int _boundary(String text, int start) {
+  // the smaller window for live turns and scripts with denser tokenization.
+  static int _boundary(String text, int start, bool live) {
     final remaining = text.length - start;
     if (remaining <= _chunkLength) return text.length;
-    var window = text.substring(
-      start,
-      start + remaining.clamp(0, _extendedLength),
-    );
-    if (!_denseText.hasMatch(window)) {
-      if (remaining <= _extendedLength) return text.length;
+    final limit = live ? _chunkLength : _extendedLength;
+    var window = text.substring(start, start + remaining.clamp(0, limit));
+    if (!live && !_denseText.hasMatch(window)) {
+      if (remaining <= limit) return text.length;
     } else {
       window = window.substring(0, _chunkLength);
     }

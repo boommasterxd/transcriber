@@ -51,7 +51,7 @@ You can read the message while the summary is in progress. If you scroll or sele
 
 ## Read, replay and share
 
-Tap the magnifying glass next to **Transcripts** to search by title. Tap **×** beside the search field to return to the full list. On a wide tablet, select a note on the left to read it alongside the list.
+Tap the magnifying glass in **Transcripts** to search by title. Use **Clear search** to restore the full list and keep the search field open. Tap **×** to close the field. On a wide tablet, select a note on the left to read it alongside the list.
 
 ![Dark tablet layout with the transcript library beside a saved note](assets/split.png)
 
@@ -132,7 +132,7 @@ If an edit fails, Transcriber keeps the original text for that request. Check na
 
 ## Choose which tips appear
 
-The library can suggest one feature per week, including the dictionary when it is empty and cleanup when either mode is off. Tap the suggestion’s action to open the corresponding setting. Use the three dots to choose **Later** or **Never show again**. Under **Settings → Feature tips** (on tablets, **Settings → General**), turn all suggestions off or change them individually. These switches only control tips.
+The library can suggest one feature per week, including the dictionary when it is empty and cleanup when either mode is off. Tap the tip to open the corresponding setting. Use the three dots to choose **Later** or **Never show again**. Under **Settings → Feature tips** (on tablets, **Settings → General**), turn all suggestions off or change them individually. These switches only control tips.
 
 ## Change the look and language
 

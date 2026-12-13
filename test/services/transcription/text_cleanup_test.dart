@@ -34,6 +34,15 @@ void main() {
       final result = await TextCleanup(_speech, client).refine(source, null);
       expect(result, source.replaceAll('hallo', 'Hallo'));
       expect(client.chunks.single, source);
+
+      final live = _Editor();
+      final edited = await TextCleanup(
+        _speech,
+        live,
+      ).refine(source, null, live: true);
+      expect(edited, result);
+      expect(live.chunks, hasLength(2));
+      expect(live.chunks.first.length, lessThanOrEqualTo(6000));
     },
   );
 

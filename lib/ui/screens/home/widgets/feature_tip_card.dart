@@ -32,16 +32,15 @@ class _FeatureTipCardState extends ConsumerState<FeatureTipCard> {
   bool _closed = false;
 
   @override
-  Widget build(BuildContext context) => MotionSize(
-    child: widget.visible && !_closed ? _suggestion() : const SizedBox.shrink(),
-  );
+  Widget build(BuildContext context) =>
+      MotionReveal(child: widget.visible && !_closed ? _suggestion() : null);
 
-  Widget _suggestion() {
+  Widget? _suggestion() {
     final tips = ref.watch(featureTipsProvider).asData?.value;
     if (tips == null ||
         !tips.enabled ||
         (_shown == null && !tips.due(DateTime.now()))) {
-      return const SizedBox.shrink();
+      return null;
     }
     final strings = ref.watch(stringsProvider);
     final speech = ref.watch(speechPreferencesProvider);
@@ -159,38 +158,57 @@ class _Tip extends StatelessWidget {
         color: p.accentSoft,
         borderRadius: BorderRadius.circular(AppTheme.radiusCard),
         clipBehavior: Clip.antiAlias,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(left: 16, top: 4, right: 4),
-              child: _TipHeader(
-                title: strings.featureTipTitle(tip),
-                icon: icon,
-                strings: strings,
-                onHide: onHide,
-              ),
+        child: Semantics(
+          button: true,
+          child: InkWell(
+            onTap: onOpen,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 4, 0),
+                  child: _TipHeader(
+                    title: strings.featureTipTitle(tip),
+                    icon: icon,
+                    strings: strings,
+                    onHide: onHide,
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Text(body, style: type.bodyMedium),
+                ),
+                _action(context),
+              ],
             ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Text(body, style: type.bodyMedium),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(4, 4, 12, 4),
-              child: TextButton.icon(
-                onPressed: onOpen,
-                style: TextButton.styleFrom(foregroundColor: p.accentDeep),
-                iconAlignment: IconAlignment.end,
-                icon: const Icon(Icons.chevron_right_rounded, size: 19),
-                label: Text(switch (tip) {
-                  FeatureTip.dictionary => strings.dictionaryAction,
-                  FeatureTip.cleanup => strings.cleanupAction,
-                  _ => strings.hintSetup,
-                }),
-              ),
-            ),
-          ],
+          ),
         ),
+      ),
+    );
+  }
+
+  Widget _action(BuildContext context) {
+    final color = context.palette.accentDeep;
+    final type = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 15),
+      child: Row(
+        children: [
+          Flexible(
+            child: Text(switch (tip) {
+              FeatureTip.dictionary => strings.dictionaryAction,
+              FeatureTip.cleanup => strings.cleanupAction,
+              _ => strings.hintSetup,
+            }, style: type.labelLarge?.copyWith(color: color)),
+          ),
+          Icon(
+            Directionality.of(context) == TextDirection.ltr
+                ? Icons.chevron_right_rounded
+                : Icons.chevron_left_rounded,
+            color: color,
+            size: 19,
+          ),
+        ],
       ),
     );
   }
