@@ -22,7 +22,8 @@ Paths are created through `StoragePaths`. Ownership checks resolve filesystem al
 
 ## Limits
 
-- maximum input: 250 MiB
+- maximum input for Android file selection and sharing: 100 MiB
+- general audio file validation: 250 MiB
 - temporary TTL: 24 hours
 - combined picker, share, path import and recording quota: 512 MiB
 - quota eviction: least recently modified first

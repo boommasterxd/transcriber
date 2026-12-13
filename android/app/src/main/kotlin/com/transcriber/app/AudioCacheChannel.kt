@@ -19,6 +19,11 @@ internal class AudioCacheChannel(messenger: BinaryMessenger, val owner: AudioCac
                 when (call.method) {
                     "owns" -> result.success(owner.owns(requireNotNull(call.arguments as? String)))
                     "discard" -> result.success(owner.discard(requireNotNull(call.arguments as? String)))
+                    "durationMillis" -> AudioMetadataProbe.readDuration(
+                        owner,
+                        requireNotNull(call.arguments as? String),
+                        result::success,
+                    )
                     "cleanup" -> {
                         owner.cleanup(call.arguments == true)
                         result.success(null)
