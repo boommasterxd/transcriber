@@ -3,72 +3,139 @@ import 'package:material_ui/material_ui.dart';
 import 'app_accent.dart';
 import 'app_palette.dart';
 
-/// Builds the [ThemeData] for a given brightness and accent using only fonts
-/// supplied by the operating system.
+/// Shared geometry and type scale for the phone, split view and keyboard.
 class AppTheme {
   const AppTheme._();
 
   static const double tabletMinWidth = 720;
   static const double radiusPill = 9999;
-  static const double radiusCard = 22;
-  static const double radiusSheet = 30;
+  static const double radiusCard = 24;
+  static const double radiusSheet = 32;
+  static const double gutter = 22;
+  static const double readingWidth = 600;
+  static const double groupGap = 24;
+  static const double rowGap = 12;
+
+  static Duration motion(BuildContext context, [int milliseconds = 200]) =>
+      MediaQuery.disableAnimationsOf(context)
+      ? Duration.zero
+      : Duration(milliseconds: milliseconds);
 
   static ThemeData build(Brightness brightness, AppAccent accent) {
-    final palette = AppPalette.from(brightness, accent);
-    final baseScheme =
+    final p = AppPalette.from(brightness, accent);
+    final scheme =
         ColorScheme.fromSeed(
           seedColor: accent.color,
           brightness: brightness,
         ).copyWith(
-          surface: palette.surface,
-          primary: palette.accent,
-          onPrimary: palette.onAccent,
+          surface: p.bg,
+          surfaceContainerHighest: p.chip,
+          surfaceContainerHigh: p.surface,
+          surfaceContainer: p.surface,
+          onSurface: p.ink,
+          onSurfaceVariant: p.muted,
+          primary: p.action,
+          onPrimary: p.onAction,
+          primaryContainer: p.accentSoft,
+          onPrimaryContainer: p.accentDeep,
+          outline: p.muted,
+          outlineVariant: p.line,
+          error: p.coralInk,
         );
-
-    final textTheme =
-        (brightness == Brightness.dark
-                ? ThemeData.dark().textTheme
-                : ThemeData.light().textTheme)
-            .apply(bodyColor: palette.body, displayColor: palette.ink);
-
-    return ThemeData(
-      useMaterial3: true,
-      brightness: brightness,
-      colorScheme: baseScheme,
-      scaffoldBackgroundColor: palette.bg,
-      textTheme: textTheme,
+    final base = ThemeData(useMaterial3: true, colorScheme: scheme);
+    return base.copyWith(
+      scaffoldBackgroundColor: p.bg,
+      textTheme: _textTheme(base.textTheme, p),
+      dividerColor: p.line,
+      hoverColor: p.action.withValues(alpha: 0.04),
+      focusColor: p.action.withValues(alpha: 0.09),
+      inputDecorationTheme: InputDecorationThemeData(
+        hoverColor: p.action.withValues(alpha: 0.035),
+        prefixIconColor: WidgetStateColor.resolveWith(
+          (states) => states.contains(WidgetState.focused) ? p.action : p.muted,
+        ),
+      ),
+      appBarTheme: AppBarThemeData(
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        backgroundColor: p.bg,
+        foregroundColor: p.ink,
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: p.isDark ? p.surface : p.bg,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(radiusSheet),
+        ),
+      ),
       textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(foregroundColor: palette.accentDeep),
+        style: TextButton.styleFrom(foregroundColor: p.accentDeep),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(foregroundColor: palette.accentDeep),
+        style: OutlinedButton.styleFrom(foregroundColor: p.accentDeep),
       ),
-      splashFactory: InkRipple.splashFactory,
-      // Rounded, floating snackbars/toasts that match the app's surfaces.
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
+      ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: palette.ink,
+        backgroundColor: p.ink,
         contentTextStyle: TextStyle(
-          color: palette.bg,
-          fontSize: 14,
-          fontWeight: FontWeight.w600,
+          color: p.bg,
+          fontSize: 15,
+          fontWeight: FontWeight.w500,
         ),
-        actionTextColor: palette.bg,
-        elevation: 6,
-        insetPadding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        actionTextColor: p.bg,
+        elevation: 4,
+        insetPadding: const EdgeInsets.all(16),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       ),
-      extensions: <ThemeExtension<dynamic>>[palette],
+      extensions: [p],
     );
   }
 
-  /// Mono font used for timers, timestamps and masked keys.
+  static TextTheme _textTheme(TextTheme base, AppPalette p) => base
+      .apply(bodyColor: p.body, displayColor: p.ink)
+      .copyWith(
+        headlineLarge: TextStyle(
+          fontSize: 34,
+          height: 1.12,
+          letterSpacing: -1.15,
+          fontWeight: FontWeight.w700,
+          color: p.ink,
+        ),
+        headlineMedium: TextStyle(
+          fontSize: 28,
+          height: 1.15,
+          letterSpacing: -0.8,
+          fontWeight: FontWeight.w700,
+          color: p.ink,
+        ),
+        titleLarge: TextStyle(
+          fontSize: 21,
+          height: 1.24,
+          letterSpacing: -0.45,
+          fontWeight: FontWeight.w700,
+          color: p.ink,
+        ),
+        titleMedium: TextStyle(
+          fontSize: 17,
+          height: 1.28,
+          letterSpacing: -0.25,
+          fontWeight: FontWeight.w600,
+          color: p.ink,
+        ),
+        bodyLarge: TextStyle(fontSize: 16, height: 1.48, color: p.body),
+        bodySmall: TextStyle(fontSize: 13, height: 1.4, color: p.muted),
+      )
+      .apply(fontFamily: 'Roboto');
+
   static TextStyle mono({
     required Color color,
     double size = 12,
     FontWeight weight = FontWeight.w600,
   }) => TextStyle(
-    fontFamily: 'monospace',
+    fontFeatures: const [FontFeature.tabularFigures()],
     color: color,
     fontSize: size,
     fontWeight: weight,

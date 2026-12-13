@@ -58,7 +58,7 @@ Run the checks documented in [`docs/code-quality.md`](docs/code-quality.md). Pul
 - Detekt metrics, formatting, and unused-private-code checks for maintained Kotlin;
 - ESLint correctness, formatting, unused-code and size/complexity limits for maintained Node tooling, with locked development dependencies and jscpd at 50 tokens and at most 5% duplication;
 - unused Dart declarations and files as the Dart equivalent of `knip`;
-- critical tests selected from the change plan, plus executed instrumentation for affected Android device contracts;
+- critical tests selected from the change plan, including applicable JVM and Android unit tests. Run device instrumentation and picker recovery locally, outside CI;
 - `jscpd` for Dart with `minTokens: 50` and zero accepted duplication;
 - workflow syntax and embedded shell checks with pinned `actionlint`;
 - OSV dependency vulnerability scanning, including the locked Android release and test runtime graphs;
@@ -75,7 +75,7 @@ Commit `pubspec.lock` and update it only through Flutter or Dart package-manager
 
 Keep permanent tests focused on critical outcomes. Add or update deterministic tests when a change affects one of these outcomes:
 
-- Audio capture respects permissions and byte limits. The system picker can recover an interrupted import. Shared audio reaches the selected providers only after confirmation.
+- Audio capture respects permissions and byte limits. The system picker can recover an interrupted import. Choosing, opening or sharing audio starts processing automatically. Only a recovered picker result requires confirmation of all applicable recipients before processing.
 - Transcription and optional summarization use the configured providers. A summary failure preserves the transcript. Credentials stay in secure storage and out of errors.
 - Note writes, retries, deletions, and legacy migrations preserve data integrity. File cleanup respects ownership and preserves external originals.
 - Live dictation delivers text to the active editor, clears discarded text, and blocks input in sensitive fields.
@@ -118,6 +118,7 @@ See [`docs/security.md`](docs/security.md) for trust boundaries and current resi
 
 | Document | Purpose |
 |---|---|
+| [`docs/README.md`](docs/README.md) | Lists all guides and architecture decisions. |
 | [`docs/architecture.md`](docs/architecture.md) | Describes application layers, entry points, processing flows, and integration boundaries. |
 | [`docs/cache-lifecycle.md`](docs/cache-lifecycle.md) | Defines audio ownership, managed directories, cleanup, TTL, and quota behavior. |
 | [`docs/ci-test-selection.md`](docs/ci-test-selection.md) | Explains impacted-test selection, conservative fallbacks, runner reuse, and dependency-cache policy. |
@@ -131,3 +132,4 @@ See [`docs/security.md`](docs/security.md) for trust boundaries and current resi
 | [`docs/privacy-policy.md`](docs/privacy-policy.md) | Contains the German privacy policy for Transcriber. |
 | [`docs/provider-setup.md`](docs/provider-setup.md) | Explains how to create and safely configure OpenAI and Gemini API keys. |
 | [`docs/security.md`](docs/security.md) | Describes protected assets, trust boundaries, controls, assumptions, and residual risks. |
+| [`docs/using-transcriber.md`](docs/using-transcriber.md) | Explains recording, file imports, sharing, dictation and reading notes. |

@@ -4,28 +4,24 @@ import '../../core/l10n/app_strings.dart';
 import '../../data/models/app_settings.dart';
 import 'processing_recipients.dart';
 
-Future<bool> showProcessingApproval(
-  BuildContext context, {
-  required AppSettings settings,
-  bool recovered = false,
-}) async {
+/// A pending result can surface long after the original picker was opened.
+Future<bool> confirmRecoveredAudio(
+  BuildContext context,
+  AppSettings settings,
+) async {
   final strings = AppStrings.of(settings.language);
   final accepted = await showDialog<bool>(
     context: context,
     useRootNavigator: false,
     builder: (dialogContext) => AlertDialog(
       scrollable: true,
-      title: Text(
-        recovered ? strings.recoveredAudioTitle : strings.shareConfirmTitle,
-      ),
+      title: Text(strings.recoveredAudioTitle),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (recovered) ...[
-            Text(strings.recoveredAudioBody),
-            const SizedBox(height: 8),
-          ],
+          Text(strings.recoveredAudioBody),
+          const SizedBox(height: 8),
           ProcessingRecipients(settings: settings, strings: strings),
         ],
       ),
@@ -34,13 +30,9 @@ Future<bool> showProcessingApproval(
           onPressed: () => _closeApproval(dialogContext, accepted: false),
           child: Text(strings.cancel),
         ),
-        TextButton(
+        FilledButton(
           onPressed: () => _closeApproval(dialogContext, accepted: true),
-          child: Text(
-            recovered
-                ? strings.recoveredAudioContinue
-                : strings.shareConfirmAction,
-          ),
+          child: Text(strings.recoveredAudioContinue),
         ),
       ],
     ),

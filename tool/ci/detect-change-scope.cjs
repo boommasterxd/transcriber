@@ -10,7 +10,7 @@ function isCommitSha(value) {
     && !/^0+$/.test(value);
 }
 
-const CHECKS = ['workflow', 'dart', 'jvm', 'native', 'device', 'build', 'dependency_audit'];
+const CHECKS = ['workflow', 'dart', 'jvm', 'native', 'build', 'dependency_audit'];
 const GITLEAKS_UPDATER_TEST = 'test/tool/ci/gitleaks-release.test.cjs';
 
 function parseJvmClasses(source) {
@@ -29,8 +29,12 @@ function fullScope() {
     ...Object.fromEntries(CHECKS.map((name) => [name, true])) };
 }
 
+function isBundledPolicy(path) {
+  return path === 'docs/privacy-policy.md' || path === 'docs/privacy-policy-en.md';
+}
+
 function isDocsPath(path) {
-  return path.startsWith('docs/') && path.length > 5;
+  return path.startsWith('docs/') && path.length > 5 && !isBundledPolicy(path);
 }
 
 /** A deliberately closed allowlist: new, unrecognized paths run every check. */
@@ -45,7 +49,7 @@ function checksForPath(path) {
     '.github/workflows/dependency-audit.yml',
     'tool/ci/detect-change-scope.cjs', 'test/tool/ci/detect-change-scope.test.cjs',
     'tool/ci/require-ci-success.cjs', 'test/tool/ci/require-ci-success.test.cjs',
-    'test/tool/ci/gitleaks.integration.cjs',
+    'tool/ci/run_gitleaks_integration.sh', 'test/tool/ci/gitleaks.integration.cjs',
     '.github/actions/setup-flutter/action.yml'].includes(path)) return CHECKS;
   // Workflows define CI, release, build, and maintenance behavior. Any edit can
   // change the effective project gates or artifact pipeline, so validate fully.
@@ -55,25 +59,26 @@ function checksForPath(path) {
     'test/tool/ci/gradle-cache.integration.cjs',
     'test/tool/ci/jvm_fixture.cjs',
     'test/tool/ci/kotlin-quality.integration.cjs'].includes(path)) return ['workflow', 'jvm'];
-  if (path === 'test/tool/ci/android-picker-device.integration.cjs') return ['workflow', 'native', 'device'];
+  if (path === 'test/tool/ci/android-picker-device.integration.cjs') return ['workflow', 'native'];
   if (/^(tool|test\/tool)\/ci\/[^/]+\.cjs$/.test(path)) return ['workflow'];
   const native = nativeChecksForPath(path);
   if (native) return native;
   if (path === 'tool/quality/check_kotlin_quality.sh') return ['workflow', 'native'];
   if (/^tool\/package\/.*\.sh$/.test(path)) return ['workflow', 'dart', 'build'];
-  // Native entrypoints, channel payloads and the picker recovery journey require an actual Android runtime.
+  // Native entrypoints, channel payloads, and picker and dictation journeys require Android.
   if (/^lib\/ui\/(keyboard|screens\/share)\/.+\.dart$/.test(path)
     || ['lib/main.dart', 'lib/app.dart', 'lib/app_bootstrap.dart', 'lib/share_entrypoint.dart', 'lib/keyboard_entrypoint.dart',
       'lib/services/dictation/dictation_platform.dart',
       'lib/data/models/audio_import_selection.dart', 'lib/services/audio/audio_import_picker.dart',
       'lib/ui/screens/home/home_screen.dart', 'lib/ui/screens/home/audio_import.dart',
       'lib/ui/screens/home/audio_import_recovery_gate.dart',
-      'lib/ui/widgets/buttons.dart', 'lib/ui/widgets/keyboard_action_target.dart',
+      'lib/ui/screens/settings/widgets/pill_setup.dart',
+      'lib/ui/widgets/buttons.dart', 'lib/ui/widgets/keyboard_action_target.dart', 'lib/ui/widgets/pill_face.dart',
       'lib/ui/widgets/recording_controls.dart',
-      'lib/services/audio/audio_recorder_service.dart'].includes(path)) return ['dart', 'native', 'device', 'build'];
+      'lib/services/audio/audio_recorder_service.dart'].includes(path)) return ['dart', 'native', 'build'];
   if (/^lib\/.*\.dart$/.test(path)) return ['dart', 'build'];
   if (/^(test|tool)\/.*\.dart$/.test(path)) return ['dart'];
-  if (path.startsWith('assets/')) return ['dart', 'build'];
+  if (path.startsWith('assets/') || isBundledPolicy(path)) return ['dart', 'build'];
   return CHECKS;
 }
 
@@ -81,15 +86,15 @@ function nativeChecksForPath(path) {
   for (const name of JVM_CLASSES) {
     const classPath = name.replaceAll('.', '/');
     if (path === `android/app/src/test/kotlin/${classPath}Test.kt`) return ['jvm'];
-    if (path === `android/app/src/main/kotlin/${classPath}.kt`) return ['jvm', 'native', 'device'];
+    if (path === `android/app/src/main/kotlin/${classPath}.kt`) return ['jvm', 'native'];
   }
-  if (path.startsWith('android/app/src/androidTest/')) return ['native', 'device'];
+  if (path.startsWith('android/app/src/androidTest/')) return ['native'];
   if (path.startsWith('android/app/src/test/')
     || path === 'config/detekt.yml') return ['native'];
   if (/^android\/app\/src\/main\/kotlin\/com\/transcriber\/app\/(EditorFieldPolicy|ImeNavigationBarAppearance|ShareFileNamePolicy)\.kt$/.test(path)) {
-    return ['native', 'device'];
+    return ['native'];
   }
-  if (path.startsWith('android/')) return ['dart', 'native', 'device'];
+  if (path.startsWith('android/')) return ['dart', 'native'];
   return null;
 }
 

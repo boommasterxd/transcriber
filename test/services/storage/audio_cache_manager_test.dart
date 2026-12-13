@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:transcriber/services/storage/audio_cache_manager.dart';
+import 'package:transcriber/services/storage/bounded_audio_copy.dart';
 import 'package:transcriber/services/storage/managed_audio_file.dart';
 import 'package:transcriber/services/storage/storage_paths.dart';
 import 'package:uuid/data.dart';
@@ -23,6 +24,27 @@ void main() {
   _registerExternalPathSafetyTest(() => harness);
   _registerOwnershipTests(() => harness);
   _registerCleanupTests(() => harness);
+
+  test(
+    'retention never writes more than the limit or alters the source',
+    () async {
+      const cap = 256 * 1024;
+      final source = await _writeAudio(
+        harness.externalRoot,
+        'source.wav',
+        cap + 1,
+      );
+      final target = File(p.join(harness.cacheRoot.path, 'stage'));
+      await expectLater(
+        copyAudioWithinLimit(source, target, cap),
+        throwsA(isA<FileSystemException>()),
+      );
+      expect(await target.length(), lessThanOrEqualTo(cap));
+      expect(await source.length(), cap + 1);
+      await copyAudioWithinLimit(source, target, cap + 1);
+      expect(await target.readAsBytes(), await source.readAsBytes());
+    },
+  );
 }
 
 final class _AudioCacheTestHarness {
@@ -79,6 +101,24 @@ final class _AudioCacheTestHarness {
 }
 
 void _registerExternalPathSafetyTest(_HarnessGetter getHarness) {
+  test('retained cleanup rejects a symbolic audio directory', () async {
+    final harness = getHarness();
+    final external = await Directory(
+      p.join(harness.externalRoot.path, 'retained'),
+    ).create();
+    final source = await _writeAudio(external, 'source.wav', 4);
+    final audio = await Link(p.join(harness.paths.supportRoot.path, 'audio'))
+        .create(harness.externalRoot.path);
+
+    expect(
+      await harness.manager.tryDeleteRetainedPath(
+        p.join(audio.path, 'retained', 'source.wav'),
+      ),
+      isFalse,
+    );
+    expect(await source.length(), 4);
+  });
+
   test('rejects path traversal and symlink sources', () async {
     final harness = getHarness();
     final source = await _writeAudio(harness.externalRoot, 'source.m4a', 4);
@@ -110,6 +150,25 @@ void _registerExternalPathSafetyTest(_HarnessGetter getHarness) {
 
 void _registerOwnershipTests(_HarnessGetter getHarness) {
   group('shared and recording ownership', () {
+    test('validates native shared audio through a cache root alias', () async {
+      final harness = getHarness();
+      final alias = await Link(p.join(harness.root.path, 'cache-alias'))
+          .create(harness.cacheRoot.path);
+      final paths = StoragePaths(
+        supportRoot: harness.paths.supportRoot,
+        cacheRoot: Directory(alias.path),
+      );
+      final manager = AudioCacheManager(paths: Future.value(paths));
+      final shared = await _writeAudio(
+        await harness.paths.sharedCacheDir(),
+        'native.wav',
+        4,
+      );
+      final audio = await manager.registerShared(
+        await shared.resolveSymbolicLinks(),
+      );
+      await manager.validate(audio);
+    });
     _registerSharedOwnershipTest(getHarness);
   });
 }

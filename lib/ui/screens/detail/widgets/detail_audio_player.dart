@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:math' as math;
 
 import 'package:just_audio/just_audio.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,6 +8,8 @@ import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/formatting.dart';
+import '../../../widgets/glass.dart';
+import '../../../widgets/motion.dart';
 import '../../../widgets/waveforms.dart';
 
 typedef DetailAudioPlayerFactory = DetailAudioPlayerPort Function();
@@ -92,7 +93,6 @@ class DetailAudioPlayer extends StatefulWidget {
 
 class _DetailAudioPlayerState extends State<DetailAudioPlayer> {
   static const _controlSize = 48.0;
-  static const _controlSpacing = 8.0;
 
   DetailAudioPlayerPort? _player;
   Future<DetailAudioPlayerPort?>? _initialization;
@@ -181,8 +181,7 @@ class _DetailAudioPlayerState extends State<DetailAudioPlayer> {
 
   void _handlePosition(Duration position) {
     if (!mounted) return;
-    // The label and waveform only change at coarse visual boundaries. Skipping
-    // intermediate stream ticks avoids repainting every bar.
+    // Skip stream ticks that change neither the time label nor the track.
     final bucket = _bucketFor(position);
     final secondsChanged = position.inSeconds != _position.inSeconds;
     _position = position;
@@ -225,7 +224,7 @@ class _DetailAudioPlayerState extends State<DetailAudioPlayer> {
     final totalMilliseconds = _effectiveTotal.inMilliseconds;
     if (totalMilliseconds == 0) return 0;
     return ((position.inMilliseconds / totalMilliseconds) *
-            PlayerWave.defaultBars)
+            PlayerWave.progressSteps)
         .floor();
   }
 
@@ -269,7 +268,7 @@ class _DetailAudioPlayerState extends State<DetailAudioPlayer> {
   }
 
   Future<DetailAudioPlayerPort?> _preparePlayback(int generation) async {
-    _preparingPlayback = true;
+    setState(() => _preparingPlayback = true);
     try {
       final player = await _loadPlayer();
       await _completionOperation;
@@ -287,7 +286,7 @@ class _DetailAudioPlayerState extends State<DetailAudioPlayer> {
     } catch (_) {
       return null;
     } finally {
-      if (_isCurrent(generation)) _preparingPlayback = false;
+      if (_isCurrent(generation)) setState(() => _preparingPlayback = false);
     }
   }
 
@@ -327,16 +326,18 @@ class _DetailAudioPlayerState extends State<DetailAudioPlayer> {
           IconButton.styleFrom(
             minimumSize: const Size.square(_controlSize),
             tapTargetSize: MaterialTapTargetSize.padded,
-            backgroundColor: palette.accent,
-            foregroundColor: palette.onAccent,
+            backgroundColor: palette.action,
+            foregroundColor: palette.onAction,
           ).copyWith(
             side: WidgetStateProperty.resolveWith(
               (states) => states.contains(WidgetState.focused)
-                  ? BorderSide(color: palette.ink, width: 2)
+                  ? BorderSide(color: palette.onAction, width: 2)
                   : null,
             ),
           ),
-      icon: Icon(_playing ? Icons.pause : Icons.play_arrow),
+      icon: _preparingPlayback
+          ? BusyDots(color: palette.onAction, width: 22, label: strings.loading)
+          : Icon(_playing ? Icons.pause_rounded : Icons.play_arrow_rounded),
     );
   }
 
@@ -358,54 +359,84 @@ class _DetailAudioPlayerState extends State<DetailAudioPlayer> {
     );
     final totalLabel = positionLabel(1);
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: palette.chip,
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          // Keep the play and seek touch targets usable with long durations
-          // or enlarged system text.
-          final durationWidth = math.max(
-            0.0,
-            constraints.maxWidth - 2 * (_controlSize + _controlSpacing),
-          );
-          return Row(
-            children: [
-              _playButton(palette, strings),
-              const SizedBox(width: _controlSpacing),
-              Expanded(
-                child: PlayerWave(
-                  progress: progress,
-                  label: strings.audioPosition,
-                  semanticFormatterCallback: (fraction) => strings
-                      .audioPositionValue(positionLabel(fraction), totalLabel),
-                  onSeek: _sourceAvailable && total > Duration.zero
-                      ? _seek
-                      : null,
-                ),
+    return GlassSurface(
+      radius: 35,
+      padding: const EdgeInsets.fromLTRB(10, 10, 18, 10),
+      child: Row(
+        children: [
+          _playButton(palette, strings),
+          const SizedBox(width: 14),
+          Expanded(
+            child: _Timeline(
+              position: positionLabel(progress),
+              total: totalLabel,
+              track: PlayerWave(
+                progress: progress,
+                label: strings.audioPosition,
+                semanticFormatterCallback: (fraction) => strings
+                    .audioPositionValue(positionLabel(fraction), totalLabel),
+                onSeek: _sourceAvailable && total > Duration.zero
+                    ? _seek
+                    : null,
               ),
-              const SizedBox(width: _controlSpacing),
-              ExcludeSemantics(
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: durationWidth),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      '${positionLabel(progress)} / $totalLabel',
-                      maxLines: 1,
-                      softWrap: false,
-                      style: AppTheme.mono(color: palette.muted, size: 11.5),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          );
-        },
+            ),
+          ),
+        ],
       ),
+    );
+  }
+}
+
+/// Keep the track and the play button on the same axis. In a narrow pane the
+/// two times share a trailing column so the seek target stays wide enough.
+class _Timeline extends StatelessWidget {
+  const _Timeline({
+    required this.position,
+    required this.total,
+    required this.track,
+  });
+
+  final String position;
+  final String total;
+  final Widget track;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = AppTheme.mono(
+      color: context.palette.muted,
+      size: 13,
+      weight: FontWeight.w500,
+    );
+    final labelSize = MediaQuery.textScalerOf(context).scale(style.fontSize!);
+    final elapsed = ExcludeSemantics(
+      child: Text(
+        // A figure space reserves the extra digit as playback passes 10:00.
+        position.padLeft(total.length, '\u2007'),
+        style: style.copyWith(color: context.palette.body),
+      ),
+    );
+    final duration = ExcludeSemantics(child: Text(total, style: style));
+    return LayoutBuilder(
+      builder: (context, bounds) {
+        final compact = bounds.maxWidth < 136 + labelSize * total.length * 1.25;
+        return Row(
+          children: [
+            if (!compact) elapsed,
+            Expanded(child: track),
+            if (compact)
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: bounds.maxWidth * .45),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [elapsed, duration],
+                ),
+              )
+            else
+              duration,
+          ],
+        );
+      },
     );
   }
 }

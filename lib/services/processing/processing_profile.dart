@@ -1,14 +1,14 @@
 import '../../data/catalog/remote_catalog.dart';
 import '../../data/models/app_settings.dart';
+import '../../data/models/remote_provider.dart';
 
 /// Resolved display information for one cloud processing stage.
 final class StageInfo {
-  const StageInfo({required this.name, required this.providerName});
+  const StageInfo({required this.name, required this.provider});
 
   final String name;
-  final String providerName;
-
-  String get sub => providerName;
+  final RemoteProviderId provider;
+  String get providerName => RemoteCatalog.provider(provider).name;
 }
 
 /// Provider and model labels for the independently configured cloud stages.
@@ -23,11 +23,11 @@ final class ProcessingProfile {
   factory ProcessingProfile.resolve(AppSettings settings) => ProcessingProfile(
     asr: StageInfo(
       name: settings.asrModelId(settings.asrProvider),
-      providerName: RemoteCatalog.provider(settings.asrProvider).name,
+      provider: settings.asrProvider,
     ),
     summary: StageInfo(
       name: settings.summaryModelId(settings.summaryProvider),
-      providerName: RemoteCatalog.provider(settings.summaryProvider).name,
+      provider: settings.summaryProvider,
     ),
   );
 }

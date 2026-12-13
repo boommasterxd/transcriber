@@ -31,9 +31,15 @@ class AppearanceSection extends ConsumerWidget {
         children: [
           AnimatedSegmentedControl(
             options: [
-              SegmentOption(t.system, icon: Icons.brightness_auto_outlined),
-              SegmentOption(t.light, icon: Icons.light_mode_outlined),
-              SegmentOption(t.dark, icon: Icons.dark_mode_outlined),
+              SegmentOption(
+                t.system,
+                icon: const Icon(Icons.brightness_auto_outlined),
+              ),
+              SegmentOption(
+                t.light,
+                icon: const Icon(Icons.light_mode_outlined),
+              ),
+              SegmentOption(t.dark, icon: const Icon(Icons.dark_mode_outlined)),
             ],
             selectedIndex: switch (appearance.themeMode) {
               AppThemeMode.system => 0,

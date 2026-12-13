@@ -6,6 +6,7 @@ import '../../../../core/theme/app_palette.dart';
 import '../../../../data/catalog/remote_catalog.dart';
 import '../../../../services/remote/remote_api_client.dart';
 import '../../../../state/settings_controller.dart';
+import '../../../widgets/motion.dart';
 import '../../../widgets/provider_logo.dart';
 import 'remote_stage.dart';
 
@@ -20,15 +21,15 @@ class SelectedModelRow extends ConsumerWidget {
 
   final RemoteModelSelection selection;
   final AsyncValue<List<RemoteModelInfo>>? catalog;
-  final VoidCallback? onTap;
+  final VoidCallback onTap;
 
   ({String title, String? issue}) _content(AppStrings strings) {
     if (catalog == null) {
-      return (title: strings.chooseModel, issue: strings.connectFirst);
+      return (title: strings.chooseModel, issue: null);
     }
     if (catalog!.isLoading) return (title: strings.modelsLoading, issue: null);
     if (catalog!.hasError) {
-      return (title: strings.chooseModel, issue: strings.modelLoadFailed);
+      return (title: strings.modelLoadStatus, issue: null);
     }
     final models = catalog!.requireValue;
     for (final model in models) {
@@ -36,13 +37,10 @@ class SelectedModelRow extends ConsumerWidget {
         return (title: model.display, issue: null);
       }
     }
+    if (models.isEmpty) return (title: strings.noModels, issue: null);
     return (
       title: strings.chooseModel,
-      issue: models.isEmpty
-          ? strings.noModels
-          : selection.modelId.isEmpty
-          ? null
-          : strings.modelUnavailable,
+      issue: selection.modelId.isEmpty ? null : strings.modelUnavailable,
     );
   }
 
@@ -61,26 +59,15 @@ class SelectedModelRow extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              strings.remoteModel,
-              style: TextStyle(fontSize: 11.5, color: palette.body),
-            ),
-            const SizedBox(height: 8),
             Row(
               children: [
-                ProviderLogo(provider: selection.provider, size: 32),
+                ProviderLogo(provider: selection.provider, size: 28),
                 const SizedBox(width: 12),
                 Expanded(child: _modelDetails(context, content.title)),
                 const SizedBox(width: 12),
                 if (catalog?.isLoading ?? false)
-                  SizedBox.square(
-                    dimension: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      semanticsLabel: strings.modelsLoading,
-                    ),
-                  )
-                else if (onTap != null)
+                  const BusyDots()
+                else
                   Icon(Icons.chevron_right_rounded, color: palette.muted),
               ],
             ),
@@ -89,9 +76,9 @@ class SelectedModelRow extends ConsumerWidget {
               Text(
                 content.issue!,
                 style: TextStyle(
-                  fontSize: 12.5,
+                  fontSize: 13,
                   height: 1.4,
-                  color: palette.body,
+                  color: palette.muted,
                 ),
               ),
             ],
@@ -101,22 +88,44 @@ class SelectedModelRow extends ConsumerWidget {
     );
   }
 
-  Widget _modelDetails(BuildContext context, String title) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Text(
-        title,
-        style: TextStyle(
-          fontSize: 15,
-          fontWeight: FontWeight.w700,
-          color: context.palette.ink,
+  Widget _modelDetails(BuildContext context, String title) {
+    final provider = RemoteCatalog.provider(selection.provider).name;
+    final failed = catalog?.hasError == true && !catalog!.isLoading;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          failed ? provider : title,
+          style: TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w600,
+            color: context.palette.ink,
+          ),
         ),
-      ),
-      const SizedBox(height: 4),
-      Text(
-        RemoteCatalog.provider(selection.provider).name,
-        style: TextStyle(fontSize: 12.5, color: context.palette.body),
-      ),
-    ],
-  );
+        const SizedBox(height: 4),
+        if (failed)
+          Row(
+            children: [
+              Icon(
+                Icons.cloud_off_rounded,
+                size: 15,
+                color: context.palette.muted,
+              ),
+              const SizedBox(width: 5),
+              Flexible(
+                child: Text(
+                  title,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
+            ],
+          )
+        else
+          Text(
+            provider,
+            style: TextStyle(fontSize: 13, color: context.palette.body),
+          ),
+      ],
+    );
+  }
 }

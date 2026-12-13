@@ -9,7 +9,7 @@ const { requireCiSuccess } = require('../../../tool/ci/require-ci-success.cjs');
 const jobs = [
   'workflow-lint', 'dart-quality', 'jvm-quality', 'kotlin-quality', 'dependency-audit',
 ];
-const flags = ['workflow', 'dart', 'jvm', 'native', 'device', 'build', 'dependency_audit', 'gitleaks_updater_only'];
+const flags = ['workflow', 'dart', 'jvm', 'native', 'build', 'dependency_audit', 'gitleaks_updater_only'];
 const revisions = { base_sha: 'a'.repeat(40), head_sha: 'b'.repeat(40), merge_sha: 'c'.repeat(40) };
 
 function prerequisites(docsOnly = 'false') {
@@ -18,9 +18,12 @@ function prerequisites(docsOnly = 'false') {
       ...Object.fromEntries(flags.map((flag) => [flag,
         flag === 'gitleaks_updater_only' || docsOnly === 'true' ? 'false' : 'true'])) } },
     ...Object.fromEntries(jobs.map((job) => [job, {
-      result: docsOnly === 'true' || job === 'jvm-quality' ? 'skipped' : 'success',
-      ...(job === 'kotlin-quality' ? { outputs: { device_tests: docsOnly === 'true' ? 'skipped' : 'success' } } : {}),
-      ...(job === 'workflow-lint' ? { outputs: { gitleaks_updater_tests: 'skipped' } } : {}),
+      result: docsOnly === 'true' ? 'skipped' : 'success',
+      ...(job === 'kotlin-quality' ? { outputs: { native_tests: docsOnly === 'true' ? 'skipped' : 'success' } } : {}),
+      ...(job === 'workflow-lint' ? { outputs: {
+        gitleaks_updater_tests: 'skipped',
+        gitleaks_integration: docsOnly === 'true' ? 'skipped' : 'success',
+      } } : {}),
     }])),
   };
 }
@@ -48,6 +51,7 @@ test('scoped plans require only their exact jobs, and every other job must be sk
     [['dart'], ['dart-quality']],
     [['jvm'], ['jvm-quality']],
     [['jvm', 'native'], ['kotlin-quality']],
+    [['workflow', 'jvm', 'native'], ['workflow-lint', 'jvm-quality', 'kotlin-quality']],
     [['build'], ['dart-quality']],
     [['build', 'jvm', 'native'], ['kotlin-quality']],
     [['dependency_audit'], ['dependency-audit']],
@@ -59,9 +63,12 @@ test('scoped plans require only their exact jobs, and every other job must be sk
     for (const flag of selected) needs.changes.outputs[flag] = 'true';
     needs.changes.outputs.dependency_audit = 'true';
     needs['dependency-audit'].result = 'success';
-    needs['kotlin-quality'].outputs.device_tests = selected.includes('device') ? 'success' : 'skipped';
+    needs['kotlin-quality'].outputs.native_tests = selected.includes('native') ? 'success' : 'skipped';
     const updaterOnly = selected.includes('gitleaks_updater_only');
     if (updaterOnly) needs['workflow-lint'].outputs.gitleaks_updater_tests = 'success';
+    if (selected.includes('workflow') && !updaterOnly) {
+      needs['workflow-lint'].outputs.gitleaks_integration = 'success';
+    }
     for (const job of required) needs[job].result = 'success';
     assert.doesNotThrow(() => requireCiSuccess(needs, revisions));
     for (const job of jobs) {
@@ -83,18 +90,23 @@ test('scoped plans require only their exact jobs, and every other job must be sk
   }
 });
 
-test('selected Android device tests need an actual successful step result', () => {
+test('broad workflow checks require the proposed Gitleaks test to execute successfully', () => {
+  for (const result of ['failure', 'cancelled', 'skipped', '', undefined]) {
+    const needs = prerequisites();
+    needs['workflow-lint'].outputs.gitleaks_integration = result;
+    assert.throws(() => requireCiSuccess(needs, revisions), /Gitleaks integration test step must be success/);
+  }
+});
+
+test('selected Android unit tests need an actual successful step result', () => {
   for (const result of ['failure', 'skipped', 'cancelled', '', undefined]) {
     const needs = prerequisites();
-    needs['kotlin-quality'].outputs.device_tests = result;
-    assert.throws(() => requireCiSuccess(needs, revisions), /device tests must be success/);
+    needs['kotlin-quality'].outputs.native_tests = result;
+    assert.throws(() => requireCiSuccess(needs, revisions), /unit tests must succeed/);
   }
-  const needs = prerequisites();
-  needs.changes.outputs.native = 'false';
-  assert.throws(() => requireCiSuccess(needs, revisions), /device tests require the Android quality job/);
-  needs.changes.outputs.native = 'true';
-  needs.changes.outputs.device = 'false';
-  assert.throws(() => requireCiSuccess(needs, revisions), /device tests must be skipped/);
+  const stale = prerequisites();
+  stale.changes.outputs.device = 'true';
+  assert.throws(() => requireCiSuccess(stale, revisions), /complete boolean plan/);
 });
 
 test('a non-documentation plan cannot intentionally skip fresh dependency advisories', () => {

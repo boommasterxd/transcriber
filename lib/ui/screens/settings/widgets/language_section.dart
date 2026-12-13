@@ -46,7 +46,10 @@ class LanguageSection extends ConsumerWidget {
         children: [
           label(t.uiLang),
           AnimatedSegmentedControl(
-            options: const [SegmentOption('Deutsch'), SegmentOption('English')],
+            options: [
+              for (final lang in AppLanguage.values)
+                SegmentOption(t.languageName(lang)),
+            ],
             selectedIndex: languages.app == AppLanguage.de ? 0 : 1,
             onChanged: (i) =>
                 ctrl.setLanguage(i == 0 ? AppLanguage.de : AppLanguage.en),
@@ -54,10 +57,10 @@ class LanguageSection extends ConsumerWidget {
           Divider(height: 28, color: palette.line),
           label(t.transLang),
           AnimatedSegmentedControl(
-            options: const [
-              SegmentOption('Auto'),
-              SegmentOption('Deutsch'),
-              SegmentOption('English'),
+            options: [
+              SegmentOption(t.languageAuto),
+              SegmentOption(t.languageName(AppLanguage.de)),
+              SegmentOption(t.languageName(AppLanguage.en)),
             ],
             selectedIndex: switch (languages.transcription) {
               TranscriptionLanguage.auto => 0,
