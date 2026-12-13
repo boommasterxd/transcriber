@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/app_palette.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../../data/models/note_history.dart';
 import '../../../widgets/note_actions.dart';
 
@@ -45,6 +46,7 @@ class DismissibleHistoryNote extends ConsumerWidget {
     return Dismissible(
       key: ValueKey(note.id),
       direction: DismissDirection.endToStart,
+      movementDuration: AppTheme.motion(context, 180),
       confirmDismiss: (_) async {
         await deleteNoteWithUndo(context, ref, note.id, strings);
         return false;
