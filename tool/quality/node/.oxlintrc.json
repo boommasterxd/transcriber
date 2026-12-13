@@ -1,0 +1,108 @@
+{
+  "plugins": [
+    "eslint",
+    "unicorn",
+    "oxc",
+    "node",
+    "typescript"
+  ],
+  "jsPlugins": [
+    "oxlint-plugin-complexity"
+  ],
+  "env": {
+    "node": true,
+    "browser": false
+  },
+  "categories": {
+    "correctness": "error",
+    "perf": "error",
+    "suspicious": "warn"
+  },
+  "options": {
+    "reportUnusedDisableDirectives": "error",
+    "typeAware": true,
+    "respectEslintDisableDirectives": false
+  },
+  "rules": {
+    "complexity": [
+      "error",
+      20
+    ],
+    "complexity/complexity": [
+      "error",
+      {
+        "cyclomatic": 20,
+        "cognitive": 25,
+        "minLines": 0
+      }
+    ],
+    "max-lines-per-function": [
+      "error",
+      {
+        "max": 100,
+        "IIFEs": true
+      }
+    ],
+    "max-lines": [
+      "error",
+      500
+    ],
+    "max-params": [
+      "error",
+      6
+    ],
+    "max-depth": [
+      "error",
+      4
+    ],
+    "no-unused-vars": [
+      "error",
+      {
+        "args": "all",
+        "caughtErrors": "all"
+      }
+    ],
+    "no-unused-private-class-members": "error",
+    "no-undef": "error",
+    "curly": "error",
+    "prefer-const": "error",
+    "prefer-destructuring": "error",
+    "no-shadow": "error",
+    "no-nested-ternary": "error",
+    "prefer-named-capture-group": "error",
+    "unicorn/no-array-sort": "error",
+    "sort-imports": "error",
+    "no-magic-numbers": "warn",
+    "max-statements": [
+      "warn",
+      20
+    ],
+    "id-length": [
+      "warn",
+      {
+        "min": 2,
+        "exceptions": [
+          "i",
+          "x",
+          "y"
+        ]
+      }
+    ],
+    "typescript/no-unsafe-type-assertion": "error",
+    "typescript/no-unnecessary-type-conversion": "error",
+    "typescript/no-floating-promises": "error",
+    "typescript/no-misused-promises": "error",
+    "typescript/await-thenable": "error",
+    "typescript/switch-exhaustiveness-check": "error",
+    "typescript/no-deprecated": "warn",
+    "no-case-declarations": "error",
+    "no-empty": "error",
+    "no-fallthrough": "error",
+    "no-prototype-builtins": "error",
+    "no-redeclare": "error",
+    "no-regex-spaces": "error",
+    "no-unexpected-multiline": "error",
+    "no-useless-assignment": "error",
+    "preserve-caught-error": "error"
+  }
+}

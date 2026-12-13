@@ -58,10 +58,10 @@ function registerIoTests(test, assert, directory) {
         assert.throws(() => api.readReceipts(10, 2));
       }
       state.mode = "valid";
-      state.receipts = /** @type {never} */ ({});
+      state.receipts = {};
       save();
       assert.throws(() => api.readReceipts(10, 2));
-      state.receipts = Array(21).fill({});
+      state.receipts = Array.from({ length: 21 }, () => ({}));
       save();
       assert.throws(() => api.readReceipts(10, 2));
     });
@@ -82,10 +82,7 @@ function registerIoTests(test, assert, directory) {
       const eventFile = path.join(root, "event.json");
       const summary = path.join(root, "summary.md");
       fs.writeFileSync(policyFile, JSON.stringify(policy));
-      fs.writeFileSync(
-        eventFile,
-        JSON.stringify({ action: "closed", pull_request: { number: 7 } }),
-      );
+      fs.writeFileSync(eventFile, JSON.stringify({ action: "closed", pull_request: { number: 7 } }));
       const env = {
         ...process.env,
         GITHUB_ACTIONS: "true",
@@ -96,11 +93,10 @@ function registerIoTests(test, assert, directory) {
         GITHUB_STEP_SUMMARY: summary,
         CACHE_REPLACEMENTS: "[]",
       };
-      const result = spawnSync(
-        process.execPath,
-        [path.join(directory, "run.cjs"), policyFile, "--dry-run"],
-        { env, encoding: "utf8" },
-      );
+      const result = spawnSync(process.execPath, [path.join(directory, "run.cjs"), policyFile, "--dry-run"], {
+        env,
+        encoding: "utf8",
+      });
       assert.equal(result.status, 0, result.stderr);
       assert.equal(JSON.parse(result.stdout).dryRun, true);
       assert.match(fs.readFileSync(summary, "utf8"), /Planned: 0/);

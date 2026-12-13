@@ -6,25 +6,44 @@ const path = require('node:path');
 const test = require('node:test');
 const { requireCiSuccess } = require('../../../tool/ci/require-ci-success.cjs');
 
-const jobs = [
-  'workflow-lint', 'dart-quality', 'jvm-quality', 'kotlin-quality', 'dependency-audit',
-];
+const jobs = ['workflow-lint', 'dart-quality', 'jvm-quality', 'kotlin-quality', 'dependency-audit'];
 const flags = ['workflow', 'dart', 'jvm', 'native', 'build', 'dependency_audit', 'gitleaks_updater_only'];
 const revisions = { base_sha: 'a'.repeat(40), head_sha: 'b'.repeat(40), merge_sha: 'c'.repeat(40) };
 
 function prerequisites(docsOnly = 'false') {
   return {
-    changes: { result: 'success', outputs: { ...revisions, docs_only: docsOnly,
-      ...Object.fromEntries(flags.map((flag) => [flag,
-        flag === 'gitleaks_updater_only' || docsOnly === 'true' ? 'false' : 'true'])) } },
-    ...Object.fromEntries(jobs.map((job) => [job, {
-      result: docsOnly === 'true' ? 'skipped' : 'success',
-      ...(job === 'kotlin-quality' ? { outputs: { native_tests: docsOnly === 'true' ? 'skipped' : 'success' } } : {}),
-      ...(job === 'workflow-lint' ? { outputs: {
-        gitleaks_updater_tests: 'skipped',
-        gitleaks_integration: docsOnly === 'true' ? 'skipped' : 'success',
-      } } : {}),
-    }])),
+    changes: {
+      result: 'success',
+      outputs: {
+        ...revisions,
+        docs_only: docsOnly,
+        ...Object.fromEntries(
+          flags.map((flag) => [
+            flag,
+            flag === 'gitleaks_updater_only' || docsOnly === 'true' ? 'false' : 'true',
+          ]),
+        ),
+      },
+    },
+    ...Object.fromEntries(
+      jobs.map((job) => [
+        job,
+        {
+          result: docsOnly === 'true' ? 'skipped' : 'success',
+          ...(job === 'kotlin-quality'
+            ? { outputs: { native_tests: docsOnly === 'true' ? 'skipped' : 'success' } }
+            : {}),
+          ...(job === 'workflow-lint'
+            ? {
+                outputs: {
+                  gitleaks_updater_tests: 'skipped',
+                  gitleaks_integration: docsOnly === 'true' ? 'skipped' : 'success',
+                },
+              }
+            : {}),
+        },
+      ]),
+    ),
   };
 }
 
@@ -32,8 +51,9 @@ test('full CI requires all quality, build and security jobs', () => {
   assert.doesNotThrow(() => requireCiSuccess(prerequisites(), revisions));
   for (const job of jobs) {
     const expected = prerequisites()[job].result;
-    for (const result of ['failure', 'cancelled', 'skipped', 'success', 'pending', undefined]
-      .filter((result) => result !== expected)) {
+    for (const result of ['failure', 'cancelled', 'skipped', 'success', 'pending', undefined].filter(
+      (candidate) => candidate !== expected,
+    )) {
       const needs = prerequisites();
       needs[job].result = result;
       assert.throws(() => requireCiSuccess(needs, revisions), new RegExp(job));
@@ -51,37 +71,54 @@ test('scoped plans require only their exact jobs, and every other job must be sk
     [['dart'], ['dart-quality']],
     [['jvm'], ['jvm-quality']],
     [['jvm', 'native'], ['kotlin-quality']],
-    [['workflow', 'jvm', 'native'], ['workflow-lint', 'jvm-quality', 'kotlin-quality']],
+    [
+      ['workflow', 'jvm', 'native'],
+      ['workflow-lint', 'jvm-quality', 'kotlin-quality'],
+    ],
     [['build'], ['dart-quality']],
     [['build', 'jvm', 'native'], ['kotlin-quality']],
     [['dependency_audit'], ['dependency-audit']],
-    [['workflow', 'dart', 'build'], ['workflow-lint', 'dart-quality']],
+    [
+      ['workflow', 'dart', 'build'],
+      ['workflow-lint', 'dart-quality'],
+    ],
   ];
   for (const [selected, required] of cases) {
     const needs = prerequisites('true');
     needs.changes.outputs.docs_only = 'false';
-    for (const flag of selected) needs.changes.outputs[flag] = 'true';
+    for (const flag of selected) {
+      needs.changes.outputs[flag] = 'true';
+    }
     needs.changes.outputs.dependency_audit = 'true';
     needs['dependency-audit'].result = 'success';
     needs['kotlin-quality'].outputs.native_tests = selected.includes('native') ? 'success' : 'skipped';
     const updaterOnly = selected.includes('gitleaks_updater_only');
-    if (updaterOnly) needs['workflow-lint'].outputs.gitleaks_updater_tests = 'success';
+    if (updaterOnly) {
+      needs['workflow-lint'].outputs.gitleaks_updater_tests = 'success';
+    }
     if (selected.includes('workflow') && !updaterOnly) {
       needs['workflow-lint'].outputs.gitleaks_integration = 'success';
     }
-    for (const job of required) needs[job].result = 'success';
+    for (const job of required) {
+      needs[job].result = 'success';
+    }
     assert.doesNotThrow(() => requireCiSuccess(needs, revisions));
     for (const job of jobs) {
       const expected = needs[job].result;
-      for (const wrong of ['failure', 'cancelled', 'pending', undefined,
-        expected === 'success' ? 'skipped' : 'success']) {
+      for (const wrong of [
+        'failure',
+        'cancelled',
+        'pending',
+        undefined,
+        expected === 'success' ? 'skipped' : 'success',
+      ]) {
         needs[job].result = wrong;
         assert.throws(() => requireCiSuccess(needs, revisions), new RegExp(job));
       }
       needs[job].result = expected;
     }
     if (updaterOnly) {
-      const outputs = needs['workflow-lint'].outputs;
+      const { outputs } = needs['workflow-lint'];
       for (const result of ['failure', 'cancelled', 'skipped', '', undefined]) {
         outputs.gitleaks_updater_tests = result;
         assert.throws(() => requireCiSuccess(needs, revisions), /Gitleaks updater test step must be success/);
@@ -184,9 +221,14 @@ test('old and malformed revision bindings cannot approve even a docs-only plan',
     const needs = prerequisites('true');
     delete needs.changes.outputs[key];
     assert.throws(() => requireCiSuccess(needs, revisions), new RegExp(key));
-    assert.throws(() => requireCiSuccess(prerequisites(), {
-      ...revisions, [key]: 'd'.repeat(40),
-    }), new RegExp(key));
+    assert.throws(
+      () =>
+        requireCiSuccess(prerequisites(), {
+          ...revisions,
+          [key]: 'd'.repeat(40),
+        }),
+      new RegExp(key),
+    );
   }
   assert.throws(() => requireCiSuccess(prerequisites()));
 });
@@ -194,10 +236,15 @@ test('old and malformed revision bindings cannot approve even a docs-only plan',
 test('CLI rejects a complete successful plan from a different workflow revision', () => {
   const script = path.join(__dirname, '../../../tool/ci/require-ci-success.cjs');
   const result = childProcess.spawnSync(process.execPath, [script], {
-    encoding: 'utf8', timeout: 5000,
-    env: { ...process.env, CI_NEEDS: JSON.stringify(prerequisites('true')),
-      CI_BASE_SHA: revisions.base_sha, CI_HEAD_SHA: revisions.head_sha,
-      CI_MERGE_SHA: 'd'.repeat(40) },
+    encoding: 'utf8',
+    timeout: 5000,
+    env: {
+      ...process.env,
+      CI_NEEDS: JSON.stringify(prerequisites('true')),
+      CI_BASE_SHA: revisions.base_sha,
+      CI_HEAD_SHA: revisions.head_sha,
+      CI_MERGE_SHA: 'd'.repeat(40),
+    },
   });
   assert.equal(result.status, 1);
   assert.match(result.stderr, /merge_sha/);

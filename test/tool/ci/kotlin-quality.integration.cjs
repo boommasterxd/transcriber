@@ -19,18 +19,26 @@ function fixture(context) {
 
 function run(setup) {
   return childProcess.spawnSync('bash', [setup.script], {
-    cwd: setup.root, encoding: 'utf8', timeout: 120000, maxBuffer: 1024 * 1024,
+    cwd: setup.root,
+    encoding: 'utf8',
+    timeout: 120000,
+    maxBuffer: 1024 * 1024,
   });
 }
 
-test('the real Kotlin gate checks tests and Gradle scripts and fails closed',
-  { timeout: 300000 }, (context) => {
+test(
+  'the real Kotlin gate checks tests and Gradle scripts and fails closed',
+  { timeout: 300000 },
+  (context) => {
     const setup = fixture(context);
     const empty = run(setup);
     assert.notEqual(empty.status, 0);
     assert.match(empty.stderr, /No maintained Kotlin sources/);
-    const sources = ['android/app/src/test/kotlin/QualityTest.kt',
-      'android/app/src/androidTest/kotlin/DeviceQualityTest.kt', 'build.gradle.kts'];
+    const sources = [
+      'android/app/src/test/kotlin/QualityTest.kt',
+      'android/app/src/androidTest/kotlin/DeviceQualityTest.kt',
+      'build.gradle.kts',
+    ];
     for (const source of sources) {
       const file = path.join(setup.root, source);
       fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -40,7 +48,9 @@ test('the real Kotlin gate checks tests and Gradle scripts and fails closed',
     const accepted = run(setup);
     assert.equal(accepted.status, 0, `${accepted.stdout}\n${accepted.stderr}`);
     for (const source of sources) {
-      fs.writeFileSync(path.join(setup.root, source), `fun rejected(
+      fs.writeFileSync(
+        path.join(setup.root, source),
+        `fun rejected(
     first: String,
     second: String,
     third: String,
@@ -49,7 +59,8 @@ test('the real Kotlin gate checks tests and Gradle scripts and fails closed',
     sixth: String,
     seventh: String,
 ): String = first + second + third + fourth + fifth + sixth + seventh
-`);
+`,
+      );
     }
     const rejected = run(setup);
     assert.equal(rejected.status, 2, `${rejected.stdout}\n${rejected.stderr}`);
@@ -61,4 +72,5 @@ test('the real Kotlin gate checks tests and Gradle scripts and fails closed',
     const unavailable = run(setup);
     assert.notEqual(unavailable.status, 0);
     assert.match(unavailable.stderr, /not a git repository/);
-  });
+  },
+);

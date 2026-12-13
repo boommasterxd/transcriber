@@ -11,7 +11,9 @@ const archive = { name: 'gitleaks_8.30.2_linux_x64.tar.gz', digest: `sha256:${sh
 
 function parseRelease(release) {
   return spawnSync('jq', ['-ce', '-f', filter], {
-    encoding: 'utf8', input: JSON.stringify(release), timeout: 3000,
+    encoding: 'utf8',
+    input: JSON.stringify(release),
+    timeout: 3000,
   });
 }
 
