@@ -64,8 +64,12 @@ jobs:
     timeout-minutes: 10
     outputs:
       gitleaks_updater_tests: ${{ steps.gitleaks-updater-tests.outcome }}
+      gitleaks_integration: ${{ steps.gitleaks-integration.outcome }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: ${{ needs.changes.outputs.gitleaks_updater_only == 'true' && 1 || 0 }}
+          persist-credentials: false
       - uses: ./.github/actions/setup-node-tools
       - name: Check Node quality and gate enforcement
         if: needs.changes.outputs.gitleaks_updater_only != 'true'
@@ -82,6 +86,13 @@ jobs:
       - name: Test CI classification and final gate
         if: needs.changes.outputs.gitleaks_updater_only != 'true'
         run: node --test test/tool/ci/*.test.cjs test/tool/ci/cache-lifecycle/*.test.cjs
+      - name: Run the proposed Gitleaks integration test
+        id: gitleaks-integration
+        if: needs.changes.outputs.gitleaks_updater_only != 'true'
+        timeout-minutes: 2
+        env:
+          GITLEAKS_PIN_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
+        run: bash tool/ci/run_gitleaks_integration.sh
       - name: Verify APK signing and publication guards
         if: needs.changes.outputs.gitleaks_updater_only != 'true'
         run: ANDROID_BUILD_TOOLS="$ANDROID_HOME/build-tools/36.0.0" node --test test/tool/ci/apk-signing.integration.cjs
@@ -191,7 +202,7 @@ jobs:
   jvm-quality:
     name: JVM quality and tests
     needs: changes
-    if: needs.changes.outputs.jvm == 'true' && needs.changes.outputs.native != 'true'
+    if: needs.changes.outputs.jvm == 'true' && (needs.changes.outputs.native != 'true' || needs.changes.outputs.workflow == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -212,15 +223,22 @@ jobs:
         with:
           store: gradle
       - name: Check Kotlin quality
+        if: needs.changes.outputs.native != 'true'
         run: bash tool/quality/check_kotlin_quality.sh
       - name: Enforce native and shell file length
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && needs.changes.outputs.native != 'true' }}
         run: node tool/ci/check-native-file-length.cjs
       - name: Run pure JVM unit tests
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && needs.changes.outputs.native != 'true' }}
         run: android/gradlew -p tool/ci/jvm test --no-daemon
-      - name: Prove JVM tests reject a production defect
-        if: ${{ !cancelled() && needs.changes.outputs.workflow == 'true' }}
+      - name: Resolve dependencies for offline JVM fixtures
+        id: prepare-jvm-fixtures
+        if: needs.changes.outputs.native == 'true'
+        run: android/gradlew -p tool/ci/jvm -I "$PWD/tool/ci/warm-gradle-cache.init.gradle" warmDependencyCache --no-daemon
+      - name: Prove JVM tests reject failures and skipped suites
+        if: >-
+          !cancelled() && needs.changes.outputs.workflow == 'true' &&
+          (needs.changes.outputs.native != 'true' || steps.prepare-jvm-fixtures.outcome == 'success')
         run: >-
           node --test test/tool/ci/jvm-test-failure.integration.cjs
           test/tool/ci/gradle-cache.integration.cjs
@@ -273,16 +291,6 @@ jobs:
         id: device-tests
         if: ${{ !cancelled() && needs.changes.outputs.device == 'true' }}
         run: bash tool/ci/run_android_device_tests.sh --with-native-unit-tests
-      - name: Resolve dependencies for offline JVM fixtures
-        id: prepare-jvm-fixtures
-        if: ${{ !cancelled() && needs.changes.outputs.workflow == 'true' }}
-        run: android/gradlew -p tool/ci/jvm -I "$PWD/tool/ci/warm-gradle-cache.init.gradle" warmDependencyCache --no-daemon
-      - name: Prove JVM tests reject failures and skipped suites
-        if: ${{ !cancelled() && steps.prepare-jvm-fixtures.outcome == 'success' }}
-        run: >-
-          node --test test/tool/ci/jvm-test-failure.integration.cjs
-          test/tool/ci/gradle-cache.integration.cjs
-          test/tool/ci/kotlin-quality.integration.cjs
       - name: Verify Flutter bundle assembled by native tests
         if: ${{ !cancelled() && needs.changes.outputs.build == 'true' }}
         run: |
