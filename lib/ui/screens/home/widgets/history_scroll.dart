@@ -3,7 +3,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../state/history_controller.dart';
+import '../../../widgets/load_failure.dart';
+import '../../../widgets/motion.dart';
 import '../../../widgets/surfaces.dart';
+import 'library_loading.dart';
 
 class HistoryScroll extends ConsumerWidget {
   const HistoryScroll({
@@ -55,24 +58,9 @@ class HistoryScroll extends ConsumerWidget {
             return false;
           },
           child: CustomScrollView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             controller: controller,
-            slivers: [
-              ...slivers,
-              SliverToBoxAdapter(
-                child: _HistoryStatus(
-                  loading:
-                      value.isLoading ||
-                      feed?.loadStatus == HistoryLoadStatus.loadingMore,
-                  retry: value.hasError
-                      ? history.retry
-                      : feed?.loadStatus == HistoryLoadStatus.loadMoreFailed
-                      ? () => history.loadMore(retryFailed: true)
-                      : null,
-                  strings: strings,
-                ),
-              ),
-              SliverToBoxAdapter(child: SizedBox(height: trailingSpace)),
-            ],
+            slivers: [...slivers, ..._status(value, feed, history)],
           ),
         );
       },
@@ -81,43 +69,44 @@ class HistoryScroll extends ConsumerWidget {
 
   bool _nearEnd(ScrollMetrics metrics) =>
       metrics.extentAfter <= metrics.viewportDimension / 2;
-}
 
-class _HistoryStatus extends StatelessWidget {
-  const _HistoryStatus({
-    required this.loading,
-    required this.retry,
-    required this.strings,
-  });
-
-  final bool loading;
-  final VoidCallback? retry;
-  final AppStrings strings;
-
-  @override
-  Widget build(BuildContext context) {
-    if (loading) {
-      return Padding(
-        padding: const EdgeInsets.all(16),
-        child: LinearProgressIndicator(semanticsLabel: strings.historyLoading),
+  Iterable<Widget> _status(
+    AsyncValue<HistoryFeed> value,
+    HistoryFeed? feed,
+    HistoryController history,
+  ) sync* {
+    final empty = feed == null || feed.entries.isEmpty;
+    if (value.isLoading || feed?.loadStatus == HistoryLoadStatus.loadingMore) {
+      yield SliverToBoxAdapter(
+        child: empty
+            ? LibraryLoading(label: strings.historyLoading)
+            : Padding(
+                padding: const EdgeInsets.all(16),
+                child: Center(child: BusyDots(label: strings.historyLoading)),
+              ),
       );
+    } else if (value.hasError ||
+        feed?.loadStatus == HistoryLoadStatus.loadMoreFailed) {
+      final failure = LoadFailure(
+        message: strings.historyLoadFailed,
+        strings: strings,
+        compact: !empty,
+        retry: value.hasError
+            ? history.retry
+            : () => history.loadMore(retryFailed: true),
+      );
+      if (empty) {
+        yield SliverFillRemaining(
+          hasScrollBody: false,
+          child: Padding(
+            padding: EdgeInsets.only(bottom: trailingSpace),
+            child: failure,
+          ),
+        );
+        return;
+      }
+      yield SliverToBoxAdapter(child: failure);
     }
-    if (retry == null) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        children: [
-          Semantics(
-            liveRegion: true,
-            child: Text(strings.historyLoadFailed, textAlign: TextAlign.center),
-          ),
-          TextButton.icon(
-            onPressed: retry,
-            icon: const Icon(Icons.refresh),
-            label: Text(strings.retry),
-          ),
-        ],
-      ),
-    );
+    yield SliverToBoxAdapter(child: SizedBox(height: trailingSpace));
   }
 }

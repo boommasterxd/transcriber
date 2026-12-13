@@ -10,7 +10,7 @@
 
 ## Trust Boundaries
 
-External URIs, filenames, audio bytes, provider responses, legacy JSON, editor metadata, and model output are untrusted. OpenAI and Google are external API providers selected through the user's own account. Their privacy roles depend on the applicable terms and account. Model selection shows the configured recipients for recordings. File import and share identify the recipients of audio and optional transcript text before the user confirms processing. Each run uses a settings snapshot. Live keyboard dictation adds an Android editor boundary and sends microphone PCM to the selected live transcription provider while recording is active.
+External URIs, filenames, audio bytes, provider responses, legacy JSON, editor metadata, and model output are untrusted. OpenAI and Google are external API providers selected through the user's own account. Their privacy roles depend on the applicable terms and account. Model selection identifies the recipients of audio and optional transcript text. New file selections, opens and shares start processing automatically. An interrupted picker result requires confirmation after recovery. The share activity rejects restored launches and concurrent shares. Another app with a readable audio URI can still initiate a new transfer and incur provider charges. Each run uses a settings snapshot. Live keyboard dictation adds an Android editor boundary and sends microphone PCM to the selected live transcription provider while recording is active.
 
 ## Credentials
 
@@ -72,7 +72,7 @@ The Android manifest disables backup and supplies explicit exclusion rules for o
 
 The transcript copy action marks the Android clipboard item as sensitive so supported systems can hide its text in the clipboard preview. The contents still go to the system clipboard. Pasting or sharing transfers the contents to the chosen destination, where that application's handling applies.
 
-The main activity is exported for the launcher. Audio `VIEW` and share filters target the translucent `ShareActivity`. Explicit media intents addressed to `MainActivity` are forwarded to the share activity, which is the sole native share importer. It validates schemes and MIME type, sanitizes names, bounds copies, and stores data in application cache before processing.
+The exported launcher aliases target `LauncherActivity`, which starts `MainActivity` without forwarding any external data, extras or grants. Icon selection accepts only the five built-in accents and changes only those aliases. Audio `VIEW` and share filters target the translucent `ShareActivity`. Fresh explicit media intents addressed to `MainActivity` are forwarded to the share activity, which is the sole native share importer. It validates schemes and MIME type, sanitizes names, bounds copies, and stores data in application cache before processing.
 
 Document-picker and share imports use one background slot and a 60-second readiness deadline. Before native content reads, Android must grant temporary access and resolve the URI to a foreign provider. A bounded cleanup executor handles lifecycle cancellation, stream closure and partial-file deletion on a best-effort basis. An external provider that ignores cancellation can hold the slot until its I/O returns.
 

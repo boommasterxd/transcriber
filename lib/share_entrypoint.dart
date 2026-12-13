@@ -126,7 +126,7 @@ class _ShareHostState extends ConsumerState<_ShareHost> {
         fileName: path.split('/').last,
       );
     } catch (_) {
-      // The source may disappear before the consent sheet is presented.
+      // The source may disappear before the processing sheet is presented.
     } finally {
       if (!handedOff && path != null && path.trim().isNotEmpty) {
         await _discardAudio(

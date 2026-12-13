@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_theme.dart';
+import 'app_scaffold.dart';
 
 Future<T?> showAppBottomSheet<T>(
   BuildContext context, {
@@ -41,7 +42,7 @@ class AppBottomSheetFrame extends StatelessWidget {
         maxHeight: MediaQuery.sizeOf(context).height * 0.92,
       ),
       decoration: BoxDecoration(
-        color: palette.surface,
+        gradient: accentLight(context),
         borderRadius: const BorderRadius.vertical(
           top: Radius.circular(AppTheme.radiusSheet),
         ),
@@ -54,10 +55,12 @@ class AppBottomSheetFrame extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(top: 10, bottom: 4),
               child: Container(
-                width: 40,
+                width: 36,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: palette.line2,
+                  color: MediaQuery.highContrastOf(context)
+                      ? palette.muted
+                      : palette.ink.withValues(alpha: 0.28),
                   borderRadius: BorderRadius.circular(AppTheme.radiusPill),
                 ),
               ),

@@ -3,9 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import '../../../../core/l10n/app_strings.dart';
-import '../../../../core/theme/app_palette.dart';
-import '../../../widgets/surfaces.dart';
-import 'onboarding_status_row.dart';
+import 'keyboard_setup_action.dart';
 
 /// Requests microphone access from the app's activity for keyboard dictation.
 class KeyboardMicrophoneStep extends StatefulWidget {
@@ -54,6 +52,8 @@ class _KeyboardMicrophoneStepState extends State<KeyboardMicrophoneStep>
   Future<PermissionStatus> _readStatus() async {
     try {
       return await Permission.microphone.status;
+    } on MissingPluginException {
+      return PermissionStatus.denied;
     } on PlatformException {
       return PermissionStatus.denied;
     }
@@ -81,45 +81,34 @@ class _KeyboardMicrophoneStepState extends State<KeyboardMicrophoneStep>
     final permission = _permission;
     if (permission == null) return const SizedBox.shrink();
     final strings = widget.strings;
-    final subtitle = switch (permission) {
+    final permanentlyDenied = permission.isPermanentlyDenied;
+    final label = switch (permission) {
       PermissionStatus.granted => strings.keyboardMicGranted,
-      PermissionStatus.permanentlyDenied => strings.keyboardMicMissing,
-      _ => strings.keyboardMicDenied,
+      PermissionStatus.permanentlyDenied => strings.micPermissionSettings,
+      _ => strings.keyboardMicEnable,
     };
-    return SurfaceCard(
-      padding: const EdgeInsets.all(16),
+    return Semantics(
+      liveRegion: true,
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Semantics(
-            liveRegion: true,
-            child: OnboardingStatusRow(
-              icon: Icons.mic_none_rounded,
-              title: strings.keyboardMicTitle,
-              subtitle: subtitle,
-              trailing: permission.isGranted
-                  ? Icon(
-                      Icons.check_circle_rounded,
-                      color: context.palette.mint,
-                    )
-                  : const SizedBox.shrink(),
-            ),
+          KeyboardSetupAction(
+            label: label,
+            done: permission.isGranted,
+            external: permanentlyDenied,
+            onTap: _requesting || permission.isGranted
+                ? null
+                : permanentlyDenied
+                ? openAppSettings
+                : _request,
           ),
-          if (!permission.isGranted) ...[
-            const SizedBox(height: 10),
-            FilledButton.tonal(
-              onPressed: _requesting
-                  ? null
-                  : permission.isPermanentlyDenied
-                  ? openAppSettings
-                  : _request,
+          if (permanentlyDenied)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(58, 0, 18, 14),
               child: Text(
-                permission.isPermanentlyDenied
-                    ? strings.micPermissionSettings
-                    : strings.keyboardMicEnable,
+                strings.keyboardMicMissing,
+                style: Theme.of(context).textTheme.bodySmall,
               ),
             ),
-          ],
         ],
       ),
     );

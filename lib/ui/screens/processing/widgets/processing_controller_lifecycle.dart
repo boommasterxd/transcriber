@@ -11,7 +11,7 @@ mixin ProcessingControllerLifecycle<T extends ConsumerStatefulWidget>
   late final ProcessingController processingController;
   final processingOwner = Object();
 
-  bool get startsProcessingOnMount => true;
+  AppLifecycleListener? _pendingStart;
 
   void startProcessing();
 
@@ -19,15 +19,27 @@ mixin ProcessingControllerLifecycle<T extends ConsumerStatefulWidget>
   void initState() {
     super.initState();
     processingController = ref.read(processingControllerProvider.notifier);
-    if (startsProcessingOnMount) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) startProcessing();
-      });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+        _startOnce();
+      } else {
+        _pendingStart = AppLifecycleListener(onResume: _startOnce);
+      }
+    });
+  }
+
+  void _startOnce() {
+    _pendingStart?.dispose();
+    _pendingStart = null;
+    if (mounted && ModalRoute.of(context)?.isCurrent == true) {
+      startProcessing();
     }
   }
 
   @override
   void dispose() {
+    _pendingStart?.dispose();
     discardProcessing();
     super.dispose();
   }

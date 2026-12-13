@@ -57,6 +57,9 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
+    - docs/privacy-policy.md
+    - docs/privacy-policy-en.md
+    - assets/images/launcher/
     - assets/images/providers/openai.png
     - assets/images/providers/openai_dark.png
     - assets/images/providers/gemini.png

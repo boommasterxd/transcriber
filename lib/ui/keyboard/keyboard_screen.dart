@@ -9,7 +9,11 @@ import '../../core/theme/app_theme.dart';
 import '../../data/catalog/remote_catalog.dart';
 import '../../state/dictation_controller.dart';
 import '../../state/dictation_state.dart';
+import '../widgets/app_scaffold.dart';
+import '../widgets/buttons.dart';
+import '../widgets/motion.dart';
 import '../widgets/recording_controls.dart';
+import '../widgets/voice_ribbon.dart';
 import '../widgets/provider_logo.dart';
 import '../widgets/waveforms.dart';
 
@@ -38,7 +42,7 @@ class KeyboardScreen extends StatelessWidget {
         builder: (context, levels, _) => RecordWave(
           levels: levels,
           paused: controller.state.phase == DictationPhase.paused,
-          barWidth: 5,
+          height: 64,
         ),
       ),
       actions: KeyboardActions(
@@ -90,9 +94,7 @@ class KeyboardView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = context.palette;
-    return Scaffold(
-      backgroundColor: palette.bg,
+    return AppScaffold(
       body: SafeArea(
         top: false,
         child: LayoutBuilder(
@@ -103,37 +105,41 @@ class KeyboardView extends StatelessWidget {
   }
 
   Widget _layout(BuildContext context, BoxConstraints constraints) {
-    const padding = EdgeInsets.fromLTRB(14, 2, 14, 2);
+    const padding = EdgeInsets.fromLTRB(12, 4, 12, 12);
     final showWave =
         constraints.maxHeight >= 240 &&
         MediaQuery.textScalerOf(context).scale(13) <= 18;
-    return SingleChildScrollView(
-      primary: false,
-      padding: padding,
+    return Align(
+      alignment: Alignment.topCenter,
       child: ConstrainedBox(
-        constraints: BoxConstraints(
-          minHeight: constraints.deflate(padding).maxHeight,
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            _TopBar(
-              state: state,
-              strings: strings,
-              onBack: actions.switchBack,
-              onDelete: actions.deleteBackward,
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: _StatusPanel(
+        constraints: const BoxConstraints(maxWidth: 620),
+        child: Padding(
+          padding: padding,
+          child: Column(
+            children: [
+              _TopBar(
                 state: state,
                 strings: strings,
-                showWave: showWave,
-                waveform: waveform,
+                onBack: actions.switchBack,
+                onDelete: actions.deleteBackward,
               ),
-            ),
-            _Controls(state: state, strings: strings, actions: actions),
-          ],
+              Expanded(
+                child: Center(
+                  child: SingleChildScrollView(
+                    primary: false,
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: _StatusPanel(
+                      state: state,
+                      strings: strings,
+                      showWave: showWave,
+                      waveform: waveform,
+                    ),
+                  ),
+                ),
+              ),
+              _Controls(state: state, strings: strings, actions: actions),
+            ],
+          ),
         ),
       ),
     );
@@ -153,118 +159,55 @@ class _StatusPanel extends StatelessWidget {
   final bool showWave;
   final Widget waveform;
 
+  bool get _connecting =>
+      state.phase == DictationPhase.connecting ||
+      state.phase == DictationPhase.loading;
+
+  bool get _waiting => _connecting || state.phase == DictationPhase.stopping;
+
+  bool get _busy =>
+      _waiting ||
+      state.phase == DictationPhase.reconnecting ||
+      state.phase == DictationPhase.correcting;
+
   @override
   Widget build(BuildContext context) {
     final status = _statusText(state, strings);
-    final isError =
-        state.phase == DictationPhase.error ||
-        state.phase == DictationPhase.unavailable;
-    final paused = state.phase == DictationPhase.paused;
-    return Semantics(
-      container: true,
-      liveRegion: true,
-      child: _StatusPanelContent(
-        state: state,
-        status: status,
-        isError: isError,
-        paused: paused,
-        showWave: showWave,
-        waveform: waveform,
-      ),
-    );
-  }
-}
-
-class _StatusPanelContent extends StatelessWidget {
-  const _StatusPanelContent({
-    required this.state,
-    required this.status,
-    required this.isError,
-    required this.paused,
-    required this.showWave,
-    required this.waveform,
-  });
-
-  final DictationState state;
-  final String status;
-  final bool isError;
-  final bool paused;
-  final bool showWave;
-  final Widget waveform;
-
-  @override
-  Widget build(BuildContext context) {
-    if (state.phase == DictationPhase.connecting) {
-      return _ConnectingStatus(status: status);
+    if (state.phase == DictationPhase.ready) {
+      return showWave ? const VoiceRibbon(height: 76) : const SizedBox.shrink();
     }
+    final unavailable = state.phase == DictationPhase.unavailable;
+    final error = state.phase == DictationPhase.error;
     return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        _statusRow(),
-        if (state.isActive && showWave) ...[
-          const SizedBox(height: 4),
-          waveform,
-        ],
-      ],
-    );
-  }
-
-  Widget _statusRow() => state.isActive
-      ? _KeyboardActiveStatus(status: status, paused: paused)
-      : _KeyboardStatusPill(status: status, isError: isError, paused: paused);
-}
-
-class _KeyboardStatusPill extends StatelessWidget {
-  const _KeyboardStatusPill({
-    required this.status,
-    required this.isError,
-    required this.paused,
-  });
-
-  final String status;
-  final bool isError;
-  final bool paused;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    final foreground = isError
-        ? palette.coralInk
-        : paused
-        ? palette.muted
-        : palette.ink;
-    final dot = isError
-        ? palette.coral
-        : paused
-        ? palette.faint
-        : palette.mint;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(
-        color: isError ? palette.coralSoft : palette.chip,
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 8,
-            height: 8,
-            decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
+        if (unavailable || error)
+          Icon(
+            unavailable
+                ? Icons.lock_outline_rounded
+                : Icons.error_outline_rounded,
+            size: 23,
+            color: error ? context.palette.coralInk : context.palette.muted,
           ),
-          const SizedBox(width: 7),
-          Flexible(
+        if (_waiting && showWave) const VoiceRibbon(height: 74, moving: true),
+        Semantics(
+          liveRegion: true,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
             child: Text(
               status,
               textAlign: TextAlign.center,
-              style: TextStyle(
-                color: foreground,
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                fontWeight: FontWeight.w500,
+                color: error ? context.palette.coralInk : context.palette.body,
               ),
             ),
           ),
-        ],
-      ),
+        ),
+        if (_busy) const BusyDots(),
+        if (state.isActive && !_connecting) _Timer(elapsed: state.elapsed),
+        if (state.isActive && !_waiting && showWave) waveform,
+      ],
     );
   }
 }

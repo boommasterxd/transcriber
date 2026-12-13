@@ -35,7 +35,7 @@ Empty files, unsupported extensions, traversal outside managed roots, and symlin
 
 ## Lifecycle
 
-Recordings use the recording cache. The Android document picker and share flow stream each file to the shared import cache before processing. Dart validates and registers the existing copy. An unsaved share result keeps its input in temporary storage and can play it when audio retention is enabled. Audio retention is enabled by default. The processing run uses its approved settings snapshot to decide whether to promote a copy to retained storage. After a successful save, the app discards the temporary input.
+Recordings use the recording cache. The Android document picker and share flow stream each file to the shared import cache before processing. Dart validates and registers the existing copy. An unsaved share result keeps its input in temporary storage and can play it when audio retention is enabled. Audio retention is enabled by default. The processing run uses its settings snapshot to decide whether to promote a copy to retained storage. After a successful save, the app discards the temporary input.
 
 The Android picker and the share activity use the same bounded background worker. Path handoff waits asynchronously with a 60-second deadline after file selection or share import start. Before handoff, native cancellation closes descriptors and streams and deletes partial files on a best-effort basis. After handoff, Dart owns the working copy and discards it on cancellation. An uncooperative provider may occupy the single process-wide worker slot until its I/O returns.
 
