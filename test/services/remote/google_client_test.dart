@@ -105,9 +105,10 @@ Future<void> _testTranscription() async {
             'name': 'files/test-audio',
             'uri': 'https://files.test/test-audio',
             'mimeType': expectedMimeType,
-            'state': 'ACTIVE',
+            'state': 'PROCESSING',
           },
         }),
+        jsonResponse({'state': 'ACTIVE'}),
         jsonResponse({
           'status': 'completed',
           'steps': [
@@ -122,7 +123,7 @@ Future<void> _testTranscription() async {
         http.StreamedResponse(deletionBody.stream, 200),
       ]);
       final client = http.runWithClient(
-        () => GoogleClient(apiKey: 'secret-key'),
+        () => GoogleClient(apiKey: 'secret-key', pollInterval: Duration.zero),
         () => httpClient,
       );
       var resultReturned = false;
@@ -154,7 +155,7 @@ void _expectTranscriptionRequests(
   List<http.BaseRequest> requests,
   String expectedMimeType,
 ) {
-  expect(requests, hasLength(4));
+  expect(requests, hasLength(5));
   expect(requests[0].url.path, '/upload/v1beta/files');
   expect(
     requests[0].headers['X-Goog-Upload-Header-Content-Type'],
@@ -162,8 +163,10 @@ void _expectTranscriptionRequests(
   );
   expect(requests[1].url.toString(), googleUploadUrl('session'));
   expect(requests[1].headers['Content-Type'], expectedMimeType);
-  expect(requests[2].url.path, '/v1beta/interactions');
-  expect(requests[3].method, 'DELETE');
+  expect(requests[2].method, 'GET');
+  expect(requests[2].url.path, '/v1beta/files/test-audio');
+  expect(requests[3].url.path, '/v1beta/interactions');
+  expect(requests[4].method, 'DELETE');
   for (final request in requests) {
     final uploadsBytes = request.url.queryParameters.containsKey('upload_id');
     expect(request.url.queryParameters.containsKey('key'), isFalse);
@@ -174,7 +177,7 @@ void _expectTranscriptionRequests(
     expect(request.followRedirects, isFalse);
   }
   final interaction =
-      jsonDecode((requests[2] as http.Request).body) as Map<String, dynamic>;
+      jsonDecode((requests[3] as http.Request).body) as Map<String, dynamic>;
   expect(interaction['model'], 'gemini-transcribe-1');
   expect(interaction['store'], isFalse);
   expect((interaction['input'] as List).single['type'], 'audio');
