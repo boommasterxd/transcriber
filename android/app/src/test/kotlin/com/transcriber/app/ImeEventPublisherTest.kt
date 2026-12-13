@@ -23,7 +23,7 @@ class ImeEventPublisherTest {
         `when`(editor.sessionId).thenReturn("active")
         `when`(editor.accepts("active")).thenReturn(true)
         val publisher = ImeEventPublisher(transport, editor)
-        publisher.register(recorder)
+        publisher.register(recorder) { recorder.stop() }
         transport.call("app/keyboard/audio", "listen")
         val stalled = publisher.openCapture()
 
@@ -62,7 +62,7 @@ class ImeEventPublisherTest {
         val recorder = mock(PcmAudioRecorder::class.java)
         `when`(editor.sessionId).thenReturn("previous")
         val publisher = ImeEventPublisher(transport, editor)
-        publisher.register(recorder)
+        publisher.register(recorder) { recorder.stop() }
         transport.call("app/keyboard/audio", "listen")
         val previous = publisher.openCapture()
         assertTrue(previous.offer(byteArrayOf(1), 0.25))
