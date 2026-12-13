@@ -10,13 +10,15 @@ class SegmentOption {
     this.key,
     this.icon,
     this.semanticLabel,
-    this.updated = false,
+    this.hasUpdate = false,
+    this.enabled = true,
   });
+  final bool enabled;
   final Key? key;
   final String label;
   final Widget? icon;
   final String? semanticLabel;
-  final bool updated;
+  final bool hasUpdate;
 }
 
 /// Use full-width rows when enlarged labels no longer fit side by side.
@@ -27,58 +29,62 @@ class AnimatedSegmentedControl extends StatelessWidget {
     required this.selectedIndex,
     required this.onChanged,
     this.compact = false,
+    this.keepIcons = false,
   });
 
   final List<SegmentOption> options;
   final int selectedIndex;
   final ValueChanged<int> onChanged;
   final bool compact;
+  final bool keepIcons;
 
   @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, bounds) {
-      if (compact) return _compactBar(context);
-      final labelWidth = _longestLabel(context);
-      final slot = (bounds.maxWidth - 8) / options.length;
-      final vertical = slot < labelWidth + 14;
-      final showIcons = vertical || slot >= labelWidth + 36;
-      final palette = context.palette;
-      return DecoratedBox(
-        decoration: BoxDecoration(
-          color: palette.chip,
-          borderRadius: BorderRadius.circular(
-            vertical ? 22 : AppTheme.radiusPill,
+  Widget build(BuildContext context) => RepaintBoundary(
+    child: LayoutBuilder(
+      builder: (context, bounds) {
+        if (compact) return _compactBar(context);
+        final labelWidth = _longestLabel(context);
+        final slot = (bounds.maxWidth - 8) / options.length;
+        final vertical = slot < labelWidth + (keepIcons ? 36 : 14);
+        final showIcons = vertical || slot >= labelWidth + 36;
+        final palette = context.palette;
+        return DecoratedBox(
+          decoration: BoxDecoration(
+            color: palette.chip,
+            borderRadius: BorderRadius.circular(
+              vertical ? 22 : AppTheme.radiusPill,
+            ),
           ),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(4),
-          child: vertical
-              ? Column(
-                  children: [
-                    for (int i = 0; i < options.length; i++)
-                      _choice(i, vertical: true, showIcon: showIcons),
-                  ],
-                )
-              : Stack(
-                  children: [
-                    Positioned.fill(child: _thumb(context)),
-                    Row(
-                      children: [
-                        for (int i = 0; i < options.length; i++)
-                          Expanded(
-                            child: _choice(
-                              i,
-                              vertical: false,
-                              showIcon: showIcons,
+          child: Padding(
+            padding: const EdgeInsets.all(4),
+            child: vertical
+                ? Column(
+                    children: [
+                      for (int i = 0; i < options.length; i++)
+                        _choice(i, vertical: true, showIcon: showIcons),
+                    ],
+                  )
+                : Stack(
+                    children: [
+                      Positioned.fill(child: _thumb(context)),
+                      Row(
+                        children: [
+                          for (int i = 0; i < options.length; i++)
+                            Expanded(
+                              child: _choice(
+                                i,
+                                vertical: false,
+                                showIcon: showIcons,
+                              ),
                             ),
-                          ),
-                      ],
-                    ),
-                  ],
-                ),
-        ),
-      );
-    },
+                        ],
+                      ),
+                    ],
+                  ),
+          ),
+        );
+      },
+    ),
   );
 
   /// Abbreviations keep their full touch targets outside the visual track.
@@ -132,10 +138,10 @@ class AnimatedSegmentedControl extends StatelessWidget {
     final option = options[index];
     return KeyboardActionTarget(
       key: option.key,
-      liveRegion: option.updated,
+      liveRegion: option.hasUpdate,
       action: (
         label: option.semanticLabel ?? option.label,
-        onActivate: () => onChanged(index),
+        onActivate: option.enabled ? () => onChanged(index) : null,
         focusBorderRadius: BorderRadius.circular(
           vertical ? 18 : AppTheme.radiusPill,
         ),
@@ -155,25 +161,31 @@ class AnimatedSegmentedControl extends StatelessWidget {
   Widget _thumb(BuildContext context) {
     final palette = context.palette;
     final count = options.length;
-    final x = count <= 1 ? 0.0 : -1 + 2 * selectedIndex / (count - 1);
-    return AnimatedAlign(
-      alignment: AlignmentDirectional(x, 0),
-      duration: AppTheme.motion(context, 240),
-      curve: Curves.easeOutCubic,
+    final dx = Directionality.of(context) == TextDirection.ltr ? 1.0 : -1.0;
+    return Align(
+      key: ValueKey(count),
+      alignment: AlignmentDirectional.centerStart,
       child: FractionallySizedBox(
         widthFactor: 1 / count,
         heightFactor: 1,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: palette.elevated,
-            borderRadius: BorderRadius.circular(AppTheme.radiusPill),
-            boxShadow: [
-              BoxShadow(
-                color: palette.shadow,
-                blurRadius: 8,
-                offset: const Offset(0, 2),
+        child: AnimatedSlide(
+          offset: Offset(selectedIndex * dx, 0),
+          duration: AppTheme.motion(context, 240),
+          curve: Curves.easeOutCubic,
+          child: RepaintBoundary(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: palette.elevated,
+                borderRadius: BorderRadius.circular(AppTheme.radiusPill),
+                boxShadow: [
+                  BoxShadow(
+                    color: palette.shadow,
+                    blurRadius: 8,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),
@@ -205,33 +217,61 @@ class _Segment extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    if (compact) {
-      return SizedBox(
-        height: 48,
+    if (compact) return _compact(context, palette);
+    final color = option.enabled
+        ? palette.ink
+        : palette.muted.withValues(alpha: 0.62);
+    final row = _row(context, option.hasUpdate ? palette.accentDeep : color);
+    if (!vertical) {
+      return ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 11),
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              option.label,
-              style: _labelStyle.copyWith(
-                fontSize: 13,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                color: selected ? palette.accentDeep : palette.muted,
-              ),
-            ),
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 9),
+          child: row,
         ),
       );
     }
-    final color = selected ? palette.ink : palette.muted;
-    return Container(
+    return AnimatedContainer(
+      duration: AppTheme.motion(context, 180),
+      curve: Curves.easeOutCubic,
       constraints: const BoxConstraints(minHeight: 48),
-      padding: EdgeInsets.symmetric(horizontal: vertical ? 14 : 4, vertical: 9),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
       decoration: BoxDecoration(
-        color: vertical && selected ? palette.elevated : null,
+        color: selected
+            ? palette.elevated
+            : palette.elevated.withValues(alpha: 0),
         borderRadius: BorderRadius.circular(18),
       ),
+      child: row,
+    );
+  }
+
+  Widget _compact(BuildContext context, AppPalette palette) => SizedBox(
+    height: 48,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 11),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: AnimatedDefaultTextStyle(
+          duration: AppTheme.motion(context, 160),
+          style: _labelStyle.copyWith(
+            fontSize: 13,
+            color: option.enabled && selected
+                ? palette.accentDeep
+                : palette.muted,
+          ),
+          child: Text(option.label),
+        ),
+      ),
+    ),
+  );
+
+  Widget _row(BuildContext context, Color ink) {
+    final muted = MediaQuery.highContrastOf(context) ? .85 : .68;
+    // Keep icon and glyph layout still while the selection thumb slides.
+    return AnimatedOpacity(
+      opacity: selected || option.hasUpdate || !option.enabled ? 1 : muted,
+      duration: AppTheme.motion(context),
       child: Row(
         mainAxisAlignment: vertical
             ? MainAxisAlignment.start
@@ -239,40 +279,57 @@ class _Segment extends StatelessWidget {
         children: [
           if (option.icon != null && showIcon) ...[
             IconTheme.merge(
-              data: IconThemeData(size: vertical ? 20 : 15, color: color),
+              data: IconThemeData(size: vertical ? 20 : 15, color: ink),
               child: option.icon!,
             ),
             const SizedBox(width: 6),
           ],
           Flexible(
             fit: vertical ? FlexFit.tight : FlexFit.loose,
-            child: AnimatedDefaultTextStyle(
-              duration: AppTheme.motion(context),
-              style: _labelStyle.copyWith(
-                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                color: color,
-              ),
-              child: _label(palette),
-            ),
+            child: _label(context, ink),
           ),
-          if (vertical && selected)
-            Icon(Icons.check_rounded, color: palette.accentDeep),
+          if (vertical)
+            AnimatedOpacity(
+              opacity: selected ? 1 : 0,
+              duration: AppTheme.motion(context, 150),
+              child: Icon(
+                Icons.check_rounded,
+                color: context.palette.accentDeep,
+              ),
+            ),
         ],
       ),
     );
   }
 
-  Widget _label(AppPalette palette) {
-    final label = Text(
+  Widget _label(BuildContext context, Color ink) {
+    final text = Text(
       option.label,
+      style: _labelStyle.copyWith(color: ink),
       textAlign: vertical ? TextAlign.start : TextAlign.center,
     );
-    if (!option.updated) return label;
-    return Badge(
-      backgroundColor: palette.action,
-      alignment: AlignmentDirectional.topEnd,
-      offset: const Offset(7, -2),
-      child: label,
+    if (!option.hasUpdate) return text;
+    // Paint in the label's margin so the text and thumb never move.
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        text,
+        PositionedDirectional(
+          end: -9,
+          top: 1,
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: 1),
+            duration: AppTheme.motion(context, 420),
+            curve: const Interval(.25, 1, curve: Curves.easeOutBack),
+            builder: (_, scale, child) =>
+                Transform.scale(scale: scale, child: child),
+            child: DecoratedBox(
+              decoration: BoxDecoration(color: ink, shape: BoxShape.circle),
+              child: const SizedBox.square(dimension: 6),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

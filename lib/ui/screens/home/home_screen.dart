@@ -10,7 +10,6 @@ import '../../navigation.dart';
 import '../../widgets/app_scaffold.dart';
 import '../../widgets/buttons.dart';
 import 'audio_import.dart';
-import 'history_logic.dart';
 import 'widgets/history_scroll.dart';
 import 'widgets/home_actions.dart';
 import 'widgets/home_search_bar.dart';
@@ -49,10 +48,6 @@ class TranscriptLibrary extends ConsumerWidget {
     final history = ref.read(historyControllerProvider.notifier);
     final feed = history.feedForQuery(page);
     final strings = ref.watch(stringsProvider);
-    final groups = groupNotesByAge(
-      feed?.entries ?? const [],
-      now: DateTime.now(),
-    );
     final search = history.query.isNotEmpty;
     final bottom = keyboardVisible ? 16.0 : CaptureDock.clearance(context);
     final split = onSelect != null;
@@ -60,8 +55,15 @@ class TranscriptLibrary extends ConsumerWidget {
       children: [
         HistoryScroll(
           strings: strings,
-          fadeTop: 16,
-          fadeBottom: bottom,
+          emptyView: !split || search
+              ? Padding(
+                  padding: const EdgeInsets.only(top: 36),
+                  child: HomeEmptyState(
+                    title: search ? strings.noResults : strings.emptyTitle,
+                    searching: search,
+                  ),
+                )
+              : null,
           trailingSpace: bottom,
           slivers: [
             SliverToBoxAdapter(
@@ -73,26 +75,13 @@ class TranscriptLibrary extends ConsumerWidget {
                 split: split,
               ),
             ),
-            if (groups.isEmpty &&
-                !page.isLoading &&
-                !page.hasError &&
-                (!split || search))
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.only(top: 36),
-                  child: HomeEmptyState(
-                    title: search ? strings.noResults : strings.emptyTitle,
-                    searching: search,
-                  ),
-                ),
-              )
-            else
-              TranscriptHistory(
-                groups: groups,
-                strings: strings,
-                selectedId: selectedId,
-                onSelect: onSelect,
-              ),
+            TranscriptHistory(
+              feed: feed,
+              history: history,
+              strings: strings,
+              selectedId: selectedId,
+              onSelect: onSelect,
+            ),
           ],
         ),
         if (!keyboardVisible)

@@ -2,7 +2,7 @@
 
 ## Scope
 
-Transcriber is a Flutter Android application with three Flutter entry points. It accepts recorded, selected, opened, or shared audio and produces a `TranscriptNote`. It can also run as an Android input method that streams microphone audio and inserts live transcription into the active text editor. Batch transcription is required for notes and summarization is optional. Each stage independently selects OpenAI or Google Gemini.
+Transcriber is a Flutter Android application with four Flutter entry points. It accepts recorded, selected, opened, or shared audio and produces a `TranscriptNote`. Its dictation keyboard and optional floating pill insert transcription into the active text editor. Batch transcription is required for notes and summarization is optional. Each stage independently selects OpenAI or Google Gemini.
 
 There is no local inference, model download, FFmpeg conversion, or foreground processing isolate.
 
@@ -35,6 +35,7 @@ Settings use framework-independent `AppearanceSettings`, `TranscriptionSettings`
 - `main` renders the normal application;
 - `shareMain` delegates to `lib/share_entrypoint.dart` for the translucent Android share target;
 - `keyboardMain` delegates to `lib/keyboard_entrypoint.dart` for the Android input method.
+- `pillMain` uses the same lightweight entry point for the optional Android 13+ accessibility overlay.
 
 The main and share entry points mount a startup view before loading dependencies. `loadAppBootstrap`:
 
@@ -54,9 +55,9 @@ The normal entry point opens Android's Storage Access Framework through `AudioIm
 
 The document picker and native share activity copy external audio once into app cache through the same process-wide single-worker executor. Dart registers the validated copy in place. The deadline is 60 seconds from the document result or share import start. The native share activity is the media-sharing entry point and uses the first URI for `SEND_MULTIPLE`. Audio `VIEW` and share filters enter through that path, including explicit media intents forwarded from the launcher. An early `getInitialSharedPath` call waits for a completed import. Activity destruction, explicit finish, or the deadline cancels pending work. Native code owns descriptors, streams, cancellation signals and incomplete files until handoff. Late handoffs after dismissal are discarded on a best-effort basis. A separate bounded cleanup worker keeps cancellation off the main thread. An uncooperative provider can occupy the single import slot until its I/O returns.
 
-The keyboard entry point deliberately loads only the database, settings repository, active settings, and secure credential boundary. It does not load notes or run cache cleanup. `TranscriberInputMethodService` owns a dedicated `FlutterEngine` and embeds the keyboard Flutter view in a measured 312 dp input container. Fullscreen extract mode is disabled so Android cannot expand the dictation surface over the application. Native Android code owns editor lifecycle, microphone capture, and `InputConnection`; Flutter owns the live-session controller and keyboard presentation.
+The keyboard entry point deliberately loads only the database, settings repository, active settings, and secure credential boundary. It does not load notes or run cache cleanup. `TranscriberInputMethodService` owns a dedicated `FlutterEngine` and embeds the keyboard Flutter view in a measured 312 dp input container. Fullscreen extract mode is disabled so Android cannot expand the dictation surface over the application. Native Android code owns editor lifecycle, microphone capture, and `InputConnection`; Flutter owns the session controller and keyboard presentation. The pill has its own engine, which Android releases after the overlay stays hidden.
 
-Keyboard activation is optional. If the transcription provider lacks a stored key, the keyboard setup page links directly to the provider settings. The dictation keyboard page shows the resolved provider and live model, Android enablement, keyboard selection and microphone access together. Each prerequisite has its own action. Android reports the current input method on refresh, after platform actions and on resume. The dictation guide opens on demand.
+Keyboard activation is optional. The setup pages share the transcription picker and describe when the selected provider receives audio. The keyboard guides users through microphone access, enabling the input method and selecting it. The pill guides users through microphone access and enabling its Android accessibility service.
 
 ## Adaptive Presentation
 
@@ -106,43 +107,45 @@ OpenAI live transcription opens a dedicated Realtime session with `intent=transc
 ```text
 record, import, or share
   -> app-owned temporary audio or validated external reference
-  -> selected transcription provider and model
+  -> selected transcription provider and model with supported spelling hints
+  -> optional local cleanup or selected text editor
   -> optional selected summary provider and model
   -> Drift note transaction and optional staged audio promotion
   -> app-owned working-copy cleanup
 ```
 
-`ProcessingPipeline` receives an immutable settings snapshot and separate credentials for the active stages. Transcription and summary providers are independent. Before requesting an automatic summary, the pipeline publishes an in-memory transcript preview with the final note ID. The controller keeps that preview separate from the result eligible for saving. New notes record provider and model origins, and legacy origin fields remain readable. The controller uses the request's settings snapshot to select upload targets and decide whether to retain audio when saving the note.
+`ProcessingPipeline` receives an immutable settings snapshot and separate credentials for the active stages. Transcription, advanced cleanup, and summary providers are independent. Text settings are stored in secure storage and loaded once per processing run. Cleanup precedes summarization, and a failed edit preserves the original transcription. Before requesting an automatic summary, the pipeline publishes an in-memory transcript preview with the final note ID. The controller keeps that preview separate from the result eligible for saving. New notes record provider and model origins, and legacy origin fields remain readable. The controller uses the request's settings snapshot to select upload targets and decide whether to retain audio when saving the note.
 
 Leaving a running processing view cancels the run's local provider request or poll and prevents subsequent processing stages. Abortable transports stop local I/O and response consumption. A provider can still process a request it already accepted. The controller cleans up its owned staging and temporary files on cancellation and preserves the original external source.
 
 Processing routes carry distinct ownership tokens. A pop requests cancellation immediately, and a result from an exiting route cannot replace the current page. The controller allows one pending replacement while the cancelled operation drains; dismissing that replacement discards its owned input. An already accepted note save completes before the replacement starts and keeps its persisted audio.
 
-Discarding a captured recording requires confirmation. When native recording stops at the limit or after an interruption, the recorder hides the live indicator and resume action. The captured audio remains available to transcribe or discard. Tapping **Transcribe** in the recorder stops capture and starts processing with the current settings. Model selection shows the configured recipients. Selecting, opening or sharing a new audio file starts processing once the processing view is visible and the app is in the foreground. Only a recovered picker result requires a separate confirmation showing the recipients. The processing view identifies the provider and model for each stage. A new run reads the current settings. Local save retries reuse the completed result. Import and navigation failures show a localized error, and cancellation discards the app-owned working copy.
+Discarding a captured recording requires confirmation. When native recording stops at the limit or after an interruption, the recorder hides the live indicator and resume action. The captured audio remains available to transcribe or discard. Tapping **Transcribe** in the recorder stops capture and starts processing with the current settings. Model selection shows the configured recipients. Selecting, opening or sharing a new audio file starts processing once the processing view is visible and the app is in the foreground. Only a recovered picker result requires a separate confirmation showing the applicable recipients. A retry uses those settings again or asks for confirmation of current recipients after reopening Settings. The processing view identifies the provider and model for each stage. A new run reads the current settings. Local save retries reuse the completed result. Import and navigation failures show a localized error, and cancellation discards the app-owned working copy.
 
 For notes without an overview, **Summarize transcript** explicitly sends the existing text to the displayed summary model. `NoteSummaryController` checks the current selection, reads only the summary credential and cancels pending requests when the reader closes. A transaction attaches the overview and its provenance to the matching saved transcript without replacing the title, recording or transcript. A local save retry reuses the result while the reader stays open. Shared previews keep the result in memory until **Save**. Neither path changes the automatic summary setting.
 
 After successful transcription, a summary failure produces a transcript-only note with empty summary fields and a nullable `summaryError` diagnostic. Transcription failures still abort processing. Empty summary responses and Gemini token-limit truncation count as summary failures. Detail views and the share preview display a localized warning and the stored diagnostic above the full transcript. The regular flow saves the note; the share preview retains its existing explicit save/discard boundary. Audio retention and cleanup follow the same transaction rules as fully summarized notes.
 
-## Keyboard Dictation Flow
+## Dictation Flow
 
 ```text
 active supported editor
   -> session-scoped AudioRecord PCM chunks
-  -> selected live provider over WebSocket
-  -> partial and finalized segments remain replaceable via setComposingText
-  -> pause releases microphone capture while retaining the live provider session
-  -> resume restarts capture for the same editor and provider session
-  -> stop commits the complete session transcript
-  -> discard clears the confirmed composing region
+  -> stream over WebSocket or buffer PCM in memory for a WAV upload at stop
+  -> keyboard uses composing text, pill inserts confirmed live segments
+  -> pause releases the microphone and retains the session
+  -> stop commits pending text in the same editor
+  -> discard clears the keyboard composition or pending pill audio and text
   -> editor change, keyboard hide, or failure closes all session resources
 ```
 
-`EditorFieldPolicy` rejects password, PIN, non-text, and no-personalized-learning editors before recording can start. `EditorSessionGate` assigns a new identifier on every editor transition and rejects late platform calls and provider events from stale sessions. The service writes all finalized segments into one composing region until the user stops. Discard and editor changes clear that region when Android confirms its position. Editors that omit or delay confirmation may leave draft text in place. The service never reads surrounding text. Editor writes and visibility transitions are serialized, preventing late partials and cleanup from overwriting newer state. The session-gated backward action deletes an active selection or one code point, with a delete-key fallback for incompatible editors. Holding it repeats and accelerates until release.
+`EditorFieldPolicy` rejects password, PIN, non-text, and no-personalized-learning editors before recording can start. `EditorSessionGate` assigns a new identifier on every editor transition and rejects late platform calls and provider events from stale sessions. The keyboard writes all finalized segments into one composing region until the user stops. Discard and editor changes clear that region when Android confirms its position. Editors that omit or delay confirmation may leave draft text in place. The service never reads surrounding text. Editor writes and visibility transitions are serialized, preventing late partials and cleanup from overwriting newer state. The session-gated backward action deletes an active selection or one code point, with a delete-key fallback for incompatible editors. Holding it repeats and accelerates until release.
 
-A bounded in-memory audio queue bridges short reconnects and is cleared when the session ends. Gemini emits finalized speech segments in Verbatim mode for the editor to compose in order. The target editor renders recognized text. The keyboard reuses recording controls and the 42-bar perceptual dBFS waveform with reduced-motion support. The top bar places the provider between the keyboard switch and backspace. The live timer sits above the recording controls. Connecting shows progress and cancellation. Capture starts after the provider acknowledges setup. Both text and binary WebSocket messages are supported.
+The pill uses Android’s accessibility input connection to append confirmed text. The overlay checks editor metadata and keyboard visibility locally. It cannot replace a composing range or remove text already inserted.
 
-Both live providers share an eight-minute session limit and a PCM byte budget that also applies across reconnects. The session ends after one minute paused or one minute of capture without PCM. At a limit, the controller stops capture and attempts normal finalization for the active editor. A transport interruption at that point can still allow already received text to be committed.
+A bounded in-memory audio queue bridges short reconnects and is cleared when the session ends. Gemini emits finalized speech segments in Verbatim mode for the editor to compose in order. The target editor renders recognized text. The keyboard reuses recording controls and the 42-bar perceptual dBFS waveform with reduced-motion support. The top bar places the provider between the keyboard switch and backspace. The live timer sits above the recording controls. Connecting shows progress and cancellation. Live capture starts after the provider acknowledges setup. Buffered dictation opens its upload client at finalization. Both text and binary WebSocket messages are supported.
+
+Both surfaces share an eight-minute session limit and a PCM byte budget that also applies across reconnects. The session ends after one minute paused or one minute of capture without PCM. At a limit, the controller stops capture and attempts normal finalization for the active editor. A transport interruption at that point can still allow already received text to be committed.
 
 The WebSocket connector resolves omitted ports before the HTTP upgrade so the custom dialer and same-origin check use the same port. Live WebSocket compression is disabled. The transport reads at most 5 MiB plus 64 KiB of protocol overhead between completed messages and feeds the parser in slices of at most 16 KiB. Message payloads have a separate 5 MiB limit before JSON decoding and schema validation. The controller caps the complete session transcript at 250,000 characters and coalesces waiting composition writes while preserving serialized final commits.
 

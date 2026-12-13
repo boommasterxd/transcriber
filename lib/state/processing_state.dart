@@ -4,7 +4,7 @@ part of 'processing_controller.dart';
 class ProcessingState {
   const ProcessingState({
     this.running = false,
-    this.step = ProcessingStep.transcribing,
+    this.progress = (step: ProcessingStep.transcribing, editor: null),
     this.fileName = '',
     this.result,
     this.error,
@@ -13,7 +13,7 @@ class ProcessingState {
 
   ProcessingState.summarizing(ProcessingState active, TranscriptNote note)
     : running = true,
-      step = ProcessingStep.summarizing,
+      progress = (step: ProcessingStep.summarizing, editor: active.editor),
       fileName = active.fileName,
       settings = active.settings,
       preview = note,
@@ -21,7 +21,10 @@ class ProcessingState {
       error = null;
 
   final bool running;
-  final ProcessingStep step;
+  final ({ProcessingStep step, CleanupEditor? editor}) progress;
+
+  ProcessingStep get step => progress.step;
+  CleanupEditor? get editor => progress.editor;
 
   final String fileName;
 
@@ -40,9 +43,10 @@ class ProcessingState {
     TranscriptNote? result,
     Object? error,
     AppSettings? settings,
+    CleanupEditor? editor,
   }) => ProcessingState(
     running: running ?? this.running,
-    step: step ?? this.step,
+    progress: (step: step ?? this.step, editor: editor ?? this.editor),
     fileName: fileName,
     result: result ?? this.result,
     error: error ?? this.error,

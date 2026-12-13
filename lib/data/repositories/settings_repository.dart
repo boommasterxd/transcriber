@@ -17,8 +17,13 @@ class SettingsRepository {
   final AppDatabase _database;
   final FlutterSecureStorage _secure;
 
+  static const _speechKey = 'speech_preferences_v1';
+
+  Future<void> saveSpeechPreferences(SpeechPreferences value) =>
+      _secure.write(key: _speechKey, value: value.encode());
+
   Future<SpeechPreferences> speechPreferences() async {
-    final raw = await _secure.read(key: 'speech_preferences_v1');
+    final raw = await _secure.read(key: _speechKey);
     try {
       return SpeechPreferences.decode(raw);
     } on FormatException {

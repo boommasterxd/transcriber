@@ -10,9 +10,9 @@ import io.flutter.plugin.common.MethodChannel
 
 /** Applies session-checked keyboard method calls to Android editor APIs. */
 class ImeMethodHandler(
-    private val service: TranscriberInputMethodService,
+    private val service: TranscriberInputMethodService?,
     messenger: BinaryMessenger,
-    private val editor: ImeEditorContext,
+    private val editor: DictationEditor,
     private val recorder: PcmAudioRecorder,
 ) {
     private val channel = MethodChannel(messenger, channelName)
@@ -92,12 +92,7 @@ class ImeMethodHandler(
     private fun editText(call: MethodCall, result: MethodChannel.Result, composing: Boolean) {
         val sessionId = call.argument<String>("sessionId")
         val text = call.argument<String>("text") ?: ""
-        val connection = service.currentInputConnection
-        val changed = when {
-            !editor.accepts(sessionId) -> false
-            composing -> connection?.let { editor.setComposition(it, text) } ?: false
-            else -> connection?.let { editor.commitComposition(it, text) } ?: false
-        }
+        val changed = editor.accepts(sessionId) && editor.write(text, composing)
         result.success(changed)
     }
 
@@ -112,7 +107,7 @@ class ImeMethodHandler(
 
     private fun deleteBackward(call: MethodCall, result: MethodChannel.Result) {
         val deletedCodePoints = if (editor.accepts(call.argument("sessionId"))) {
-            service.currentInputConnection?.let(::deleteBackward) ?: 0
+            service?.currentInputConnection?.let(::deleteBackward) ?: 0
         } else {
             0
         }
@@ -133,7 +128,9 @@ class ImeMethodHandler(
         }
     }
 
-    private fun switchBack(): Boolean = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+    private fun switchBack(): Boolean = if (service == null) {
+        false
+    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
         service.switchToPreviousInputMethod()
     } else {
         val token = service.window.window?.attributes?.token

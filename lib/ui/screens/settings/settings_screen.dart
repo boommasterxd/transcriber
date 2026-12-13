@@ -4,10 +4,13 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/theme/app_palette.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../state/settings_controller.dart';
+import '../../../state/speech_preferences_controller.dart';
 import '../../widgets/app_scaffold.dart';
+import '../../widgets/motion_transition.dart';
 import 'api_keys_screen.dart';
 import 'model_settings_screen.dart';
 import 'settings_section_screen.dart';
+import 'speech_settings_screen.dart';
 import 'updates_screen.dart';
 import 'widgets/settings_navigation_tile.dart';
 import 'widgets/settings_page.dart';
@@ -30,7 +33,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   static const _keyboard = SettingsSectionScreen(
     category: SettingsCategory.keyboard,
   );
+  static const _pill = SettingsSectionScreen(category: SettingsCategory.pill);
   Widget _selected = _general;
+
+  @override
+  void initState() {
+    super.initState();
+    ref.read(speechPreferencesProvider);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -46,11 +56,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             const ModelSettingsScreen(),
           ),
           (
+            strings.speechTitle,
+            Icons.spellcheck_rounded,
+            const SpeechSettingsScreen(),
+          ),
+          (
             strings.providerConnectionsTitle,
             Icons.key_rounded,
             const ApiKeysScreen(),
           ),
           (strings.keyboardSection, Icons.keyboard_outlined, _keyboard),
+          (strings.pillSection, Icons.mic_none_rounded, _pill),
           if (widget.showUpdates)
             (
               strings.updates,
@@ -87,7 +103,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   child: menu,
                 ),
                 VerticalDivider(width: 1, color: context.palette.line),
-                Expanded(child: _selected),
+                Expanded(
+                  child: MotionSwap(value: _selected, child: _selected),
+                ),
               ],
             ),
           ),

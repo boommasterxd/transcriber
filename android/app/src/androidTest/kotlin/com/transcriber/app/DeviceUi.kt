@@ -13,8 +13,8 @@ import org.junit.Assert.assertTrue
 import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
 
-internal class DeviceUi(instrumentation: Instrumentation) : AutoCloseable {
-    private val automation = instrumentation.uiAutomation
+internal class DeviceUi(instrumentation: Instrumentation, automationFlags: Int = 0) : AutoCloseable {
+    private val automation = checkNotNull(instrumentation.getUiAutomation(automationFlags))
     private val accessibilityEvents = Semaphore(0)
     private val originalFlags = automation.serviceInfo.flags
     private val fixture = "${instrumentation.context.packageName}/${ExternalDeviceFixtureActivity::class.java.name}"
@@ -37,6 +37,9 @@ internal class DeviceUi(instrumentation: Instrumentation) : AutoCloseable {
 
     fun requireActiveLabel(vararg labels: String): AccessibilityNodeInfo =
         awaitLabel(labels, activeOnly = true)
+
+    fun waitForIdle(quietTimeMillis: Long, timeoutMillis: Long) =
+        automation.waitForIdle(quietTimeMillis, timeoutMillis)
 
     private fun awaitLabel(
         labels: Array<out String>,

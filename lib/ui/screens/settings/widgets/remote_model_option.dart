@@ -26,9 +26,7 @@ class RemoteModelOption extends StatelessWidget {
       child: PressableScale(
         pressedScale: 0.98,
         action: (
-          label: model.display == model.id
-              ? model.id
-              : '${model.display}\n${model.id}',
+          label: model.display,
           onActivate: onActivate,
           focusBorderRadius: radius,
           selected: selected,
@@ -43,7 +41,13 @@ class RemoteModelOption extends StatelessWidget {
           ),
           child: Row(
             children: [
-              Expanded(child: _label(context)),
+              Expanded(
+                child: Tooltip(
+                  message: model.id,
+                  excludeFromSemantics: true,
+                  child: _label(context),
+                ),
+              ),
               if (selected) ...[
                 const SizedBox(width: 10),
                 Icon(Icons.check_rounded, color: palette.accentDeep, size: 23),
@@ -68,10 +72,6 @@ class RemoteModelOption extends StatelessWidget {
           color: context.palette.ink,
         ),
       ),
-      if (model.display != model.id) ...[
-        const SizedBox(height: 3),
-        Text(model.id, style: Theme.of(context).textTheme.bodySmall),
-      ],
     ],
   );
 }

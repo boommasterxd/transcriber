@@ -222,7 +222,7 @@ class NoteReaderState extends ConsumerState<NoteReader>
               options: [
                 SegmentOption(
                   _strings.overview,
-                  updated: _overviewReady,
+                  hasUpdate: _overviewReady,
                   semanticLabel: _overviewReady ? _strings.overviewReady : null,
                   icon: const Icon(Icons.view_agenda_outlined),
                 ),

@@ -6,10 +6,20 @@ import '../data/models/note_history.dart';
 import '../data/repositories/notes_repository.dart';
 import 'providers.dart';
 
-enum HistoryLoadStatus { idle, loadingMore, loadMoreFailed }
+enum HistoryLoadStatus {
+  idle,
+  loadingMore,
+  loadingPrevious,
+  loadPreviousFailed,
+  loadMoreFailed,
+}
 
 final class HistoryFeed {
-  const HistoryFeed(this._page, [this.loadStatus = HistoryLoadStatus.idle]);
+  const HistoryFeed(
+    this._page, [
+    this.loadStatus = HistoryLoadStatus.idle,
+    this.offset = 0,
+  ]);
 
   final HistoryPage _page;
   final HistoryLoadStatus loadStatus;
@@ -19,19 +29,42 @@ final class HistoryFeed {
 
   bool get canLoadMore => _page.hasNext && loadStatus == HistoryLoadStatus.idle;
 
-  HistoryFeed _append(HistoryPage next) => HistoryFeed(
-    HistoryPage(
-      entries: List.unmodifiable([...entries, ...next.entries]),
-      hasNext: next.hasNext,
-      hasPrevious: false,
-      filter: next.filter,
-      revision: next.revision,
-      totalCount: totalCount ?? next.totalCount,
-    ),
-  );
+  static const capacity = 200;
+  final int offset;
+  bool get paged => offset > 0 || _page.hasNext || entries.length > 50;
+  bool get canLoadPrevious =>
+      _page.hasPrevious && loadStatus == HistoryLoadStatus.idle;
+
+  HistoryFeed _withStatus(HistoryLoadStatus status) =>
+      HistoryFeed(_page, status, offset);
+
+  HistoryFeed _merge(HistoryPage next, bool previous) {
+    final extra = next.entries;
+    final overflow = (entries.length + extra.length - capacity).clamp(
+      0,
+      entries.length,
+    );
+    final items = previous
+        ? extra.followedBy(entries.take(entries.length - overflow))
+        : entries.skip(overflow).followedBy(extra);
+    return HistoryFeed(
+      HistoryPage(
+        entries: List.unmodifiable(items),
+        hasNext: previous ? _page.hasNext || overflow > 0 : next.hasNext,
+        hasPrevious: previous
+            ? next.hasPrevious
+            : _page.hasPrevious || overflow > 0,
+        filter: next.filter,
+        revision: next.revision,
+        totalCount: totalCount ?? next.totalCount,
+      ),
+      HistoryLoadStatus.idle,
+      previous ? offset - extra.length : offset + overflow,
+    );
+  }
 }
 
-/// Appends bounded metadata batches and loads the exact total separately.
+/// Keeps a bounded window of metadata and loads the exact total separately.
 class HistoryController extends AsyncNotifier<HistoryFeed> {
   String _query = '';
   int _generation = 0;
@@ -71,35 +104,52 @@ class HistoryController extends AsyncNotifier<HistoryFeed> {
     ref.invalidateSelf();
   }
 
-  Future<void> loadMore({bool retryFailed = false}) async {
+  void loadAdjacent(HistoryFeed? window, {bool previous = false}) {
+    if (window != null && ref.mounted && identical(state.value, window)) {
+      unawaited(loadMore(previous: previous));
+    }
+  }
+
+  Future<void> loadMore({
+    bool retryFailed = false,
+    bool previous = false,
+  }) async {
     final feed = feedForQuery(state);
     if (state.isLoading || feed == null || feed.entries.isEmpty) return;
-    if (!feed.canLoadMore &&
-        !(retryFailed && feed.loadStatus == HistoryLoadStatus.loadMoreFailed)) {
-      return;
-    }
+    final failure = previous
+        ? HistoryLoadStatus.loadPreviousFailed
+        : HistoryLoadStatus.loadMoreFailed;
+    final available = previous ? feed.canLoadPrevious : feed.canLoadMore;
+    if (!available && !(retryFailed && feed.loadStatus == failure)) return;
 
     final generation = _generation;
     final scope = ref;
     final repository = scope.read(notesRepositoryProvider);
-    state = AsyncData(HistoryFeed(feed._page, HistoryLoadStatus.loadingMore));
+    state = AsyncData(
+      feed._withStatus(
+        previous
+            ? HistoryLoadStatus.loadingPrevious
+            : HistoryLoadStatus.loadingMore,
+      ),
+    );
     final result = await AsyncValue.guard(
       () => repository.loadHistoryPage(
         query: feed._page.filter,
-        cursor: HistoryCursor.fromEntry(feed.entries.last),
+        previous: previous,
+        cursor: HistoryCursor.fromEntry(
+          previous ? feed.entries.first : feed.entries.last,
+        ),
       ),
     );
     if (!scope.mounted || generation != _generation) return;
     final current = state.requireValue;
     final next = result.value;
     if (next == null) {
-      state = AsyncData(
-        HistoryFeed(current._page, HistoryLoadStatus.loadMoreFailed),
-      );
+      state = AsyncData(current._withStatus(failure));
     } else if (next.revision != current._page.revision) {
       retry();
     } else {
-      state = AsyncData(current._append(next));
+      state = AsyncData(current._merge(next, previous));
     }
   }
 
@@ -134,7 +184,11 @@ class HistoryController extends AsyncNotifier<HistoryFeed> {
     final current = state.requireValue;
     if (current.totalCount == null) {
       state = AsyncData(
-        HistoryFeed(current._page.withTotal(count), current.loadStatus),
+        HistoryFeed(
+          current._page.withTotal(count),
+          current.loadStatus,
+          current.offset,
+        ),
       );
     }
   }

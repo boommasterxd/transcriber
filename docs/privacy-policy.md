@@ -30,19 +30,33 @@ Für neue Aufnahmen und Live-Diktat benötigt die App die Android-Mikrofonberech
 
 Ein eigener API-Schlüssel und die jeweilige Audioaufnahme oder der Transkripttext sind technische Voraussetzungen der gewählten Cloud-Funktion. Es besteht keine Pflicht zur Bereitstellung. Ohne diese Angaben kann die jeweilige Cloud-Funktion nicht ausgeführt werden. Zusammenfassung und Live-Diktat sind optional.
 
-### Zwischenablage, Teilen und Live-Diktat
+### Zwischenablage und Teilen
 
 Beim Kopieren legt die App das Transkript in der Android-Zwischenablage ab. Beim Teilen einer Notiz übergibt die App den Titel, das Transkript und eine gegebenenfalls vorhandene Kurzfassung an die von Ihnen gewählte Ziel-App. Ist der Titel oder die Kurzfassung nachweislich KI-generiert, kennzeichnet die App den jeweiligen Text und gibt dessen KI-Herkunft auch maschinenlesbar mit.
 
-Live-Diktat streamt das Mikrofonsignal an den gewählten Anbieter. Die App speichert dabei keine lokale Audiodatei. Der erkannte Text erscheint im geöffneten Textfeld.
+### Diktieren
+
+Die Diktier-Tastatur und die Diktier-Pille verwenden das ausgewählte Transkriptionsmodell. Beim Live-Diktat überträgt die App das Mikrofonsignal während des Diktats an den gewählten Anbieter. Bei anderen Modellen hält die App das Audio vorübergehend im Arbeitsspeicher und sendet es erst am Ende der Aufnahme, auch beim Erreichen des Zeitlimits. Verwerfen Sie die Aufnahme vorher, wird in diesem Fall kein Audio gesendet. Die App legt für Diktate keine lokale Audiodatei an. Der erkannte Text erscheint im aktiven Textfeld.
+
+Für die optionale Diktier-Pille aktivieren Sie den Bedienungshilfedienst von Transcriber in Android. Er prüft auf dem Gerät die Art des aktiven Eingabefelds und die Sichtbarkeit der Tastatur. Er liest keinen bestehenden Feldtext aus. Beim Live-Diktat fügt der Dienst bestätigte Textabschnitte bereits während des Diktats in das aktive Feld ein. Wenn Sie abbrechen, bleibt bereits eingefügter Text erhalten. Bei anderen Modellen fügt der Dienst den Text erst nach dem Ende der Aufnahme ein. Die App speichert die Position der Pille auf dem Gerät. Sie können den Dienst jederzeit in Android deaktivieren.
 
 Die weitere Verarbeitung durch die empfangende App richtet sich nach deren Einstellungen und Datenschutzinformationen.
 
 ## KI-Anbieter
 
+### Transkription und Zusammenfassung
+
 Die App übermittelt Audio und Sprach- oder Modelleinstellungen an Ihren Transkriptionsanbieter. Bei eingeschalteter Zusammenfassung übermittelt sie den Transkripttext und die dafür ausgewählten Einstellungen an Ihren Zusammenfassungsanbieter. Zusammenfassungen sind standardmäßig eingeschaltet und lassen sich in den Einstellungen ausschalten. Auch bei ausgeschalteter automatischer Zusammenfassung können Sie für ein einzelnes Transkript eine Zusammenfassung anfordern. Erst wenn Sie diese Aktion auswählen, übermittelt die App den Transkripttext und die ausgewählten Einstellungen an den angezeigten Zusammenfassungsanbieter.
 
+### Wörterbuch und Textbereinigung
+
+Die App speichert Ihr persönliches Wörterbuch auf dem Gerät. Wenn das gewählte Modell es unterstützt, übermittelt sie die Einträge bei der Transkription an Ihren Transkriptionsanbieter. Bei der erweiterten Textbereinigung erhält der von Ihnen für die Bereinigung ausgewählte Anbieter den erkannten Text und die Wörterbucheinträge. Sie können dafür einen anderen Anbieter als für die Transkription oder Zusammenfassung wählen. Für die Textbereinigung können zusätzliche Kosten entstehen.
+
+### Beginn der Verarbeitung
+
 Wenn Sie in der App aufnehmen, startet die Verarbeitung, sobald Sie auf ‚Transkribieren‘ tippen. Wenn Sie eine Audiodatei auswählen, mit Transcriber öffnen oder an Transcriber teilen, startet die Verarbeitung automatisch. Die gewählten Empfänger sehen Sie in der Modellauswahl. Wird eine unterbrochene Dateiauswahl wiederhergestellt, startet die Verarbeitung erst nach Ihrer Bestätigung.
+
+### API-Schlüssel und Verbindung
 
 Beim Verbinden sendet die App den neu eingegebenen API-Schlüssel zur Prüfung an den jeweiligen Anbieter. Erst nach erfolgreicher Prüfung speichert sie ihn im sicheren Speicher des Geräts. Bei späteren Verbindungsprüfungen, beim Abrufen der Modellliste und bei Anfragen zur Verarbeitung verwendet die App den gespeicherten Schlüssel zur Authentifizierung beim Anbieter. Der Anbieter erhält bei der Verbindung auch technische Angaben wie Ihre IP-Adresse und den Zeitpunkt.
 
@@ -52,7 +66,7 @@ Ihre jeweilige Vertragsbeziehung bestimmt die Rollen und Bedingungen der Verarbe
 
 Für API-Kunden mit Sitz im Europäischen Wirtschaftsraum oder in der Schweiz ist nach den regulären API-Bedingungen OpenAI Ireland Ltd., 1st Floor, The Liffey Trust Centre, 117–126 Sheriff Street Upper, Dublin 1, D01 YC43, Irland, Vertragspartner. Für Kundendaten, die OpenAI im Auftrag des API-Kunden verarbeitet, gelten die [Auftragsverarbeitungsbedingungen](https://openai.com/policies/data-processing-addendum/).
 
-OpenAI verwendet API-Daten standardmäßig nicht zum Training seiner Modelle. Abweichungen sind möglich, wenn Sie die Freigabe im Anbieterkonto aktivieren. OpenAI beschreibt bei der gewöhnlichen Dateitranskription keine Speicherung in Missbrauchsprotokollen. Bei Live-Diktat und Anfragen an die Chat-Schnittstelle, die auch für Zusammenfassungen oder bestimmte Audio-Modelle genutzt wird, sind solche Protokolle standardmäßig bis zu 30 Tage möglich. Kontoeinstellungen, gesetzliche Anforderungen und konkrete Schutzfälle können diese Aufbewahrung beeinflussen.
+OpenAI verwendet API-Daten standardmäßig nicht zum Training seiner Modelle. Abweichungen sind möglich, wenn Sie die Freigabe im Anbieterkonto aktivieren. OpenAI beschreibt bei der gewöhnlichen Dateitranskription keine Speicherung in Missbrauchsprotokollen. Beim Live-Diktat und bei Anfragen an die Chat- und Responses-Schnittstellen kann OpenAI Missbrauchsprotokolle standardmäßig bis zu 30 Tage speichern. Bei bestimmten Audiomodellen übermittelt die App auch Audiodateien zur Transkription über die Chat-Schnittstelle. Für diese Anfragen gilt ebenfalls die genannte Protokollierung. Für Zusammenfassungen und die erweiterte Textbereinigung nutzt die App je nach gewähltem Tempo die Chat- oder die Responses-Schnittstelle. Kontoeinstellungen, gesetzliche Anforderungen und konkrete Schutzfälle können diese Aufbewahrung beeinflussen.
 
 Die App verwendet die reguläre API-Adresse. Damit ist eine Verarbeitung außerhalb des Europäischen Wirtschaftsraums, insbesondere in den USA, möglich. Die [OpenAI-Datenschutzinformationen](https://openai.com/policies/eu-privacy-policy/) und die [OpenAI-API-Datenkontrollen](https://developers.openai.com/api/docs/guides/your-data) erläutern Kontodaten, Verarbeitung und Speicherregeln. Die im API-Vertrag vorgesehenen internationalen Garantien ergeben sich unter anderem aus den dort eingebundenen Standardvertragsklauseln.
 
@@ -64,7 +78,7 @@ Nach den [Gemini-API-Bedingungen](https://ai.google.dev/gemini-api/terms) verarb
 
 Hochgeladene Audiodateien löscht der [Gemini-Dateidienst](https://aistudio.google.com/docs/files#delete-uploaded) laut Google nach 48 Stunden automatisch. Transcriber versucht, diese Dateien bereits nach der Verarbeitung zu löschen.
 
-Für die Anfragen zur Transkription von Audiodateien und zur Zusammenfassung schaltet die App die zusätzliche Protokollierung im Google-Cloud-Projekt ab. Die oben beschriebene Missbrauchsüberwachung bleibt davon unberührt. Nach [Googles Regeln für Projektprotokolle](https://aistudio.google.com/docs/logs-policy) werden Einträge, die in Ihrem Projekt gespeichert sind, je nach Einstellung spätestens nach 55 Tagen zur Löschung vorgemerkt. In Datensätze übernommene Einträge haben keine feste Aufbewahrungsfrist.
+Die App deaktiviert die zusätzliche Protokollierung für jede einzelne Anfrage zur Transkription von Audiodateien, zur Zusammenfassung und zur erweiterten Textbereinigung. Die Einstellungen Ihres Google-Cloud-Projekts bleiben unverändert. Googles [Missbrauchsüberwachung](https://aistudio.google.com/docs/usage-policies#how-we-handle-data) bleibt davon unberührt. Nach [Googles Regeln für Projektprotokolle](https://aistudio.google.com/docs/logs-policy) werden Einträge, die in Ihrem Projekt gespeichert sind, je nach Einstellung spätestens nach 55 Tagen zur Löschung vorgemerkt. In Datensätze übernommene Einträge haben keine feste Aufbewahrungsfrist.
 
 Wenn Sie solche Datensätze über Ihr Projekt mit Google teilen, kann Google die Inhalte zur Produktverbesserung und zum Modelltraining verwenden. Google untersagt die Weitergabe personenbezogener, sensibler oder vertraulicher Daten und von Daten aus Anwendungen, die für Nutzer im Europäischen Wirtschaftsraum, in der Schweiz oder im Vereinigten Königreich verfügbar sind.
 

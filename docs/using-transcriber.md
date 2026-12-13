@@ -8,6 +8,14 @@ Open **Settings → Model selection** before your first import. The provider und
 
 Tap a model row, choose a connected provider and tap a model to save it. To use a second provider, connect its key under **Settings → Providers & API keys** first. If a model is missing, use **Refresh models**. Availability depends on your account.
 
+Tap the **speed label** beside a model to choose **Standard**, **Fast** or **Ultra Fast** where supported. Faster modes can cost more. The choice applies to that task, provider, and model.
+
+## Text and dictionary
+
+Open **Settings → Text & dictionary → Dictionary** to add names or specialist terms. To add several at once, paste one per line. Tap a saved term to edit it or the minus icon to remove it. Compatible transcription models receive these terms as spelling hints.
+
+Under **Cleanup → Recordings & files**, choose **Off**, **Auto** for local cleanup, or **Advanced** to let a second AI model edit the transcript. In Advanced mode, **Model selection** lets you change the cleanup model. The selected provider receives the transcript and your dictionary. Longer recordings can require several paid requests.
+
 ## Get audio into the app
 
 | Source | How to start | Where the result goes |
@@ -16,7 +24,7 @@ Tap a model row, choose a connected provider and tap a model to save it. To use 
 | File on your device | Tap **Import** and select one audio file. Processing starts immediately. | The app saves the note and opens it. |
 | Voice message or external file | In the other app, share one audio file to **Transcriber** or choose Transcriber in Android’s **Open with** menu. Processing starts immediately. | Tap **Save** to keep the result. Swipe the panel down or use Android Back to leave without saving. |
 
-Only recording and dictation need microphone access. If Android interrupted the file picker and Transcriber recovers your selection, check the recipients and tap **Process audio** to continue. Cancelling leaves the original file alone.
+Only recording and dictation need microphone access. If Android interrupted the file picker and Transcriber recovers your selection, check who receives the audio and, when enabled, who handles cleanup and summarization. Tap **Process audio** to continue. Cancelling leaves the original file alone.
 
 If a recording reaches its limit, tap **Transcribe** to process what you captured or **Discard** to remove it. Closing a processing view can stop further work, but cannot recall audio already sent to a provider.
 
@@ -39,11 +47,23 @@ Open **Settings** on a phone or **Settings → General** on a tablet. Under **Pr
 
 ## Dictate into another app
 
-1. Open **Settings → Dictation keyboard**. Follow **Enable in Android**, **Select Transcriber** and **Allow microphone**.
-2. Open a supported text field in another app. Switch to Transcriber if needed and tap the microphone.
-3. Speak, tap **Stop** and review the text before sending it. Use **Previous keyboard** to switch back.
+The dictation keyboard and pill use the transcription model selected in Settings. Models marked **Live dictation** send audio as you speak. Other models send audio when you stop or reach the time limit. Discarding before upload clears the buffered audio. Dictation creates no local audio file or summary, and protected fields block dictation.
 
-Dictation uses your transcription provider with a separate live model. It streams audio while you speak and inserts text into the active editor without creating a local recording. Protected fields such as password inputs block dictation.
+### Keep your current keyboard
+
+1. On Android 13 or later, open **Settings → Dictation pill**. Grant microphone access, then tap **Open Accessibility** and enable the Transcriber service named on the setup screen.
+2. Focus an ordinary text field. Tap the microphone to start speaking. Tap pause to take a break or stop to finish. You can also hold the microphone, slide to pause or release to finish. Tap or hold the play button to continue.
+3. Drag the pill to move it, or use **Position** in its setup page. You can turn the pill off there or in Android Accessibility.
+
+During live dictation, the pill inserts each confirmed phrase while you speak. Cancelling leaves text already inserted in place. With buffered dictation, use the bin before stopping to discard the audio. Changing fields or closing the keyboard cancels the session.
+
+### Use the Transcriber keyboard
+
+1. Open **Settings → Dictation keyboard**. Grant microphone access, tap **Open keyboard list** and enable Transcriber in Android. Return, tap **Choose keyboard** and select Transcriber.
+2. Focus a supported text field. Tap the microphone, speak and tap **Stop**. To use the hold gesture, hold the microphone and release to finish or slide to pause. Tap or hold the play button to continue.
+3. Review the text before sending it. Tap **Previous keyboard** to switch back.
+
+Dictation ends after eight minutes, one minute paused or one minute without microphone data.
 
 ## Change the look and language
 
