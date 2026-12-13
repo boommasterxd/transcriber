@@ -2,15 +2,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:transcriber/data/database/app_database.dart';
 import 'package:transcriber/data/models/remote_provider.dart';
+import 'package:transcriber/services/remote/openai_client.dart';
 import 'package:transcriber/state/connections_controller.dart';
 import 'package:transcriber/state/providers.dart';
+import 'package:transcriber/state/remote_models_provider.dart';
 
+import '../services/remote/http_test_client.dart';
 import 'state_test_fakes.dart';
 
 void main() {
   final fixture = _ConnectionsFixture();
   setUp(fixture.setUp);
   tearDown(fixture.tearDown);
+  _registerCatalogTests(fixture);
 
   test('does not replace a stored key when validation fails', () async {
     fixture.repository.keys[RemoteProviderId.openai] = 'stable-key';
@@ -48,6 +52,40 @@ void main() {
   });
 }
 
+void _registerCatalogTests(_ConnectionsFixture fixture) {
+  test('both model lists reuse the listing for the newly stored key', () async {
+    const asr = (provider: RemoteProviderId.openai, forTranscription: true);
+    const summary = (
+      provider: RemoteProviderId.openai,
+      forTranscription: false,
+    );
+    final asrProvider = remoteModelsProvider(asr);
+    final summaryProvider = remoteModelsProvider(summary);
+    await fixture.controller.connect(asr.provider, 'old-key');
+    final asrSubscription = fixture.container.listen(asrProvider, (_, _) {});
+    final summarySubscription = fixture.container.listen(
+      summaryProvider,
+      (_, _) {},
+    );
+    addTearDown(asrSubscription.close);
+    addTearDown(summarySubscription.close);
+
+    final first = await fixture.container.read(asrProvider.future);
+    expect(first.map((model) => model.id), ['gpt-4o-transcribe']);
+    final second = await fixture.container.read(summaryProvider.future);
+    expect(second.map((model) => model.id), ['gpt-4o']);
+    expect(fixture.tester.calls, [(asr.provider, 'old-key')]);
+
+    await fixture.controller.connect(asr.provider, 'new-key');
+    final rotated = await fixture.container.read(asrProvider.future);
+    expect(rotated.map((model) => model.id), ['gpt-transcribe']);
+    expect(fixture.tester.calls, [
+      (asr.provider, 'old-key'),
+      (asr.provider, 'new-key'),
+    ]);
+  });
+}
+
 final class _ConnectionsFixture {
   late AppDatabase database;
   late FakeSettingsRepository repository;
@@ -65,7 +103,7 @@ final class _ConnectionsFixture {
           RemoteProviderId.google: false,
         }),
         settingsRepositoryProvider.overrideWithValue(repository),
-        providerCredentialTesterProvider.overrideWithValue(tester.call),
+        modelCatalogClientBuilderProvider.overrideWithValue(tester.client),
       ],
     );
   }
@@ -85,9 +123,21 @@ final class _CredentialTester {
   final List<(RemoteProviderId, String)> calls = [];
   Object? error;
 
-  Future<void> call(RemoteProviderId provider, String key) async {
-    calls.add((provider, key));
+  OpenAiClient client(RemoteProviderId provider, String key) {
     final failure = error;
     if (failure != null) throw failure;
+    return OpenAiClient(
+      apiKey: key,
+      httpClient: RecordingHttpClient((request) async {
+        calls.add((provider, key));
+        expect(request.url.path, '/v1/models');
+        return jsonResponse({
+          'data': [
+            {'id': key == 'old-key' ? 'gpt-4o-transcribe' : 'gpt-transcribe'},
+            {'id': 'gpt-4o'},
+          ],
+        });
+      }),
+    );
   }
 }

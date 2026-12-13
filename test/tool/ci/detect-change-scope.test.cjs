@@ -19,7 +19,7 @@ function scope(...checks) {
     docs_only: checks.length === 0,
     gitleaks_updater_only: checks.includes('gitleaks_updater_only'),
     ...Object.fromEntries(
-      ['workflow', 'dart', 'jvm', 'native', 'build', 'dependency_audit'].map((name) => [
+      ['workflow', 'dart', 'jvm', 'native', 'build', 'editions', 'dependency_audit'].map((name) => [
         name,
         checks.includes(name) ||
           (name === 'jvm' && checks.includes('native')) ||
@@ -49,10 +49,10 @@ test('known paths request precisely their relevant checks', () => {
   /** @type {[string, string[]][]} */
   const cases = [
     ['docs/nested/guide.md', []],
-    ['.github/workflows/release.yml', ['workflow', 'dart', 'jvm', 'native', 'build']],
-    ['.github/workflows/build-apk.yml', ['workflow', 'dart', 'jvm', 'native', 'build']],
-    ['.github/workflows/codeql.yml', ['workflow', 'dart', 'jvm', 'native', 'build']],
-    ['.github/dependabot.yml', ['workflow', 'dart', 'jvm', 'native', 'build']],
+    ['.github/workflows/release.yml', ['workflow', 'dart', 'jvm', 'native', 'build', 'editions']],
+    ['.github/workflows/build-apk.yml', ['workflow', 'dart', 'jvm', 'native', 'build', 'editions']],
+    ['.github/workflows/codeql.yml', ['workflow', 'dart', 'jvm', 'native', 'build', 'editions']],
+    ['.github/dependabot.yml', ['workflow', 'dart', 'jvm', 'native', 'build', 'editions']],
     ['tool/ci/check-native-file-length.cjs', ['workflow']],
     ['test/tool/ci/check-native-file-length.test.cjs', ['workflow']],
     ['tool/ci/check-osv-npm-scope.cjs', ['workflow']],
@@ -63,9 +63,12 @@ test('known paths request precisely their relevant checks', () => {
     ['test/tool/ci/kotlin-quality.integration.cjs', ['workflow', 'jvm']],
     ['test/tool/ci/android-picker-device.integration.cjs', ['workflow', 'native']],
     ['android/app/src/main/kotlin/Example.kt', ['dart', 'native']],
-    ['android/app/src/main/AndroidManifest.xml', ['dart', 'native']],
+    ['android/app/src/main/AndroidManifest.xml', ['dart', 'native', 'build', 'editions']],
+    ['android/app/src/standard/AndroidManifest.xml', ['dart', 'native', 'build', 'editions']],
     ['android/app/src/main/res/values/strings.xml', ['dart', 'native']],
-    ['android/app/build.gradle.kts', ['dart', 'native']],
+    ['android/app/build.gradle.kts', ['dart', 'native', 'build', 'editions']],
+    ['android/gradle.properties', ['dart', 'native', 'build', 'editions']],
+    ['android/gradle/wrapper/gradle-wrapper.properties', ['dart', 'native', 'build', 'editions']],
     ['android/app/src/test/kotlin/ExampleTest.kt', ['native']],
     ['android/app/src/androidTest/kotlin/ExampleTest.kt', ['native']],
     ['android/app/src/main/kotlin/com/transcriber/app/EditorFieldPolicy.kt', ['native']],
@@ -80,6 +83,10 @@ test('known paths request precisely their relevant checks', () => {
     ['android/app/src/main/kotlin/com/transcriber/app/PcmAudioRecorder.kt', ['dart', 'native']],
     ['android/app/src/main/kotlin/com/transcriber/app/ImeMethodHandler.kt', ['dart', 'native']],
     ['android/app/src/main/kotlin/com/transcriber/app/ShareActivity.kt', ['dart', 'native']],
+    [
+      'android/app/src/main/kotlin/com/transcriber/app/UpdateCache.kt',
+      ['dart', 'native', 'build', 'editions'],
+    ],
     ['config/detekt.yml', ['native']],
     ['tool/quality/check_kotlin_quality.sh', ['workflow', 'native']],
     ['tool/package/version.sh', ['workflow', 'dart', 'build']],
@@ -103,6 +110,9 @@ test('known paths request precisely their relevant checks', () => {
     ['lib/ui/widgets/keyboard_action_target.dart', ['dart', 'native', 'build']],
     ['lib/ui/widgets/pill_face.dart', ['dart', 'native', 'build']],
     ['lib/services/example.dart', ['dart', 'build']],
+    ['lib/core/edition.dart', ['dart', 'native', 'build', 'editions']],
+    ['lib/data/models/app_release.dart', ['dart', 'native', 'build', 'editions']],
+    ['test/services/updates/github_releases_test.dart', ['dart', 'native', 'build', 'editions']],
     ['test/services/example_test.dart', ['dart']],
     ['assets/images/example.png', ['dart', 'build']],
     ['docs/privacy-policy.md', ['dart', 'build']],
@@ -114,7 +124,7 @@ test('known paths request precisely their relevant checks', () => {
 });
 
 test('shared foundations, unknown paths and incomplete inputs require every check', () => {
-  const full = scope('workflow', 'dart', 'jvm', 'native', 'build', 'dependency_audit');
+  const full = scope('workflow', 'dart', 'jvm', 'native', 'build', 'editions');
   for (const name of [
     'pubspec.yaml',
     'pubspec.lock',
@@ -133,6 +143,8 @@ test('shared foundations, unknown paths and incomplete inputs require every chec
     'test/tool/ci/detect-change-scope.test.cjs',
     'tool/ci/require-ci-success.cjs',
     'test/tool/ci/require-ci-success.test.cjs',
+    'tool/ci/run_edition_update_test.dart',
+    'tool/package/verify_apk_edition.sh',
     'tool/ci/run_gitleaks_integration.sh',
     'test/tool/ci/gitleaks.integration.cjs',
     '.github/actions/setup-flutter/action.yml',
@@ -197,7 +209,7 @@ test('the complete Git range distinguishes pure JVM tests from production consum
   for (const candidate of ['', 'f'.repeat(40), head]) {
     assert.deepEqual(
       detectChangeScope('pull_request', candidate, head, cwd),
-      scope('workflow', 'dart', 'jvm', 'native', 'build', 'dependency_audit'),
+      scope('workflow', 'dart', 'jvm', 'native', 'build', 'editions'),
     );
   }
 });
@@ -310,7 +322,7 @@ test('plans bind the checkout and narrow only a modified updater test with optio
   assert.deepEqual(plan, { ...scope(), base_sha: base, head_sha: head, merge_sha: head });
   const manual = createChangePlan('workflow_dispatch', undefined, undefined, cwd);
   assert.deepEqual(manual, {
-    ...scope('workflow', 'dart', 'jvm', 'native', 'build', 'dependency_audit'),
+    ...scope('workflow', 'dart', 'jvm', 'native', 'build', 'editions'),
     base_sha: head,
     head_sha: head,
     merge_sha: head,
@@ -319,7 +331,7 @@ test('plans bind the checkout and narrow only a modified updater test with optio
   assert.throws(() => createChangePlan('pull_request', base, head, path.join(cwd, 'missing')));
 
   const updaterTest = 'test/tool/ci/gitleaks-release.test.cjs';
-  const full = scope('workflow', 'dart', 'jvm', 'native', 'build');
+  const full = scope('workflow', 'dart', 'jvm', 'native', 'build', 'editions');
   write(cwd, updaterTest, '// New test\n');
   const added = commit(cwd);
   assert.deepEqual(detectChangeScope('pull_request', head, added, cwd), full);
@@ -348,4 +360,45 @@ test('planning CLI cannot emit an unbound plan when comparison revisions are mis
   });
   assert.equal(result.status, 1);
   assert.equal(result.stdout, '');
+});
+
+test('final CI independently proves docs-only from every commit in the PR', (context) => {
+  const { cwd, base } = fixture(context);
+  const script = path.join(__dirname, '../../../tool/ci/require-ci-success.cjs');
+  const skippedJobs = Object.fromEntries(
+    ['workflow-lint', 'dart-quality', 'jvm-quality', 'kotlin-quality', 'dependency-audit'].map((name) => [
+      name,
+      { result: 'skipped' },
+    ]),
+  );
+  function run(head) {
+    const outputs = Object.fromEntries(Object.entries(scope()).map(([key, value]) => [key, String(value)]));
+    return childProcess.spawnSync(process.execPath, [script], {
+      cwd,
+      encoding: 'utf8',
+      timeout: 5000,
+      env: {
+        ...process.env,
+        CI_EVENT: 'pull_request',
+        CI_BASE_SHA: base,
+        CI_HEAD_SHA: head,
+        CI_MERGE_SHA: head,
+        CI_NEEDS: JSON.stringify({
+          changes: {
+            result: 'success',
+            outputs: { ...outputs, base_sha: base, head_sha: head, merge_sha: head },
+          },
+          ...skippedJobs,
+        }),
+      },
+    });
+  }
+  write(cwd, 'docs/guide.md', 'First documentation change\n');
+  assert.equal(run(commit(cwd)).status, 0);
+  write(cwd, 'android/app/build.gradle.kts', '// Changes Android build configuration\n');
+  commit(cwd);
+  write(cwd, 'docs/guide.md', 'Only docs in the last PR commit\n');
+  const forged = run(commit(cwd));
+  assert.equal(forged.status, 1);
+  assert.match(forged.stderr, /docs_only differs from the recomputed change scope/);
 });

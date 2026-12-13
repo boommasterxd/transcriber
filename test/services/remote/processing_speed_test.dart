@@ -91,6 +91,9 @@ void _fastRequests() {
         ),
         ['fast', null, null, 'fast', null, null],
       );
+      for (final request in transport.requests.cast<http.Request>()) {
+        expect(jsonDecode(request.body)['store'], isFalse);
+      }
     },
   );
 }

@@ -6,6 +6,42 @@ import 'package:transcriber/data/database/app_database.dart';
 import 'package:transcriber/data/repositories/notes_repository.dart';
 
 void main() {
+  _registerLeaseUpgradeTest();
+  _registerVersionTests();
+  _registerFailureMigrationTests();
+}
+
+void _registerLeaseUpgradeTest() {
+  test(
+    'v7 recovery candidates survive the lease upgrade and stale opener',
+    () async {
+      final database = AppDatabase(
+        NativeDatabase.memory(
+          setup: (db) {
+            db.execute(
+              'CREATE TABLE pending_audio_deletions (path TEXT NOT NULL PRIMARY KEY)',
+            );
+            db.execute(
+              "INSERT INTO pending_audio_deletions VALUES ('/fixture/old.wav')",
+            );
+            db.execute('PRAGMA user_version = 7');
+          },
+        ),
+      );
+      addTearDown(database.close);
+      final repository = NotesRepository(database);
+      expect(await repository.pendingAudioDeletionPaths(), [
+        '/fixture/old.wav',
+      ]);
+      await database.migration.onUpgrade(database.createMigrator(), 7, 8);
+      expect(await repository.pendingAudioDeletionPaths(), [
+        '/fixture/old.wav',
+      ]);
+    },
+  );
+}
+
+void _registerVersionTests() {
   test('a newer schema is rejected without changing its version', () async {
     final root = await Directory.systemTemp.createTemp('future-schema-');
     final file = File('${root.path}/notes.db');
@@ -38,7 +74,7 @@ void main() {
   });
 
   test(
-    'v1 to v7 preserves note content and leaves title provenance unknown',
+    'v1 to v8 preserves note content and leaves title provenance unknown',
     () async {
       final database = AppDatabase(
         NativeDatabase.memory(
@@ -60,7 +96,7 @@ void main() {
           .customSelect('PRAGMA table_info(transcript_segments)')
           .get();
 
-      expect(database.schemaVersion, 7);
+      expect(database.schemaVersion, 8);
       expect(note.read<String>('id'), 'note-1');
       expect(note.read<String>('title'), 'Preserved note');
       expect(note.readNullable<bool>('title_is_ai_generated'), isNull);
@@ -96,8 +132,6 @@ void main() {
       );
     },
   );
-
-  _registerFailureMigrationTests();
 }
 
 void _registerFailureMigrationTests() {
@@ -169,7 +203,7 @@ void _registerBackfillRollbackTest() {
     expect(note?.points, ['Original point']);
     expect(note?.todos.single.text, 'Original todo');
     expect(note?.fullTranscriptText, 'Original transcript');
-    expect(restarted.schemaVersion, 7);
+    expect(restarted.schemaVersion, 8);
     expect(
       (await restarted.customSelect('PRAGMA foreign_keys').getSingle())
           .read<int>('foreign_keys'),
@@ -178,7 +212,7 @@ void _registerBackfillRollbackTest() {
     expect(
       (await restarted.customSelect('PRAGMA user_version').getSingle())
           .read<int>('user_version'),
-      7,
+      8,
     );
   });
 }
@@ -206,7 +240,7 @@ void _registerPartialMigrationTests() {
     final note = await NotesRepository(database)
         .loadHistoryPage(query: 'preserved');
     expect(note.entries.single.id, 'note-1');
-    expect(database.schemaVersion, 7);
+    expect(database.schemaVersion, 8);
     expect(
       await database
           .customSelect('SELECT path FROM pending_audio_deletions')

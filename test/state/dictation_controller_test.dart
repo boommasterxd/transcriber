@@ -113,6 +113,28 @@ void _registerStartupAndEditingTests() {
 }
 
 void _registerPauseTests() {
+  test(
+    'a full reconnect buffer pauses capture and preserves the prefix',
+    () async {
+      await controller.start();
+      clients.single.controller.add(const LiveTranscriptionDisconnected());
+      for (var i = 0; i < 15; i++) {
+        platform.emitAudio([i, 0]);
+      }
+      await pumpEventQueue();
+      expect(platform.pauseCount, 1);
+      expect(controller.state.phase, DictationPhase.paused);
+      expect(controller.state.errorCode, 'audio_gap');
+      expect(
+        clients.last.audio.map((chunk) => chunk.first),
+        List.generate(12, (i) => i),
+      );
+      await controller.togglePause();
+      expect(controller.state.errorCode, isNull);
+      expect(platform.resumeCount, 1);
+    },
+  );
+
   test('pauses capture and resumes the same live session', () async {
     await controller.start();
     platform.emitAudio([1, 2], level: 0.6);

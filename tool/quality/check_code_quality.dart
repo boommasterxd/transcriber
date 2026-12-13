@@ -3,8 +3,10 @@ import 'dart:io';
 
 import 'package:analyzer/dart/analysis/features.dart';
 import 'package:analyzer/dart/analysis/utilities.dart';
+import 'package:analyzer/dart/ast/ast.dart';
 import 'package:path/path.dart' as p;
 
+import 'dart_architecture.dart';
 import 'dart_function_metrics.dart';
 import 'parameter_count.dart';
 
@@ -33,7 +35,7 @@ void main(List<String> arguments) {
   final violations = <String>[
     ?generatedAdapterViolation,
     ...checkFileLengths(),
-    ..._checkDartFunctionMetrics(),
+    ..._checkDartSources(),
     ...checkParameterCounts(),
     ...checkDclMetrics(metricsPath),
   ];
@@ -79,26 +81,29 @@ List<String> checkFileLengths() {
   return violations;
 }
 
-List<String> _checkDartFunctionMetrics() {
+List<String> _checkDartSources() {
   final files = _projectFiles(['*.dart']);
   if (files.error case final error?) return [error];
 
+  final applicationUnits = <String, CompilationUnit>{};
   final violations = <String>[];
   for (final path in files.paths) {
-    if (_isDriftAdapter(path)) continue;
     final parsed = parseFile(
       path: path,
       featureSet: FeatureSet.latestLanguageVersion(),
       throwIfDiagnostics: false,
     );
     if (parsed.errors.isNotEmpty) {
-      violations.add('$path could not be parsed for function metrics.');
+      violations.add('$path could not be parsed for Dart source checks.');
       continue;
     }
+    if (path.startsWith('lib/')) applicationUnits[path] = parsed.unit;
+    if (_isDriftAdapter(path)) continue;
     violations.addAll(
       dartFunctionMetricViolations(parsed.unit, parsed.lineInfo, path),
     );
   }
+  violations.addAll(dartArchitectureViolations(applicationUnits));
   return violations;
 }
 

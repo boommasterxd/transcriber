@@ -100,6 +100,7 @@ class PendingAudioDeletionsTable extends Table {
   String get tableName => 'pending_audio_deletions';
 
   TextColumn get path => text()();
+  IntColumn get reservedUntil => integer().nullable()();
 
   @override
   Set<Column<Object>> get primaryKey => {path};

@@ -234,7 +234,9 @@ final class DictationController extends ChangeNotifier {
         _capturePaused = false;
         _startCaptureTimer(sessionId, generation);
         if (_state.phase != DictationPhase.reconnecting) {
-          _setState(_state.copyWith(phase: DictationPhase.recording));
+          _setState(
+            _state.copyWith(phase: DictationPhase.recording, clearError: true),
+          );
         }
       } else if (_state.phase == DictationPhase.recording ||
           _state.phase == DictationPhase.correcting) {
@@ -310,6 +312,10 @@ final class DictationController extends ChangeNotifier {
         !_canChangePause(sessionId, generation)) {
       return;
     }
+    if (!_connected && _pendingAudio.length >= maximumPendingChunks) {
+      unawaited(_pauseForGap(sessionId, generation));
+      return;
+    }
     if (pcm.length > _remainingPcmBytes) {
       _finishAtLimit(sessionId, generation);
       return;
@@ -325,9 +331,6 @@ final class DictationController extends ChangeNotifier {
     if (_connected) {
       _client?.addAudio(pcm);
     } else {
-      if (_pendingAudio.length == maximumPendingChunks) {
-        _pendingAudio.removeFirst();
-      }
       _pendingAudio.addLast(Uint8List.fromList(pcm));
     }
     if (_remainingPcmBytes == 0) _finishAtLimit(sessionId, generation);

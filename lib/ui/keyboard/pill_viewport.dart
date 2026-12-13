@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -13,6 +14,7 @@ class PillViewport extends StatefulWidget {
   const PillViewport({
     required this.expanded,
     required this.error,
+    required this.labels,
     required this.builder,
     required this.shortcut,
     super.key,
@@ -21,7 +23,8 @@ class PillViewport extends StatefulWidget {
   final bool expanded;
   final ValueChanged<String> shortcut;
   final bool error;
-  final Widget Function(double expansion) builder;
+  final List<TextSpan> labels;
+  final Widget Function(double expansion, double contentHeight) builder;
 
   @override
   State<PillViewport> createState() => _PillViewportState();
@@ -35,9 +38,11 @@ class _PillViewportState extends State<PillViewport> {
       padding: EdgeInsets.zero,
     ),
   );
-  static const _compact = Size(210, 74);
-  static const _active = Size(328, 74);
-  static const _error = Size(312, 96);
+  static const _horizontalPadding = 10.0;
+  static const _verticalPadding = 9.0;
+  static const _compactWidth = 210.0;
+  static const _activeWidth = 328.0;
+  static const _errorWidth = 312.0;
   Alignment? _anchor;
   (int, int)? _reported;
 
@@ -77,40 +82,98 @@ class _PillViewportState extends State<PillViewport> {
   Widget build(BuildContext context) {
     final alignment = _anchor;
     if (alignment == null) return const SizedBox.shrink();
-    final target = widget.error
-        ? _error
-        : widget.expanded
-        ? _active
-        : _compact;
-    return Align(
-      alignment: alignment,
-      child: TweenAnimationBuilder<Size?>(
-        tween: SizeTween(end: target),
-        curve: const Cubic(.26, .06, .2, 1),
-        duration: AppTheme.motion(context, target == _compact ? 240 : 310),
-        builder: (context, size, _) => _frame(context, size!),
-      ),
+    return LayoutBuilder(
+      builder: (context, bounds) {
+        final target = _target(context, bounds.biggest);
+        return Align(
+          alignment: alignment,
+          child: TweenAnimationBuilder<_PillFrame>(
+            tween: _PillFrameTween(target),
+            curve: const Cubic(.26, .06, .2, 1),
+            duration: AppTheme.motion(
+              context,
+              target.expansion == 0 ? 240 : 310,
+            ),
+            builder: (context, frame, _) =>
+                _frame(context, frame, bounds.biggest),
+          ),
+        );
+      },
     );
   }
 
-  Widget _frame(BuildContext context, Size size) {
-    final view = MediaQuery.sizeOf(context);
-    final t = (size.width - _compact.width) / (_active.width - _compact.width);
-    // Interpolate between bounded endpoints so narrow displays keep the
-    // deceleration at the end of the animation.
-    final start = math.min(view.width, _compact.width);
-    final width = start + (math.min(view.width, _active.width) - start) * t;
-    final height = math.min(view.height, size.height);
+  _PillFrame _target(BuildContext context, Size bounds) {
+    final scaler = MediaQuery.textScalerOf(context);
+    final baseWidth = widget.error
+        ? _errorWidth + 2 * math.max(0.0, scaler.scale(14) - 14)
+        : widget.expanded
+        ? _activeWidth
+        : _compactWidth;
+    final minimumHeight = widget.error ? 96.0 : 74.0;
+    final maxWidth = math.min(bounds.width, _activeWidth);
+    var width = math.min(baseWidth, maxWidth);
+    var height = minimumHeight;
+    if (widget.labels.isNotEmpty) {
+      // The label slots reserve space for the controls on each face.
+      final horizontal =
+          2 * _horizontalPadding +
+          (widget.error
+              ? 96
+              : widget.expanded
+              ? 158
+              : 76);
+      final painter = TextPainter(
+        textDirection: Directionality.of(context),
+        textScaler: scaler,
+      );
+      if (!widget.error && !widget.expanded) {
+        for (final label in widget.labels) {
+          painter.text = label;
+          painter.layout(maxWidth: math.max(0.0, maxWidth - horizontal));
+          width = math.max(width, painter.width.ceilToDouble() + horizontal);
+        }
+        width = math.min(width, maxWidth);
+      }
+      var textHeight = 0.0;
+      for (final label in widget.labels) {
+        painter.text = label;
+        painter.layout(maxWidth: math.max(0.0, width - horizontal));
+        textHeight += painter.height;
+      }
+      painter.dispose();
+      height = math.max(minimumHeight, textHeight.ceilToDouble() + 26);
+    }
+    return (
+      width: width,
+      height: math.min(bounds.height, height),
+      expansion: widget.error
+          ? .86
+          : widget.expanded
+          ? 1
+          : 0,
+    );
+  }
+
+  Widget _frame(BuildContext context, _PillFrame frame, Size bounds) {
+    final width = math.min(bounds.width, frame.width);
+    final height = math.min(bounds.height, frame.height);
+    final contentHeight = math.max(0.0, height - 2 * _verticalPadding);
     _syncTouchArea(width, height, MediaQuery.devicePixelRatioOf(context));
     return SizedBox(
       width: width,
       height: height,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+        padding: const EdgeInsets.symmetric(
+          horizontal: _horizontalPadding,
+          vertical: _verticalPadding,
+        ),
         child: PillFace(
           child: Material(
             type: MaterialType.transparency,
-            child: IconButtonTheme(data: _buttons, child: widget.builder(t)),
+            child: IconButtonTheme(
+              data: _buttons,
+              child: widget.builder(frame.expansion, contentHeight),
+            ),
           ),
         ),
       ),
@@ -127,4 +190,17 @@ class _PillViewportState extends State<PillViewport> {
       unawaited(_window.invokeMethod<void>('size', [pixels.$1, pixels.$2]));
     });
   }
+}
+
+typedef _PillFrame = ({double width, double height, double expansion});
+
+class _PillFrameTween extends Tween<_PillFrame> {
+  _PillFrameTween(_PillFrame target) : super(end: target);
+
+  @override
+  _PillFrame lerp(double t) => (
+    width: lerpDouble(begin!.width, end!.width, t)!,
+    height: lerpDouble(begin!.height, end!.height, t)!,
+    expansion: lerpDouble(begin!.expansion, end!.expansion, t)!,
+  );
 }

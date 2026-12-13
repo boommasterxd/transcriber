@@ -60,7 +60,7 @@ Schema upgrades commit their changes and version marker atomically. An older par
 - response size is capped;
 - audio size and extension are validated before upload, with endpoint-specific limits and a duration check for native Gemini transcription. Remote file names use neutral labels;
 - Gemini inputs up to 1 MiB stream directly into the transcription request. An inline transfer that fails never triggers a second upload. Larger Gemini inputs use streamed Files uploads. Each isolate allows up to four outstanding upload or cleanup slots. For a known file, a bounded best-effort deletion attempt runs independently of the processing result.
-- Gemini transcription Interactions and summary requests send `store: false`. Provider handling and any separate retention remain subject to the applicable service terms.
+- OpenAI Chat Completions and Responses requests, including inline audio, and Gemini transcription Interactions and summary requests send `store: false`. Provider handling and any separate retention remain subject to the applicable service terms.
 - Gemini file polling uses one deadline across wait and status requests;
 - provider output is parsed defensively before it reaches application state.
 

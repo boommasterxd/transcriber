@@ -192,59 +192,72 @@ class _ProgressBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = context.palette;
+    final control = Align(
+      alignment: AlignmentDirectional.centerEnd,
+      child: _LanguageSwitch(strings: strings),
+    );
     return Padding(
       padding: const EdgeInsets.fromLTRB(18, 8, 18, 8),
+      child: LayoutBuilder(
+        builder: (_, bounds) {
+          final fits =
+              bounds.maxWidth >=
+              2 * _LanguageSwitch.preferredWidth(context) + _indicatorWidth;
+          final row = Row(
+            children: [
+              Expanded(child: _backButton()),
+              _indicator(context),
+              Expanded(child: fits ? control : const SizedBox.shrink()),
+            ],
+          );
+          return fits ? row : Column(children: [row, control]);
+        },
+      ),
+    );
+  }
+
+  static const _indicatorWidth = 54.0;
+
+  Widget _backButton() => Align(
+    alignment: AlignmentDirectional.centerStart,
+    child: MotionSwap(
+      value: step == SetupStep.provider,
+      alignment: AlignmentDirectional.centerStart,
+      child: step == SetupStep.provider
+          ? const SizedBox.shrink()
+          : IconCircleButton(
+              icon: Icons.arrow_back_ios_new_rounded,
+              onTap: onBack,
+            ),
+    ),
+  );
+
+  Widget _indicator(BuildContext context) {
+    final palette = context.palette;
+    return Semantics(
+      container: true,
+      liveRegion: true,
+      label: strings.onboardingProgress(
+        step.index + 1,
+        SetupStep.values.length,
+      ),
       child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 6,
         children: [
-          Expanded(
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: MotionSwap(
-                value: step == SetupStep.provider,
-                alignment: AlignmentDirectional.centerStart,
-                child: step == SetupStep.provider
-                    ? const SizedBox.shrink()
-                    : IconCircleButton(
-                        icon: Icons.arrow_back_ios_new_rounded,
-                        onTap: onBack,
-                      ),
+          for (final item in SetupStep.values)
+            AnimatedContainer(
+              duration: AppTheme.motion(context),
+              curve: Curves.easeOutCubic,
+              width: item == step ? 26 : 8,
+              height: 8,
+              decoration: BoxDecoration(
+                color: item.index <= step.index
+                    ? palette.action
+                    : palette.line2,
+                borderRadius: BorderRadius.circular(5),
               ),
             ),
-          ),
-          Semantics(
-            container: true,
-            liveRegion: true,
-            label: strings.onboardingProgress(
-              step.index + 1,
-              SetupStep.values.length,
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              spacing: 6,
-              children: [
-                for (final item in SetupStep.values)
-                  AnimatedContainer(
-                    duration: AppTheme.motion(context),
-                    curve: Curves.easeOutCubic,
-                    width: item == step ? 26 : 8,
-                    height: 8,
-                    decoration: BoxDecoration(
-                      color: item.index <= step.index
-                          ? palette.action
-                          : palette.line2,
-                      borderRadius: BorderRadius.circular(5),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: Align(
-              alignment: AlignmentDirectional.centerEnd,
-              child: _LanguageSwitch(strings: strings),
-            ),
-          ),
         ],
       ),
     );
@@ -256,9 +269,15 @@ class _LanguageSwitch extends ConsumerWidget {
 
   final AppStrings strings;
 
+  static double preferredWidth(BuildContext context) =>
+      (MediaQuery.textScalerOf(context).scale(13) * 4 + 24).clamp(
+        102.0,
+        double.infinity,
+      );
+
   @override
   Widget build(BuildContext context, WidgetRef ref) => SizedBox(
-    width: 102,
+    width: preferredWidth(context),
     child: Semantics(
       container: true,
       label: strings.uiLang,

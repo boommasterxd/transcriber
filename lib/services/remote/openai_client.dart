@@ -96,12 +96,10 @@ class OpenAiClient
       '/chat/completions',
       {
         'model': modelId,
+        'store': false,
         if (speed == ProcessingSpeed.fast && supported) 'service_tier': 'fast',
         'max_completion_tokens': ?outputTokens,
-        if (outputTokens != null) ...{
-          'store': false,
-          'response_format': {'type': 'json_object'},
-        },
+        if (outputTokens != null) 'response_format': {'type': 'json_object'},
         'messages': [
           {'role': 'system', 'content': systemPrompt},
           {'role': 'user', 'content': userPrompt},
@@ -241,6 +239,7 @@ class OpenAiClient
       length,
       {
         'model': modelId,
+        'store': false,
         'modalities': ['text'],
         'messages': [
           {

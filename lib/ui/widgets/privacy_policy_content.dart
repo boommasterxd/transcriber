@@ -96,14 +96,30 @@ class PolicyContent extends StatelessWidget {
   Iterable<Widget> _paragraphs(BuildContext context) sync* {
     final links = <Uri, String>{};
     for (final block in chapter.paragraphs) {
-      if (block.startsWith('### ')) {
+      final nested = block.startsWith('#### ');
+      if (nested || block.startsWith('### ')) {
         yield* _references(links);
         links.clear();
-        yield SectionLabel(
-          headingLevel: 3,
-          block.substring(4),
-          padding: const EdgeInsets.symmetric(vertical: 12),
-        );
+        if (nested) {
+          yield Padding(
+            padding: const EdgeInsets.only(left: 12, top: 6, bottom: 8),
+            child: Semantics(
+              container: true,
+              header: true,
+              headingLevel: 4,
+              child: Text(
+                block.substring(5),
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+            ),
+          );
+        } else {
+          yield SectionLabel(
+            headingLevel: 3,
+            block.substring(4),
+            padding: const EdgeInsets.symmetric(vertical: 12),
+          );
+        }
         continue;
       }
       final text = block.replaceAllMapped(_link, (match) {
@@ -112,6 +128,11 @@ class PolicyContent extends StatelessWidget {
         links[uri] = label;
         return label;
       });
+      if (block.replaceAll(_link, '').replaceAll('·', '').trim().isEmpty) {
+        yield* _references(links);
+        links.clear();
+        continue;
+      }
       yield Padding(
         padding: const EdgeInsets.only(bottom: 14),
         child: Semantics(

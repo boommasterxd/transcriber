@@ -33,6 +33,7 @@ class _NoticeFrame extends SnackBar {
         content: notice.content,
         action: notice.action,
         persist: notice.persist,
+        showCloseIcon: notice.showCloseIcon,
         duration: notice.duration,
         behavior: notice.behavior,
         width: notice.width,

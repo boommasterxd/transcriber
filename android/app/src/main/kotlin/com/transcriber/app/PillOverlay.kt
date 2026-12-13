@@ -57,7 +57,7 @@ class PillOverlay(private val service: DictationPillService) {
         monitor.post(::refreshInsets)
     }
 
-    private fun refreshInsets() {
+    fun refreshInsets() {
         if (!observing) return
         metrics = manager.currentWindowMetrics
         val current = metrics.windowInsets

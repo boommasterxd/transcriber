@@ -14,7 +14,7 @@ const mainActivity = `${app}/.MainActivity`;
 const audioName = `transcriber-picker-${randomUUID()}.wav`;
 const deviceAudio = `/storage/emulated/0/Download/${audioName}`;
 const dumpPath = '/data/local/tmp/transcriber-picker-fixture.xml';
-const home = ['Choose an audio file', 'Audiodatei auswählen'];
+const home = ['Import', 'Importieren'];
 const recovery = ['Audio selection recovered', 'Audioauswahl wiederhergestellt'];
 
 function connectDevice() {

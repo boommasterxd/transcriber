@@ -105,6 +105,55 @@ test('formatting and suppression checks reject invalid sources', (context) => {
   assert.match(result.stderr, /inline suppression is forbidden/);
 });
 
+test('architecture gate requires modules and rejects reverse imports and cycles', (context) => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'node-architecture-'));
+  const tool = path.join(cwd, 'tool');
+  const tests = path.join(cwd, 'test/tool');
+  const source = path.join(tool, 'module.ts');
+  const testSource = path.join(tests, 'fixture.ts');
+  const run = () =>
+    childProcess.spawnSync(process.execPath, [path.join(quality, 'check-architecture.mjs')], {
+      cwd,
+      encoding: 'utf8',
+      timeout: 10000,
+    });
+  context.after(() => {
+    for (const file of [source, testSource]) {
+      if (fs.existsSync(file)) {
+        fs.unlinkSync(file);
+      }
+    }
+    for (const directory of [tool, tests, path.join(cwd, 'test'), cwd]) {
+      if (fs.existsSync(directory)) {
+        fs.rmdirSync(directory);
+      }
+    }
+  });
+
+  const empty = run();
+  assert.equal(empty.status, 1, empty.stderr);
+  assert.match(empty.stderr, /No maintained Node modules found/);
+
+  fs.mkdirSync(tool);
+  fs.mkdirSync(tests, { recursive: true });
+  fs.writeFileSync(source, 'export interface Fixture { enabled: boolean }\n');
+  fs.writeFileSync(
+    testSource,
+    "import type { Fixture } from '../../tool/module.ts';\nexport type Value = Fixture;\n",
+  );
+  const clean = run();
+  assert.equal(clean.status, 0, clean.stderr);
+
+  fs.writeFileSync(
+    source,
+    "import type { Value } from '../test/tool/fixture.ts';\nexport interface Fixture { value?: Value }\n",
+  );
+  const invalid = run();
+  assert.equal(invalid.status, 1, invalid.stderr);
+  assert.match(invalid.stderr, /tool-must-not-import-tests: tool\/module\.ts -> test\/tool\/fixture\.ts/);
+  assert.match(invalid.stderr, /no-circular-imports/);
+});
+
 for (const [language, extension, config, source] of [
   [
     'JavaScript',

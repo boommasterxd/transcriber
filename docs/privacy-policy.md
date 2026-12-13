@@ -4,21 +4,31 @@
 
 Transcriber ist eine Android-App zum Aufnehmen, Importieren und Transkribieren von Audio. Die App speichert Ihre Notizen und Einstellungen auf Ihrem Gerät. Für die Transkription, die optionale Zusammenfassung und das Live-Diktat verbindet sie sich direkt mit dem von Ihnen gewählten KI-Anbieter. Dafür verwenden Sie Ihr eigenes Anbieterkonto. BoomApps erhält über den Betrieb der App keine Aufnahmen, Transkripte, API-Schlüssel oder Telemetriedaten.
 
+[Verantwortliche Stelle und Kontakt](#verantwortliche-stelle-und-kontakt) · [Ihre Rechte](#ihre-rechte)
+
 ## Verantwortliche Stelle und Kontakt
 
 Verantwortlich für die in dieser Erklärung beschriebenen Tätigkeiten von BoomApps ist BoomApps, Yannick Schäfer, Am Mäuerchen 12, 67591 Mölsheim, Deutschland. Datenschutz- und Supportanfragen senden Sie an [yannickschaefer@boomapps.de](mailto:yannickschaefer@boomapps.de).
+
+Sie oder Ihre Organisation entscheiden, wofür Sie Inhalte auf dem Gerät verarbeiten und an welchen KI-Anbieter Sie diese übermitteln. BoomApps stellt dafür die Software bereit und erhält diese Inhalte nicht. Soweit Sie für die Verarbeitung personenbezogener Daten verantwortlich sind, müssen Sie vorab die einschlägige Rechtsgrundlage bestimmen.
 
 ## Daten auf Ihrem Gerät
 
 ### Audio, Notizen und Einstellungen
 
+#### Arbeitskopien
+
 Wenn Sie aufnehmen, eine Audiodatei auswählen oder sie an die App teilen, speichert Transcriber das Audio vorübergehend auf Ihrem Gerät. Ihre Originaldateien in anderen Apps bleiben dort erhalten. Diese Arbeitskopien dienen der Verarbeitung und ermöglichen die Wiederholung eines fehlgeschlagenen Vorgangs. Nach 24 Stunden entfernt die App ungenutzte Arbeitskopien bei der nächsten Bereinigung.
+
+#### Gespeicherte Notizen
 
 Beim Speichern legt die App Transkript, Notiz und gegebenenfalls Zusammenfassung, Kernpunkte und Aufgaben lokal ab. Standardmäßig behält sie auch eine Audiokopie zum Abspielen. In den Datenschutzeinstellungen können Sie festlegen, dass die App bei künftigen Vorgängen die Audiokopie nach erfolgreicher Verarbeitung löscht. Schlägt eine Zusammenfassung fehl, speichert die App mit dem Transkript einen Fehlerhinweis. Dieser kann personenbezogene Angaben aus der Anbieterantwort enthalten.
 
 Gespeicherte Notizen bleiben auf Ihrem Gerät, bis Sie sie löschen. Mit der Notiz löscht die App auch den zugehörigen Fehlerhinweis, falls vorhanden. Sobald die Löschung endgültig ist, entfernt die App eine nicht mehr verwendete Audiokopie. Misslingt die Entfernung, versucht es die App bei späteren Bereinigungen erneut.
 
 Auf dem Gerät können Einträge älterer Notizen als lokale Wiederherstellungsdaten liegen. Solche Wiederherstellungsdaten können Sie mit den App-Daten in Android löschen.
+
+#### Sicherungen
 
 Die App schließt ihre Daten von neuen Android-Cloud-Sicherungen und Android-Geräteübertragungen aus. Vorhandene externe Kopien und ältere Systemsicherungen verwalten Sie beim jeweiligen Dienst oder in Android.
 
@@ -27,6 +37,8 @@ Die App schließt ihre Daten von neuen Android-Cloud-Sicherungen und Android-Ger
 Die App liest und speichert die Einstellungen, Zugangsdaten und Inhalte, die sie für die von Ihnen angeforderte Funktion benötigt. Soweit § 25 TDDDG auf diesen Endgerätezugriff anwendbar ist, beruht der technisch erforderliche Zugriff auf § 25 Abs. 2 Nr. 2 TDDDG.
 
 Für neue Aufnahmen und Live-Diktat benötigt die App die Android-Mikrofonberechtigung. Sie können diese in Android ändern und gespeicherte Notizen weiterhin ohne Mikrofonzugriff verwenden.
+
+#### Bereitstellung der Daten
 
 Ein eigener API-Schlüssel und die jeweilige Audioaufnahme oder der Transkripttext sind technische Voraussetzungen der gewählten Cloud-Funktion. Es besteht keine Pflicht zur Bereitstellung. Ohne diese Angaben kann die jeweilige Cloud-Funktion nicht ausgeführt werden. Zusammenfassung und Live-Diktat sind optional.
 
@@ -37,6 +49,8 @@ Beim Kopieren legt die App das Transkript oder den markierten Ausschnitt in der 
 ### Diktieren
 
 Die Diktier-Tastatur und die Diktier-Pille verwenden das ausgewählte Transkriptionsmodell. Beim Live-Diktat überträgt die App das Mikrofonsignal während des Diktats an den gewählten Anbieter. Bei anderen Modellen hält die App das Audio vorübergehend im Arbeitsspeicher und sendet es erst am Ende der Aufnahme, auch beim Erreichen des Zeitlimits. Verwerfen Sie die Aufnahme vorher, wird in diesem Fall kein Audio gesendet. Die App legt für Diktate keine lokale Audiodatei an. Der erkannte Text erscheint im aktiven Textfeld.
+
+Wenn Sie ein Live-Diktat abbrechen, können bereits gesendete Audiodaten beim Anbieter verbleiben.
 
 Für die optionale Diktier-Pille aktivieren Sie den Bedienungshilfedienst von Transcriber in Android. Er prüft auf dem Gerät die Art des aktiven Eingabefelds und die Sichtbarkeit der Tastatur. Er liest keinen bestehenden Feldtext aus. Beim Live-Diktat fügt der Dienst bestätigte Textabschnitte bereits während des Diktats in das aktive Feld ein. Wenn Sie abbrechen, bleibt bereits eingefügter Text erhalten. Bei anderen Modellen fügt der Dienst den Text erst nach dem Ende der Aufnahme ein. Die App speichert die Position der Pille auf dem Gerät. Sie können den Dienst jederzeit in Android deaktivieren.
 
@@ -72,6 +86,8 @@ OpenAI verwendet API-Daten standardmäßig nicht zum Training seiner Modelle. Ab
 
 Die App verwendet die reguläre API-Adresse. Damit ist eine Verarbeitung außerhalb des Europäischen Wirtschaftsraums, insbesondere in den USA, möglich. Die [OpenAI-Datenschutzinformationen](https://openai.com/policies/eu-privacy-policy/) und die [OpenAI-API-Datenkontrollen](https://developers.openai.com/api/docs/guides/your-data) erläutern Kontodaten, Verarbeitung und Speicherregeln. Die im API-Vertrag vorgesehenen internationalen Garantien ergeben sich unter anderem aus den dort eingebundenen Standardvertragsklauseln.
 
+Bei Chat- und Responses-Anfragen deaktiviert die App die zusätzliche Speicherung der Antworten bei OpenAI. Die Regeln für Missbrauchsprotokolle gelten weiterhin.
+
 ### Google Gemini
 
 Welches Google-Unternehmen Ihr Vertragspartner ist, hängt von der Rechnungsadresse Ihres Cloud-Projekts ab. In Deutschland ist es nach den regulären Bedingungen Google Cloud EMEA Limited, 70 Sir John Rogerson’s Quay, Dublin 2, Irland. Im Europäischen Wirtschaftsraum, in der Schweiz und im Vereinigten Königreich setzt Google ein Projekt mit aktiver Abrechnung voraus.
@@ -80,21 +96,21 @@ Konto-, Abrechnungs- und Nutzungsdaten verarbeitet Google gesondert nach seiner 
 
 Nach den [Gemini-API-Bedingungen](https://ai.google.dev/gemini-api/terms) verarbeitet Google Inhalte kostenpflichtiger Dienste nach seinen [Auftragsverarbeitungsbedingungen](https://business.safety.google/processorterms/) und nutzt diese Inhalte nicht zur Produktverbesserung.
 
-### Missbrauchsprüfung bei Google
+#### Missbrauchsprüfung bei Google
 
 Für Sicherheits- und Missbrauchsprüfungen speichert Google nach seiner [Richtlinie zur Missbrauchsüberwachung](https://aistudio.google.com/docs/usage-policies#how-we-handle-data) Eingaben, Kontext und Antworten für 55 Tage. Befugte Mitarbeitende können dabei auffällige Inhalte prüfen. Google kann diese Daten auch außerhalb des Europäischen Wirtschaftsraums verarbeiten. Die Vertragsbedingungen regeln unter anderem Standardvertragsklauseln für einschlägige Drittlandübermittlungen.
 
-### Temporäre Audiodateien bei Google
+#### Temporäre Audiodateien bei Google
 
 Hochgeladene Audiodateien löscht der [Gemini-Dateidienst](https://aistudio.google.com/docs/files#delete-uploaded) laut Google nach 48 Stunden automatisch. Transcriber versucht, diese Dateien bereits nach der Verarbeitung zu löschen.
 
-### Google-Projektprotokolle und Datensätze
+#### Google-Projektprotokolle und Datensätze
 
 Die App deaktiviert die zusätzliche Protokollierung für jede einzelne Anfrage zur Transkription von Audiodateien, zur Zusammenfassung und zur erweiterten Textbereinigung. Die Einstellungen Ihres Google-Cloud-Projekts bleiben unverändert. Googles [Missbrauchsüberwachung](https://aistudio.google.com/docs/usage-policies#how-we-handle-data) bleibt davon unberührt. Nach [Googles Regeln für Projektprotokolle](https://aistudio.google.com/docs/logs-policy) werden Einträge, die in Ihrem Projekt gespeichert sind, je nach Einstellung spätestens nach 55 Tagen zur Löschung vorgemerkt. In Datensätze übernommene Einträge haben keine feste Aufbewahrungsfrist.
 
 Wenn Sie solche Datensätze über Ihr Projekt mit Google teilen, kann Google die Inhalte zur Produktverbesserung und zum Modelltraining verwenden. Google untersagt die Weitergabe personenbezogener, sensibler oder vertraulicher Daten und von Daten aus Anwendungen, die für Nutzer im Europäischen Wirtschaftsraum, in der Schweiz oder im Vereinigten Königreich verfügbar sind.
 
-### Gemini ohne Abrechnung
+#### Gemini ohne Abrechnung
 
 Nutzen Sie Gemini außerhalb des Europäischen Wirtschaftsraums, der Schweiz und des Vereinigten Königreichs über einen nicht kostenpflichtigen Dienst, verwendet Google die übermittelten Inhalte und Antworten zur Bereitstellung, Verbesserung und Entwicklung seiner Produkte und Dienste. Dabei können menschliche Prüfer Inhalte und Antworten lesen, kennzeichnen und verarbeiten. Google untersagt es, bei diesen Diensten sensible, vertrauliche oder personenbezogene Informationen zu übermitteln.
 
@@ -107,6 +123,8 @@ E-Mails werden gelöscht, sobald die Bearbeitung abgeschlossen ist und wir sie f
 ### Hostinger Mail
 
 Für Empfang, Zustellung und Spamfilterung nutzen wir Hostinger Mail. Der Dienst verarbeitet Nachrichten, Adressen und technische Zustellungsdaten.
+
+[Datenschutzerklärung von Hostinger](https://www.hostinger.com/legal/privacy-policy)
 
 Für Kunden mit Sitz in Deutschland nennen die [Hostinger-Geschäftsbedingungen](https://www.hostinger.com/legal/universal-terms-of-service-agreement) Hostinger International Ltd., 61 Lordou Vironos Str., 6023 Larnaka, Zypern, als Vertragspartner. Hostinger verarbeitet die Kundendaten nach seinen [Auftragsverarbeitungsbedingungen](https://www.hostinger.com/de/legal/dpa) in unserem Auftrag.
 

@@ -9,9 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/app_theme_mode.dart';
-import '../../data/database/app_database.dart';
 import '../../data/models/app_settings.dart';
-import '../../data/repositories/settings_repository.dart';
 import '../../services/dictation/dictation_platform.dart';
 import '../../state/dictation_controller.dart';
 import 'keyboard_screen.dart';
@@ -20,20 +18,19 @@ import 'pill_surface.dart';
 class KeyboardApp extends StatefulWidget {
   const KeyboardApp({
     super.key,
-    required this.database,
-    required this.settingsRepository,
+    required this.controller,
+    required this.storage,
+    required this.settingsPlatform,
     required this.initialSettings,
-    this.platform,
     this.pill = false,
   });
 
-  final AppDatabase database;
-  final SettingsRepository settingsRepository;
+  final DictationController controller;
+  final ({Future<AppSettings> Function() load, Future<void> Function() close})
+  storage;
   final AppSettings initialSettings;
-  final DictationPlatform? platform;
   final bool pill;
-  final KeyboardSettingsPlatform settingsPlatform =
-      const KeyboardSettingsPlatform();
+  final KeyboardSettingsPlatform settingsPlatform;
 
   @override
   State<KeyboardApp> createState() => _KeyboardAppState();
@@ -41,11 +38,7 @@ class KeyboardApp extends StatefulWidget {
 
 class _KeyboardAppState extends State<KeyboardApp> with WidgetsBindingObserver {
   late AppSettings _settings = widget.initialSettings;
-  late final DictationController _controller = DictationController(
-    settingsRepository: widget.settingsRepository,
-    appendConfirmed: widget.pill,
-    platform: widget.platform ?? MethodChannelDictationPlatform(),
-  );
+  DictationController get _controller => widget.controller;
 
   @override
   void initState() {
@@ -61,7 +54,7 @@ class _KeyboardAppState extends State<KeyboardApp> with WidgetsBindingObserver {
 
   Future<void> _reloadSettings() async {
     try {
-      final settings = await widget.settingsRepository.load();
+      final settings = await widget.storage.load();
       if (!mounted) return;
       if (settings.language != _settings.language ||
           settings.themeMode != _settings.themeMode ||
@@ -86,7 +79,7 @@ class _KeyboardAppState extends State<KeyboardApp> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _controller.dispose();
-    widget.database.close();
+    unawaited(widget.storage.close());
     super.dispose();
   }
 

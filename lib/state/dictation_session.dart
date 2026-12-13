@@ -201,6 +201,28 @@ extension _DictationSession on DictationController {
     return _platform.stopRecording(sessionId);
   }
 
+  Future<void> _pauseForGap(String sessionId, int generation) async {
+    // Keep the original queued audio intact and reject subsequent chunks
+    // synchronously, including while Android is acknowledging the pause.
+    _capturePaused = true;
+    _pauseCaptureTimer(sessionId, generation);
+    _setState(_state.copyWith(errorCode: 'audio_gap'));
+    try {
+      if (_recordingChange != null) {
+        await _recordingChange;
+      } else {
+        await _changeRecording(() => _platform.pauseRecording(sessionId));
+      }
+      if (_canChangePause(sessionId, generation) && _connected) {
+        _setState(_state.copyWith(phase: DictationPhase.paused));
+      }
+    } catch (_) {
+      if (_canChangePause(sessionId, generation)) {
+        await _abortWithError('audio_state_failed');
+      }
+    }
+  }
+
   Future<void> _changeRecording(Future<void> Function() change) async {
     final pending = Future<void>.sync(change);
     _recordingChange = pending;

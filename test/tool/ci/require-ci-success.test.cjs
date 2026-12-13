@@ -2,15 +2,35 @@
 
 const assert = require('node:assert/strict');
 const childProcess = require('node:child_process');
+const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
-const { requireCiSuccess } = require('../../../tool/ci/require-ci-success.cjs');
+const { requireCiSuccess: validateCiSuccess } = require('../../../tool/ci/require-ci-success.cjs');
 
 const jobs = ['workflow-lint', 'dart-quality', 'jvm-quality', 'kotlin-quality', 'dependency-audit'];
-const flags = ['workflow', 'dart', 'jvm', 'native', 'build', 'dependency_audit', 'gitleaks_updater_only'];
+const flags = [
+  'workflow',
+  'dart',
+  'jvm',
+  'native',
+  'build',
+  'editions',
+  'dependency_audit',
+  'gitleaks_updater_only',
+];
 const revisions = { base_sha: 'a'.repeat(40), head_sha: 'b'.repeat(40), merge_sha: 'c'.repeat(40) };
 
+function requireCiSuccess(needs, expectedRevisions) {
+  return validateCiSuccess(needs, expectedRevisions, () => needs?.changes?.outputs);
+}
+
 function prerequisites(docsOnly = 'false') {
+  const result = docsOnly === 'true' ? 'skipped' : 'success';
+  const stepOutputs = {
+    'dart-quality': { bundle: result, edition_updates: result },
+    'kotlin-quality': { bundle: result, edition_apks: result, native_tests: result },
+    'workflow-lint': { gitleaks_updater_tests: 'skipped', gitleaks_integration: result },
+  };
   return {
     changes: {
       result: 'success',
@@ -25,26 +45,36 @@ function prerequisites(docsOnly = 'false') {
         ),
       },
     },
-    ...Object.fromEntries(
-      jobs.map((job) => [
-        job,
-        {
-          result: docsOnly === 'true' ? 'skipped' : 'success',
-          ...(job === 'kotlin-quality'
-            ? { outputs: { native_tests: docsOnly === 'true' ? 'skipped' : 'success' } }
-            : {}),
-          ...(job === 'workflow-lint'
-            ? {
-                outputs: {
-                  gitleaks_updater_tests: 'skipped',
-                  gitleaks_integration: docsOnly === 'true' ? 'skipped' : 'success',
-                },
-              }
-            : {}),
-        },
-      ]),
-    ),
+    ...Object.fromEntries(jobs.map((job) => [job, { result, outputs: stepOutputs[job] }])),
   };
+}
+
+function scopedPrerequisites(selected, required) {
+  const needs = prerequisites('true');
+  needs.changes.outputs.docs_only = 'false';
+  for (const flag of selected) {
+    needs.changes.outputs[flag] = 'true';
+  }
+  needs.changes.outputs.dependency_audit = 'true';
+  needs['dependency-audit'].result = 'success';
+  needs['kotlin-quality'].outputs.native_tests = selected.includes('native') ? 'success' : 'skipped';
+  if (selected.includes('build')) {
+    const bundleJob = selected.includes('native') ? 'kotlin-quality' : 'dart-quality';
+    needs[bundleJob].outputs.bundle = 'success';
+  }
+  if (selected.includes('editions')) {
+    needs['dart-quality'].outputs.edition_updates = 'success';
+    needs['kotlin-quality'].outputs.edition_apks = 'success';
+  }
+  if (selected.includes('gitleaks_updater_only')) {
+    needs['workflow-lint'].outputs.gitleaks_updater_tests = 'success';
+  } else if (selected.includes('workflow')) {
+    needs['workflow-lint'].outputs.gitleaks_integration = 'success';
+  }
+  for (const job of required) {
+    needs[job].result = 'success';
+  }
+  return needs;
 }
 
 test('full CI requires all quality, build and security jobs', () => {
@@ -77,6 +107,10 @@ test('scoped plans require only their exact jobs, and every other job must be sk
     ],
     [['build'], ['dart-quality']],
     [['build', 'jvm', 'native'], ['kotlin-quality']],
+    [
+      ['dart', 'build', 'jvm', 'native', 'editions'],
+      ['dart-quality', 'kotlin-quality'],
+    ],
     [['dependency_audit'], ['dependency-audit']],
     [
       ['workflow', 'dart', 'build'],
@@ -84,24 +118,7 @@ test('scoped plans require only their exact jobs, and every other job must be sk
     ],
   ];
   for (const [selected, required] of cases) {
-    const needs = prerequisites('true');
-    needs.changes.outputs.docs_only = 'false';
-    for (const flag of selected) {
-      needs.changes.outputs[flag] = 'true';
-    }
-    needs.changes.outputs.dependency_audit = 'true';
-    needs['dependency-audit'].result = 'success';
-    needs['kotlin-quality'].outputs.native_tests = selected.includes('native') ? 'success' : 'skipped';
-    const updaterOnly = selected.includes('gitleaks_updater_only');
-    if (updaterOnly) {
-      needs['workflow-lint'].outputs.gitleaks_updater_tests = 'success';
-    }
-    if (selected.includes('workflow') && !updaterOnly) {
-      needs['workflow-lint'].outputs.gitleaks_integration = 'success';
-    }
-    for (const job of required) {
-      needs[job].result = 'success';
-    }
+    const needs = scopedPrerequisites(selected, required);
     assert.doesNotThrow(() => requireCiSuccess(needs, revisions));
     for (const job of jobs) {
       const expected = needs[job].result;
@@ -117,13 +134,25 @@ test('scoped plans require only their exact jobs, and every other job must be sk
       }
       needs[job].result = expected;
     }
-    if (updaterOnly) {
+    if (selected.includes('gitleaks_updater_only')) {
       const { outputs } = needs['workflow-lint'];
       for (const result of ['failure', 'cancelled', 'skipped', '', undefined]) {
         outputs.gitleaks_updater_tests = result;
         assert.throws(() => requireCiSuccess(needs, revisions), /Gitleaks updater test step must be success/);
       }
     }
+  }
+});
+
+test('selected builds and edition checks need successful steps even when their jobs succeeded', () => {
+  for (const [job, step, error] of [
+    ['kotlin-quality', 'bundle', /bundle verification must succeed/],
+    ['kotlin-quality', 'edition_apks', /edition APK and manifest checks must succeed/],
+    ['dart-quality', 'edition_updates', /update-selection edition checks must succeed/],
+  ]) {
+    const needs = prerequisites();
+    needs[job].outputs[step] = 'skipped';
+    assert.throws(() => requireCiSuccess(needs, revisions), error);
   }
 });
 
@@ -236,11 +265,13 @@ test('old and malformed revision bindings cannot approve even a docs-only plan',
 test('CLI rejects a complete successful plan from a different workflow revision', () => {
   const script = path.join(__dirname, '../../../tool/ci/require-ci-success.cjs');
   const result = childProcess.spawnSync(process.execPath, [script], {
+    cwd: os.tmpdir(),
     encoding: 'utf8',
     timeout: 5000,
     env: {
       ...process.env,
       CI_NEEDS: JSON.stringify(prerequisites('true')),
+      CI_EVENT: 'pull_request',
       CI_BASE_SHA: revisions.base_sha,
       CI_HEAD_SHA: revisions.head_sha,
       CI_MERGE_SHA: 'd'.repeat(40),

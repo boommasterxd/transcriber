@@ -93,9 +93,17 @@ internal class PillPlacement(private val context: Context) {
         area.inset(safe)
         area.inset(dp(edgeGap), dp(edgeGap))
         layout.width = minOf(dp(maxWidth), area.width().coerceAtLeast(1))
-        layout.height = minOf(dp(maxHeight), area.height().coerceAtLeast(1))
         val keyboard = metrics.windowInsets.getInsets(WindowInsets.Type.ime()).bottom
         val bottomGap = (keyboard - safe.bottom).coerceAtLeast(0)
+        // Keep the texture stable across pill states while reserving room for enlarged text.
+        val fontScale = context.resources.configuration.fontScale.coerceAtLeast(1f)
+        val availableHeight = if (vertical < 0f) {
+            (area.height() - bottomGap).coerceAtLeast(dp(baseHeight))
+        } else {
+            area.height()
+        }
+        val scaledHeight = (dp(baseHeight) * fontScale).roundToInt()
+        layout.height = minOf(scaledHeight, availableHeight, area.height().coerceAtLeast(1))
         val yRange = (area.height() - layout.height).coerceAtLeast(0)
         if (dx != 0f || dy != 0f) {
             drag(area, bottomGap, dx, dy)
@@ -119,7 +127,7 @@ internal class PillPlacement(private val context: Context) {
 
     private companion object {
         const val maxWidth = 328
-        const val maxHeight = 96
+        const val baseHeight = 96
         const val shadowX = 10
         const val shadowY = 9
         const val edgeGap = 3

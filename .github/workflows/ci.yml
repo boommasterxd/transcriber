@@ -26,6 +26,7 @@ jobs:
       jvm: ${{ steps.scope.outputs.jvm }}
       native: ${{ steps.scope.outputs.native }}
       build: ${{ steps.scope.outputs.build }}
+      editions: ${{ steps.scope.outputs.editions }}
       dependency_audit: ${{ steps.scope.outputs.dependency_audit }}
       gitleaks_updater_only: ${{ steps.scope.outputs.gitleaks_updater_only }}
       base_sha: ${{ steps.scope.outputs.base_sha }}
@@ -136,6 +137,9 @@ jobs:
     if: needs.changes.outputs.dart == 'true' || (needs.changes.outputs.build == 'true' && needs.changes.outputs.native != 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    outputs:
+      bundle: ${{ steps.bundle.outcome }}
+      edition_updates: ${{ steps.edition-updates.outcome }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -151,6 +155,7 @@ jobs:
         if: ${{ !cancelled() && needs.changes.outputs.dart == 'true' }}
         run: flutter analyze --fatal-infos --no-pub
       - name: Select and run affected critical tests
+        id: dart-tests
         if: ${{ !cancelled() && needs.changes.outputs.dart == 'true' }}
         env:
           CHANGE_BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
@@ -162,6 +167,13 @@ jobs:
             --output .dart_tool/ci/test-plan.json
           dart run tool/ci/run_test_plan.dart .dart_tool/ci/test-plan.json \
             --base "$CHANGE_BASE_SHA" --head "$CHANGE_HEAD_SHA" --checkout "$CHANGE_CHECKOUT_SHA"
+      - name: Verify update selection in both editions
+        id: edition-updates
+        if: needs.changes.outputs.editions == 'true' && steps.dart-tests.outcome == 'success'
+        run: |
+          reports=$(mktemp -d)
+          trap 'rm -rf -- "$reports"' EXIT
+          dart run tool/ci/run_edition_update_test.dart .dart_tool/ci/test-plan.json "$reports/tests.json"
       - name: Collect Dart metrics
         if: ${{ !cancelled() && needs.changes.outputs.dart == 'true' }}
         run: |
@@ -193,6 +205,7 @@ jobs:
         if: ${{ !cancelled() && needs.changes.outputs.build == 'true' && needs.changes.outputs.native != 'true' }}
         run: flutter build bundle --debug --no-pub
       - name: Verify bundle
+        id: bundle
         if: ${{ !cancelled() && needs.changes.outputs.build == 'true' && needs.changes.outputs.native != 'true' }}
         run: |
           test -s build/flutter_assets/kernel_blob.bin
@@ -251,6 +264,8 @@ jobs:
     timeout-minutes: 25
     outputs:
       native_tests: ${{ steps.native-tests.outcome }}
+      bundle: ${{ steps.bundle.outcome }}
+      edition_apks: ${{ steps.edition-apks.outcome }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Set up Node.js
@@ -287,6 +302,7 @@ jobs:
         working-directory: android
         run: ./gradlew :app:verifyAuditedAndroidDependencies :app:testDebugUnitTest
       - name: Verify Flutter bundle assembled by native tests
+        id: bundle
         if: ${{ !cancelled() && needs.changes.outputs.build == 'true' }}
         run: |
           for bundle in build/app/intermediates/flutter/debug/flutter_assets \
@@ -298,6 +314,24 @@ jobs:
           done
           echo 'No complete native Flutter debug bundle was found.' >&2
           exit 1
+      - name: Build and verify both debug APK editions
+        id: edition-apks
+        if: needs.changes.outputs.editions == 'true'
+        shell: bash
+        run: |
+          export ANDROID_BUILD_TOOLS="$ANDROID_HOME/build-tools/36.0.0"
+          apk=build/app/outputs/flutter-apk/app-debug.apk
+          for edition in full standard; do
+            standard=false
+            if [[ "$edition" == standard ]]; then
+              standard=true
+            fi
+            flutter build apk --debug --no-pub --target-platform android-arm64 \
+              --dart-define="STANDARD_EDITION=$standard"
+            test -s "$apk"
+            bash tool/package/verify_apk_edition.sh "$apk" "$edition"
+            unlink "$apk"
+          done
 
   dependency-audit:
     name: Dependency audit
@@ -315,8 +349,14 @@ jobs:
     needs: [changes, workflow-lint, dart-quality, jvm-quality, kotlin-quality, dependency-audit]
     runs-on: ubuntu-slim
     timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "26.x"
@@ -325,7 +365,13 @@ jobs:
       - name: Require every applicable CI job to succeed
         env:
           CI_NEEDS: ${{ toJSON(needs) }}
+          CI_EVENT: ${{ github.event_name }}
           CI_BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
           CI_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           CI_MERGE_SHA: ${{ github.sha }}
         run: node tool/ci/require-ci-success.cjs
+      - name: Report prerequisite job queue and execution times
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node tool/ci/report-runner-timing.cjs >> "$GITHUB_STEP_SUMMARY"

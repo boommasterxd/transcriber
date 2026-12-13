@@ -330,6 +330,8 @@ class AppStrings {
   String get deleteNoteTitle => _string(_StringKey.deleteNoteTitle);
   String get deleteNoteBody => _string(_StringKey.deleteNoteBody);
   String get noteDeleted => _string(_StringKey.noteDeleted);
+  String notesDeleted(int count) =>
+      _string(_StringKey.notesDeleted).replaceAll('{n}', '$count');
   String get undo => _string(_StringKey.undo);
   String get summarizeNote => _string(_StringKey.summarizeNote);
   String get retrySummary => _string(_StringKey.retrySummary);
@@ -422,6 +424,7 @@ class AppStrings {
   String get keyboardRecording => _string(_StringKey.keyboardRecording);
   String get keyboardCorrecting => _string(_StringKey.keyboardCorrecting);
   String get keyboardReconnect => _string(_StringKey.keyboardReconnect);
+  String get keyboardGap => _string(_StringKey.keyboardGap);
   String get keyboardStopping => _string(_StringKey.keyboardStopping);
   String get keyboardSensitiveField =>
       _string(_StringKey.keyboardSensitiveField);

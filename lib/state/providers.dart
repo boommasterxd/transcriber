@@ -9,6 +9,7 @@ import '../data/repositories/settings_repository.dart';
 import '../services/audio/audio_import_picker.dart';
 import '../services/audio/audio_recorder_service.dart';
 import '../services/processing/processing_pipeline.dart';
+import '../services/remote/provider_model_catalog.dart';
 import '../services/remote/remote_client_factory.dart';
 import '../services/storage/audio_cache_manager.dart';
 import '../services/storage/pending_audio_deletion_recovery.dart';
@@ -55,16 +56,27 @@ final pendingAudioDeletionRecoveryProvider =
       ),
     );
 
-typedef ProviderCredentialTester = Future<void> Function(
+typedef ProviderCredentialTester = Future<ProviderModelCatalog?> Function(
   RemoteProviderId provider,
   String apiKey,
 );
 
+final modelCatalogClientBuilderProvider = Provider<ProviderClientBuilder>(
+  (_) => RemoteClientFactory.create,
+);
+
 final providerCredentialTesterProvider = Provider<ProviderCredentialTester>(
   (ref) => (provider, apiKey) async {
-    final client = RemoteClientFactory.create(provider, apiKey);
+    final client = ref.read(modelCatalogClientBuilderProvider)(
+      provider,
+      apiKey,
+    );
     try {
+      if (provider == RemoteProviderId.openai) {
+        return await client.loadModelCatalog();
+      }
       await client.testConnection();
+      return null;
     } finally {
       client.close();
     }

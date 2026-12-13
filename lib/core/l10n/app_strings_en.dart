@@ -289,6 +289,7 @@ const Map<_StringKey, Object> _enStrings = {
   _StringKey.deleteNoteTitle: 'Delete transcript?',
   _StringKey.deleteNoteBody: 'You’ll have a few seconds to undo this.',
   _StringKey.noteDeleted: 'Transcript deleted',
+  _StringKey.notesDeleted: '{n} transcripts deleted',
   _StringKey.undo: 'Undo',
   _StringKey.summarizeNote: 'Summarize transcript',
   _StringKey.retrySummary: 'Retry summary',
@@ -392,6 +393,7 @@ const Map<_StringKey, Object> _enStrings = {
   _StringKey.keyboardRecording: 'Dictating',
   _StringKey.keyboardCorrecting: 'Text preview',
   _StringKey.keyboardReconnect: 'Reconnecting',
+  _StringKey.keyboardGap: 'Audio gap · Paused',
   _StringKey.keyboardStopping: 'Finishing dictation',
   _StringKey.keyboardSensitiveField:
       'You can’t dictate in this protected field.',

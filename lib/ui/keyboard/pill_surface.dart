@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/l10n/app_strings.dart';
@@ -65,6 +68,7 @@ class _PillSurfaceState extends State<PillSurface> {
     final next = controller.state;
     // Interim text and elapsed time are not displayed in the pill.
     if (_displayed.selection != next.selection ||
+        _displayed.editor != next.editor ||
         _displayed.phase != next.phase ||
         _displayed.errorCode != next.errorCode) {
       setState(() => _displayed = next);
@@ -75,6 +79,7 @@ class _PillSurfaceState extends State<PillSurface> {
   Widget build(BuildContext context) {
     final state = _displayed;
     final error = state.phase == DictationPhase.error;
+    final labels = _labels(context, state);
     return DictationHold(
       state: state,
       start: controller.start,
@@ -85,20 +90,51 @@ class _PillSurfaceState extends State<PillSurface> {
       ),
       builder: (resume, slide) {
         final content = error
-            ? _errorPanel(context, state)
-            : _controls(context, state, resume, slide);
+            ? _errorPanel(context, state, labels.single)
+            : _controls(context, state, resume, slide, labels);
         return PillViewport(
           expanded: state.isActive,
           shortcut: controller.toggleFromShortcut,
           error: error,
-          builder: (expansion) => AnimatedSwitcher(
+          labels: labels,
+          builder: (expansion, contentHeight) => AnimatedSwitcher(
             duration: AppTheme.motion(context, 150),
             layoutBuilder: _layers,
-            child: content(expansion),
+            child: content(expansion, contentHeight),
           ),
         );
       },
     );
+  }
+
+  List<TextSpan> _labels(BuildContext context, DictationState state) {
+    final type = Theme.of(context).textTheme;
+    if (state.phase == DictationPhase.ready) {
+      return [
+        TextSpan(
+          text: state.mode.streamsAudio
+              ? strings.dictationLiveShort
+              : strings.dictationStopShort,
+          style: type.labelLarge,
+        ),
+        TextSpan(text: modelName(state.modelId), style: type.labelSmall),
+      ];
+    }
+    if (state.phase == DictationPhase.error ||
+        state.isActive && state.errorCode == 'audio_gap') {
+      return [
+        TextSpan(
+          text: state.isActive
+              ? strings.keyboardGap
+              : dictationStatusText(state, strings),
+          style: type.bodySmall?.copyWith(
+            color: context.palette.body,
+            height: 1.24,
+          ),
+        ),
+      ];
+    }
+    return const [];
   }
 
   static Widget _layers(Widget? current, List<Widget> previous) => Stack(
@@ -112,23 +148,25 @@ class _PillSurfaceState extends State<PillSurface> {
     ],
   );
 
-  Widget Function(double) _errorPanel(
+  Widget Function(double, double) _errorPanel(
     BuildContext context,
     DictationState state,
+    TextSpan label,
   ) {
-    final panel = _error(context, state);
-    return (expansion) => Opacity(
+    final panel = _error(context, state, label);
+    return (expansion, _) => Opacity(
       opacity: const Interval(.5, .82).transform(expansion),
       child: panel,
     );
   }
 
   /// Keep buttons and the meter mounted while only their positions change.
-  Widget Function(double) _controls(
+  Widget Function(double, double) _controls(
     BuildContext context,
     DictationState state,
     GlobalKey resume,
     RecordingSlide? slide,
+    List<TextSpan> labels,
   ) {
     final ready = state.phase == DictationPhase.ready;
     final paused = state.phase == DictationPhase.paused;
@@ -153,14 +191,18 @@ class _PillSurfaceState extends State<PillSurface> {
             color: context.palette.action,
           );
     final ribbon = _ribbon(state, busy);
+    final actions = _accessibilityActions(state, canStop);
     final label = ready
         ? '${strings.pillStart}, ${modelName(state.modelId)}, ${strings.dictationTiming(state.mode)}'
         : dictationStatusText(state, strings);
-    return (expansion) => Semantics(
+    return (expansion, contentHeight) => Semantics(
       button: ready,
+      container: state.isActive,
+      explicitChildNodes: state.isActive,
       liveRegion: state.isActive,
       label: label,
       onTap: ready ? controller.start : null,
+      customSemanticsActions: actions,
       child: InkWell(
         excludeFromSemantics: true,
         customBorder: const StadiumBorder(),
@@ -173,31 +215,9 @@ class _PillSurfaceState extends State<PillSurface> {
               : TextDirection.ltr,
           child: PillMicrophone(
             expansion: expansion,
-            waveform: SizedBox(
-              height: 33 + 13 * expansion,
-              child: ready
-                  ? ExcludeSemantics(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              state.mode.streamsAudio
-                                  ? strings.dictationLiveShort
-                                  : strings.dictationStopShort,
-                              style: Theme.of(context).textTheme.labelLarge,
-                            ),
-                            Text(
-                              modelName(state.modelId),
-                              style: Theme.of(context).textTheme.labelSmall,
-                            ),
-                          ],
-                        ),
-                      ),
-                    )
-                  : ribbon,
-            ),
+            waveform: labels.isEmpty
+                ? SizedBox(height: 33 + 13 * expansion, child: ribbon)
+                : _labelContent(labels, contentHeight),
             symbol: symbol,
             discard: MotionSwap(value: target != null, child: discard),
             pause: MotionSwap(
@@ -208,6 +228,52 @@ class _PillSurfaceState extends State<PillSurface> {
         ),
       ),
     );
+  }
+
+  Widget _labelContent(List<TextSpan> labels, double contentHeight) =>
+      ExcludeSemantics(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: contentHeight),
+          child: SingleChildScrollView(
+            primary: false,
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Column(
+              children: [
+                for (final label in labels)
+                  Text.rich(label, textAlign: TextAlign.center),
+              ],
+            ),
+          ),
+        ),
+      );
+
+  Map<CustomSemanticsAction, VoidCallback>? _accessibilityActions(
+    DictationState state,
+    bool canPause,
+  ) {
+    if (!state.isActive) return null;
+    final source = controller;
+    VoidCallback whileCurrent(Future<void> Function() invoke) => () {
+      if (!mounted || controller != source) return;
+      final current = source.state;
+      if (current.phase == state.phase && current.editor == state.editor) {
+        unawaited(invoke());
+      }
+    };
+
+    return {
+      if (canPause)
+        CustomSemanticsAction(
+          label: state.phase == DictationPhase.paused
+              ? strings.recResume
+              : strings.recPause,
+        ): whileCurrent(
+          source.togglePause,
+        ),
+      CustomSemanticsAction(label: _discardLabel(state)): whileCurrent(
+        source.cancel,
+      ),
+    };
   }
 
   Widget _ribbon(DictationState state, bool busy) {
@@ -267,10 +333,12 @@ class _PillSurfaceState extends State<PillSurface> {
         ),
       );
 
+  String _discardLabel(DictationState state) => state.mode.streamsAudio
+      ? strings.keyboardCancel
+      : strings.discardRecording;
+
   Widget _discard(BuildContext context, DictationState state) => IconButton(
-    tooltip: state.mode.streamsAudio
-        ? strings.keyboardCancel
-        : strings.discardRecording,
+    tooltip: _discardLabel(state),
     onPressed: state.isActive ? controller.cancel : null,
     icon: Icon(
       state.mode.streamsAudio
@@ -294,7 +362,7 @@ class _PillSurfaceState extends State<PillSurface> {
     ),
   );
 
-  Widget _error(BuildContext context, DictationState state) {
+  Widget _error(BuildContext context, DictationState state, TextSpan label) {
     final mic = state.errorCode == 'microphone_denied';
     return Row(
       children: [
@@ -305,15 +373,11 @@ class _PillSurfaceState extends State<PillSurface> {
         ),
         Expanded(
           child: SingleChildScrollView(
+            primary: false,
             child: Semantics(
               container: true,
               liveRegion: true,
-              child: Text(
-                dictationStatusText(state, strings),
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodySmall
-                    ?.copyWith(color: context.palette.body, height: 1.24),
-              ),
+              child: Text.rich(label, textAlign: TextAlign.center),
             ),
           ),
         ),

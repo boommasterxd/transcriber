@@ -36,7 +36,7 @@ void main() {
 }
 
 void _registerUndoAcrossRoutesTest() {
-  testWidgets('undo restores the transcript after leaving its reader', (
+  testWidgets('undo restores consecutive deletions after leaving the reader', (
     tester,
   ) async {
     final database = testDatabase();
@@ -44,23 +44,32 @@ void _registerUndoAcrossRoutesTest() {
     final note = _sharedNote();
     final settings = AppSettings.initial().copyWith(onboarded: true);
     final strings = AppStrings.of(settings.language);
-    await repository.saveAll([note]);
+    final other = _sharedNote(id: 'another', title: 'Second transcript');
+    await repository.saveAll([note, other]);
     await _pumpApp(tester, settings, database: database);
     final title = find.text(note.title);
-    await tester.tap(title);
-    await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.delete_outline_rounded));
-    await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(TextButton, strings.delete));
-    await tester.pumpAndSettle();
+    Future<void> delete(Finder item) async {
+      await tester.tap(item);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.delete_outline_rounded));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(TextButton, strings.delete));
+      await tester.pumpAndSettle();
+    }
+
+    await delete(title);
 
     expect(find.byType(TranscriptDetailScreen), findsNothing);
     expect(title, findsNothing);
     expect(await repository.findById(note.id), isNull);
+    await delete(find.text(other.title));
+    expect(await repository.findById(other.id), isNull);
+    expect(find.text(strings.notesDeleted(2)), findsOneWidget);
     await tester.tap(find.widgetWithText(SnackBarAction, strings.undo));
     await tester.pumpAndSettle();
 
     expect(title, findsOneWidget);
+    expect(await repository.findById(other.id), isNotNull);
     final restored = await repository.findById(note.id);
     expect(restored?.fullTranscriptText, note.fullTranscriptText);
   });

@@ -4,21 +4,31 @@
 
 Transcriber is an Android app for recording, importing and transcribing audio. The app stores your notes and settings on your device. For transcription, optional summaries and live dictation, it connects directly to the AI provider you choose. You use your own provider account. BoomApps does not receive recordings, transcripts, API keys or telemetry through the operation of the app.
 
+[Controller and contact](#controller-and-contact) · [Your rights](#your-rights)
+
 ## Controller and contact
 
 The controller for the activities of BoomApps described in this policy is BoomApps, Yannick Schäfer, Am Mäuerchen 12, 67591 Mölsheim, Germany. Send privacy and support inquiries to [yannickschaefer@boomapps.de](mailto:yannickschaefer@boomapps.de).
+
+You or your organisation decide why you process content on your device and which AI provider receives it. BoomApps supplies the software and does not receive this content. Where you are the controller for personal data processing, you must determine the applicable legal basis beforehand.
 
 ## Data on your device
 
 ### Audio, notes and settings
 
+#### Working copies
+
 When you record audio, select an audio file or share one to the app, Transcriber temporarily stores the audio on your device. Your original files remain in their source apps. These working copies are used for processing and allow you to retry a failed operation. After 24 hours, the app removes unused working copies the next time it cleans up.
+
+#### Saved notes
 
 When you save a note, the app stores it and the transcript locally, along with any summary, key points and tasks. By default, it also keeps an audio copy for playback. In the privacy settings, you can choose to have the app delete the audio copy after successful processing for future operations. If a summary fails, the app stores an error message with the transcript. The message can contain personal information from the provider's response.
 
 Saved notes remain on your device until you delete them. When you delete a note, the app also deletes any associated error message. Once the deletion is final, the app removes the audio copy if it is no longer in use. If removal fails, the app tries again during later cleanups.
 
 Some entries from older notes may remain on your device as local recovery data. You can remove these entries by deleting the app's data in Android.
+
+#### Backups
 
 The app excludes its data from new Android cloud backups and Android device transfers. Manage existing external copies and older system backups in the service that holds them or in Android.
 
@@ -27,6 +37,8 @@ The app excludes its data from new Android cloud backups and Android device tran
 The app reads and stores the settings, credentials and content it needs for the feature you request. Where section 25 of Germany's TDDDG applies to this device access, the technically necessary access is based on section 25(2)(2) TDDDG.
 
 The app needs Android's microphone permission for new recordings and live dictation. You can change this permission in Android and still use saved notes without microphone access.
+
+#### Providing data
 
 The cloud feature you choose requires your own API key and the relevant audio recording or transcript text. You are under no obligation to provide these. Without them, the corresponding cloud feature cannot run. Summaries and live dictation are optional.
 
@@ -37,6 +49,8 @@ When you copy, the app puts the transcript or the selected passage on the Androi
 ### Dictation
 
 The dictation keyboard and dictation pill use the selected transcription model. For live dictation, the app streams microphone audio to the selected provider during dictation. For other models, the app temporarily holds the audio in memory and sends it only when recording ends, including when the time limit is reached. If you discard the recording beforehand, no audio is sent in this case. The app does not create a local audio file for dictation. The recognized text appears in the active text field.
+
+If you cancel live dictation, audio already sent may remain with the provider.
 
 To use the optional dictation pill, enable Transcriber’s accessibility service in Android. It checks the type of the active input field and whether the keyboard is visible on your device. It does not read existing text from the field. During live dictation, the service inserts confirmed text segments into the active field as you speak. If you cancel, text already inserted remains in the field. For other models, the service inserts the text only after recording ends. The app stores the pill’s position on your device. You can disable the service at any time in Android.
 
@@ -72,6 +86,8 @@ By default, OpenAI does not use API data to train its models. This may change if
 
 The app connects to the global API address. This means that processing may take place outside the European Economic Area, particularly in the United States. [OpenAI's privacy policy](https://openai.com/policies/eu-privacy-policy/) and [OpenAI's API data controls](https://developers.openai.com/api/docs/guides/your-data) explain account data, processing and retention. The international safeguards under the API agreement include the standard contractual clauses incorporated in that agreement.
 
+For Chat and Responses requests, the app disables additional storage of responses by OpenAI. The rules for abuse monitoring logs still apply.
+
 ### Google Gemini
 
 Your Google contracting entity depends on the billing address of your cloud project. Under the standard terms for Germany, it is Google Cloud EMEA Limited, 70 Sir John Rogerson’s Quay, Dublin 2, Ireland. In the European Economic Area, Switzerland and the United Kingdom, Google requires a project with active billing.
@@ -80,21 +96,21 @@ Google processes account, billing and usage data separately under its [privacy p
 
 Under the [Gemini API terms](https://ai.google.dev/gemini-api/terms), Google processes content from paid services under its [Data Processing Addendum](https://business.safety.google/processorterms/) and does not use that content to improve its products.
 
-### Google abuse monitoring
+#### Google abuse monitoring
 
 For safety and abuse checks, Google retains inputs, context and responses for 55 days under its [abuse monitoring policy](https://aistudio.google.com/docs/usage-policies#how-we-handle-data). Authorized staff may review flagged content. Google may also process this data outside the European Economic Area. The terms include standard contractual clauses for relevant international transfers.
 
-### Temporary audio files at Google
+#### Temporary audio files at Google
 
 Google says its [Gemini file service](https://aistudio.google.com/docs/files#delete-uploaded) automatically deletes uploaded audio files after 48 hours. Transcriber attempts to delete these files once processing has finished.
 
-### Google project logs and datasets
+#### Google project logs and datasets
 
 The app disables additional logging for each individual request for audio file transcription, summarization and advanced text cleanup. This does not change your Google Cloud project settings. Google’s [abuse monitoring](https://aistudio.google.com/docs/usage-policies#how-we-handle-data) is unaffected. Under [Google's project logging policy](https://aistudio.google.com/docs/logs-policy), entries stored in your project are marked for deletion after a maximum of 55 days, depending on the setting. Entries saved in datasets have no fixed retention period.
 
 If you share such datasets with Google through your project, Google may use their content to improve its products and train its models. Google prohibits sharing personal, sensitive or confidential data, as well as data from apps available to users in the European Economic Area, Switzerland or the United Kingdom.
 
-### Unpaid Gemini services
+#### Unpaid Gemini services
 
 If you use Gemini outside the European Economic Area, Switzerland and the United Kingdom through an unpaid service, Google uses the content you submit and the responses to provide, improve and develop its products and services. Human reviewers may read, annotate and process the content and responses. Google prohibits submitting sensitive, confidential or personal information to these services.
 
@@ -107,6 +123,8 @@ We delete emails once we have finished dealing with the inquiry and no longer ne
 ### Hostinger Mail
 
 We use Hostinger Mail to receive and deliver emails and filter spam. The service processes messages, addresses and technical delivery data.
+
+[Hostinger privacy policy](https://www.hostinger.com/legal/privacy-policy)
 
 For customers based in Germany, the [Hostinger Terms of Service](https://www.hostinger.com/legal/universal-terms-of-service-agreement) identify Hostinger International Ltd., 61 Lordou Vironos Str., 6023 Larnaca, Cyprus, as the contracting party. Hostinger processes customer data on our behalf under its [Data Processing Addendum](https://www.hostinger.com/legal/dpa).
 

@@ -1,3 +1,6 @@
+import 'dart:ui' show SemanticsAction;
+
+import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -27,6 +30,38 @@ class _Settings extends Fake implements SettingsRepository {
 }
 
 void main() {
+  testWidgets('Pill semantics pause, resume, and discard one recording', (
+    tester,
+  ) async {
+    final platform = FakeDictationPlatform();
+    final controller = await _mount(tester, platform, true);
+    final strings = AppStrings.of(AppLanguage.de);
+
+    tester.semantics.tap(
+      find.semantics.byLabel(RegExp('^${RegExp.escape(strings.pillStart)},')),
+    );
+    await _settle(tester);
+    await _performPillAction(
+      tester,
+      strings.keyboardRecording,
+      strings.recPause,
+    );
+    expect(controller.state.phase, DictationPhase.paused);
+
+    await _performPillAction(tester, strings.recPaused, strings.recResume);
+    expect(controller.state.phase, DictationPhase.recording);
+
+    final discard = controller.state.mode.streamsAudio
+        ? strings.keyboardCancel
+        : strings.discardRecording;
+    await _performPillAction(tester, strings.keyboardRecording, discard);
+    await _expectReady(tester, controller);
+    expect(platform.commits, isEmpty);
+    expect(platform.starts, hasLength(1));
+    expect(platform.pauseCount, 1);
+    expect(platform.resumeCount, 1);
+  });
+
   for (final pill in [false, true]) {
     testWidgets(
       '${pill ? "Pill" : "Keyboard"} keeps the same dictation across slide and tap pauses',
@@ -48,15 +83,40 @@ void main() {
         expect(controller.state.phase, DictationPhase.paused);
         await tester.longPress(resume);
         await _settle(tester);
-        await tester.runAsync(() => Future<void>.value());
-        await _settle(tester);
-        expect(controller.state.phase, DictationPhase.ready);
+        await _expectReady(tester, controller);
         expect(platform.starts, hasLength(1));
         expect(platform.pauseCount, 3);
         expect(platform.resumeCount, 3);
       },
     );
   }
+}
+
+Future<void> _expectReady(
+  WidgetTester tester,
+  DictationController controller,
+) async {
+  await tester.runAsync(() => Future<void>.value());
+  await _settle(tester);
+  expect(controller.state.phase, DictationPhase.ready);
+}
+
+Future<void> _performPillAction(
+  WidgetTester tester,
+  String status,
+  String action,
+) async {
+  final finder = find.semantics.byLabel(status);
+  final data = finder.evaluate().single.getSemanticsData();
+  final actionId = data.customSemanticsActionIds!.singleWhere(
+    (id) => CustomSemanticsAction.getAction(id)?.label == action,
+  );
+  tester.semantics.performAction(
+    finder,
+    SemanticsAction.customAction,
+    args: actionId,
+  );
+  await _settle(tester);
 }
 
 Future<void> _settle(WidgetTester tester) async {

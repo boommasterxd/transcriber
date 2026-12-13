@@ -42,9 +42,9 @@ class AnimatedSegmentedControl extends StatelessWidget {
   Widget build(BuildContext context) => RepaintBoundary(
     child: LayoutBuilder(
       builder: (context, bounds) {
-        if (compact) return _compactBar(context);
         final labelWidth = _longestLabel(context);
         final slot = (bounds.maxWidth - 8) / options.length;
+        if (compact && slot >= labelWidth + 12) return _compactBar(context);
         final vertical = slot < labelWidth + (keepIcons ? 36 : 14);
         final showIcons = vertical || slot >= labelWidth + 36;
         final palette = context.palette;
@@ -125,7 +125,10 @@ class AnimatedSegmentedControl extends StatelessWidget {
     );
     double width = 0;
     for (final option in options) {
-      painter.text = TextSpan(text: option.label, style: _labelStyle);
+      painter.text = TextSpan(
+        text: option.label,
+        style: compact ? _compactLabelStyle : _labelStyle,
+      );
       painter.layout();
       if (painter.width > width) width = painter.width;
     }
@@ -153,7 +156,7 @@ class AnimatedSegmentedControl extends StatelessWidget {
         selected: selected,
         vertical: vertical,
         showIcon: showIcon,
-        compact: compact,
+        compact: compact && !vertical,
       ),
     );
   }
@@ -198,6 +201,7 @@ const _labelStyle = TextStyle(
   fontSize: 14,
   fontWeight: FontWeight.w600,
 );
+final _compactLabelStyle = _labelStyle.copyWith(fontSize: 13);
 
 class _Segment extends StatelessWidget {
   const _Segment({
@@ -246,16 +250,15 @@ class _Segment extends StatelessWidget {
     );
   }
 
-  Widget _compact(BuildContext context, AppPalette palette) => SizedBox(
-    height: 48,
+  Widget _compact(BuildContext context, AppPalette palette) => ConstrainedBox(
+    constraints: const BoxConstraints(minHeight: 48),
     child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 11),
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+      child: Center(
+        heightFactor: 1,
         child: AnimatedDefaultTextStyle(
           duration: AppTheme.motion(context, 160),
-          style: _labelStyle.copyWith(
-            fontSize: 13,
+          style: _compactLabelStyle.copyWith(
             color: option.enabled && selected
                 ? palette.accentDeep
                 : palette.muted,

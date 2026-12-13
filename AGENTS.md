@@ -124,6 +124,7 @@ See [`docs/security.md`](docs/security.md) for trust boundaries and current resi
 | [`docs/ci-test-selection.md`](docs/ci-test-selection.md) | Explains impacted-test selection, conservative fallbacks, runner reuse, and dependency-cache policy. |
 | [`docs/code-quality.md`](docs/code-quality.md) | Defines strict quality gates, local verification commands, and CI behavior. |
 | [`docs/configuration.md`](docs/configuration.md) | Documents supported toolchains, runtime settings, external services, and secret handling. |
+| [`docs/decisions/accessibility-limitations.md`](docs/decisions/accessibility-limitations.md) | Records accepted limitations of pill placement, waveforms and focus borders. |
 | [`docs/decisions/bounded-native-recording.md`](docs/decisions/bounded-native-recording.md) | Explains native WAV byte limits, capture ownership, and lifecycle synchronization. |
 | [`docs/decisions/cloud-byok-and-drift.md`](docs/decisions/cloud-byok-and-drift.md) | Records the cloud-only BYOK and Drift persistence decision. |
 | [`docs/decisions/repository-admin-bypass.md`](docs/decisions/repository-admin-bypass.md) | Records the owner's accepted admin bypass and its effect on required checks. |
