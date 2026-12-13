@@ -220,11 +220,19 @@ final class AudioCacheManager {
   Future<bool> _isOwned(File file, AudioOwnership ownership) async {
     final paths = await _paths;
     if (ownership == AudioOwnership.retained) {
-      return _isWithin(await paths.retainedAudioDir(), file);
+      final root = p.join(paths.supportRoot.path, 'audio', 'retained');
+      if (p.dirname(file.path) != root || p.normalize(file.path) != file.path) {
+        return false;
+      }
+      return await FileSystemEntity.type(p.dirname(root), followLinks: false) ==
+              FileSystemEntityType.directory &&
+          await FileSystemEntity.type(root, followLinks: false) ==
+              FileSystemEntityType.directory &&
+          await FileSystemEntity.type(file.path, followLinks: false) ==
+              FileSystemEntityType.file;
     }
-    return await _isWithin(await paths.importCacheDir(), file) ||
-        await _isWithin(await paths.sharedCacheDir(), file) ||
-        await _isWithin(await paths.recordingCacheDir(), file);
+    final root = await paths.temporaryRootFor(file);
+    return root != null && await _isWithin(root, file);
   }
 
   Future<bool> _isWithin(Directory root, File file) async {

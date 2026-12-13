@@ -7,6 +7,8 @@ import '../models/note_history.dart';
 import '../models/transcript_note.dart';
 import 'notes_history_query.dart';
 
+part 'note_queries.dart';
+
 /// Persists notes and their ordered child collections in Drift.
 class NotesRepository {
   static const maxPendingAudioDeletionBatchSize = 128;
@@ -31,8 +33,7 @@ class NotesRepository {
     ),
   );
 
-  Future<int?> loadHistoryTotal(HistoryPage page) =>
-      _database.transaction(() => _history.loadTotal(page));
+  Future<int?> loadHistoryTotal(HistoryPage page) => _history.loadTotal(page);
 
   /// The history counter and this connection's view of other engines' commits.
   Future<({int history, int peer})> readNotesRevision() async {
@@ -76,7 +77,7 @@ class NotesRepository {
     // writer lock, including across the share engine's separate connection.
     if (!await _claimPendingAudioDeletion(path)) return true;
 
-    if (await _hasRetainedAudioReference(path)) {
+    if (await _hasAudioReference(path)) {
       return true;
     }
 
@@ -101,80 +102,14 @@ class NotesRepository {
     return removed != 0;
   }
 
-  Future<bool> _hasRetainedAudioReference(String path) async {
+  Future<bool> _hasAudioReference(String path) async {
     final row =
         await (_database.selectOnly(_database.notesTable)
               ..addColumns([_database.notesTable.id])
-              ..where(
-                _database.notesTable.audioPath.equals(path) &
-                    _database.notesTable.audioOwnership.equals(
-                      AudioOwnership.retained.id,
-                    ),
-              )
+              ..where(_database.notesTable.audioPath.equals(path))
               ..limit(1))
             .getSingleOrNull();
     return row != null;
-  }
-
-  Future<TranscriptNote?> _findById(String id) async {
-    final row = await (_database.select(
-      _database.notesTable,
-    )..where((table) => table.id.equals(id))).getSingleOrNull();
-    if (row == null) return null;
-    final points =
-        await (_database.select(_database.notePointsTable)
-              ..where((table) => table.noteId.equals(id))
-              ..orderBy([(table) => OrderingTerm.asc(table.position)]))
-            .get();
-    final todos =
-        await (_database.select(_database.noteTodosTable)
-              ..where((table) => table.noteId.equals(id))
-              ..orderBy([(table) => OrderingTerm.asc(table.position)]))
-            .get();
-    final segments =
-        await (_database.select(_database.transcriptSegmentsTable)
-              ..where((table) => table.noteId.equals(id))
-              ..orderBy([(table) => OrderingTerm.asc(table.position)]))
-            .get();
-    return _fromRow(
-      row,
-      points.map((point) => point.content).toList(),
-      todos
-          .map((todo) => TodoItem(text: todo.content, done: todo.done))
-          .toList(),
-      segments.map((line) => TranscriptLine(text: line.content)).toList(),
-    );
-  }
-
-  Future<List<TranscriptNote>> _load() async {
-    final rows = await (_database.select(
-      _database.notesTable,
-    )..orderBy([(table) => OrderingTerm.desc(table.createdAt)])).get();
-    if (rows.isEmpty) return const [];
-
-    final noteIds = rows.map((row) => row.id).toSet();
-    final points = await (_database.select(
-      _database.notePointsTable,
-    )..orderBy([(table) => OrderingTerm.asc(table.position)])).get();
-    final todos = await (_database.select(
-      _database.noteTodosTable,
-    )..orderBy([(table) => OrderingTerm.asc(table.position)])).get();
-    final segments = await (_database.select(
-      _database.transcriptSegmentsTable,
-    )..orderBy([(table) => OrderingTerm.asc(table.position)])).get();
-
-    final pointsByNote = _groupPoints(points, noteIds);
-    final todosByNote = _groupTodos(todos, noteIds);
-    final segmentsByNote = _groupSegments(segments, noteIds);
-    return [
-      for (final row in rows)
-        _fromRow(
-          row,
-          pointsByNote[row.id] ?? const [],
-          todosByNote[row.id] ?? const [],
-          segmentsByNote[row.id] ?? const [],
-        ),
-    ];
   }
 
   /// Adds or restores one note without replacing another engine's snapshot.
@@ -209,16 +144,36 @@ class NotesRepository {
   }
 
   Future<TranscriptNote> _storeNote(TranscriptNote note) async {
-    await _database
-        .into(_database.notesTable)
-        .insertOnConflictUpdate(_toNoteCompanion(note));
-    await _deleteChildren(note.id);
+    final values = _toNoteCompanion(note);
+    final insert = _database.into(_database.notesTable);
+    final created = await insert.insertReturningOrNull(
+      values,
+      onConflict: DoNothing(),
+    );
+    final row =
+        created ??
+        await insert.insertReturning(
+          values,
+          onConflict: DoUpdate((_) => values),
+        );
+    // Snapshot mutable inputs once. RETURNING supplies normalized timestamps,
+    // while child rows have no generated columns to read back.
+    final todos = [
+      for (final item in note.todos) TodoItem(text: item.text, done: item.done),
+    ];
+    final saved = _fromRow(
+      row,
+      note.points.toList(),
+      todos,
+      note.transcript.toList(),
+    );
     await _database.batch((batch) {
-      batch.insertAll(_database.notePointsTable, _pointRows([note]));
-      batch.insertAll(_database.noteTodosTable, _todoRows([note]));
-      batch.insertAll(_database.transcriptSegmentsTable, _segmentRows([note]));
+      if (created == null) _deleteChildren(batch, note.id);
+      batch.insertAll(_database.notePointsTable, _pointRows([saved]));
+      batch.insertAll(_database.noteTodosTable, _todoRows([saved]));
+      batch.insertAll(_database.transcriptSegmentsTable, _segmentRows([saved]));
     });
-    return (await _findById(note.id))!;
+    return saved;
   }
 
   /// Deletes only the requested note and returns its persisted audio metadata.
@@ -268,10 +223,10 @@ class NotesRepository {
     if (retainedAudioPath != null) {
       await _queuePendingAudioDeletion(retainedAudioPath);
     }
-    await _deleteChildren(id);
-    await (_database.delete(
-      _database.notesTable,
-    )..where((table) => table.id.equals(id))).go();
+    await _database.batch((batch) {
+      _deleteChildren(batch, id);
+      batch.deleteWhere(_database.notesTable, (row) => row.id.equals(id));
+    });
   }
 
   /// Toggles a persisted item atomically without rewriting unrelated data.
@@ -289,16 +244,13 @@ class NotesRepository {
     return TodoItem(text: todo.content, done: todo.done);
   }
 
-  Future<void> _deleteChildren(String id) async {
-    await (_database.delete(
-      _database.notePointsTable,
-    )..where((table) => table.noteId.equals(id))).go();
-    await (_database.delete(
-      _database.noteTodosTable,
-    )..where((table) => table.noteId.equals(id))).go();
-    await (_database.delete(
+  void _deleteChildren(Batch batch, String id) {
+    batch.deleteWhere(_database.notePointsTable, (t) => t.noteId.equals(id));
+    batch.deleteWhere(_database.noteTodosTable, (t) => t.noteId.equals(id));
+    batch.deleteWhere(
       _database.transcriptSegmentsTable,
-    )..where((table) => table.noteId.equals(id))).go();
+      (t) => t.noteId.equals(id),
+    );
   }
 
   /// Explicit snapshot replacement for imports and test fixtures only.
@@ -344,40 +296,6 @@ class NotesRepository {
       await _database.batch((batch) => batch.insertAll(table, chunk));
     }
   }
-
-  TranscriptNote _fromRow(
-    NotesTableData row,
-    List<String> points,
-    List<TodoItem> todos,
-    List<TranscriptLine> segments,
-  ) => TranscriptNote(
-    metadata: NoteMetadata(
-      id: row.id,
-      title: row.title,
-      speaker: row.speaker,
-      source: NoteSource.fromId(row.source),
-      durationSec: row.durationSec,
-      createdAt: DateTime.fromMillisecondsSinceEpoch(row.createdAt),
-    ),
-    origins: NoteOrigins(
-      asrIsLocal: row.asrIsLocal,
-      summaryIsLocal: row.summaryIsLocal,
-      asrName: row.asrName,
-      asrSub: row.asrSub,
-      llmName: row.llmName,
-      llmSub: row.llmSub,
-    ),
-    content: NoteContent(
-      gist: row.gist,
-      summaryError: row.summaryError,
-      points: points,
-      todos: todos,
-      transcript: segments,
-    ),
-    audioPath: row.audioPath,
-    audioOwnership: AudioOwnership.fromId(row.audioOwnership),
-    titleIsAiGenerated: row.titleIsAiGenerated,
-  );
 
   NotesTableCompanion _toNoteCompanion(TranscriptNote note) =>
       NotesTableCompanion.insert(
@@ -435,49 +353,6 @@ class NotesRepository {
       ),
     ),
   );
-
-  Map<String, List<String>> _groupPoints(
-    List<NotePointsTableData> rows,
-    Set<String> noteIds,
-  ) {
-    final result = <String, List<String>>{};
-    for (final row in rows) {
-      if (noteIds.contains(row.noteId)) {
-        result.putIfAbsent(row.noteId, () => []).add(row.content);
-      }
-    }
-    return result;
-  }
-
-  Map<String, List<TodoItem>> _groupTodos(
-    List<NoteTodosTableData> rows,
-    Set<String> noteIds,
-  ) {
-    final result = <String, List<TodoItem>>{};
-    for (final row in rows) {
-      if (noteIds.contains(row.noteId)) {
-        result
-            .putIfAbsent(row.noteId, () => [])
-            .add(TodoItem(text: row.content, done: row.done));
-      }
-    }
-    return result;
-  }
-
-  Map<String, List<TranscriptLine>> _groupSegments(
-    List<TranscriptSegmentsTableData> rows,
-    Set<String> noteIds,
-  ) {
-    final result = <String, List<TranscriptLine>>{};
-    for (final row in rows) {
-      if (noteIds.contains(row.noteId)) {
-        result
-            .putIfAbsent(row.noteId, () => [])
-            .add(TranscriptLine(text: row.content));
-      }
-    }
-    return result;
-  }
 }
 
 final class NotesDeletion {
