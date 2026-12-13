@@ -1,0 +1,155 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../core/theme/app_theme.dart';
+import 'motion_transition.dart';
+
+/// A single edit or undo moves adjacent rows. Larger result changes use one
+/// fade rather than running an animation controller for every search result.
+class MotionList<T> extends StatefulWidget {
+  const MotionList({
+    super.key,
+    required this.items,
+    required this.identify,
+    required this.builder,
+    this.swipeToDelete = false,
+  });
+
+  final List<T> items;
+  final Object Function(T) identify;
+  final Widget Function(int) builder;
+  final bool swipeToDelete;
+
+  @override
+  State<MotionList<T>> createState() => _MotionListState<T>();
+}
+
+class _MotionListState<T> extends State<MotionList<T>>
+    with SingleTickerProviderStateMixin {
+  var _list = GlobalKey<SliverAnimatedListState>();
+  late final _opacity = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 165),
+    reverseDuration: const Duration(milliseconds: 85),
+    value: 1,
+  )..addStatusListener(_finishReplacement);
+  MotionList<T>? _leaving;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!MediaQuery.disableAnimationsOf(context)) return;
+    if (_leaving != null) _list = GlobalKey<SliverAnimatedListState>();
+    _leaving = null;
+    _opacity.value = 1;
+  }
+
+  @override
+  void dispose() {
+    _opacity.dispose();
+    super.dispose();
+  }
+
+  // Keep the previous rows only for the fade-out. During rapid typing, swap
+  // directly to the latest result at the midpoint without queuing searches.
+  void _replace(MotionList<T> old) {
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _list = GlobalKey<SliverAnimatedListState>();
+    } else if (old.items.isEmpty || _opacity.isDismissed) {
+      _list = GlobalKey<SliverAnimatedListState>();
+      _opacity.forward(from: 0);
+    } else {
+      _leaving = old;
+      _opacity.reverse();
+    }
+  }
+
+  void _finishReplacement(AnimationStatus status) {
+    if (status != AnimationStatus.dismissed || _leaving == null) return;
+    setState(() {
+      _leaving = null;
+      _list = GlobalKey<SliverAnimatedListState>();
+    });
+    _opacity.forward();
+  }
+
+  @override
+  void didUpdateWidget(MotionList<T> oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final old = oldWidget.items;
+    final next = widget.items;
+    final delta = next.length - old.length;
+    final state = _list.currentState;
+    if (state == null || _leaving != null || identical(old, next)) return;
+
+    final id = widget.identify;
+    int index = 0;
+    while (index < old.length &&
+        index < next.length &&
+        id(old[index]) == id(next[index])) {
+      index++;
+    }
+    if (index == old.length && delta == 0) return;
+    if (old.isEmpty || delta.abs() != 1 || !_sameTail(old, next, index)) {
+      _replace(oldWidget);
+      return;
+    }
+
+    if (delta > 0) {
+      state.insertItem(index, duration: AppTheme.motion(context, 235));
+    } else {
+      state.removeItem(
+        index,
+        (_, animation) => motionContent(
+          true,
+          _row(
+            animation,
+            oldWidget.builder(index),
+            hide: oldWidget.swipeToDelete,
+          ),
+        ),
+        duration: AppTheme.motion(context, 205),
+      );
+    }
+  }
+
+  bool _sameTail(List<T> old, List<T> next, int index) {
+    final id = widget.identify;
+    final shorter = old.length < next.length ? old : next;
+    final longer = identical(shorter, old) ? next : old;
+    for (var i = index; i < shorter.length; i++) {
+      if (id(shorter[i]) != id(longer[i + 1])) return false;
+    }
+    return true;
+  }
+
+  Widget _row(Animation<double> animation, Widget child, {bool hide = false}) {
+    if (animation == kAlwaysCompleteAnimation) return child;
+    return SizeTransition(
+      sizeFactor: animation.drive(CurveTween(curve: Curves.easeInOutCubic)),
+      alignment: Alignment.topCenter,
+      child: FadeTransition(
+        // The finger has already moved a swiped row offscreen.
+        opacity: hide
+            ? kAlwaysDismissedAnimation
+            : animation.drive(CurveTween(curve: const Interval(.4, 1))),
+        child: child,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final visible = _leaving ?? widget;
+    return SliverFadeTransition(
+      opacity: _opacity,
+      sliver: SliverAnimatedList(
+        key: _list,
+        initialItemCount: visible.items.length,
+        itemBuilder: (_, index, animation) => motionContent(
+          _leaving != null,
+          _row(animation, visible.builder(index)),
+        ),
+      ),
+    );
+  }
+}
