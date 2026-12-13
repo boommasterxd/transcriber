@@ -293,6 +293,7 @@ class AppStrings {
   String get dictationMicHelp => _string(_StringKey.dictationMicHelp);
   String get micNotGranted => _string(_StringKey.micNotGranted);
   String get micBlockedHelp => _string(_StringKey.micBlockedHelp);
+  String get recordMicHelp => _string(_StringKey.recordMicHelp);
   String get dictationDefault => _string(_StringKey.dictationDefault);
   String get keyboardSystem => _string(_StringKey.keyboardSystem);
   String get keyboardPicker => _string(_StringKey.keyboardPicker);
@@ -321,6 +322,8 @@ class AppStrings {
   String get permissionChangeFailed =>
       _string(_StringKey.permissionChangeFailed);
   String get recRelease => _string(_StringKey.recRelease);
+  String get recReleaseTranscribe => _string(_StringKey.recReleaseTranscribe);
+  String get recFinished => _string(_StringKey.recFinished);
   String get setupReadFailed => _string(_StringKey.setupReadFailed);
   String get keyboardSection => _string(_StringKey.keyboardSection);
   String get keyboardGuideTitle => _string(_StringKey.keyboardGuideTitle);

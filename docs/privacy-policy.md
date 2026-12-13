@@ -46,7 +46,11 @@ Die weitere Verarbeitung durch die empfangende App richtet sich nach deren Einst
 
 Die App übermittelt Audio und Sprach- oder Modelleinstellungen an Ihren Transkriptionsanbieter. Bei eingeschalteter Zusammenfassung übermittelt sie den Transkripttext und die dafür ausgewählten Einstellungen an Ihren Zusammenfassungsanbieter. Zusammenfassungen sind standardmäßig eingeschaltet und lassen sich in den Einstellungen ausschalten. Auch bei ausgeschalteter automatischer Zusammenfassung können Sie für ein einzelnes Transkript eine Zusammenfassung anfordern. Erst wenn Sie diese Aktion auswählen, übermittelt die App den Transkripttext und die ausgewählten Einstellungen an den angezeigten Zusammenfassungsanbieter.
 
-Wenn Sie in der App aufnehmen, startet die Verarbeitung, sobald Sie auf ‚Transkribieren‘ tippen. Wenn Sie eine Audiodatei auswählen, mit Transcriber öffnen oder an Transcriber teilen, startet die Verarbeitung automatisch. Die gewählten Empfänger sehen Sie in der Modellauswahl. Wird eine unterbrochene Dateiauswahl wiederhergestellt, startet die Verarbeitung erst nach Ihrer Bestätigung.
+### Beginn der Verarbeitung
+
+Wenn Sie in der App aufnehmen, startet die Verarbeitung, sobald Sie auf ‚Transkribieren‘ tippen oder nach dem Gedrückthalten zum Aufnehmen oder Fortsetzen loslassen. Wenn Sie zum Pausensymbol ziehen, wird die Aufnahme nur unterbrochen. Wenn Sie eine Audiodatei auswählen, mit Transcriber öffnen oder an Transcriber teilen, startet die Verarbeitung automatisch. Die gewählten Empfänger sehen Sie in der Modellauswahl. Wird eine unterbrochene Dateiauswahl wiederhergestellt, startet die Verarbeitung erst nach Ihrer Bestätigung.
+
+### API-Schlüssel und Verbindung
 
 Beim Verbinden sendet die App den neu eingegebenen API-Schlüssel zur Prüfung an den jeweiligen Anbieter. Erst nach erfolgreicher Prüfung speichert sie ihn im sicheren Speicher des Geräts. Bei späteren Verbindungsprüfungen, beim Abrufen der Modellliste und bei Anfragen zur Verarbeitung verwendet die App den gespeicherten Schlüssel zur Authentifizierung beim Anbieter. Der Anbieter erhält bei der Verbindung auch technische Angaben wie Ihre IP-Adresse und den Zeitpunkt.
 

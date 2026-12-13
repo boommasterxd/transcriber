@@ -86,12 +86,12 @@ class TranscriptLibrary extends ConsumerWidget {
         ),
         if (!keyboardVisible)
           Positioned(
-            bottom: 14,
-            left: 14,
-            right: 14,
+            bottom: AppTheme.dockInset,
+            left: AppTheme.dockInset,
+            right: AppTheme.dockInset,
             child: Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 384),
+                constraints: const BoxConstraints(maxWidth: AppTheme.dockWidth),
                 child: CaptureDock(
                   strings: strings,
                   onPickFile: () => pickHomeAudio(context, ref),

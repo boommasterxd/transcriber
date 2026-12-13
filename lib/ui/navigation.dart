@@ -1,11 +1,20 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../core/theme/app_theme.dart';
 import 'navigation_routes.dart';
 import 'processing_navigation.dart';
 import 'screens/detail/transcript_detail_screen.dart';
 import 'screens/record/record_screen.dart';
+import 'screens/record/record_transition.dart';
+import 'widgets/recording_slide.dart';
 
 export 'processing_navigation.dart' show ProcessingNavigationRequest;
+
+typedef RecordHandoff = ({
+  GlobalKey key,
+  double progress,
+  RecordingSlide? release,
+});
 
 /// Global navigator key so background events (share intents) can navigate.
 final navigatorKey = GlobalKey<NavigatorState>();
@@ -21,8 +30,11 @@ class AppNavigator {
     return openSettingsRoute(context, showUpdates: showUpdates);
   }
 
-  static Future<void> openRecord(BuildContext context) =>
-      Navigator.of(context).push(fadeSlideRoute(const RecordScreen()));
+  static Future<void> openRecord(
+    BuildContext context,
+    RecordOrigin origin, {
+    RecordHandoff? fromHold,
+  }) => Navigator.of(context).push(_RecordRoute(context, origin, fromHold));
 
   static Future<void> openDetail(BuildContext context, String noteId) =>
       Navigator.of(context)
@@ -38,5 +50,41 @@ class AppNavigator {
     bool replace = false,
   }) {
     return startProcessingRoute(context, request, replace: replace);
+  }
+}
+
+/// A quick release continues from the preview's current frame. The route
+/// still owns a full reverse animation when the recording is dismissed.
+class _RecordRoute extends PageRouteBuilder<void> {
+  _RecordRoute(BuildContext context, this.origin, this.hold)
+    : super(
+        opaque: !origin.split,
+        transitionDuration: origin.duration(context),
+        reverseTransitionDuration: AppTheme.motion(context, 265),
+        pageBuilder: (_, animation, _) => RecordScreen(
+          key: hold?.key,
+          origin: origin,
+          animation: animation,
+          slide: hold?.release,
+        ),
+      );
+
+  final RecordHandoff? hold;
+  final RecordOrigin origin;
+
+  @override
+  AnimationController createAnimationController() {
+    final controller = super.createAnimationController()
+      ..value = hold?.progress ?? 0;
+    origin.pane?.parent = controller;
+    return controller;
+  }
+
+  @override
+  void dispose() {
+    if (origin.pane?.parent == controller) {
+      origin.pane?.parent = kAlwaysDismissedAnimation;
+    }
+    super.dispose();
   }
 }
