@@ -63,7 +63,7 @@ internal class AudioCacheQuota(private val maximumBytes: Long = defaultMaximumBy
         minimum: Long,
         recordingOnly: Boolean = false,
     ): Lease {
-        require(minimum in 1L..maximum && maximum <= maximumImportBytes)
+        require(minimum in 1L..maximum && maximum <= maximumReservationBytes)
         val destination = availableDestination(owner, file, recordingOnly)
         val usage = scan(owner)
         if (destination in leases) throw IOException("Audio cache destination is already reserved")
@@ -165,7 +165,7 @@ internal class AudioCacheQuota(private val maximumBytes: Long = defaultMaximumBy
 
     companion object {
         private const val defaultMaximumBytes = 512L * 1024 * 1024
-        const val maximumImportBytes = 250L * 1024 * 1024
+        private const val maximumReservationBytes = 250L * 1024 * 1024
         private const val maximumDiscardRetries = 16
         private const val temporaryTtlMillis = 24L * 60 * 60 * 1000
         val shared = AudioCacheQuota()

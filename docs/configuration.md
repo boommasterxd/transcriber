@@ -83,7 +83,8 @@ The application applies separate import and transcription limits. One MiB is 1,0
 
 | Boundary | Maximum audio file size | Applies to |
 |---|---:|---|
-| Import and Android share/open-file input | 250 MiB (262,144,000 bytes) | The app-owned working copy, before provider-specific validation. |
+| Android file selection and share/open-file input | 100 MiB (104,857,600 bytes) | The app-owned working copy, before provider-specific validation. |
+| General audio validation | 250 MiB (262,144,000 bytes) | Validation of audio files and retention of managed copies. |
 | Gemini batch transcription | 100 MiB (104,857,600 bytes) | Gemini Files uploads. |
 | OpenAI file transcription | 25 MB (25,000,000 bytes) | OpenAI Audio Transcriptions requests. |
 | OpenAI inline audio | 20 MiB (20,971,520 bytes) | Chat Completions audio input. |
