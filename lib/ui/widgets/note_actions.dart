@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/l10n/app_strings.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/toast.dart';
 import '../../data/models/transcript_note.dart';
 import '../../state/notes_controller.dart';
@@ -59,7 +60,7 @@ void _offerUndo(
   }
 
   _dismissOpenUndo = () => resolveUndo(restore: false);
-  final snackbar = messenger.showSnackBar(
+  final snackbar = messenger.showNotice(
     SnackBar(
       content: Text(strings.noteDeleted),
       behavior: SnackBarBehavior.floating,
@@ -69,9 +70,6 @@ void _offerUndo(
         onPressed: () => unawaited(resolveUndo(restore: true)),
       ),
     ),
-    snackBarAnimationStyle: MediaQuery.disableAnimationsOf(messenger.context)
-        ? AnimationStyle.noAnimation
-        : null,
   );
   unawaited(
     snackbar.closed.then((reason) {
@@ -106,9 +104,7 @@ Future<void> _restoreOrRetry(
 Future<bool> _retryRestore(BuildContext context, AppStrings strings) async {
   return await showDialog<bool>(
         context: context,
-        animationStyle: MediaQuery.disableAnimationsOf(context)
-            ? AnimationStyle.noAnimation
-            : null,
+        animationStyle: AppTheme.overlayMotion(context),
         barrierDismissible: false,
         builder: (dialogContext) => AlertDialog(
           title: Text(strings.errorTitle),
@@ -142,9 +138,7 @@ Future<void> _finalizeDeletion(
 Future<bool> confirmDeleteNote(BuildContext context, AppStrings strings) async {
   final result = await showDialog<bool>(
     context: context,
-    animationStyle: MediaQuery.disableAnimationsOf(context)
-        ? AnimationStyle.noAnimation
-        : null,
+    animationStyle: AppTheme.overlayMotion(context),
     builder: (ctx) => AlertDialog(
       scrollable: true,
       title: Text(strings.deleteNoteTitle),

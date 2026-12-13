@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_palette.dart';
 import '../../../../services/remote/remote_api_client.dart';
-import '../../../widgets/buttons.dart';
+import '../../../widgets/pressable_scale.dart';
 
 /// Activates a model choice independently of keyboard focus traversal.
 class RemoteModelOption extends StatelessWidget {

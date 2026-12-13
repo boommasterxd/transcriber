@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/theme/app_theme.dart';
 import 'navigation_routes.dart';
 import 'processing_navigation.dart';
+import 'route_motion.dart';
 import 'screens/detail/transcript_detail_screen.dart';
 import 'screens/record/record_screen.dart';
 import 'screens/record/record_transition.dart';
@@ -37,8 +38,9 @@ class AppNavigator {
   }) => Navigator.of(context).push(_RecordRoute(context, origin, fromHold));
 
   static Future<void> openDetail(BuildContext context, String noteId) =>
-      Navigator.of(context)
-          .push(fadeSlideRoute(TranscriptDetailScreen(noteId: noteId)));
+      Navigator.of(
+        context,
+      ).push(fadeSlideRoute(context, TranscriptDetailScreen(noteId: noteId)));
 
   /// Starts the processing [request]; the processing screen routes to the
   /// detail screen on success. When [replace] is true the current route is

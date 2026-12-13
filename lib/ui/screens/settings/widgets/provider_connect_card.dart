@@ -6,6 +6,8 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/app_palette.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../../../../core/toast.dart';
 import '../../../../data/catalog/remote_catalog.dart';
 import '../../../../data/models/remote_provider.dart';
 import '../../../../state/connections_controller.dart';
@@ -182,7 +184,7 @@ class _ProviderConnectCardState extends ConsumerState<ProviderConnectCard> {
       // Use the same recovery message if Android cannot launch a browser.
     }
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
+    ScaffoldMessenger.of(context).showNotice(
       SnackBar(content: Text(ref.read(stringsProvider).keyPageError)),
     );
   }
@@ -190,6 +192,7 @@ class _ProviderConnectCardState extends ConsumerState<ProviderConnectCard> {
   void _showKeyHelp() {
     showDialog<void>(
       context: context,
+      animationStyle: AppTheme.overlayMotion(context),
       builder: (_) => ProviderKeyHelpDialog(
         provider: widget.provider,
         onOpenPage: _openKeyPage,

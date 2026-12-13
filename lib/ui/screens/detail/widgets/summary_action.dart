@@ -9,6 +9,7 @@ import '../../../../services/processing/processing_profile.dart';
 import '../../../../state/connections_controller.dart';
 import '../../../../state/note_summary_controller.dart';
 import '../../../../state/settings_controller.dart';
+import '../../../route_motion.dart';
 import '../../../widgets/motion.dart';
 import '../../../widgets/motion_transition.dart';
 import '../../../widgets/provider_logo.dart';
@@ -228,7 +229,7 @@ class SummaryAction extends ConsumerWidget {
 
   Future<void> _connect(BuildContext context, WidgetRef ref) async {
     await Navigator.of(context)
-        .push<void>(MaterialPageRoute(builder: (_) => const ApiKeysScreen()));
+        .push<void>(fadeSlideRoute(context, const ApiKeysScreen()));
     if (context.mounted) ref.invalidate(noteSummaryProvider(note.id));
   }
 }

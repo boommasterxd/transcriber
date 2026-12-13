@@ -2,8 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/app_palette.dart';
-import '../../../widgets/buttons.dart';
 import '../../../widgets/glass.dart';
+import '../../../widgets/pressable_scale.dart';
 import '../../../widgets/voice_ribbon.dart';
 import 'hold_record_button.dart';
 

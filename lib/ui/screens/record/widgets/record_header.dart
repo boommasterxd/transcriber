@@ -89,9 +89,7 @@ Future<bool> confirmDiscardRecording(
 ) async {
   final decision = await showDialog<bool>(
     context: context,
-    animationStyle: MediaQuery.disableAnimationsOf(context)
-        ? AnimationStyle.noAnimation
-        : null,
+    animationStyle: AppTheme.overlayMotion(context),
     builder: (context) => AlertDialog(
       scrollable: true,
       title: Text(strings.discardRecording),

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:transcriber/app.dart';
+import 'package:transcriber/core/l10n/app_strings.dart';
 import 'package:transcriber/data/database/app_database.dart';
 import 'package:transcriber/data/models/app_settings.dart';
 import 'package:transcriber/data/models/audio_ownership.dart';
@@ -28,9 +29,41 @@ void main() {
   tearDown(() => permissions.uninstall());
 
   _registerRevokedMicrophoneTest(() => permissions);
+  _registerUndoAcrossRoutesTest();
   _registerResumeRefreshTest();
   _registerContinuousHistoryTests();
   _registerBoundedHistoryTest();
+}
+
+void _registerUndoAcrossRoutesTest() {
+  testWidgets('undo restores the transcript after leaving its reader', (
+    tester,
+  ) async {
+    final database = testDatabase();
+    final repository = NotesRepository(database);
+    final note = _sharedNote();
+    final settings = AppSettings.initial().copyWith(onboarded: true);
+    final strings = AppStrings.of(settings.language);
+    await repository.saveAll([note]);
+    await _pumpApp(tester, settings, database: database);
+    final title = find.text(note.title);
+    await tester.tap(title);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.delete_outline_rounded));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, strings.delete));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(TranscriptDetailScreen), findsNothing);
+    expect(title, findsNothing);
+    expect(await repository.findById(note.id), isNull);
+    await tester.tap(find.widgetWithText(SnackBarAction, strings.undo));
+    await tester.pumpAndSettle();
+
+    expect(title, findsOneWidget);
+    final restored = await repository.findById(note.id);
+    expect(restored?.fullTranscriptText, note.fullTranscriptText);
+  });
 }
 
 void _registerRevokedMicrophoneTest(
