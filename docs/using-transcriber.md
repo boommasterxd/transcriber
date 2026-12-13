@@ -57,3 +57,15 @@ Under **Settings** on phones or **Settings → General** on tablets, choose **Sy
 </p>
 
 Under **Language & region**, choose English or German for **App language**. **Audio language** is a separate setting for the speech you want to transcribe. Leave it on **Auto** for automatic detection.
+
+## Update Transcriber
+
+After setup, opening the main app checks GitHub for stable releases by default. Tap **View update** on the notice, or open **Settings → Updates**. Your installed version appears below the app name. Tap **What’s new?** or a version in the list to read its release notes in Transcriber before downloading. **View on GitHub** opens the full release in your browser.
+
+1. Tap **Download**. You can switch apps while Android downloads the APK. When you return, Transcriber checks the downloaded file and offers the next step. **Cancel** discards the download.
+2. If Android asks for permission, tap **Android settings**, enable **Allow from this source** for Transcriber and return. This permission is separate from permission granted to a browser for your first install. If your device is managed and the control is blocked, ask your administrator.
+3. Finish any recordings or dictation. Tap **Install now** and confirm **Update** in Android. Reopen Transcriber to check the installed version. You can revoke the permission in Android’s **Install unknown apps** settings afterwards.
+
+If Android stops the download or you lose your connection, open **Settings → Updates** and tap **Resume download**. Transcriber reuses the saved portion when GitHub supports resuming it. The app can reuse a matching APK from its private cache for up to a day. Android can clear this cache sooner when storage runs low.
+
+Turn off **Check for updates** during setup or on the Updates screen to stop automatic checks. Use **Check GitHub** or the refresh icon to check manually. Sharing, opening audio, dictation and returning to the app from the background do not trigger checks. The installer only accepts official builds. If verification fails, check again before retrying and keep Android’s security protections enabled.

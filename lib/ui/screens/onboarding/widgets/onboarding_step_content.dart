@@ -6,6 +6,7 @@ import '../../../widgets/surfaces.dart';
 import '../../../widgets/voice_ribbon.dart';
 import '../../settings/widgets/appearance_section.dart';
 import '../../settings/widgets/language_section.dart';
+import '../../settings/widgets/update_launch_preference.dart';
 import '../onboarding_step_gate.dart';
 import 'onboarding_cloud_step.dart';
 import 'onboarding_models_step.dart';
@@ -65,6 +66,8 @@ class OnboardingStepContent extends StatelessWidget {
                     LanguageSection(),
                     SizedBox(height: AppTheme.rowGap),
                     AppearanceSection(),
+                    SizedBox(height: AppTheme.rowGap),
+                    UpdateLaunchPreference(),
                   ],
                 ),
               },

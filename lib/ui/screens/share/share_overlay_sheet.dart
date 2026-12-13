@@ -121,7 +121,7 @@ class _ShareSheetContentState extends ConsumerState<ShareSheetContent>
     if (_saving || _finishing || _openingSettings) return;
     _openingSettings = true;
     try {
-      await AppNavigator.openSettings(context);
+      await AppNavigator.openSettings(context, showUpdates: false);
       // This path is offered only for missing credentials, before any upload.
       if (mounted) startProcessing();
     } finally {

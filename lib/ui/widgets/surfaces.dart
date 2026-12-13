@@ -60,10 +60,11 @@ class SurfaceCard extends StatelessWidget {
 
 /// A section heading in the same reading order as its contents.
 class SectionLabel extends StatelessWidget {
-  const SectionLabel(this.text, {super.key, this.padding});
+  const SectionLabel(this.text, {super.key, this.padding, this.headingLevel});
 
   final String text;
   final EdgeInsetsGeometry? padding;
+  final int? headingLevel;
 
   @override
   Widget build(BuildContext context) {
@@ -72,6 +73,7 @@ class SectionLabel extends StatelessWidget {
       child: Semantics(
         container: true,
         header: true,
+        headingLevel: headingLevel,
         child: Text(text, style: Theme.of(context).textTheme.titleMedium),
       ),
     );

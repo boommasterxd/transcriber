@@ -6,6 +6,7 @@ import '../../../data/models/remote_provider.dart';
 import '../../../state/connections_controller.dart';
 import '../../../state/remote_models_provider.dart';
 import '../../../state/settings_controller.dart';
+import '../../../state/update_controller.dart';
 import 'onboarding_step_gate.dart';
 import 'widgets/onboarding_layout.dart';
 
@@ -38,6 +39,11 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       }
       if (!mounted) return;
       if (forward && _step == SetupStep.preferences) {
+        final preference = ref.read(updatePreferenceProvider).asData?.value;
+        if (preference != null) {
+          await ref.read(updatePreferenceProvider.notifier).save(preference);
+        }
+        if (!mounted) return;
         await ref
             .read(settingsControllerProvider.notifier)
             .completeOnboarding();

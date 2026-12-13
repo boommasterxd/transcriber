@@ -37,6 +37,7 @@
 | **[Tablet view](#your-library-and-note-side-by-side)** | Browse the library on the left while reading or listening on the right. |
 | **[Personalization](#make-it-yours)** | Choose from five accent colors with matching app icons. Switch themes or follow Android. |
 | **Provider choice** | Use OpenAI or Google Gemini for speech to text. Pick a separate provider for summaries or turn them off. |
+| **[GitHub updates](docs/using-transcriber.md#update-transcriber)** | Read the changelog before downloading. Switch apps during the download and install when you’re ready. |
 
 ## Dictate where you type
 
@@ -92,6 +93,8 @@ You need an **Android 8.0 or newer ARM64 phone or tablet**, internet access and 
 2. On **Connect a provider**, choose OpenAI or Google Gemini, paste your key and tap **Connect**. Tap **Next**.
 3. Choose a **Speech to text** model. **Summary** is on by default. Choose its model or turn it off. Tap **Next**, set your language and appearance, then tap **Done**.
 4. Tap **Record** and allow microphone access. Say a few words, then tap **Transcribe**. Your new note opens when processing finishes.
+
+The main app checks GitHub at startup by default. Turn this off during setup or under [Settings → Updates](docs/using-transcriber.md#update-transcriber).
 
 ## Where your audio goes
 

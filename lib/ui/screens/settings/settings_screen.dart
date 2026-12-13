@@ -8,13 +8,16 @@ import '../../widgets/app_scaffold.dart';
 import 'api_keys_screen.dart';
 import 'model_settings_screen.dart';
 import 'settings_section_screen.dart';
+import 'updates_screen.dart';
 import 'widgets/settings_navigation_tile.dart';
 import 'widgets/settings_page.dart';
 import 'widgets/settings_version_footer.dart';
 
 /// Direct access to credentials, models and dictation, with inline phone preferences.
 class SettingsScreen extends ConsumerStatefulWidget {
-  const SettingsScreen({super.key});
+  const SettingsScreen({super.key, this.showUpdates = true});
+
+  final bool showUpdates;
 
   @override
   ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
@@ -48,6 +51,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             const ApiKeysScreen(),
           ),
           (strings.keyboardSection, Icons.keyboard_outlined, _keyboard),
+          if (widget.showUpdates)
+            (
+              strings.updates,
+              Icons.system_update_rounded,
+              const UpdatesScreen(),
+            ),
         ];
         final menu = SettingsPage(
           title: strings.setTitle,

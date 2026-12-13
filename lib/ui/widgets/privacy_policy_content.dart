@@ -80,6 +80,7 @@ class PolicyContent extends StatelessWidget {
       SectionLabel(
         chapter.title,
         padding: const EdgeInsets.only(top: 8, bottom: 10),
+        headingLevel: 2,
       ),
       ..._paragraphs(context),
     ],
@@ -94,6 +95,7 @@ class PolicyContent extends StatelessWidget {
         yield SectionLabel(
           block.substring(4),
           padding: const EdgeInsets.symmetric(vertical: 12),
+          headingLevel: 3,
         );
         continue;
       }
