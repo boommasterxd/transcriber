@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'data/database/app_database.dart';
 import 'data/database/legacy_preferences_migrator.dart';
+import 'data/database/legacy_audio_repair.dart';
 import 'data/models/app_settings.dart';
 import 'data/models/remote_provider.dart';
 import 'data/models/transcript_note.dart';
@@ -254,6 +255,10 @@ Future<AppBootstrapData> loadAppBootstrap({
       secureStorage: secureStorage,
     );
     final resolvedCacheManager = cacheManager ?? AudioCacheManager();
+    await repairLegacyRecordings(
+      resolvedDatabase,
+      resolvedCacheManager.ownsLegacyRecording,
+    );
     // Only overlap independent reads once migration has completed. Both must
     // settle before we hand off the database or close it on startup failure.
     final (settings, connections) = await (

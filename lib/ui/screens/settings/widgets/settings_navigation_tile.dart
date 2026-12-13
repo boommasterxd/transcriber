@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_palette.dart';
-import '../../../navigation_routes.dart';
+import '../../../route_motion.dart';
 import '../../../widgets/motion_transition.dart';
 import 'settings_page.dart';
 

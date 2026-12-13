@@ -194,11 +194,11 @@ class _SpeedMark extends StatelessWidget {
     final bolt = Icon(Icons.bolt_rounded, size: 17, color: color);
     if (speed == ProcessingSpeed.fast) return bolt;
     return SizedBox(
-      width: 22,
+      width: 26,
       height: 17,
       child: Stack(
         children: [
-          Icon(Icons.bolt_rounded, size: 14, color: color),
+          bolt,
           Positioned(right: 0, child: bolt),
         ],
       ),

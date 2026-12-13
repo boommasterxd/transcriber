@@ -13,6 +13,8 @@ import '../../state/dictation_state.dart';
 import '../widgets/state_message.dart';
 import '../widgets/app_scaffold.dart';
 import '../widgets/buttons.dart';
+import '../widgets/recording_slide.dart';
+import 'dictation_hold.dart';
 import '../widgets/motion.dart';
 import '../widgets/motion_transition.dart';
 import '../widgets/recording_controls.dart';

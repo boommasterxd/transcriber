@@ -14,10 +14,12 @@ class PillViewport extends StatefulWidget {
     required this.expanded,
     required this.error,
     required this.builder,
+    required this.shortcut,
     super.key,
   });
 
   final bool expanded;
+  final ValueChanged<String> shortcut;
   final bool error;
   final Widget Function(double expansion) builder;
 
@@ -33,7 +35,7 @@ class _PillViewportState extends State<PillViewport> {
       padding: EdgeInsets.zero,
     ),
   );
-  static const _compact = Size(146, 74);
+  static const _compact = Size(210, 74);
   static const _active = Size(328, 74);
   static const _error = Size(312, 96);
   Alignment? _anchor;
@@ -52,6 +54,10 @@ class _PillViewportState extends State<PillViewport> {
   }
 
   Future<void> _handleCall(MethodCall call) async {
+    if (call.method == 'shortcut') {
+      widget.shortcut(call.arguments as String);
+      return;
+    }
     if (call.method != 'anchor') throw MissingPluginException();
     _align((call.arguments as List).cast<double>());
   }

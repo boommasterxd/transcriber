@@ -42,7 +42,7 @@ function jobPlan(outputs) {
   return {
     'workflow-lint': flags.workflow,
     'dart-quality': flags.dart || (flags.build && !flags.native),
-    'jvm-quality': flags.jvm && !flags.native,
+    'jvm-quality': flags.jvm && (!flags.native || flags.workflow),
     'kotlin-quality': flags.native,
     'dependency-audit': flags.dependency_audit,
   };
@@ -65,9 +65,14 @@ function requireCiSuccess(needs, revisions) {
     }
   }
   if (plan['workflow-lint']) {
-    const expected = needs.changes.outputs.gitleaks_updater_only === 'true' ? 'success' : 'skipped';
-    if (needs['workflow-lint'].outputs?.gitleaks_updater_tests !== expected) {
-      throw new Error(`The dedicated Gitleaks updater test step must be ${expected}.`);
+    const updaterOnly = needs.changes.outputs.gitleaks_updater_only === 'true';
+    const updater = updaterOnly ? 'success' : 'skipped';
+    const integration = updaterOnly ? 'skipped' : 'success';
+    if (needs['workflow-lint'].outputs?.gitleaks_updater_tests !== updater) {
+      throw new Error(`The dedicated Gitleaks updater test step must be ${updater}.`);
+    }
+    if (needs['workflow-lint'].outputs?.gitleaks_integration !== integration) {
+      throw new Error(`The proposed Gitleaks integration test step must be ${integration}.`);
     }
   }
   if (plan['kotlin-quality']) {

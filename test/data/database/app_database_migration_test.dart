@@ -6,6 +6,37 @@ import 'package:transcriber/data/database/app_database.dart';
 import 'package:transcriber/data/repositories/notes_repository.dart';
 
 void main() {
+  test('a newer schema is rejected without changing its version', () async {
+    final root = await Directory.systemTemp.createTemp('future-schema-');
+    final file = File('${root.path}/notes.db');
+    addTearDown(() => root.delete(recursive: true));
+    final newer = AppDatabase(
+      NativeDatabase(
+        file,
+        setup: (db) {
+          db.execute('PRAGMA user_version = 99');
+        },
+      ),
+    );
+    await expectLater(newer.customSelect('SELECT 1').get(), throwsStateError);
+    await newer.close();
+    int? actual;
+    final reopened = AppDatabase(
+      NativeDatabase(
+        file,
+        setup: (db) {
+          actual = db.select('PRAGMA user_version').single.values.first as int;
+        },
+      ),
+    );
+    addTearDown(reopened.close);
+    await expectLater(
+      reopened.customSelect('SELECT 1').get(),
+      throwsStateError,
+    );
+    expect(actual, 99);
+  });
+
   test(
     'v1 to v7 preserves note content and leaves title provenance unknown',
     () async {

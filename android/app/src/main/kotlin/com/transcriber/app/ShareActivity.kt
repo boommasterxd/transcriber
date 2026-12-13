@@ -19,6 +19,7 @@ class ShareActivity : FlutterActivity() {
     private lateinit var importCoordinator: ShareImportCoordinator
     private var channel: MethodChannel? = null
     private var audioCacheChannel: AudioCacheChannel? = null
+    private var clipboardChannel: SensitiveClipboardChannel? = null
 
     // shareMain lives in lib/main.dart so the default resolution works in AOT.
     override fun getDartEntrypointFunctionName(): String = "shareMain"
@@ -69,6 +70,7 @@ class ShareActivity : FlutterActivity() {
         }
         val messenger = flutterEngine.dartExecutor.binaryMessenger
         KeyboardSettingsChannel(this, messenger).register()
+        clipboardChannel = SensitiveClipboardChannel(this, messenger).also { it.register() }
         launcherIconChannel = LauncherIconChannel(applicationContext, messenger)
         val owner = AudioCacheQuota.shared.owner(cacheDir)
         audioCacheChannel = AudioCacheChannel(messenger, owner).also { it.register() }
@@ -93,6 +95,8 @@ class ShareActivity : FlutterActivity() {
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        clipboardChannel?.dispose()
+        clipboardChannel = null
         launcherIconChannel?.dispose()
         launcherIconChannel = null
         if (::importCoordinator.isInitialized) importCoordinator.cancel()

@@ -2,9 +2,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/l10n/app_strings.dart';
 import '../../core/theme/app_palette.dart';
+import '../../core/theme/app_theme.dart';
 import 'motion_transition.dart';
 import 'buttons.dart';
 import 'glass.dart';
+import 'recording_slide.dart';
+
+enum RecordControlMode { normal, holding, review, preparing }
 
 /// The keyboard keeps discard within reach. In the recorder it lives in the
 /// header, away from the button that sends the completed recording.
@@ -15,70 +19,118 @@ class RecordControls extends StatelessWidget {
     required this.strings,
     required this.actions,
     this.compact = false,
-    this.finished = false,
+    this.mode = RecordControlMode.normal,
   });
 
   final bool paused;
   final AppStrings strings;
   final RecordingActions actions;
   final bool compact;
-  final bool finished;
+  final RecordControlMode mode;
+
+  bool get finished => mode == RecordControlMode.review;
+  bool get holding => mode == RecordControlMode.holding;
 
   @override
   Widget build(BuildContext context) {
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: compact ? 380 : AppTheme.dockWidth),
+      child: GlassSurface(
+        floating: !compact,
+        padding: const EdgeInsets.all(6),
+        child: compact
+            ? _buttons(context)
+            : MotionSize(
+                alignment: Alignment.bottomCenter,
+                child: MotionSwap(
+                  value: (mode, mode == RecordControlMode.normal && paused),
+                  child: switch (mode) {
+                    RecordControlMode.holding => HoldRecordingRow(
+                      transcribe: true,
+                      strings: strings,
+                      slide: actions.slide!,
+                    ),
+                    RecordControlMode.preparing => PillButton(
+                      label: strings.tabRecord,
+                      icon: Icons.mic_rounded,
+                      onTap: null,
+                    ),
+                    _ => _buttons(context),
+                  },
+                ),
+              ),
+      ),
+    );
+  }
+
+  Widget _buttons(BuildContext context) {
     final palette = context.palette;
     final pauseLabel = paused ? strings.recResume : strings.recPause;
     final pauseIcon = paused ? Icons.play_arrow_rounded : Icons.pause_rounded;
-    return ConstrainedBox(
-      constraints: BoxConstraints(maxWidth: compact ? 380 : 460),
-      child: GlassSurface(
-        padding: const EdgeInsets.all(6),
-        child: Row(
-          children: [
-            if (compact)
-              IconButton(
-                tooltip: strings.recCancel,
-                onPressed: actions.cancel,
-                color: palette.coralInk,
-                icon: const Icon(Icons.delete_outline_rounded),
-              ),
-            if (!compact)
-              MotionReveal(
-                axis: Axis.horizontal,
-                child: finished
-                    ? null
-                    : Padding(
-                        padding: const EdgeInsetsDirectional.only(end: 6),
-                        child: IconButton(
-                          tooltip: pauseLabel,
-                          onPressed: actions.togglePause,
-                          style: IconButton.styleFrom(
-                            minimumSize: const Size.square(56),
-                          ),
-                          icon: MotionSwap(
-                            value: paused,
-                            child: Icon(pauseIcon, size: 29),
-                          ),
-                        ),
-                      ),
-              )
-            else
-              const SizedBox(width: 6),
-            Expanded(child: _stopButton(context)),
-            if (compact) ...[
-              const SizedBox(width: 6),
-              IconButton(
-                tooltip: pauseLabel,
+    return Row(
+      children: [
+        if (compact)
+          IconButton(
+            tooltip: strings.recCancel,
+            onPressed: actions.cancel,
+            color: palette.coralInk,
+            icon: const Icon(Icons.delete_outline_rounded),
+          ),
+        if (!compact && paused && !finished)
+          Expanded(
+            flex: 5,
+            child: Padding(
+              padding: const EdgeInsetsDirectional.only(end: 6),
+              child: TextButton.icon(
+                key: actions.resumeKey,
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(48, 54),
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  backgroundColor: palette.accentSoft,
+                  foregroundColor: palette.accentDeep,
+                ),
                 onPressed: actions.togglePause,
-                icon: MotionSwap(
-                  value: paused,
-                  child: Icon(pauseIcon, size: 26),
+                icon: const Icon(Icons.play_arrow_rounded, size: 23),
+                label: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(pauseLabel),
                 ),
               ),
-            ],
-          ],
-        ),
-      ),
+            ),
+          )
+        else if (!compact)
+          MotionReveal(
+            axis: Axis.horizontal,
+            child: finished
+                ? null
+                : Padding(
+                    padding: const EdgeInsetsDirectional.only(end: 6),
+                    child: IconButton(
+                      tooltip: pauseLabel,
+                      onPressed: actions.togglePause,
+                      style: IconButton.styleFrom(
+                        minimumSize: const Size.square(56),
+                      ),
+                      icon: MotionSwap(
+                        value: paused,
+                        child: Icon(pauseIcon, size: 29),
+                      ),
+                    ),
+                  ),
+          )
+        else
+          const SizedBox(width: 6),
+        Expanded(flex: 6, child: _stopButton(context)),
+        if (compact) ...[
+          const SizedBox(width: 6),
+          IconButton(
+            key: actions.resumeKey,
+            tooltip: pauseLabel,
+            onPressed: actions.togglePause,
+            icon: MotionSwap(value: paused, child: Icon(pauseIcon, size: 26)),
+          ),
+        ],
+      ],
     );
   }
 
@@ -96,9 +148,11 @@ class RecordControls extends StatelessWidget {
         );
       }
       return PillButton(
-        icon: large || finished ? null : Icons.stop_rounded,
+        icon: large || finished || (paused && !compact)
+            ? null
+            : Icons.stop_rounded,
         label: label,
-        height: compact ? 48 : 58,
+        height: compact ? 48 : 54,
         onTap: actions.stop,
       );
     },
@@ -107,9 +161,17 @@ class RecordControls extends StatelessWidget {
 
 /// A null callback disables the corresponding recording action.
 class RecordingActions {
-  const RecordingActions({this.cancel, this.stop, this.togglePause});
+  const RecordingActions({
+    this.cancel,
+    this.stop,
+    this.togglePause,
+    this.slide,
+    this.resumeKey,
+  });
 
   final VoidCallback? cancel;
   final VoidCallback? stop;
   final VoidCallback? togglePause;
+  final RecordingSlide? slide;
+  final GlobalKey? resumeKey;
 }

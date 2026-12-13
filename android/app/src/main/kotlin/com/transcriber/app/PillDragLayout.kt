@@ -21,7 +21,10 @@ class PillDragLayout(
             x = event.rawX
             y = event.rawY
         }
+        // A drag started before Flutter's RecordHold deadline moves the window.
+        // After the hold, all movement belongs to the same dictation pointer.
         return event.actionMasked == MotionEvent.ACTION_MOVE &&
+            event.eventTime - event.downTime < holdDelayMs &&
             hypot(event.rawX - x, event.rawY - y) > threshold
     }
 
@@ -35,5 +38,9 @@ class PillDragLayout(
             MotionEvent.ACTION_UP -> save()
         }
         return true
+    }
+
+    private companion object {
+        const val holdDelayMs = 350L
     }
 }

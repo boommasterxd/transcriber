@@ -5,11 +5,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/toast.dart';
 import '../../../data/models/app_settings.dart';
-import '../../../data/models/transcript_note.dart';
+
 import '../../../services/processing/processing_profile.dart';
 import '../../../services/processing/processing_request.dart';
 import '../../../services/storage/audio_cache_manager.dart';
-import '../../../services/storage/managed_audio_file.dart';
 import '../../../state/processing_controller.dart';
 import '../../../state/providers.dart';
 import '../../../state/settings_controller.dart';
@@ -25,18 +24,14 @@ import 'widgets/processing_status_content.dart';
 class ProcessingScreen extends ConsumerStatefulWidget {
   const ProcessingScreen({
     super.key,
-    required this.audio,
-    required this.source,
+    required this.input,
     required this.settings,
     this.fileName,
-    this.knownDurationSec,
   });
 
-  final ManagedAudioFile audio;
-  final NoteSource source;
+  final ProcessingInput input;
   final AppSettings settings;
   final String? fileName;
-  final int? knownDurationSec;
 
   @override
   ConsumerState<ProcessingScreen> createState() => _ProcessingScreenState();
@@ -64,9 +59,10 @@ class _ProcessingScreenState extends ConsumerState<ProcessingScreen>
     if (_discardedBeforeSubmission) return;
     processingController.run(
       ProcessingInput(
-        audio: widget.audio,
-        source: widget.source,
-        knownDurationSec: widget.knownDurationSec,
+        audio: widget.input.audio,
+        source: widget.input.source,
+        approvedSpeech: _submitted ? null : widget.input.approvedSpeech,
+        knownDurationSec: widget.input.knownDurationSec,
         settings: _settings,
       ),
       fileName: widget.fileName,
@@ -81,7 +77,9 @@ class _ProcessingScreenState extends ConsumerState<ProcessingScreen>
       super.discardProcessing();
     } else if (!_discardedBeforeSubmission) {
       _discardedBeforeSubmission = true;
-      unawaited(_cacheManager.discard(widget.audio).catchError((Object _) {}));
+      unawaited(
+        _cacheManager.discard(widget.input.audio).catchError((Object _) {}),
+      );
     }
   }
 

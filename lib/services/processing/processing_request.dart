@@ -17,6 +17,7 @@ final class ProcessingInput {
     required this.source,
     this.knownDurationSec,
     this.settings,
+    this.approvedSpeech,
   });
 
   final ManagedAudioFile audio;
@@ -25,6 +26,7 @@ final class ProcessingInput {
 
   /// A snapshot for this run. The share engine reads current settings on start.
   final AppSettings? settings;
+  final SpeechPreferences? approvedSpeech;
 
   String get audioPath => audio.path;
 

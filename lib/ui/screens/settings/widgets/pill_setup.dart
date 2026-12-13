@@ -110,8 +110,53 @@ class _PillSetupState extends State<PillSetup> {
                   instructions: _instructions(context, strings),
                 ),
         ),
+        if (enabled) _positions(strings),
         if (!enabled && widget.microphone) _help(context, strings),
       ],
+    );
+  }
+
+  Widget _positions(AppStrings strings) {
+    final presets = [
+      (strings.pillLeft, Icons.align_horizontal_left_rounded),
+      (strings.pillMiddle, Icons.align_horizontal_center_rounded),
+      (strings.pillRight, Icons.align_horizontal_right_rounded),
+      (strings.pillReset, Icons.restart_alt_rounded),
+    ];
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 0, 12, 6),
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text(strings.pillPosition),
+          Wrap(
+            children: [
+              for (final (i, preset) in presets.indexed)
+                IconButton(
+                  tooltip: preset.$1,
+                  icon: Icon(preset.$2, size: 21),
+                  onPressed: () => _position(i),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _position(int index) async {
+    var saved = false;
+    try {
+      saved = await widget.platform.positionPill(index);
+    } catch (_) {
+      // The service may no longer be available.
+    }
+    if (!mounted) return;
+    showAppToast(
+      saved ? widget.strings.pillMoved : widget.strings.permissionChangeFailed,
+      isError: !saved,
+      messenger: ScaffoldMessenger.of(context),
     );
   }
 

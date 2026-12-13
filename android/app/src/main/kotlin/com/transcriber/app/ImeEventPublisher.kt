@@ -20,7 +20,7 @@ class ImeEventPublisher(
 
     fun createRecorder(context: Context): PcmAudioRecorder = PcmAudioRecorder(context, ::openCapture)
 
-    fun register(recorder: PcmAudioRecorder) {
+    fun register(recorder: PcmAudioRecorder, stopCapture: () -> Unit) {
         channel.setStreamHandler(
             object : EventChannel.StreamHandler {
                 override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
@@ -30,7 +30,7 @@ class ImeEventPublisher(
 
                 override fun onCancel(arguments: Any?) {
                     sink = null
-                    recorder.stop()
+                    stopCapture()
                     synchronized(audioLock) { capture = null }
                     editor.invalidate()
                 }

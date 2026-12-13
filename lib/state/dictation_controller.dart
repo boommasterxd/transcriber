@@ -103,6 +103,16 @@ final class DictationController extends ChangeNotifier {
     }
   }
 
+  /// A delayed Android shortcut cannot start dictation in a different field.
+  void toggleFromShortcut(String sessionId) {
+    if (_editor?.sessionId != sessionId || !_isCurrent(sessionId)) return;
+    if (_state.phase == DictationPhase.ready) {
+      unawaited(start());
+    } else if (_state.isActive && _state.phase != DictationPhase.stopping) {
+      unawaited(stop());
+    }
+  }
+
   Future<void> start() async {
     final editor = _editor;
     if (_state.isActive ||

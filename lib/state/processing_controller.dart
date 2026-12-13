@@ -206,9 +206,9 @@ class ProcessingController extends Notifier<ProcessingState> {
     cancellation.throwIfCancelled();
     _processingSettings = settings;
     _retainAudio = !settings.autoDeleteAudio;
-    final stored = await ref
-        .read(settingsRepositoryProvider)
-        .speechPreferences();
+    final stored =
+        input.approvedSpeech ??
+        await ref.read(settingsRepositoryProvider).speechPreferences();
     cancellation.throwIfCancelled();
     final speech = stored.forProvider(settings.asrProvider);
     final editor = speech.recordings == CleanupMode.advanced

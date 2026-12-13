@@ -1,5 +1,9 @@
 import 'dart:async';
 
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show GlobalCupertinoLocalizations;
+import 'package:flutter_localizations/flutter_localizations.dart'
+    show GlobalWidgetsLocalizations;
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/l10n/app_strings.dart';
@@ -89,6 +93,13 @@ class _KeyboardAppState extends State<KeyboardApp> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) => MaterialApp(
     debugShowCheckedModeBanner: false,
+    locale: Locale(_settings.language.code),
+    supportedLocales: const [Locale('de'), Locale('en')],
+    localizationsDelegates: const [
+      GlobalMaterialLocalizations.delegate,
+      GlobalWidgetsLocalizations.delegate,
+      GlobalCupertinoLocalizations.delegate,
+    ],
     themeAnimationDuration: AppTheme.motion(context, 260),
     themeAnimationCurve: Curves.easeInOut,
     theme: AppTheme.build(Brightness.light, _settings.accent),

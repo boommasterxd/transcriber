@@ -18,9 +18,12 @@ function prerequisites(docsOnly = 'false') {
       ...Object.fromEntries(flags.map((flag) => [flag,
         flag === 'gitleaks_updater_only' || docsOnly === 'true' ? 'false' : 'true'])) } },
     ...Object.fromEntries(jobs.map((job) => [job, {
-      result: docsOnly === 'true' || job === 'jvm-quality' ? 'skipped' : 'success',
+      result: docsOnly === 'true' ? 'skipped' : 'success',
       ...(job === 'kotlin-quality' ? { outputs: { device_tests: docsOnly === 'true' ? 'skipped' : 'success' } } : {}),
-      ...(job === 'workflow-lint' ? { outputs: { gitleaks_updater_tests: 'skipped' } } : {}),
+      ...(job === 'workflow-lint' ? { outputs: {
+        gitleaks_updater_tests: 'skipped',
+        gitleaks_integration: docsOnly === 'true' ? 'skipped' : 'success',
+      } } : {}),
     }])),
   };
 }
@@ -48,6 +51,8 @@ test('scoped plans require only their exact jobs, and every other job must be sk
     [['dart'], ['dart-quality']],
     [['jvm'], ['jvm-quality']],
     [['jvm', 'native'], ['kotlin-quality']],
+    [['jvm', 'native', 'device'], ['kotlin-quality']],
+    [['workflow', 'jvm', 'native', 'device'], ['workflow-lint', 'jvm-quality', 'kotlin-quality']],
     [['build'], ['dart-quality']],
     [['build', 'jvm', 'native'], ['kotlin-quality']],
     [['dependency_audit'], ['dependency-audit']],
@@ -62,6 +67,9 @@ test('scoped plans require only their exact jobs, and every other job must be sk
     needs['kotlin-quality'].outputs.device_tests = selected.includes('device') ? 'success' : 'skipped';
     const updaterOnly = selected.includes('gitleaks_updater_only');
     if (updaterOnly) needs['workflow-lint'].outputs.gitleaks_updater_tests = 'success';
+    if (selected.includes('workflow') && !updaterOnly) {
+      needs['workflow-lint'].outputs.gitleaks_integration = 'success';
+    }
     for (const job of required) needs[job].result = 'success';
     assert.doesNotThrow(() => requireCiSuccess(needs, revisions));
     for (const job of jobs) {
@@ -80,6 +88,14 @@ test('scoped plans require only their exact jobs, and every other job must be sk
         assert.throws(() => requireCiSuccess(needs, revisions), /Gitleaks updater test step must be success/);
       }
     }
+  }
+});
+
+test('broad workflow checks require the proposed Gitleaks test to execute successfully', () => {
+  for (const result of ['failure', 'cancelled', 'skipped', '', undefined]) {
+    const needs = prerequisites();
+    needs['workflow-lint'].outputs.gitleaks_integration = result;
+    assert.throws(() => requireCiSuccess(needs, revisions), /Gitleaks integration test step must be success/);
   }
 });
 

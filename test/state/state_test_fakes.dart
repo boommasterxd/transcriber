@@ -45,12 +45,14 @@ class FakeSettingsRepository extends SettingsRepository {
 AppDatabase createTestDatabase() => AppDatabase(NativeDatabase.memory());
 
 class FakeAudioRecorderService extends AudioRecorderService {
-  FakeAudioRecorderService(AudioCacheManager cacheManager)
-    : super(cacheManager: cacheManager);
+  FakeAudioRecorderService(
+    AudioCacheManager cacheManager, {
+    this.path = '/recordings/fake.wav',
+  }) : super(cacheManager: cacheManager);
 
   bool permission = true;
   Completer<String>? startRequest;
-  final String path = '/recordings/fake.wav';
+  final String path;
   int startCalls = 0;
   int resumeCalls = 0;
   int cancelCalls = 0;

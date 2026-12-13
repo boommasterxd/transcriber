@@ -107,9 +107,10 @@ const Map<_StringKey, Object> _deStrings = {
   _StringKey.speechReadFailed:
       'Deine Texteinstellungen konnten nicht geladen werden.',
   _StringKey.overview: 'Überblick',
+  _StringKey.overviewReady: 'Überblick, Zusammenfassung fertig',
   _StringKey.copyTranscript: 'Transkript kopieren',
   _StringKey.discardRecording: 'Aufnahme verwerfen?',
-  _StringKey.cloudNotice: 'Dein Anbieter erhält die Aufnahme zum Transkribieren. Wenn du Zusammenfassungen aktivierst, erhält der dafür gewählte Anbieter den Text.',
+  _StringKey.cloudNotice: 'Dein Anbieter erhält die Aufnahme zum Transkribieren. Automatische Zusammenfassungen sind an. Dafür erhält der gewählte Anbieter den Text. Du kannst sie in den Einstellungen ausschalten.',
   _StringKey.setupProvider: 'Anbieter',
   _StringKey.setupModels: 'Modelle',
   _StringKey.setupPreferences: 'Anpassen',
@@ -133,6 +134,9 @@ const Map<_StringKey, Object> _deStrings = {
   _StringKey.noResults: 'Keine Treffer',
   _StringKey.recTitle: 'Aufnahme',
   _StringKey.recording: 'Nimmt auf',
+  _StringKey.recRelease: 'Zum Stoppen loslassen',
+  _StringKey.recReleaseTranscribe: 'Zum Transkribieren loslassen',
+  _StringKey.recFinished: 'Aufgenommen',
   _StringKey.recPaused: 'Pausiert',
   _StringKey.historyLoading: 'Transkripte werden geladen',
   _StringKey.historyLoadFailed: 'Bibliothek nicht verfügbar',
@@ -239,6 +243,8 @@ const Map<_StringKey, Object> _deStrings = {
   _StringKey.transcribeAction: 'Transkribieren',
   _StringKey.shareAudioRecipient:
       '{provider} erhält die Aufnahme für das Transkript.',
+  _StringKey.shareCleanupRecipient:
+      'Text und Wörterbuch zur Bereinigung an {provider}',
   _StringKey.shareTranscriptRecipient:
       '{provider} erhält den Text für die Zusammenfassung.',
   _StringKey.shareSaving: 'Wird gespeichert',
@@ -319,6 +325,14 @@ const Map<_StringKey, Object> _deStrings = {
   _StringKey.weekdaysShort: ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'],
   _StringKey.dateMonthDayTemplate: '{d}.{m}.',
   _StringKey.pillSection: 'Diktier-Pille',
+  _StringKey.pillPosition: 'Position',
+  _StringKey.pillLeft: 'Links über der Tastatur',
+  _StringKey.pillMiddle: 'Mittig über der Tastatur',
+  _StringKey.pillRight: 'Rechts über der Tastatur',
+  _StringKey.pillReset: 'Position zurücksetzen',
+  _StringKey.pillMoved: 'Position gespeichert',
+  _StringKey.dictationLiveShort: 'Live',
+  _StringKey.dictationStopShort: 'Nach Stopp',
   _StringKey.pillStart: 'Diktat starten',
   _StringKey.pillService: 'Bedienungshilfe',
   _StringKey.pillServiceOpen: 'Bedienungshilfen öffnen',
@@ -353,8 +367,7 @@ const Map<_StringKey, Object> _deStrings = {
       'Die Pille erkennt Tastatur und Feldtyp, ohne deinen Text zu lesen.',
   _StringKey.pillUnavailable:
       'Die Diktier-Pille benötigt Android 13 oder neuer.',
-  _StringKey.pillGesture:
-      'Tippen oder zum Sprechen halten. Zum Verschieben ziehen.',
+  _StringKey.pillGesture: 'Zieh die Pille sofort, um sie zu verschieben. Zum Diktieren tippe oder halte sie gedrückt. Beim Halten kannst du zum Pausensymbol ziehen. Zum Fortsetzen tippe oder halte die Wiedergabetaste.',
   _StringKey.pillMode: 'Mit deiner Tastatur',
   _StringKey.keyboardMode: 'Als eigene Tastatur',
   _StringKey.hintTitle: 'Tipps',
@@ -373,9 +386,8 @@ const Map<_StringKey, Object> _deStrings = {
   _StringKey.keyboardSection: 'Diktat-Tastatur',
   _StringKey.keyboardGuideTitle: 'Diktieren in anderen Apps',
   _StringKey.keyboardGuideEnable: 'Tippe in der anderen App auf ein Textfeld.',
-  _StringKey.keyboardGuideDictate:
-      'Wähle über das Tastatursymbol „Transcriber“ und tippe auf das Mikrofon.',
-  _StringKey.keyboardGuideFinish: 'Tippe auf „Stoppen“ und prüfe den Text.',
+  _StringKey.keyboardGuideDictate: 'Wähle über das Tastatursymbol „Transcriber“. Tippe zum Diktieren auf das Mikrofon und zum Beenden auf „Stoppen“.',
+  _StringKey.keyboardGuideFinish: 'Du kannst das Mikrofon auch gedrückt halten. Lass zum Beenden los oder zieh zum Pausensymbol. Zum Fortsetzen kannst du tippen oder halten.',
   _StringKey.keyboardEnabled: 'Tastatur aktiviert',
   _StringKey.keyboardSelected: 'Transcriber ausgewählt',
   _StringKey.keyboardPrivacy: 'Transcriber legt keine Audiodatei an. Kosten und Speicherfristen bestimmt dein Anbieter.',

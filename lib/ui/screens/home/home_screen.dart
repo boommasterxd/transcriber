@@ -12,7 +12,7 @@ import '../../widgets/buttons.dart';
 import '../../widgets/motion_transition.dart';
 import '../../widgets/state_message.dart';
 import 'audio_import.dart';
-import 'history_logic.dart';
+
 import 'widgets/feature_tip_card.dart';
 import 'widgets/history_scroll.dart';
 import 'widgets/home_actions.dart';
@@ -53,10 +53,6 @@ class TranscriptLibrary extends ConsumerWidget {
     final history = ref.read(historyControllerProvider.notifier);
     final feed = history.feedForQuery(page);
     final strings = ref.watch(stringsProvider);
-    final groups = groupNotesByAge(
-      feed?.entries ?? const [],
-      now: DateTime.now(),
-    );
     final search = history.query.isNotEmpty;
     final bottom = keyboardVisible ? 16.0 : CaptureDock.clearance(context);
     final split = onSelect != null;
@@ -100,7 +96,8 @@ class TranscriptLibrary extends ConsumerWidget {
               ),
             ),
             TranscriptHistory(
-              groups: groups,
+              feed: feed,
+              history: history,
               strings: strings,
               selectedId: selectedId,
               onSelect: onSelect,
@@ -108,16 +105,18 @@ class TranscriptLibrary extends ConsumerWidget {
           ],
         ),
         Positioned(
-          bottom: 14,
-          left: 14,
-          right: 14,
+          bottom: AppTheme.dockInset,
+          left: AppTheme.dockInset,
+          right: AppTheme.dockInset,
           child: MotionReveal(
             alignment: Alignment.bottomCenter,
             child: keyboardVisible
                 ? null
                 : Center(
                     child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 384),
+                      constraints: const BoxConstraints(
+                        maxWidth: AppTheme.dockWidth,
+                      ),
                       child: CaptureDock(
                         strings: strings,
                         onPickFile: () => pickHomeAudio(context, ref),

@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:test/test.dart';
 import 'package:transcriber/data/models/remote_provider.dart';
+import 'package:transcriber/services/dictation/google_live_transcription_client.dart';
 import 'package:transcriber/services/dictation/live_socket.dart';
 import 'package:transcriber/services/dictation/live_transcription.dart';
 import 'package:transcriber/services/dictation/openai_live_transcription_client.dart';
@@ -15,6 +16,7 @@ void main() {
   _registerNativeAbortAndReadBudgetTests();
   _registerOriginAndHandshakeTests();
   _registerBacklogTest();
+  _registerIncomingFrameTests();
 }
 
 void _registerOriginAndHandshakeTests() {
@@ -188,3 +190,102 @@ void _registerBacklogTest() {
     },
   );
 }
+
+void _registerIncomingFrameTests() {
+  test('large frames preserve transcript and close order', () async {
+    final connection = await _LoopbackConnection.open();
+    addTearDown(connection.close);
+    final client = _googleClient(connection.transport);
+    addTearDown(client.close);
+    final received = expectLater(
+      client.events,
+      emitsInOrder([
+        isA<LiveTranscriptionReady>(),
+        isA<LiveTranscriptionPartial>().having(
+          (event) => event.text,
+          'text',
+          'First',
+        ),
+        isA<LiveTranscriptionPartial>().having(
+          (event) => event.text,
+          'text',
+          'Second',
+        ),
+        isA<LiveTranscriptionFinal>().having(
+          (event) => event.text,
+          'text',
+          'Final',
+        ),
+        isA<LiveTranscriptionDisconnected>(),
+      ]),
+    );
+    final connected = client.connect();
+    connection.peer.add('{"setupComplete":{}}');
+    await connected;
+    final padding = 'a' * (3 * 1024 * 1024);
+    connection.peer.add(utf8.encode(_partialMessage('First', padding)));
+    connection.peer.add(_partialMessage('Second', padding));
+    connection.peer.add(
+      '{"serverContent":{"inputTranscription":{"text":"Final"}}}',
+    );
+    final closing = connection.peer.close(WebSocketStatus.normalClosure);
+    await received;
+    await closing;
+  });
+
+  test('applies the UTF-8 byte limit to a large text response', () async {
+    final socket = FakeLiveSocket();
+    final client = _googleClient(socket);
+    addTearDown(client.close);
+    await connectLiveClient(client, socket, {'setupComplete': {}});
+    final rejected = expectLater(
+      client.events,
+      emitsInOrder([
+        isA<LiveTranscriptionFailure>().having(
+          (event) => event.code,
+          'code',
+          'provider_rejected',
+        ),
+        emitsDone,
+      ]),
+    );
+    final padding = 'ä' * (LiveTranscriptionLimits.maximumFrameBytes ~/ 2);
+    socket.controller.add(_partialMessage('Oversized', padding));
+    await rejected;
+    expect(socket.closed, isTrue);
+  });
+
+  test(
+    'discarding an in-flight decode suppresses transcript delivery',
+    () async {
+      final socket = FakeLiveSocket();
+      final client = _googleClient(socket);
+      addTearDown(client.close);
+      final events = collectEvents(client);
+      await connectLiveClient(client, socket, {'setupComplete': {}});
+      socket.controller.add(_partialMessage('Discarded', 'a' * (256 * 1024)));
+      // Let the socket subscription receive the frame before discarding it.
+      await Future<void>.value();
+      await client.close();
+      expect(events, [isA<LiveTranscriptionReady>()]);
+    },
+  );
+}
+
+GoogleLiveTranscriptionClient _googleClient(LiveSocket socket) =>
+    GoogleLiveTranscriptionClient(
+      const LiveTranscriptionConfig(
+        provider: RemoteProviderId.google,
+        modelId: 'gemini-transcribe-live-1',
+        credentials: DictationCredentials('synthetic-key'),
+        languageCode: null,
+      ),
+      connector: (_, _, _) async => socket,
+    );
+
+String _partialMessage(String text, String padding) => jsonEncode({
+  'serverContent': {
+    'interimInputTranscription': {'text': text},
+  },
+  'padding': padding,
+});

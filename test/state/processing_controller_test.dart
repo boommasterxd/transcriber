@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:transcriber/core/l10n/app_strings.dart';
 import 'package:transcriber/data/models/processing_speed.dart'
     show ProcessingSpeeds;
 import 'package:transcriber/data/models/speech_preferences.dart';
@@ -12,7 +14,6 @@ import 'package:transcriber/data/models/remote_provider.dart';
 import 'package:transcriber/data/models/transcript_note.dart';
 import 'package:transcriber/data/models/transcription_result.dart';
 import 'package:transcriber/data/repositories/notes_repository.dart';
-import 'package:transcriber/services/audio/audio_metadata.dart';
 import 'package:transcriber/services/processing/processing_pipeline.dart';
 import 'package:transcriber/services/processing/processing_profile.dart';
 import 'package:transcriber/services/remote/remote_api_client.dart';
@@ -33,6 +34,7 @@ part 'processing_controller_discard_cases.dart';
 part 'processing_controller_reentry_cases.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   _registerSpeechTests();
   _registerNoteSummaryTests();
   _registerCredentialTests();
@@ -42,25 +44,58 @@ void main() {
   _registerSummaryFailureTests();
   _registerRunningDiscardTests();
   _registerReplacementTests();
+  _registerDurationTests();
+}
+
+void _registerDurationTests() {
+  const channel = MethodChannel('app/audio_cache');
+  final messenger =
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
 
   test(
     'rejects audio just over the Gemini Transcribe limit before upload',
     () async {
-      final harness = await _Harness.create(
-        metadata: const _LongAudioMetadata(),
-      );
+      final harness = await _Harness.create();
       addTearDown(harness.dispose);
-      await harness.run(
-        save: true,
-        settings: AppSettings.initial(),
-        knownDurationSec: null,
-      );
+      MethodCall? probe;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        probe = call;
+        return const Duration(hours: 1, milliseconds: 1).inMilliseconds;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      final settings = AppSettings.initial();
+      await harness.run(save: true, settings: settings, knownDurationSec: null);
 
-      expect(harness.state.error, isA<RemoteApiException>());
+      expect(probe?.method, 'durationMillis');
+      expect(probe?.arguments, harness.staging.path);
+      expect(
+        harness.state.error,
+        isA<RemoteApiException>().having(
+          (error) => error.message,
+          'message',
+          AppStrings.of(settings.language).geminiAudioTooLong,
+        ),
+      );
       expect(harness.clientFactory.calls, isEmpty);
       expect(await harness.notesRepository.load(), isEmpty);
     },
   );
+
+  test('saves an OpenAI transcript when the duration probe fails', () async {
+    final harness = await _Harness.create(summaryEnabled: false);
+    addTearDown(harness.dispose);
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      throw PlatformException(code: 'audio_cache_failed');
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+
+    await harness.run(save: true, knownDurationSec: null);
+
+    expect(harness.clientFactory.calls, [(RemoteProviderId.openai, 'asr-key')]);
+    final note = (await harness.notesRepository.load()).single;
+    expect(note.fullTranscriptText, isNotEmpty);
+    expect(note.durationSec, 0);
+  });
 }
 
 SpeechPreferences _fastSummary() => SpeechPreferences(
@@ -214,14 +249,6 @@ void _registerDiscardTests() {
   });
 }
 
-final class _LongAudioMetadata extends AudioMetadata {
-  const _LongAudioMetadata();
-
-  @override
-  Future<Duration> duration(String path) async =>
-      const Duration(hours: 1, milliseconds: 1);
-}
-
 final class _Harness {
   const _Harness({
     required this.database,
@@ -241,10 +268,7 @@ final class _Harness {
   final _ClientFactory clientFactory;
   final ProviderContainer container;
 
-  static Future<_Harness> create({
-    bool summaryEnabled = true,
-    AudioMetadata? metadata,
-  }) async {
+  static Future<_Harness> create({bool summaryEnabled = true}) async {
     final database = createTestDatabase();
     final settingsRepository = FakeSettingsRepository(database)
       ..keys.addAll({
@@ -264,7 +288,6 @@ final class _Harness {
     final cacheManager = AudioCacheManager(paths: Future.value(paths));
     final clientFactory = _ClientFactory();
     final pipeline = ProcessingPipeline(
-      metadata: metadata,
       cacheManager: cacheManager,
       clientBuilder: clientFactory.create,
     );

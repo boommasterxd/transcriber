@@ -22,6 +22,7 @@ class KeyboardSettingsChannel(
         channel.setMethodCallHandler { call, result ->
             when (call.method) {
                 "getStatus" -> result.success(status())
+                "positionPill" -> result.success(positionPill(call.arguments as? Int))
                 "openPillSettings" -> result.success(start(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)))
                 "disablePill" -> result.success(
                     Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && DictationPillService.disable(),
@@ -40,6 +41,20 @@ class KeyboardSettingsChannel(
                 else -> result.notImplemented()
             }
         }
+    }
+
+    private fun positionPill(index: Int?): Boolean {
+        val supported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+        if (!supported || index == null || index !in 0..resetPosition) return false
+        val preferences = context.getSharedPreferences("dictation_pill", Context.MODE_PRIVATE).edit()
+        if (index == resetPosition) {
+            preferences.remove("horizontal").remove("vertical")
+        } else {
+            preferences.putFloat("horizontal", index / 2f).putFloat("vertical", -1f)
+        }
+        preferences.apply()
+        DictationPillService.restorePosition()
+        return true
     }
 
     private fun status(): Map<String, Any> {
@@ -92,6 +107,7 @@ class KeyboardSettingsChannel(
     }
 
     private companion object {
+        const val resetPosition = 3
         const val channelName = "app/keyboard/settings"
     }
 }

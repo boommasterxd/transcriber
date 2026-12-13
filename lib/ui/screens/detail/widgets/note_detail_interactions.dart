@@ -13,6 +13,16 @@ import '../../../widgets/note_actions.dart';
 
 const _clipboardChannel = MethodChannel('app/clipboard');
 
+Future<bool> copyTranscriptText(String text, AppStrings strings) async {
+  try {
+    await _clipboardChannel.invokeMethod<void>('setSensitiveText', text);
+    return true;
+  } on Exception {
+    showAppToast(strings.copyFailed, isError: true);
+    return false;
+  }
+}
+
 mixin NoteDetailInteractionState<T extends ConsumerStatefulWidget>
     on ConsumerState<T> {
   bool copied = false;
@@ -25,18 +35,11 @@ mixin NoteDetailInteractionState<T extends ConsumerStatefulWidget>
   }
 
   Future<void> copyNote(TranscriptNote note) async {
-    try {
-      await _clipboardChannel.invokeMethod<void>(
-        'setSensitiveText',
-        note.fullTranscriptText,
-      );
-    } on Exception {
-      if (mounted) {
-        showAppToast(ref.read(stringsProvider).copyFailed, isError: true);
-      }
-      return;
-    }
-    if (!mounted) return;
+    final success = await copyTranscriptText(
+      note.fullTranscriptText,
+      ref.read(stringsProvider),
+    );
+    if (!success || !mounted) return;
     setState(() => copied = true);
     _copyTimer?.cancel();
     _copyTimer = Timer(const Duration(milliseconds: 1600), () {

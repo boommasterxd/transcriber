@@ -2,10 +2,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/app_palette.dart';
-import '../../../navigation.dart';
+import 'hold_record_button.dart';
 import '../../../widgets/motion.dart';
 import '../../../widgets/motion_transition.dart';
-import '../../../widgets/buttons.dart';
+
 import '../../../widgets/glass.dart';
 import '../../../widgets/pressable_scale.dart';
 import '../../../widgets/voice_ribbon.dart';
@@ -39,11 +39,7 @@ class CaptureDock extends StatelessWidget {
             ),
             const SizedBox(width: 4),
             Expanded(
-              child: PillButton(
-                icon: Icons.mic_rounded,
-                label: strings.tabRecord,
-                onTap: () => AppNavigator.openRecord(context),
-              ),
+              child: HoldRecordButton(strings: strings, dock: context),
             ),
           ],
         ),

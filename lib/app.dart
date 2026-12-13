@@ -9,7 +9,7 @@ import 'state/notes_controller.dart';
 import 'state/settings_controller.dart';
 import 'state/update_controller.dart';
 import 'ui/navigation.dart';
-import 'ui/navigation_routes.dart';
+import 'ui/route_motion.dart';
 import 'ui/screens/home/audio_import_recovery_gate.dart';
 import 'ui/screens/home/home_screen.dart';
 import 'ui/screens/onboarding/onboarding_screen.dart';
@@ -48,6 +48,10 @@ class _RootGate extends ConsumerStatefulWidget {
 
 class _RootGateState extends ConsumerState<_RootGate>
     with WidgetsBindingObserver {
+  // The recorder can outlive a tablet layout in Android split screen.
+  final _recordingPane = ProxyAnimation(kAlwaysDismissedAnimation);
+  late final _tablet = TabletHomeScreen(recording: _recordingPane);
+
   @override
   void initState() {
     super.initState();
@@ -133,6 +137,7 @@ class _RootGateState extends ConsumerState<_RootGate>
 
   @override
   void dispose() {
+    _recordingPane.parent = null;
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -173,7 +178,7 @@ class _RootGateState extends ConsumerState<_RootGate>
             child: !onboarded
                 ? const OnboardingScreen()
                 : isTablet
-                ? const TabletHomeScreen()
+                ? _tablet
                 : const HomeScreen(),
           );
         },

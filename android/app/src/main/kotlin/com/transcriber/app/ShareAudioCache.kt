@@ -53,13 +53,16 @@ internal class ShareAudioCache(
         signal: CancellationSignal,
         control: ShareImportControl,
     ): File? {
-        val directory = paths.sharedDirectory() ?: return null
+        val metadata = queryMetadata(uri, signal)
+        if ((metadata.size ?: 0L) > maximumProviderAudioBytes || control.cancelled) return null
         val mimeType = contentResolver.getType(uri) ?: intentMimeType
         val name = canonicalAudioName(
-            ShareFileNamePolicy.sanitize(displayName(uri, signal)),
+            ShareFileNamePolicy.sanitize(metadata.name?.takeIf { it.isNotEmpty() } ?: uri.lastPathSegment),
             mimeType,
         )
-        return name?.takeUnless { control.cancelled }?.let { destination(directory, it) }
+        return name?.takeUnless { control.cancelled }?.let {
+            paths.sharedDirectory()?.let { directory -> destination(directory, it) }
+        }
     }
 
     private fun copyStream(
@@ -75,12 +78,12 @@ internal class ShareAudioCache(
     }
 
     private fun copyToCache(descriptor: AssetFileDescriptor, output: File, control: ShareImportControl): String? {
-        val declared = descriptor.declaredLength
-        if (control.cancelled || declared == 0L || declared > AudioCacheQuota.maximumImportBytes) return null
-        val lease = if (declared > 0) {
-            owner.reserve(output, declared)
+        val length = descriptor.length
+        if (control.cancelled || length == 0L || length > maximumProviderAudioBytes) return null
+        val lease = if (length > 0) {
+            owner.reserve(output, length)
         } else {
-            owner.reserve(output, AudioCacheQuota.maximumImportBytes, unknownImportMinimumBytes)
+            owner.reserve(output, maximumProviderAudioBytes, unknownImportMinimumBytes)
         }
         try {
             val copied = copyInput(descriptor.createInputStream(), lease, control)
@@ -123,18 +126,18 @@ internal class ShareAudioCache(
     private fun destination(directory: File, name: String): File =
         File(directory, "${System.currentTimeMillis()}_${UUID.randomUUID()}_$name")
 
-    private fun displayName(uri: Uri, signal: CancellationSignal): String? {
-        val providerName = if (uri.scheme.equals("file", ignoreCase = true)) {
-            null
-        } else {
-            val projection = arrayOf(OpenableColumns.DISPLAY_NAME)
-            contentResolver.query(uri, projection, null, null, null, signal)?.use { cursor ->
-                val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                if (index >= 0 && cursor.moveToFirst()) cursor.getString(index) else null
-            }
-        }
-        return providerName.takeUnless { it.isNullOrEmpty() } ?: uri.lastPathSegment
+    private fun queryMetadata(uri: Uri, signal: CancellationSignal): ImportMetadata {
+        if (uri.scheme.equals("file", ignoreCase = true)) return ImportMetadata()
+        val projection = arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)
+        return contentResolver.query(uri, projection, null, null, null, signal)?.use { cursor ->
+            if (!cursor.moveToFirst()) return@use null
+            val name = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME).takeIf { it >= 0 }
+            val size = cursor.getColumnIndex(OpenableColumns.SIZE).takeIf { it >= 0 }
+            ImportMetadata(name?.let(cursor::getString), size?.let(cursor::getString)?.toLongOrNull())
+        } ?: ImportMetadata()
     }
+
+    private data class ImportMetadata(val name: String? = null, val size: Long? = null)
 
     private fun canonicalAudioName(name: String, mimeType: String?): String? {
         val extension = name.substringAfterLast('.', missingDelimiterValue = "")
@@ -147,6 +150,8 @@ internal class ShareAudioCache(
     companion object {
         fun displayNameFromPath(path: String): String = File(path).name.split('_', limit = 3).last()
 
+        // Keep this aligned with maxRemoteAudioBytes in remote_audio_limits.dart.
+        private const val maximumProviderAudioBytes = 100L * 1024 * 1024
         private const val copyBlockBytes = 128L * 1024L
         private const val unknownImportMinimumBytes = 1024L * 1024L
         private val supportedExtensions = setOf(

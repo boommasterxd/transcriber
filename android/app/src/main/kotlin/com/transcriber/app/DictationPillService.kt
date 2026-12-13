@@ -1,5 +1,6 @@
 package com.transcriber.app
 
+import android.accessibilityservice.AccessibilityButtonController
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.InputMethod
 import android.content.BroadcastReceiver
@@ -23,9 +24,16 @@ class DictationPillService : AccessibilityService() {
         override fun onReceive(context: Context, intent: Intent) = finishEditor()
     }
 
+    private val shortcut = object : AccessibilityButtonController.AccessibilityButtonCallback() {
+        override fun onClicked(controller: AccessibilityButtonController) {
+            overlay?.shortcut()
+        }
+    }
+
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
+        accessibilityButtonController.registerAccessibilityButtonCallback(shortcut)
         registerReceiver(screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF), RECEIVER_NOT_EXPORTED)
     }
 
@@ -71,6 +79,7 @@ class DictationPillService : AccessibilityService() {
         overlay?.releaseEngine()
         overlay = null
         if (instance === this) {
+            accessibilityButtonController.unregisterAccessibilityButtonCallback(shortcut)
             unregisterReceiver(screenOff)
             instance = null
         }
@@ -80,6 +89,10 @@ class DictationPillService : AccessibilityService() {
     companion object {
         private const val releaseDelayMs = 30_000L
         private var instance: DictationPillService? = null
+
+        fun restorePosition() {
+            instance?.overlay?.restorePosition()
+        }
 
         fun disable(): Boolean {
             val service = instance ?: return false

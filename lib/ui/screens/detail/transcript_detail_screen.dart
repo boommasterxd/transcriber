@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/l10n/app_strings.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../data/models/transcript_note.dart';
 import '../../../services/processing/processing_profile.dart';
 import '../../../state/note_detail_provider.dart';
@@ -37,6 +38,8 @@ class TranscriptDetailScreen extends ConsumerStatefulWidget {
 
 class _TranscriptDetailScreenState extends ConsumerState<TranscriptDetailScreen>
     with NoteDetailInteractionState<TranscriptDetailScreen> {
+  final _reader = GlobalKey<NoteReaderState>();
+
   bool get _embedded => widget.emptyPane != null;
 
   Future<void> _delete(TranscriptNote note) async {
@@ -96,45 +99,69 @@ class _TranscriptDetailScreenState extends ConsumerState<TranscriptDetailScreen>
         ),
       );
     }
-    final content = Align(
-      alignment: Alignment.topCenter,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 744),
-        child: Column(
-          children: [
-            _toolbar(note, strings),
-            MotionReveal(
-              child: detail.hasError && !detail.isLoading
-                  ? ConstrainedBox(
-                      constraints: BoxConstraints(
-                        maxHeight: MediaQuery.sizeOf(context).height * .32,
-                      ),
-                      child: SingleChildScrollView(
-                        child: LoadFailure(
-                          message: strings.noteLoadFailed,
-                          strings: strings,
-                          retry: reload,
-                          compact: true,
-                        ),
-                      ),
-                    )
-                  : null,
-            ),
-            Expanded(
-              child: NoteReader(
-                note: note,
-                strings: strings,
-                automaticSummary: pending?.target,
-                onToggle: (index) =>
-                    ref.read(provider.notifier).toggleTodo(index),
+    final warning = MotionReveal(
+      child: detail.hasError && !detail.isLoading
+          ? ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.sizeOf(context).height * .32,
               ),
-            ),
-          ],
-        ),
-      ),
+              child: SingleChildScrollView(
+                child: LoadFailure(
+                  message: strings.noteLoadFailed,
+                  strings: strings,
+                  retry: reload,
+                  compact: true,
+                ),
+              ),
+            )
+          : null,
     );
-    final reader = MotionPane(value: note.id, enter: true, child: content);
+    final reader = _layout(note, strings, warning);
     return _embedded ? reader : AppScaffold(body: SafeArea(child: reader));
+  }
+
+  Widget _layout(TranscriptNote note, AppStrings strings, Widget warning) {
+    final toolbar = _toolbar(note, strings);
+    return LayoutBuilder(
+      builder: (context, bounds) {
+        // Keep at least 420 dp per column at normal type size. A larger
+        // screen must not bypass the reading width at large text scales.
+        final available = bounds.maxWidth.clamp(0.0, AppTheme.readingWidth * 2);
+        final textSize = MediaQuery.textScalerOf(context).scale(16);
+        final split = available >= 840 && available >= 840 * textSize / 16;
+        final limit = split
+            ? available
+            : _embedded
+            ? AppTheme.readingWidth
+            : 744.0;
+        final reader = NoteReader(
+          key: _reader,
+          split: split,
+          note: note,
+          strings: strings,
+          automaticSummary: widget.pending?.target,
+          onToggle: (index) =>
+              ref.read(noteDetailProvider(note.id).notifier).toggleTodo(index),
+        );
+        return Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: limit),
+            child: Column(
+              children: [
+                toolbar,
+                warning,
+                Expanded(
+                  child: _embedded
+                      ? reader
+                      : MotionPane(value: note.id, enter: true, child: reader),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
   }
 
   Widget _toolbar(TranscriptNote note, AppStrings strings) => DetailHeader(
@@ -143,8 +170,14 @@ class _TranscriptDetailScreenState extends ConsumerState<TranscriptDetailScreen>
     copied: copied,
     actions: (
       back: _embedded ? null : () => Navigator.of(context).pop(),
-      share: () => shareNote(note),
-      copy: () => copyNote(note),
+      share: () {
+        _reader.currentState?.markReading();
+        shareNote(note);
+      },
+      copy: () {
+        _reader.currentState?.markReading();
+        copyNote(note);
+      },
       delete: widget.pending == null ? () => _delete(note) : null,
     ),
   );

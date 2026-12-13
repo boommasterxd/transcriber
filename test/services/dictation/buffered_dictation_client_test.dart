@@ -11,6 +11,7 @@ import 'package:transcriber/services/dictation/live_transcription.dart';
 import 'package:transcriber/services/dictation/live_transcription_client_factory.dart';
 import 'package:transcriber/services/remote/google_client.dart';
 import 'package:transcriber/services/remote/openai_client.dart';
+import 'package:transcriber/services/remote/remote_cancellation.dart';
 
 import '../remote/http_test_client.dart';
 import 'live_test_support.dart';
@@ -22,6 +23,7 @@ const _google = LiveTranscriptionConfig(
   languageCode: 'de-DE',
   speech: SpeechPreferences(words: ['Lübeck']),
 );
+const _pageBytes = 64 * 1024;
 
 void main() {
   test('discarding the Google default never constructs a transport', () async {
@@ -35,7 +37,10 @@ void main() {
     }, () => fail('Discard must not create an HTTP client.'));
   });
   test('one finish uploads one WAV to the exact Gemini model', _gemini);
-  test('cancellation during the final request blocks late text', _cancelUpload);
+  test(
+    'discarding during upload stops more PCM and blocks late text',
+    _cancelUpload,
+  );
   test(
     'rejects broken PCM rather than uploading a truncated dictation',
     () async {
@@ -69,7 +74,10 @@ Future<void> _gemini() async {
   );
   final events = collectEvents(client);
   await client.connect();
-  final frame = Uint8List(65538)..last = 29;
+  final frame = Uint8List(2 * _pageBytes + 2)
+    ..[0] = 11
+    ..[_pageBytes] = 13
+    ..last = 29;
   client.addAudio(frame);
   frame.last = 0;
   client.addAudio(Uint8List.fromList([7, 8]));
@@ -84,8 +92,10 @@ Future<void> _gemini() async {
   expect(ascii.decode(wave.take(4).toList()), 'RIFF');
   final header = ByteData.sublistView(wave);
   expect(header.getUint32(24, Endian.little), 16000);
-  expect(header.getUint32(40, Endian.little), 65540);
-  expect(wave.length, 65540 + 44);
+  expect(header.getUint32(40, Endian.little), 2 * _pageBytes + 4);
+  expect(wave.length, 2 * _pageBytes + 4 + 44);
+  expect(wave[44], 11);
+  expect(wave[44 + _pageBytes], 13);
   expect(wave.sublist(wave.length - 3), [29, 7, 8]);
   expect(request['model'], _google.modelId);
   expect(request['store'], isFalse);
@@ -112,16 +122,19 @@ Future<http.StreamedResponse> _googleResponse(http.BaseRequest request) async {
 }
 
 Future<void> _cancelUpload() async {
-  final response = Completer<http.StreamedResponse>();
-  final started = Completer<void>();
-  final transport = RecordingHttpClient((request) {
-    started.complete();
-    return response.future;
-  });
+  final reading = Completer<http.ByteStream>();
+  final releaseResponse = Completer<void>();
+  final transport = RecordingHttpClient(
+    (_) async => jsonResponse({'text': 'Discarded'}),
+    readBody: (body) {
+      reading.complete(body);
+      return releaseResponse.future;
+    },
+  );
   final client = BufferedDictationClient(
     const LiveTranscriptionConfig(
       provider: RemoteProviderId.openai,
-      modelId: 'gpt-audio',
+      modelId: 'gpt-4o-transcribe-diarize',
       credentials: DictationCredentials('fixture'),
       languageCode: null,
     ),
@@ -129,24 +142,28 @@ Future<void> _cancelUpload() async {
   );
   final events = collectEvents(client);
   await client.connect();
-  client.addAudio(Uint8List(3200));
+  client.addAudio(Uint8List(3 * _pageBytes));
   expect(transport.requests, isEmpty);
   final finished = expectLater(
     client.finish(),
     throwsA(isA<LiveConnectionException>()),
   );
-  await started.future;
-  await client.close();
-  response.complete(
-    jsonResponse({
-      'choices': [
-        {
-          'message': {'content': 'Discarded'},
-        },
-      ],
-    }),
-  );
+  final chunks = StreamIterator(await reading.future);
+  try {
+    while (await chunks.moveNext()) {
+      if (chunks.current.length == _pageBytes) break;
+    }
+    expect(chunks.current, hasLength(_pageBytes));
+    await client.close();
+    await expectLater(
+      chunks.moveNext(),
+      throwsA(isA<RemoteRequestCancelledException>()),
+    );
+  } finally {
+    await chunks.cancel();
+    releaseResponse.complete();
+  }
   await finished;
-  expect(transport.requests.single.url.path, '/v1/chat/completions');
+  expect(transport.requests.single.url.path, '/v1/audio/transcriptions');
   expect(events, isEmpty);
 }

@@ -17,6 +17,7 @@ import 'note_title.dart';
 import 'processed_with_card.dart';
 import 'summary_action.dart';
 import 'summary_failure_notice.dart';
+import 'transcript_selection.dart';
 
 /// Saved notes and unsaved shared audio use the same lazy reading surface.
 /// A preview has no write actions until the user chooses to save it.
@@ -25,22 +26,32 @@ class NoteReader extends ConsumerStatefulWidget {
     super.key,
     required this.note,
     required this.strings,
-    this.onToggle,
+    required this.onToggle,
     this.automaticSummary,
-    this.saving = false,
-  });
+    this.split = false,
+  }) : saving = false;
+
+  const NoteReader.preview({
+    super.key,
+    required this.note,
+    required this.strings,
+    required this.saving,
+    this.automaticSummary,
+  }) : split = false,
+       onToggle = null;
 
   final TranscriptNote note;
   final bool saving;
+  final bool split;
   final StageInfo? automaticSummary;
   final AppStrings strings;
   final ValueChanged<int>? onToggle;
 
   @override
-  ConsumerState<NoteReader> createState() => _NoteReaderState();
+  NoteReaderState createState() => NoteReaderState();
 }
 
-class _NoteReaderState extends ConsumerState<NoteReader>
+class NoteReaderState extends ConsumerState<NoteReader>
     with SingleTickerProviderStateMixin {
   late final _reveal = AnimationController(
     vsync: this,
@@ -56,25 +67,49 @@ class _NoteReaderState extends ConsumerState<NoteReader>
 
   bool _transcript = false;
   bool _requestedTranscript = false;
+  bool _reading = false;
+  bool _overviewReady = false;
   double _pinnedOffset = 0;
   ScrollController? _reader;
+  Widget? _transcriptColumn;
   TranscriptNote get _note => widget.note;
   AppStrings get _strings => widget.strings;
 
   bool get _hasOverview => _note.hasOverview;
 
+  // User intent outlives a clipboard confirmation or a scroll back to the top.
+  // There is nothing to repaint until the overview actually becomes available.
+  void markReading() {
+    if (!widget.split && !_hasOverview) _reading = true;
+  }
+
   @override
   void didUpdateWidget(NoteReader oldWidget) {
     super.didUpdateWidget(oldWidget);
+    // Summary progress and task edits only affect the left viewport.
+    if (!widget.split ||
+        _note.id != oldWidget.note.id ||
+        !identical(_note.transcript, oldWidget.note.transcript) ||
+        _strings != oldWidget.strings) {
+      _transcriptColumn = null;
+    }
+    if (widget.split != oldWidget.split) {
+      // Stop an in-flight tab switch before its delayed scroll adjustment.
+      _reveal.value = 1;
+      _transcript = _requestedTranscript;
+      _pinnedOffset = 0;
+      _overviewReady = false;
+    }
     if (_note.id != oldWidget.note.id) {
+      _reading = _overviewReady = false;
       _requestedTranscript = _transcript = false;
       _reveal.value = 1;
     } else if (_hasOverview && !oldWidget.note.hasOverview) {
-      // Do not replace the paragraph under a reader who has started scrolling.
       final scroll = _reader;
-      final reading = scroll != null && scroll.hasClients && scroll.offset > 1;
-      _requestedTranscript = _transcript = reading;
-      if (!reading && !MediaQuery.disableAnimationsOf(context)) {
+      final scrolled = scroll != null && scroll.hasClients && scroll.offset > 1;
+      _overviewReady = !widget.split && (_reading || scrolled);
+      _requestedTranscript = _transcript = _overviewReady;
+      if (!_overviewReady && !MediaQuery.disableAnimationsOf(context)) {
         _reveal.duration = const Duration(milliseconds: 450);
         _reveal.forward(from: 0);
       }
@@ -86,24 +121,56 @@ class _NoteReaderState extends ConsumerState<NoteReader>
     final phase = widget.automaticSummary == null
         ? ref.watch(noteSummaryProvider(_note.id))
         : SummaryPhase.requesting;
-    return FadeEdges(
-      key: ValueKey(_note.id),
-      topHeight: 8,
-      builder: (context, controller) {
-        _reader = controller;
-        return CustomScrollView(
-          controller: controller,
-          slivers: [
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(
-                AppTheme.gutter,
-                11,
-                AppTheme.gutter,
-                24,
-              ),
-              sliver: SliverMainAxisGroup(
-                slivers: [
-                  SliverToBoxAdapter(
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(child: _primaryPane(phase)),
+        if (widget.split) Expanded(child: _transcriptColumn ??= _fullText()),
+      ],
+    );
+  }
+
+  Widget _fullText() => FadeEdges(
+    key: ValueKey(_note.id),
+    topHeight: 8,
+    builder: (_, controller) => CustomScrollView(
+      controller: controller,
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(
+            AppTheme.gutter / 2,
+            11,
+            AppTheme.gutter,
+            24,
+          ),
+          sliver: TranscriptRows(
+            lines: _note.transcript,
+            heading: _strings.shTranscript,
+          ),
+        ),
+      ],
+    ),
+  );
+
+  Widget _primaryPane(SummaryPhase phase) => FadeEdges(
+    key: ValueKey(_note.id),
+    topHeight: 8,
+    builder: (context, controller) {
+      _reader = controller;
+      final view = CustomScrollView(
+        controller: controller,
+        slivers: [
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(
+              AppTheme.gutter,
+              11,
+              widget.split ? AppTheme.gutter / 2 : AppTheme.gutter,
+              24,
+            ),
+            sliver: SliverMainAxisGroup(
+              slivers: [
+                SelectionContainer.disabled(
+                  child: SliverToBoxAdapter(
                     child: MotionSize(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -111,31 +178,48 @@ class _NoteReaderState extends ConsumerState<NoteReader>
                       ),
                     ),
                   ),
-                  _sectionControl(context, controller, phase),
-                  if (_transcript || !_hasOverview)
-                    SliverFadeTransition(
-                      opacity: _reveal,
-                      sliver: TranscriptRows(
-                        lines: _note.transcript,
-                        heading: _hasOverview ? null : _strings.shTranscript,
-                      ),
-                    )
-                  else
-                    ..._overview(),
-                  if (widget.onToggle != null &&
-                      widget.automaticSummary == null)
-                    SliverFadeTransition(
-                      opacity: _reveal,
-                      sliver: SliverToBoxAdapter(child: _models(context)),
+                ),
+                if (widget.split && _hasOverview)
+                  const SliverToBoxAdapter(child: SizedBox(height: 18))
+                else
+                  SelectionContainer.disabled(
+                    child: _sectionControl(context, controller, phase),
+                  ),
+                if (!widget.split && (_transcript || !_hasOverview))
+                  SliverFadeTransition(
+                    opacity: _reveal,
+                    sliver: TranscriptRows(
+                      lines: _note.transcript,
+                      heading: _hasOverview ? null : _strings.shTranscript,
+                      onInteraction: markReading,
                     ),
-                ],
-              ),
+                  )
+                else if (_hasOverview)
+                  for (final section in _overview())
+                    SelectionContainer.disabled(child: section),
+                if (widget.onToggle != null && widget.automaticSummary == null)
+                  SliverFadeTransition(
+                    opacity: _reveal,
+                    sliver: SliverToBoxAdapter(
+                      child: SelectionContainer.disabled(
+                        child: _models(context),
+                      ),
+                    ),
+                  ),
+              ],
             ),
-          ],
-        );
-      },
-    );
-  }
+          ),
+        ],
+      );
+      if (widget.split) return view;
+      return TranscriptSelection(
+        onInteraction: markReading,
+        fullText: () => _note.fullTranscriptText,
+        strings: _strings,
+        child: view,
+      );
+    },
+  );
 
   List<Widget> _intro(SummaryPhase phase) => [
     NoteTitle(
@@ -187,22 +271,7 @@ class _NoteReaderState extends ConsumerState<NoteReader>
             top: _hasOverview ? 18 : 14,
             bottom: _hasOverview ? 16 : 24,
           ),
-          child: _hasOverview
-              ? AnimatedSegmentedControl(
-                  options: [
-                    SegmentOption(
-                      _strings.overview,
-                      icon: const Icon(Icons.view_agenda_outlined),
-                    ),
-                    SegmentOption(
-                      _strings.shTranscript,
-                      icon: const Icon(Icons.subject_rounded),
-                    ),
-                  ],
-                  selectedIndex: _requestedTranscript ? 1 : 0,
-                  onChanged: (index) => _select(index == 1, controller),
-                )
-              : _summaryAction(phase),
+          child: _hasOverview ? _tabs(controller) : _summaryAction(phase),
         ),
       ),
     );
@@ -224,6 +293,33 @@ class _NoteReaderState extends ConsumerState<NoteReader>
       },
     );
   }
+
+  Widget _tabs(ScrollController controller) => Builder(
+    builder: (context) => AnimatedSegmentedControl(
+      options: [
+        SegmentOption(
+          _strings.overview,
+          hasUpdate: _overviewReady,
+          semanticLabel: _overviewReady ? _strings.overviewReady : null,
+          icon: const Icon(Icons.view_agenda_outlined),
+        ),
+        SegmentOption(
+          _strings.shTranscript,
+          icon: const Icon(Icons.subject_rounded),
+        ),
+      ],
+      selectedIndex: _requestedTranscript ? 1 : 0,
+      onChanged: (index) {
+        if (index == 0) {
+          final region = context
+              .findAncestorStateOfType<SelectableRegionState>();
+          region?.hideToolbar();
+          region?.clearSelection();
+        }
+        _select(index == 1, controller);
+      },
+    ),
+  );
 
   Widget _summaryAction(SummaryPhase phase) {
     if (widget.saving ||
@@ -262,7 +358,10 @@ class _NoteReaderState extends ConsumerState<NoteReader>
     if (offset > 0 && scroll.hasClients) {
       scroll.jumpTo((scroll.offset - offset).clamp(0, double.infinity));
     }
-    setState(() => _transcript = transcript);
+    setState(() {
+      _transcript = transcript;
+      if (!transcript) _overviewReady = false;
+    });
     if (reduced) {
       _reveal.value = 1;
     } else {

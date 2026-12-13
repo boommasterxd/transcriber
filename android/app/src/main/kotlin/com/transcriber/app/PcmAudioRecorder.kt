@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -43,11 +44,11 @@ class PcmAudioRecorder(
         PackageManager.PERMISSION_GRANTED
 
     @Synchronized
-    fun start(sampleRate: Int): Boolean {
+    fun start(sampleRate: Int, events: PcmCaptureEvents? = null): Boolean {
         if (running.get()) return false
         paused = false
         configuredSampleRate = sampleRate
-        return startCapture(sampleRate)
+        return startCapture(sampleRate, events)
     }
 
     @Synchronized
@@ -59,9 +60,9 @@ class PcmAudioRecorder(
     }
 
     @Synchronized
-    fun resume(): Boolean {
+    fun resume(events: PcmCaptureEvents? = null): Boolean {
         val sampleRate = configuredSampleRate
-        val resumed = if (paused && sampleRate != null) startCapture(sampleRate) else false
+        val resumed = if (paused && sampleRate != null) startCapture(sampleRate, events) else false
         if (resumed) paused = false
         return resumed
     }
@@ -73,79 +74,54 @@ class PcmAudioRecorder(
         stopCapture()
     }
 
-    private fun startCapture(sampleRate: Int): Boolean {
-        return if (!hasPermission() || !running.compareAndSet(false, true)) {
-            false
-        } else {
-            val minimum = AudioRecord.getMinBufferSize(
-                sampleRate,
-                AudioFormat.CHANNEL_IN_MONO,
-                AudioFormat.ENCODING_PCM_16BIT,
-            )
-            if (minimum <= 0) {
-                running.set(false)
-                false
-            } else {
-                createAndStart(sampleRate, minimum, generation.incrementAndGet())
-            }
-        }
-    }
+    internal fun openCapture(): PcmCaptureEvents = createCaptureEvents()
 
     private fun stopCapture() {
         val wasRunning = running.getAndSet(false)
         generation.incrementAndGet()
-        captureEvents?.cancel?.invoke()
+        captureEvents?.cancel()
         captureEvents = null
         if (!wasRunning) return
-        try {
-            recorder?.stop()
-        } catch (_: IllegalStateException) {
-            // The recorder may already have stopped after an Android audio error.
-        }
-        worker?.interrupt()
+        val audioRecord = recorder
+        val reader = worker
         worker = null
-        recorder?.release()
         recorder = null
+        releaseAudioRecord(audioRecord, reader)
     }
 
-    private fun createAndStart(sampleRate: Int, minimum: Int, captureGeneration: Int): Boolean {
+    private fun startCapture(sampleRate: Int, prepared: PcmCaptureEvents?): Boolean {
+        if (prepared?.isCancelled == true || !hasPermission() || !running.compareAndSet(false, true)) return false
+        fun startReader(audioRecord: AudioRecord): Boolean {
+            audioRecord.startRecording()
+            if (prepared?.isCancelled == true) return false
+            val events = prepared ?: openCapture()
+            val captureGeneration = generation.incrementAndGet()
+            captureEvents?.cancel()
+            captureEvents = events
+            recorder = audioRecord
+            val reader = Thread({ readLoop(audioRecord, sampleRate, captureGeneration, events) }, workerName)
+            worker = reader
+            reader.start()
+            return true
+        }
         var audioRecord: AudioRecord? = null
+        var started = false
         return try {
-            audioRecord = AudioRecord(
-                MediaRecorder.AudioSource.VOICE_RECOGNITION,
-                sampleRate,
-                AudioFormat.CHANNEL_IN_MONO,
-                AudioFormat.ENCODING_PCM_16BIT,
-                maxOf(minimum, sampleRate / bufferSlicesPerSecond * bytesPerSample),
-            )
-            if (audioRecord.state != AudioRecord.STATE_INITIALIZED) {
-                audioRecord.release()
-                running.set(false)
-                false
-            } else {
-                audioRecord.startRecording()
-                val events = createCaptureEvents()
-                captureEvents?.cancel?.invoke()
-                captureEvents = events
-                recorder = audioRecord
-                worker = Thread(
-                    { readLoop(audioRecord, sampleRate, captureGeneration, events) },
-                    workerName,
-                ).also { it.start() }
-                true
-            }
+            audioRecord = createAudioRecord(sampleRate)
+            started = audioRecord != null && audioRecord.state == AudioRecord.STATE_INITIALIZED &&
+                prepared?.isCancelled != true && startReader(audioRecord)
+            started
         } catch (_: RuntimeException) {
-            try {
-                audioRecord?.stop()
-            } catch (_: IllegalStateException) {
-                // Capture may have failed before Android entered recording state.
-            }
-            audioRecord?.release()
-            captureEvents?.cancel?.invoke()
-            captureEvents = null
-            if (recorder === audioRecord) recorder = null
-            running.set(false)
             false
+        } finally {
+            if (!started) {
+                captureEvents?.cancel()
+                captureEvents = null
+                recorder = null
+                worker = null
+                running.set(false)
+                releaseAudioRecord(audioRecord)
+            }
         }
     }
 
@@ -155,49 +131,109 @@ class PcmAudioRecorder(
         captureGeneration: Int,
         events: PcmCaptureEvents,
     ) {
-        val buffer = ByteArray(sampleRate / chunksPerSecond * bytesPerSample)
-        fun isCurrent(): Boolean = running.get() && generation.get() == captureGeneration
+        val buffer = ByteArray(sampleRate / chunksPerSecond * BYTES_PER_SAMPLE)
+        fun isCurrent(): Boolean = running.get() && generation.get() == captureGeneration && !events.isCancelled
         try {
+            events.awaitStart()
             while (isCurrent()) {
                 val count = audioRecord.read(buffer, 0, buffer.size, AudioRecord.READ_BLOCKING)
                 if (!isCurrent() || !events.dispatchRead(buffer, count)) break
             }
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
         } catch (_: IllegalStateException) {
             if (isCurrent()) {
                 events.fail("audio_read_failed")
             }
         } finally {
-            releaseCompletedCapture(audioRecord, captureGeneration)
+            releaseCompletedCapture(audioRecord, captureGeneration, events)
         }
     }
 
     @Synchronized
-    private fun releaseCompletedCapture(audioRecord: AudioRecord, captureGeneration: Int) {
+    private fun releaseCompletedCapture(
+        audioRecord: AudioRecord,
+        captureGeneration: Int,
+        events: PcmCaptureEvents,
+    ) {
+        // A cancelled reader leaves the device for the queued pause or stop to release.
+        if (events.isCancelled) return
         if (!generation.compareAndSet(captureGeneration, captureGeneration + 1)) return
         running.set(false)
-        try {
-            audioRecord.stop()
-        } catch (_: IllegalStateException) {
-            // Android may already have stopped capture after an audio error.
-        }
-        audioRecord.release()
-        if (recorder === audioRecord) recorder = null
-        if (worker === Thread.currentThread()) worker = null
+        recorder = null
+        worker = null
+        releaseAudioRecord(audioRecord)
     }
 
     private companion object {
         const val chunksPerSecond = 10
-        const val bufferSlicesPerSecond = 5
-        const val bytesPerSample = 2
         const val workerName = "transcriber-pcm-recorder"
+    }
+}
+
+private const val BUFFER_SLICES_PER_SECOND = 5
+private const val BYTES_PER_SAMPLE = 2
+
+private fun createAudioRecord(sampleRate: Int): AudioRecord? {
+    val minimum = AudioRecord.getMinBufferSize(
+        sampleRate,
+        AudioFormat.CHANNEL_IN_MONO,
+        AudioFormat.ENCODING_PCM_16BIT,
+    )
+    if (minimum <= 0) return null
+    return AudioRecord(
+        MediaRecorder.AudioSource.VOICE_RECOGNITION,
+        sampleRate,
+        AudioFormat.CHANNEL_IN_MONO,
+        AudioFormat.ENCODING_PCM_16BIT,
+        maxOf(minimum, sampleRate / BUFFER_SLICES_PER_SECOND * BYTES_PER_SAMPLE),
+    )
+}
+
+private fun releaseAudioRecord(audioRecord: AudioRecord?, reader: Thread? = null) {
+    try {
+        audioRecord?.stop()
+    } catch (_: IllegalStateException) {
+        // Capture may have failed before Android entered recording state.
+    } finally {
+        reader?.interrupt()
+        audioRecord?.release()
     }
 }
 
 class PcmCaptureEvents(
     val offer: (ByteArray, Double) -> Boolean,
     val fail: (String) -> Unit,
-    val cancel: () -> Unit = {},
+    cancel: () -> Unit = {},
 ) {
+    private val cancelDelivery = cancel
+    private val cancelled = AtomicBoolean(false)
+    private var startGate: CountDownLatch? = null
+
+    internal val isCancelled: Boolean get() = cancelled.get()
+
+    fun cancel() {
+        if (cancelled.compareAndSet(false, true)) {
+            try {
+                cancelDelivery()
+            } finally {
+                allowReads()
+            }
+        }
+    }
+
+    internal fun deferReads() {
+        startGate = CountDownLatch(1)
+    }
+
+    internal fun allowReads() {
+        startGate?.countDown()
+    }
+
+    internal fun awaitStart() {
+        startGate?.await()
+    }
+
     internal fun dispatchRead(buffer: ByteArray, count: Int): Boolean = when {
         count < 0 -> {
             fail("audio_read_failed")

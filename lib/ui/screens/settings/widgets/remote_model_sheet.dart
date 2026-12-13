@@ -145,20 +145,30 @@ class _RemoteModelSheetState extends ConsumerState<RemoteModelSheet> {
     List<RemoteProviderId> providers,
     AsyncValue<List<RemoteModelInfo>>? catalog,
     RemoteModelsQuery query,
-  ) => CallbackShortcuts(
-    bindings: {const SingleActivator(LogicalKeyboardKey.f5): _refreshModels},
-    child: Semantics(
-      customSemanticsActions: {
-        if (catalog != null)
-          CustomSemanticsAction(label: strings.refreshModels): _refreshModels,
-      },
-      child: RefreshIndicator(
-        onRefresh: _refreshModels,
-        semanticsLabel: strings.refreshModels,
-        child: _catalogScrollView(strings, providers, catalog, query),
+  ) {
+    final scrollView = _catalogScrollView(strings, providers, catalog, query);
+    // The catalog's loading state supplies static feedback in reduced motion.
+    final refresh = MediaQuery.disableAnimationsOf(context)
+        ? RefreshIndicator.noSpinner(
+            onRefresh: _refreshModels,
+            child: scrollView,
+          )
+        : RefreshIndicator(
+            onRefresh: _refreshModels,
+            semanticsLabel: strings.refreshModels,
+            child: scrollView,
+          );
+    return CallbackShortcuts(
+      bindings: {const SingleActivator(LogicalKeyboardKey.f5): _refreshModels},
+      child: Semantics(
+        customSemanticsActions: {
+          if (catalog != null)
+            CustomSemanticsAction(label: strings.refreshModels): _refreshModels,
+        },
+        child: refresh,
       ),
-    ),
-  );
+    );
+  }
 
   Widget _refreshButton(
     AppStrings strings,

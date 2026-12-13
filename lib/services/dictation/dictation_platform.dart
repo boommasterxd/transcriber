@@ -195,6 +195,9 @@ final class KeyboardSettingsPlatform {
     );
   }
 
+  Future<bool> positionPill(int index) async =>
+      await channel.invokeMethod<bool>('positionPill', index) == true;
+
   Future<void> configurePill({required bool enable}) async {
     if (!enable && await channel.invokeMethod<bool>("disablePill") == true) {
       return;

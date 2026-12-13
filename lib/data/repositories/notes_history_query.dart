@@ -96,10 +96,11 @@ final class NotesHistoryQuery {
     if (cached != null) return cached;
     final row = await database
         .customSelect(
-          'SELECT COUNT(*) AS total FROM notes n ${_where(filter.clauses)}',
+          'SELECT revision, (SELECT COUNT(*) FROM notes n ${_where(filter.clauses)}) AS total FROM notes_history_state',
           variables: filter.variables,
         )
         .getSingle();
+    if (row.read<int>('revision') != page.revision) return null;
     return filter.total = row.read<int>('total');
   }
 

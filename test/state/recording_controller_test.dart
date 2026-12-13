@@ -24,6 +24,18 @@ void main() {
   final fixture = _RecordingFixture();
   setUp(fixture.setUp);
   tearDown(fixture.tearDown);
+  test(
+    'release closes capture and keeps the recording for explicit handoff',
+    () async {
+      await fixture.controller.start();
+      final path = fixture.state.path;
+      await fixture.controller.finishHold();
+      expect(fixture.state.active, isFalse);
+      expect(path, isNotNull);
+      expect((await fixture.controller.stop())?.path, path);
+      expect(fixture.state.path, isNull);
+    },
+  );
   _registerStartTests(fixture);
   _registerLimitTests(fixture);
 }

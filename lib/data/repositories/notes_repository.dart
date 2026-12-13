@@ -34,8 +34,7 @@ class NotesRepository {
     ),
   );
 
-  Future<int?> loadHistoryTotal(HistoryPage page) =>
-      _database.transaction(() => _history.loadTotal(page));
+  Future<int?> loadHistoryTotal(HistoryPage page) => _history.loadTotal(page);
 
   /// The history counter and this connection's view of other engines' commits.
   Future<({int history, int peer})> readNotesRevision() async {
@@ -108,12 +107,7 @@ class NotesRepository {
     final row =
         await (_database.selectOnly(_database.notesTable)
               ..addColumns([_database.notesTable.id])
-              ..where(
-                _database.notesTable.audioPath.equals(path) &
-                    _database.notesTable.audioOwnership.equals(
-                      AudioOwnership.retained.id,
-                    ),
-              )
+              ..where(_database.notesTable.audioPath.equals(path))
               ..limit(1))
             .getSingleOrNull();
     return row != null;

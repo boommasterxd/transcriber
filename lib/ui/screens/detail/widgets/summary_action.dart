@@ -8,7 +8,7 @@ import '../../../../services/processing/processing_profile.dart';
 import '../../../../state/connections_controller.dart';
 import '../../../../state/note_summary_controller.dart';
 import '../../../../state/settings_controller.dart';
-import '../../../navigation_routes.dart';
+import '../../../route_motion.dart';
 import '../../../widgets/motion.dart';
 import '../../../widgets/motion_transition.dart';
 import '../../../widgets/provider_logo.dart';

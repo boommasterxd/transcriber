@@ -11,11 +11,13 @@ class RecordHeader extends StatelessWidget {
     required this.strings,
     required this.onCancel,
     required this.captured,
+    this.holding = false,
   });
 
   final AppStrings strings;
   final VoidCallback? onCancel;
   final bool captured;
+  final bool holding;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -28,42 +30,54 @@ class RecordHeader extends StatelessWidget {
             style: Theme.of(context).textTheme.titleLarge,
           ),
         ),
-        if (MediaQuery.textScalerOf(context).scale(16) > 20)
-          IconButton(
-            tooltip: captured ? strings.recCancel : strings.cancel,
-            onPressed: onCancel,
-            color: context.palette.coralInk,
-            icon: MotionSwap(
-              value: captured,
-              child: Icon(
-                captured ? Icons.delete_outline_rounded : Icons.close_rounded,
-              ),
-            ),
-          )
-        else
-          TextButton.icon(
-            onPressed: onCancel,
-            icon: MotionSwap(
-              value: captured,
-              child: Icon(
-                captured ? Icons.delete_outline_rounded : Icons.close_rounded,
-                size: 19,
-              ),
-            ),
-            label: MotionSize(
-              alignment: Alignment.centerRight,
-              child: MotionSwap(
-                value: captured,
-                child: Text(captured ? strings.recCancel : strings.cancel),
-              ),
-            ),
-            style: TextButton.styleFrom(
-              foregroundColor: captured
-                  ? context.palette.coralInk
-                  : context.palette.ink,
-              minimumSize: const Size(48, 48),
-            ),
+        AnimatedOpacity(
+          opacity: holding ? 0 : 1,
+          duration: AppTheme.motion(context, 180),
+          child: ExcludeSemantics(
+            excluding: holding,
+            child: MediaQuery.textScalerOf(context).scale(16) > 20
+                ? IconButton(
+                    tooltip: captured ? strings.recCancel : strings.cancel,
+                    onPressed: onCancel,
+                    color: context.palette.coralInk,
+                    icon: MotionSwap(
+                      value: captured,
+                      child: Icon(
+                        captured
+                            ? Icons.delete_outline_rounded
+                            : Icons.close_rounded,
+                      ),
+                    ),
+                  )
+                : TextButton.icon(
+                    onPressed: onCancel,
+                    icon: MotionSwap(
+                      value: captured,
+                      child: Icon(
+                        captured
+                            ? Icons.delete_outline_rounded
+                            : Icons.close_rounded,
+                        size: 19,
+                      ),
+                    ),
+                    label: MotionSize(
+                      alignment: Alignment.centerRight,
+                      child: MotionSwap(
+                        value: captured,
+                        child: Text(
+                          captured ? strings.recCancel : strings.cancel,
+                        ),
+                      ),
+                    ),
+                    style: TextButton.styleFrom(
+                      foregroundColor: captured
+                          ? context.palette.coralInk
+                          : context.palette.ink,
+                      minimumSize: const Size(48, 48),
+                    ),
+                  ),
           ),
+        ),
       ],
     ),
   );

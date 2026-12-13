@@ -8,6 +8,9 @@ class AppTheme {
   const AppTheme._();
 
   static const double tabletMinWidth = 720;
+  static double libraryWidth(double width) => (width * .34).clamp(320.0, 420.0);
+  static const double dockInset = 14;
+  static const double dockWidth = 384;
   static const double radiusPill = 9999;
   static const double radiusCard = 24;
   static const double radiusSheet = 32;

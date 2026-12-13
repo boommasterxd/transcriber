@@ -126,6 +126,7 @@ class AppStrings {
   String get speedGroup => _string(_StringKey.speedGroup);
   String get speechReadFailed => _string(_StringKey.speechReadFailed);
   String get overview => _string(_StringKey.overview);
+  String get overviewReady => _string(_StringKey.overviewReady);
   String get copyTranscript => _string(_StringKey.copyTranscript);
   String get discardRecording => _string(_StringKey.discardRecording);
   String get cloudNotice => _string(_StringKey.cloudNotice);
@@ -150,6 +151,9 @@ class AppStrings {
   String get recTitle => _string(_StringKey.recTitle);
   String get recording => _string(_StringKey.recording);
   String get recPaused => _string(_StringKey.recPaused);
+  String get recRelease => _string(_StringKey.recRelease);
+  String get recReleaseTranscribe => _string(_StringKey.recReleaseTranscribe);
+  String get recFinished => _string(_StringKey.recFinished);
   String get historyLoading => _string(_StringKey.historyLoading);
   String get historyLoadFailed => _string(_StringKey.historyLoadFailed);
   String get updateReadFailed => _string(_StringKey.updateReadFailed);
@@ -260,6 +264,9 @@ class AppStrings {
   String shareAudioRecipient(String provider) =>
       _string(_StringKey.shareAudioRecipient)
           .replaceAll('{provider}', provider);
+  String shareCleanupRecipient(String provider) =>
+      _string(_StringKey.shareCleanupRecipient)
+          .replaceAll('{provider}', provider);
   String shareTranscriptRecipient(String provider) =>
       _string(_StringKey.shareTranscriptRecipient)
           .replaceAll('{provider}', provider);
@@ -332,6 +339,14 @@ class AppStrings {
   String get hoursAgoTemplate => _string(_StringKey.hoursAgoTemplate);
   String get dateMonthDayTemplate => _string(_StringKey.dateMonthDayTemplate);
   String get pillSection => _string(_StringKey.pillSection);
+  String get pillPosition => _string(_StringKey.pillPosition);
+  String get pillLeft => _string(_StringKey.pillLeft);
+  String get pillMiddle => _string(_StringKey.pillMiddle);
+  String get pillRight => _string(_StringKey.pillRight);
+  String get pillReset => _string(_StringKey.pillReset);
+  String get pillMoved => _string(_StringKey.pillMoved);
+  String get dictationLiveShort => _string(_StringKey.dictationLiveShort);
+  String get dictationStopShort => _string(_StringKey.dictationStopShort);
   String get pillStart => _string(_StringKey.pillStart);
   String get pillService => _string(_StringKey.pillService);
   String get pillServiceOpen => _string(_StringKey.pillServiceOpen);

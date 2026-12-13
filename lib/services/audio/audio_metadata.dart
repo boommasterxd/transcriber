@@ -1,19 +1,27 @@
-import 'package:just_audio/just_audio.dart';
+import 'dart:async';
+
+import 'package:flutter/services.dart';
 
 /// Probes the duration of an audio file without playing it.
 class AudioMetadata {
   const AudioMetadata();
 
+  static const _cache = MethodChannel('app/audio_cache');
+
   Future<Duration?> duration(String path) async {
-    final player = AudioPlayer();
     try {
-      return await player
-          .setFilePath(path)
+      final millis = await _cache
+          .invokeMethod<Object?>('durationMillis', path)
           .timeout(const Duration(seconds: 10));
-    } catch (_) {
+      return millis is int && millis > 0
+          ? Duration(milliseconds: millis)
+          : null;
+    } on PlatformException {
       return null;
-    } finally {
-      await player.dispose();
+    } on MissingPluginException {
+      return null;
+    } on TimeoutException {
+      return null;
     }
   }
 }

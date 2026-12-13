@@ -11,7 +11,7 @@ import '../../../../state/feature_tips_controller.dart';
 import '../../../../state/settings_controller.dart';
 import '../../../../state/speech_preferences_controller.dart';
 import '../../../keyboard/keyboard_status_loader.dart';
-import '../../../navigation_routes.dart';
+import '../../../route_motion.dart';
 import '../../../widgets/motion_transition.dart';
 import '../../settings/model_settings_screen.dart';
 import '../../settings/settings_section_screen.dart';

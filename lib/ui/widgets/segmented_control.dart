@@ -10,6 +10,7 @@ class SegmentOption {
     this.key,
     this.icon,
     this.semanticLabel,
+    this.hasUpdate = false,
     this.enabled = true,
   });
   final bool enabled;
@@ -17,6 +18,7 @@ class SegmentOption {
   final String label;
   final Widget? icon;
   final String? semanticLabel;
+  final bool hasUpdate;
 }
 
 /// Use full-width rows when enlarged labels no longer fit side by side.
@@ -136,6 +138,7 @@ class AnimatedSegmentedControl extends StatelessWidget {
     final option = options[index];
     return KeyboardActionTarget(
       key: option.key,
+      liveRegion: option.hasUpdate,
       action: (
         label: option.semanticLabel ?? option.label,
         onActivate: option.enabled ? () => onChanged(index) : null,
@@ -218,7 +221,7 @@ class _Segment extends StatelessWidget {
     final color = option.enabled
         ? palette.ink
         : palette.muted.withValues(alpha: 0.62);
-    final row = _row(context, color);
+    final row = _row(context, option.hasUpdate ? palette.accentDeep : color);
     if (!vertical) {
       return ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 48),
@@ -267,7 +270,7 @@ class _Segment extends StatelessWidget {
     final muted = MediaQuery.highContrastOf(context) ? .85 : .68;
     // Keep icon and glyph layout still while the selection thumb slides.
     return AnimatedOpacity(
-      opacity: selected || !option.enabled ? 1 : muted,
+      opacity: selected || option.hasUpdate || !option.enabled ? 1 : muted,
       duration: AppTheme.motion(context),
       child: Row(
         mainAxisAlignment: vertical
@@ -283,11 +286,7 @@ class _Segment extends StatelessWidget {
           ],
           Flexible(
             fit: vertical ? FlexFit.tight : FlexFit.loose,
-            child: Text(
-              option.label,
-              style: _labelStyle.copyWith(color: ink),
-              textAlign: vertical ? TextAlign.start : TextAlign.center,
-            ),
+            child: _label(context, ink),
           ),
           if (vertical)
             AnimatedOpacity(
@@ -300,6 +299,37 @@ class _Segment extends StatelessWidget {
             ),
         ],
       ),
+    );
+  }
+
+  Widget _label(BuildContext context, Color ink) {
+    final text = Text(
+      option.label,
+      style: _labelStyle.copyWith(color: ink),
+      textAlign: vertical ? TextAlign.start : TextAlign.center,
+    );
+    if (!option.hasUpdate) return text;
+    // Paint in the label's margin so the text and thumb never move.
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        text,
+        PositionedDirectional(
+          end: -9,
+          top: 1,
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: 1),
+            duration: AppTheme.motion(context, 420),
+            curve: const Interval(.25, 1, curve: Curves.easeOutBack),
+            builder: (_, scale, child) =>
+                Transform.scale(scale: scale, child: child),
+            child: DecoratedBox(
+              decoration: BoxDecoration(color: ink, shape: BoxShape.circle),
+              child: const SizedBox.square(dimension: 6),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

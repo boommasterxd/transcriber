@@ -31,7 +31,7 @@ class ShareResultBody extends ConsumerWidget {
     return Column(
       children: [
         Expanded(
-          child: NoteReader(
+          child: NoteReader.preview(
             note: note,
             strings: strings,
             saving: saving,

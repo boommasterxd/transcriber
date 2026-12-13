@@ -27,17 +27,21 @@ A paid speed applies only to the selected task, provider and model. Switching mo
 
 | Source | How to start | Where the result goes |
 | --- | --- | --- |
-| Microphone | Tap **Record**. On first use, read the microphone explanation and tap **Allow microphone**. Recording starts once permission is granted. Use **Pause** and **Resume** as needed. Tap **Transcribe** to finish and send the recording. | The app saves the note and opens it. |
+| Microphone | Tap **Record**. On first use, read the microphone explanation and tap **Allow microphone**. Recording starts once permission is granted. Tap **Pause** to take a break or **Transcribe** to finish and send the recording. | The app saves the note and opens it. |
 | File on your device | Tap **Import** and select one audio file. Processing starts immediately. | The app saves the note and opens it. |
 | Voice message or external file | In the other app, share one audio file to **Transcriber** or choose Transcriber in Android’s **Open with** menu. Processing starts immediately. | Tap **Save** to keep the result. Swipe the panel down or use Android Back to leave without saving. |
 
-Only recording and dictation need microphone access. If Android interrupted the file picker and Transcriber recovers your selection, check the recipients and tap **Process audio** to continue. Cancelling leaves the original file alone.
+With microphone access enabled, you can also hold **Record** while speaking. Slide to the pause icon to take a break, or lift your finger to start transcription immediately. After any pause, tap **Resume** to record hands-free or hold it and release to transcribe. The pause icon appears opposite your finger so you can slide to it again.
+
+In the tablet split view, the recording controls stay at the bottom of the sidebar. The timer and waveform appear on the right, where you normally read a note.
+
+Only recording and dictation need microphone access. If Android interrupted the file picker and Transcriber recovers your selection, check who receives the audio and, if enabled, who handles text cleanup and summaries. Tap **Process audio** to continue. Cancelling leaves the original file alone.
 
 If a recording reaches its limit, tap **Transcribe** to process what you captured or **Discard** to remove it. Closing a processing view can stop further work, but cannot recall audio already sent to a provider.
 
 ### Read a shared voice message
 
-You can start reading while the summary is in progress. Once it finishes, switch between **Overview** and **Transcript**. Tap **Save** before leaving if you want to find the message in your library later.
+You can read the message while the summary is in progress. If you scroll or select text, a dot beside **Overview** tells you when it’s ready. Tap **Save** before leaving to keep the message in your library.
 
 <p>
   <img src="assets/share-reading.png" width="31%" alt="Transcript available while the summary is being generated">
@@ -51,8 +55,10 @@ Tap the magnifying glass next to **Transcripts** to search by title. Tap **×** 
 
 ![Dark tablet layout with the transcript library beside a saved note](assets/split.png)
 
-- With automatic summaries on, you can read the transcript while the overview is being written. If you scroll down, the app keeps your place when the overview arrives. Closing the preview during processing cancels the job.
-- **Overview** shows the AI summary, key points and tasks when available. In a saved note, tap a checkbox to mark a task complete. Switch to **Transcript** for the full text. Playback stays above both tabs. If there is no overview, the note opens directly to the transcript.
+- You can read the transcript while the summary is being written. Closing the preview during processing cancels the job.
+- In the tabbed view, **Overview** opens automatically when it’s ready. If you’ve scrolled, selected text, copied or shared the transcript, **Transcript** stays open. A dot marks the new overview until you open it. This also applies when you request a summary later.
+- **Overview** shows the AI summary, key points and tasks when available. In a saved note, tap a checkbox to mark a task complete.
+- When there’s enough room, the player and overview appear on the left and the transcript on the right. Each side scrolls independently. In narrower windows or at larger text sizes, switch between **Overview** and **Transcript** below the player. Without an overview, the full transcript is already visible.
 - Without an overview, tap **Summarize transcript** to send the text to the provider shown on the button. This works even if the audio was deleted. Stop the request with the stop button. Automatic summaries stay off if you disabled them.
 - If the summary fails, you can still read the transcript. Tap **Retry summary** to send the text again. In a shared preview, tap **Save** to keep it. If saving fails, tap **Save** again to retry the local save without sending the audio again.
 - Tap play to listen to retained audio. Drag across the waveform to seek. The played portion uses your accent color and the remaining audio stays gray.
@@ -80,8 +86,8 @@ Dictation ends after eight minutes, one minute paused or one minute without micr
 <img src="assets/pill.png" width="300" alt="Dictation pill setup with microphone permission granted and Accessibility still to enable">
 
 1. On Android 13 or later, open **Settings → Dictation pill**, check the selected model and tap **Allow microphone** if prompted. Choose **While using the app**.
-2. Tap **Open Accessibility**. In the installed or downloaded apps list, open the service named on the setup screen, usually **Transcriber · Dictation pill**. Enable the service, review Android’s warning and return to check both green checkmarks. The shortcut is optional. If Android restricts a downloaded APK, expand the help below the button and verify the source before allowing restricted settings in App info.
-3. Focus an ordinary text field. Drag the pill anywhere on the usable display. It remembers its position. Tap the microphone. The dots indicate preparation or processing. Start speaking when the square appears. Use the pause button to pause or resume, then tap the square to finish. You can also hold the microphone, wait for the square, speak and release to finish.
+2. Tap **Open Accessibility**. In the installed or downloaded apps list, open the service named on the setup screen, usually **Transcriber · Dictation pill**. Enable the service, review Android’s warning and return to check both green checkmarks. The optional Android accessibility shortcut starts and stops dictation while the pill is visible. If Android restricts a downloaded APK, expand the help below the button and verify the source before allowing restricted settings in App info.
+3. Focus an ordinary text field. Drag immediately to move the pill, or use **Settings → Dictation pill → Position** to choose a position or reset it. The pill remembers its position. Tap the microphone and start speaking when the square appears. Tap pause to take a break or the square to finish. If you hold the microphone, slide to the pause icon for a break or release to finish. After any pause, tap or hold the play button to continue.
 4. During live dictation, tap **×** to cancel. Edit any text already inserted in the receiving app. For other models, tap the bin before stopping to discard the audio. Switching fields or closing the keyboard cancels the session. To turn off the pill, switch it off in Transcriber or Android Accessibility.
 
 The service checks the keyboard and field type locally. It never reads the existing text or uses the clipboard to insert your words. Some editors do not accept Android’s direct text insertion.
@@ -90,7 +96,7 @@ The service checks the keyboard and field type locally. It never reads the exist
 
 1. Open **Settings → Dictation keyboard**. Grant microphone access if needed. Tap **Open keyboard list**, enable Transcriber and return. Then tap **Choose keyboard** and select Transcriber. The app checks each step when you return.
 2. Open a supported text field in another app. Switch to Transcriber if needed and tap **Start dictation**.
-3. Speak, tap **Stop** and review the text before sending it. Use **Previous keyboard** to switch back.
+3. Speak and tap **Stop**, or hold the microphone while speaking and release it to finish. To take a break, tap pause or slide to the pause icon while holding. Tap or hold the play button to resume the same dictation. Review the text before sending it. Use **Previous keyboard** to switch back.
 
 <p>
   <img src="assets/keyboard-ready.png" width="48%" alt="Start dictation on the Transcriber keyboard">

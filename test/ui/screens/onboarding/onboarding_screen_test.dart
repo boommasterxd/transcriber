@@ -51,7 +51,7 @@ void main() {
             .first,
       );
       await _tap(tester, chapter);
-      final paragraph = source!.split('## $chapter\n\n').last.split('\n').first;
+      final paragraph = _firstParagraph(source!, chapter);
       expect(find.text(paragraph), findsOneWidget);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
@@ -151,3 +151,9 @@ Future<void> _tap(WidgetTester tester, String label) async {
   await tester.tap(target);
   await tester.pumpAndSettle();
 }
+
+String _firstParagraph(String source, String chapter) => source
+    .split('## $chapter\n\n')
+    .last
+    .split('\n')
+    .firstWhere((line) => line.isNotEmpty && !line.startsWith('#'));

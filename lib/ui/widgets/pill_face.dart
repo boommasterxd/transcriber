@@ -73,15 +73,17 @@ class PillMicrophone extends StatelessWidget {
     return Stack(
       alignment: Alignment.center,
       children: [
-        Positioned(
-          left: 14 + 40 * expansion,
-          right: 62 + 42 * expansion,
+        PositionedDirectional(
+          start: 14 + 40 * expansion,
+          end: 62 + 42 * expansion,
           child: waveform,
         ),
-        if (discard != null) Positioned(left: 4, child: _reveal(discard!)),
-        if (pause != null) Positioned(right: 52, child: _reveal(pause!)),
-        Positioned(
-          right: 4,
+        if (discard != null)
+          PositionedDirectional(start: 4, child: _reveal(discard!)),
+        if (pause != null)
+          PositionedDirectional(end: 52, child: _reveal(pause!)),
+        PositionedDirectional(
+          end: 4,
           child: SizedBox.square(
             dimension: 48,
             child: Stack(

@@ -1,4 +1,9 @@
+import 'dart:io';
+
 import 'package:drift/native.dart';
+import 'package:transcriber/data/database/legacy_audio_repair.dart';
+import 'package:transcriber/services/storage/audio_cache_manager.dart';
+import 'package:transcriber/services/storage/storage_paths.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:transcriber/data/database/app_database.dart';
 import 'package:transcriber/data/models/note_history.dart';
@@ -9,6 +14,48 @@ void main() {
   final fixture = _HistoryFixture();
   setUp(fixture.setUp);
   tearDown(() => fixture.database.close());
+  test('only private legacy recordings enter the deletion queue', () async {
+    final root = await Directory.systemTemp.createTemp('legacy-audio-');
+    addTearDown(() => root.delete(recursive: true));
+    final support = Directory('${root.path}/support');
+    final files = AudioCacheManager(
+      paths: Future.value(
+        StoragePaths(
+          supportRoot: support,
+          cacheRoot: Directory('${root.path}/cache'),
+        ),
+      ),
+    );
+    final own = File('${support.path}/audio/rec_1712345678901.wav');
+    await own.parent.create(recursive: true);
+    await own.writeAsBytes([1]);
+    final external = await File('${root.path}/rec_1712345678902.wav')
+        .writeAsBytes([2]);
+    final link = await Link('${support.path}/audio/rec_1712345678903.wav')
+        .create(external.path);
+    for (final (id, path) in [
+      ('a', own.path),
+      ('b', external.path),
+      ('c', link.path),
+    ]) {
+      await fixture.database.customStatement(
+        "UPDATE notes SET source = 'recording', audio_path = ? WHERE id = ?",
+        [path, id],
+      );
+    }
+    await repairLegacyRecordings(fixture.database, files.ownsLegacyRecording);
+    for (final id in ['a', 'b', 'c']) {
+      await fixture.repository.remove(id);
+    }
+    expect(await fixture.repository.pendingAudioDeletionPaths(), [own.path]);
+    await fixture.repository.tryProcessPendingAudioDeletion(
+      own.path,
+      files.tryDeleteRetainedPath,
+    );
+    expect(await own.exists(), isFalse);
+    expect(await external.readAsBytes(), [2]);
+    expect(await link.exists(), isTrue);
+  });
   _registerPageTests(fixture);
   _registerQueryTests(fixture);
 }

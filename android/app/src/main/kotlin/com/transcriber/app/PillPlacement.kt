@@ -51,6 +51,16 @@ internal class PillPlacement(private val context: Context) {
         pillHeight = 0
     }
 
+    fun restore() {
+        horizontal = prefs.getFloat("horizontal", 1f)
+        vertical = prefs.getFloat("vertical", -1f)
+        channel?.invokeMethod("anchor", anchor)
+    }
+
+    fun shortcut(sessionId: String) {
+        channel?.invokeMethod("shortcut", sessionId)
+    }
+
     fun save() {
         prefs.edit().putFloat("horizontal", horizontal).putFloat("vertical", vertical).apply()
     }

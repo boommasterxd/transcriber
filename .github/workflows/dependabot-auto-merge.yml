@@ -1,58 +1,84 @@
 name: Dependabot auto-merge
 
 on:
-  pull_request_target:
-    branches: [main]
-    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
 
-permissions:
-  contents: read
-  pull-requests: read
+permissions: {}
 
 jobs:
   inspect:
     name: Inspect Dependabot update
     runs-on: ubuntu-slim
-    timeout-minutes: 10
+    timeout-minutes: 5
     if: >-
-      github.event_name == 'pull_request_target' &&
-      github.actor == 'dependabot[bot]' &&
-      github.event.pull_request.user.login == 'dependabot[bot]' &&
-      github.event.pull_request.base.repo.full_name == github.repository &&
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      github.event.pull_request.head.repo.fork == false
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.actor.login == 'dependabot[bot]' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      startsWith(github.event.workflow_run.head_branch, 'dependabot/npm_and_yarn/')
+    permissions:
+      contents: read
+      pull-requests: read
     outputs:
-      package-ecosystem: ${{ steps.metadata.outputs.package-ecosystem }}
-      update-type: ${{ steps.metadata.outputs.update-type }}
+      number: ${{ steps.metadata.outputs.number }}
     steps:
-      - name: Fetch Dependabot metadata
+      - name: Verify the current PR and the signed Dependabot update
         id: metadata
-        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
-        with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Never check out a PR or consume files or artifacts from its job.
+          pulls="repos/$GITHUB_REPOSITORY/pulls"
+          candidates=$(gh api --method GET "$pulls" -f state=open -f base=main \
+            -f head="$GITHUB_REPOSITORY_OWNER:$BRANCH")
+          number=$(jq -r --arg sha "$HEAD_SHA" --arg repo "$GITHUB_REPOSITORY" '
+            select(length == 1) | .[0] |
+            select(.user.login == "dependabot[bot]" and .draft == false and
+              .head.sha == $sha and .head.repo.full_name == $repo and
+              .head.repo.fork == false and .base.repo.full_name == $repo and
+              .base.ref == "main") | .number' <<<"$candidates")
+          [[ "$number" =~ ^[0-9]+$ ]] || exit 0
+
+          files=$(gh api "$pulls/$number/files?per_page=3")
+          jq -e 'length > 0 and length <= 2 and all(.[];
+            .status == "modified" and (.filename == "tool/quality/node/package.json" or
+            .filename == "tool/quality/node/package-lock.json"))' <<<"$files" >/dev/null || exit 0
+
+          commits=$(gh api "$pulls/$number/commits?per_page=2")
+          # Dependabot signs a metadata block with one update type per dependency.
+          # Fail closed on extra commits, an unfamiliar format or a mixed group.
+          jq -e --arg sha "$HEAD_SHA" '
+            length == 1 and (.[0] |
+              .sha == $sha and .author.login == "dependabot[bot]" and
+              .commit.verification.verified == true and
+              (.commit.message | split("\n---\nupdated-dependencies:\n") |
+                length == 2 and (.[1] | split("\n...")[0] | split("\n") |
+                  map(select(startswith("- dependency-name: "))) as $deps |
+                  map(select(test("^ +update-type: "))) as $types |
+                  ($deps | length) > 0 and ($deps | length) == ($types | length) and
+                  all($types[]; test("^ +update-type: version-update:semver-(minor|patch)$")))))' \
+              <<<"$commits" >/dev/null || exit 0
+          echo "number=$number" >> "$GITHUB_OUTPUT"
 
   merge:
     name: Enable Dependabot auto-merge
     needs: inspect
+    if: needs.inspect.outputs.number != ''
     runs-on: ubuntu-slim
-    timeout-minutes: 10
-    if: >-
-      needs.inspect.result == 'success' &&
-      github.event_name == 'pull_request_target' &&
-      github.actor == 'dependabot[bot]' &&
-      github.event.pull_request.user.login == 'dependabot[bot]' &&
-      github.event.pull_request.base.repo.full_name == github.repository &&
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      github.event.pull_request.head.repo.fork == false &&
-      needs.inspect.outputs.package-ecosystem == 'npm_and_yarn' &&
-      (needs.inspect.outputs.update-type == 'version-update:semver-minor' ||
-      needs.inspect.outputs.update-type == 'version-update:semver-patch')
+    timeout-minutes: 5
     permissions:
       contents: write
       pull-requests: write
     steps:
-      - name: Enable auto-merge after required checks
-        run: gh pr merge --auto --squash --repo "$GITHUB_REPOSITORY" "$PR_URL"
+      - name: Enable auto-merge for the inspected commit
         env:
-          PR_URL: ${{ github.event.pull_request.html_url }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ needs.inspect.outputs.number }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: gh pr merge --auto --squash --match-head-commit "$HEAD_SHA" --repo "$GITHUB_REPOSITORY" "$PR_NUMBER"

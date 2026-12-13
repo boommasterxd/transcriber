@@ -80,7 +80,7 @@ Add up to **200 names and terms** to your [dictionary](docs/using-transcriber.md
 
 ## Your library and note side by side
 
-On wide tablets, search by title and switch notes without losing your place in the list. Play the recording above either **Overview** or **Transcript**.
+On a wide tablet, keep your library open and read the full transcript alongside the overview. Scroll through the transcript while the summary takes shape, or check off a task without losing your place.
 
 ![Tablet in dark mode with the transcript list beside a voice note and its checklist](docs/assets/split.png)
 

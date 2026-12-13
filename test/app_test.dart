@@ -28,7 +28,7 @@ void main() {
   testWidgets('older notes remain reachable across history pages', (
     tester,
   ) async {
-    await _pumpApp(tester, notes: List.generate(52, _sharedNote));
+    await _pumpApp(tester, notes: List.generate(253, _sharedNote));
     await tester.pumpAndSettle();
     final scrollable = find.descendant(
       of: find.byType(HistoryScroll),
@@ -37,9 +37,17 @@ void main() {
             widget is Scrollable && widget.axisDirection == AxisDirection.down,
       ),
     );
-    for (final (title, delta) in [('Sample 0', 500.0), ('Sample 51', -500.0)]) {
+    for (final (title, delta) in [
+      ('Sample 0', 850.0),
+      ('Sample 252', -850.0),
+    ]) {
       final note = find.text(title);
-      await tester.scrollUntilVisible(note, delta, scrollable: scrollable);
+      await tester.scrollUntilVisible(
+        note,
+        delta,
+        scrollable: scrollable,
+        maxScrolls: 85,
+      );
       await tester.pumpAndSettle();
       expect(note.hitTestable(), findsOneWidget);
     }

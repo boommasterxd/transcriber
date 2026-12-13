@@ -49,6 +49,7 @@ class AppDatabase extends _$AppDatabase {
       await customStatement('PRAGMA user_version = $schemaVersion');
     }),
     onUpgrade: (migrator, from, to) async {
+      if (from > to) throw StateError('Unsupported newer database version');
       // SQLite ignores this pragma inside a transaction. The v1 table rebuild
       // must run with foreign keys disabled, including preconfigured connections.
       await customStatement('PRAGMA foreign_keys = OFF');

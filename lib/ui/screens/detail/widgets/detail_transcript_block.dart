@@ -6,10 +6,16 @@ import '../../../../core/theme/app_palette.dart';
 import '../../../../data/models/transcript_note.dart';
 
 class TranscriptRows extends StatefulWidget {
-  const TranscriptRows({super.key, required this.lines, this.heading});
+  const TranscriptRows({
+    super.key,
+    required this.lines,
+    this.heading,
+    this.onInteraction,
+  });
 
   final List<TranscriptLine> lines;
   final String? heading;
+  final VoidCallback? onInteraction;
 
   @override
   State<TranscriptRows> createState() => _TranscriptRowsState();
@@ -38,30 +44,32 @@ class _TranscriptRowsState extends State<TranscriptRows> {
         padding: const EdgeInsets.fromLTRB(19, 16, 19, 5),
         sliver: SliverMainAxisGroup(
           slivers: [
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.format_quote_rounded,
-                      size: 26,
-                      color: p.accentDeep,
-                    ),
-                    const SizedBox(width: 8),
-                    if (widget.heading case final title?)
-                      Expanded(
-                        child: Semantics(
-                          header: true,
-                          child: Text(
-                            title,
-                            style: Theme.of(context).textTheme.titleMedium,
+            SelectionContainer.disabled(
+              child: SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.format_quote_rounded,
+                        size: 26,
+                        color: p.accentDeep,
+                      ),
+                      const SizedBox(width: 8),
+                      if (widget.heading case final title?)
+                        Expanded(
+                          child: Semantics(
+                            header: true,
+                            child: Text(
+                              title,
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
                           ),
-                        ),
-                      )
-                    else
-                      Expanded(child: Divider(color: p.line)),
-                  ],
+                        )
+                      else
+                        Expanded(child: Divider(color: p.line)),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -82,7 +90,7 @@ class _TranscriptRowsState extends State<TranscriptRows> {
       itemCount: _segments.length,
       itemBuilder: (context, index) {
         final segment = _segments[index];
-        return Padding(
+        final paragraph = Padding(
           padding: EdgeInsets.only(bottom: segment.endsLine ? 16 : 0),
           child: Text(
             widget.lines[segment.line].text.substring(
@@ -92,6 +100,10 @@ class _TranscriptRowsState extends State<TranscriptRows> {
             style: style,
           ),
         );
+        final interact = widget.onInteraction;
+        if (interact == null) return paragraph;
+        // Protect a long press even if the result arrives before selection starts.
+        return Listener(onPointerDown: (_) => interact(), child: paragraph);
       },
     );
   }

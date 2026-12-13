@@ -1,21 +1,28 @@
 package com.transcriber.app
 
 import android.Manifest
+import android.app.UiAutomation
 import android.content.ComponentName
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
+import android.provider.Settings
+import android.text.InputType
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.InputConnection
 import android.view.inspector.WindowInspector
 import android.widget.EditText
+import androidx.annotation.RequiresApi
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -61,14 +68,14 @@ class InputMethodDeviceTest {
                 ui.tap(ExternalDeviceFixtureActivity.EDITOR_PREFIX)
                 // Android can expose the button before the IME has finished sliding into place.
                 ui.requireLabel("Start dictation", "Diktat starten")
-                instrumentation.uiAutomation.waitForIdle(imeIdleMillis, imeSetupTimeoutMillis)
+                ui.waitForIdle(imeIdleMillis, imeSetupTimeoutMillis)
                 ui.tap("Start dictation", "Diktat starten")
                 ui.requireLabel(
                     "Allow microphone access in app settings.",
                     "Erlaube den Mikrofonzugriff in den App-Einstellungen.",
                 )
                 verifyTextDelivery(ui, fixture.packageName)
-                ui.tap("Protected fixture editor")
+                ui.tap(ExternalDeviceFixtureActivity.PROTECTED_EDITOR_HINT)
                 ui.requireLabel(
                     "You can’t dictate in this protected field.",
                     "In diesem geschützten Feld kannst du nicht diktieren.",
@@ -78,6 +85,106 @@ class InputMethodDeviceTest {
                 if (!alreadyEnabled) ui.shell("ime disable $transcriber")
             }
         }
+    }
+
+    @Test
+    @SdkSuppress(minSdkVersion = Build.VERSION_CODES.TIRAMISU)
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    fun floatingDictationStopsAtThePasswordEditor() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val target = instrumentation.targetContext
+        val fixture = instrumentation.context
+        assertNotEquals(Process.myUid(), fixture.applicationInfo.uid)
+
+        val component = ComponentName(target, DictationPillService::class.java)
+        val transcriberKeyboard = ComponentName(target, TranscriberInputMethodService::class.java)
+        DeviceUi(instrumentation, UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES).use { ui ->
+            val keyboard = ComponentName.unflattenFromString(ui.secureSetting(Settings.Secure.DEFAULT_INPUT_METHOD))
+            assertTrue("Select another default keyboard", keyboard != null && keyboard != transcriberKeyboard)
+            ui.withPillService(component) {
+                ui.launchFixture()
+                verifyPillEditorChange(ui, fixture.packageName)
+            }
+        }
+    }
+
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    private fun verifyPillEditorChange(ui: DeviceUi, fixturePackage: String) {
+        val prefix = ExternalDeviceFixtureActivity.EDITOR_PREFIX
+        val transcript = " pill dictation"
+        val committed = prefix + transcript
+        ui.tap(prefix)
+        ui.requireEditorText(fixturePackage, prefix)
+        val (service, activeSession) = awaitOnMain("The floating pill did not attach above the fixture keyboard") {
+            val service = pillWindow()?.context as? DictationPillService ?: return@awaitOnMain null
+            val method = service.inputMethod ?: return@awaitOnMain null
+            if (method.currentInputEditorInfo?.packageName != fixturePackage) return@awaitOnMain null
+            val editor = service.editor
+            val session = editor.sessionId
+            assertTrue("The floating pill did not accept the ordinary editor", editor.accepts(session))
+            checkNotNull(method.currentInputConnection).setSelection(prefix.length, prefix.length)
+            assertTrue(editor.write(transcript, composing = false))
+            service to session
+        }
+        ui.requireEditorText(fixturePackage, committed)
+
+        val passwordHint = ExternalDeviceFixtureActivity.PROTECTED_EDITOR_HINT
+        ui.tap(passwordHint)
+        awaitOnMain("The accessibility input method did not receive the fixture password field") {
+            val info = service.inputMethod?.currentInputEditorInfo ?: return@awaitOnMain null
+            val variation = info.inputType and InputType.TYPE_MASK_VARIATION
+            if (info.packageName != fixturePackage || variation != InputType.TYPE_TEXT_VARIATION_PASSWORD) {
+                return@awaitOnMain null
+            }
+            assertNull("The floating pill remained attached over a password field", pillWindow())
+            val editor = service.editor
+            assertNotEquals(activeSession, editor.sessionId)
+            assertFalse("The previous dictation session still accepts results", editor.accepts(activeSession))
+            assertFalse(
+                "A late result could write to the password field",
+                editor.write(" late dictation", composing = false),
+            )
+        }
+        ui.waitForIdle(imeIdleMillis, imeSetupTimeoutMillis)
+        val password = ui.requireLabel(passwordHint)
+        assertEquals(fixturePackage, password.packageName?.toString())
+        assertTrue("The password field must have focus", password.isFocused && password.isPassword)
+        assertTrue("The password field must stay empty", password.isShowingHintText)
+        ui.requireLabel(committed)
+    }
+
+    private fun pillWindow(): PillDragLayout? =
+        WindowInspector.getGlobalWindowViews().filterIsInstance<PillDragLayout>().firstOrNull()
+
+    private fun DeviceUi.withPillService(component: ComponentName, verify: () -> Unit) {
+        val key = Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+        val previous = secureSetting(key)
+        val services = previous.takeUnless { it == "null" }.orEmpty()
+        if (services.split(':').any { ComponentName.unflattenFromString(it) == component }) {
+            verify()
+            return
+        }
+        val enabled = listOf(services, component.flattenToShortString()).filter(String::isNotEmpty).joinToString(":")
+        try {
+            setEnabledAccessibilityServices(enabled)
+            verify()
+        } finally {
+            setEnabledAccessibilityServices(previous)
+        }
+    }
+
+    private fun DeviceUi.secureSetting(key: String): String = shell("settings --user current get secure $key")
+
+    private fun DeviceUi.setEnabledAccessibilityServices(services: String) {
+        val key = Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+        if (services == "null") {
+            shell("settings --user current delete secure $key")
+        } else {
+            // UiAutomation executes an argument vector without a shell.
+            require(services.all { it.isLetterOrDigit() || it in "_.$:/-" })
+            shell("settings --user current put secure $key $services")
+        }
+        assertTrue("Could not set the enabled accessibility services", secureSetting(key) == services)
     }
 
     private fun verifyTextDelivery(ui: DeviceUi, fixturePackage: String) {

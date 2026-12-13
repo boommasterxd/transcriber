@@ -16,7 +16,7 @@ final class AudioCacheManager {
     Future<StoragePaths>? paths,
     DateTime Function()? now,
     Uuid? uuid,
-    this.maximumFileBytes = 250 * 1024 * 1024,
+    this.maximumFileBytes = 100 * 1024 * 1024,
     this.cacheQuotaBytes = 512 * 1024 * 1024,
     this.temporaryTtl = const Duration(hours: 24),
   }) : _paths = paths ?? StoragePaths.create(),
@@ -217,9 +217,37 @@ final class AudioCacheManager {
     return extension;
   }
 
+  // v1.3.3 wrote directly beneath support/audio. Match the exact path and
+  // recheck the directory and leaf without following links at deletion time.
+  static final _legacyName = RegExp(r'^rec_[0-9]{13}\.wav$');
+
+  Future<bool> ownsLegacyRecording(String path) async {
+    if (!p.isAbsolute(path) || !_legacyName.hasMatch(p.basename(path))) {
+      return false;
+    }
+    final root = (await _paths).supportRoot;
+    final directory = p.join(root.path, 'audio');
+    if (path != p.join(directory, p.basename(path))) return false;
+    return await FileSystemEntity.type(directory, followLinks: false) ==
+            FileSystemEntityType.directory &&
+        await FileSystemEntity.type(path, followLinks: false) ==
+            FileSystemEntityType.file;
+  }
+
   Future<bool> _isOwned(File file, AudioOwnership ownership) async {
     final paths = await _paths;
     if (ownership == AudioOwnership.retained) {
+      if (await ownsLegacyRecording(file.path)) return true;
+      final root = p.join(paths.supportRoot.path, 'audio', 'retained');
+      if (p.dirname(file.path) != root || p.normalize(file.path) != file.path) {
+        return false;
+      }
+      if (await FileSystemEntity.type(p.dirname(root), followLinks: false) !=
+              FileSystemEntityType.directory ||
+          await FileSystemEntity.type(file.path, followLinks: false) !=
+              FileSystemEntityType.file) {
+        return false;
+      }
       return _isWithin(await paths.retainedAudioDir(), file);
     }
     final root = await paths.temporaryRootFor(file);

@@ -1,6 +1,9 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:transcriber/data/models/speech_preferences.dart';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -81,6 +84,13 @@ void _registerDialogTests() {
         ),
       ),
     );
+    const speech = SpeechPreferences(
+      recordings: CleanupMode.advanced,
+      editor: (provider: RemoteProviderId.openai, modelId: 'text-model'),
+    );
+    FlutterSecureStorage.setMockInitialValues({
+      'speech_preferences_v1': speech.encode(),
+    });
     final ready = ValueNotifier(true);
     addTearDown(ready.dispose);
     await _pumpGate(tester, picker, ready, manager: manager);
@@ -92,6 +102,7 @@ void _registerDialogTests() {
       find.text(_strings.shareAudioRecipient('Google Gemini')),
       findsOneWidget,
     );
+    expect(find.text(_strings.shareCleanupRecipient('OpenAI')), findsOneWidget);
     expect(
       find.text(_strings.shareTranscriptRecipient('OpenAI')),
       findsOneWidget,
@@ -103,6 +114,7 @@ void _registerDialogTests() {
     await tester.pump();
 
     final input = submitted.single;
+    expect(input.approvedSpeech?.editor, speech.editor);
     final screen = tester.widget<ProcessingScreen>(
       find.byType(ProcessingScreen, skipOffstage: false),
     );

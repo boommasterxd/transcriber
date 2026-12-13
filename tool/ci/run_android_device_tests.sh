@@ -59,6 +59,7 @@ if ! "$adb" devices | awk 'NR > 1 && NF { exit 1 }'; then
 fi
 
 packages=()
+setup_started=$SECONDS
 if [[ ! -x "$emulator" ]]; then
   packages+=('emulator')
 fi
@@ -73,10 +74,8 @@ if (( ${#packages[@]} )); then
   "$cmdline_tools/sdkmanager" --sdk_root="$sdk_root" "${packages[@]}"
 fi
 "$emulator" -accel-check
-if hosted_runner; then
-  prepare_host_runtime
-fi
 "$emulator" -version | awk 'NR == 1'
+printf 'Android emulator SDK preparation took %d seconds.\n' "$((SECONDS - setup_started))"
 
 ANDROID_AVD_HOME=$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/transcriber-avd.XXXXXX")
 export ANDROID_AVD_HOME
@@ -91,7 +90,17 @@ stop_background() {
 }
 
 start_gradle() {
-  timeout --kill-after=5s 20m android/gradlew -p android "$@" &
+  local phase=$1
+  shift
+  timeout --kill-after=5s 20m bash -s -- "$phase" "$@" <<'BASH' &
+phase=$1
+shift
+status=0
+started=$SECONDS
+android/gradlew -p android "$@" < /dev/null || status=$?
+printf '%s took %d seconds (exit %d).\n' "$phase" "$((SECONDS - started))" "$status"
+exit "$status"
+BASH
   gradle_pid=$!
 }
 
@@ -133,6 +142,17 @@ report_device_failure() {
   ' "$@" | tail -20 >&2 || true
 }
 
+if [[ "$run_native_units" == true ]]; then
+  # SDK installation has finished. The build can run alongside host graphics
+  # setup, AVD creation and boot without sharing a device or SDK installer.
+  start_gradle 'Gradle debug APK assembly' :app:assembleDebug :app:assembleDebugAndroidTest
+fi
+
+if hosted_runner; then
+  host_started=$SECONDS
+  prepare_host_runtime
+  printf 'Android host graphics preparation took %d seconds.\n' "$((SECONDS - host_started))"
+fi
 export LIBGL_ALWAYS_SOFTWARE=1
 graphics_log="$ANDROID_AVD_HOME/graphics.log"
 graphics_xvfb_log="$ANDROID_AVD_HOME/graphics-xvfb.log"
@@ -147,10 +167,9 @@ if ! timeout 20 xvfb-run --auto-servernum --error-file "$graphics_xvfb_log" glxi
   exit 1
 fi
 
-if [[ "$run_native_units" == true ]]; then
-  start_gradle :app:verifyAuditedAndroidDependencies :app:testDebugUnitTest
-fi
+avd_started=$SECONDS
 printf 'no\n' | "$cmdline_tools/avdmanager" create avd --name "$avd" --package "$image"
+printf 'Android AVD creation took %d seconds.\n' "$((SECONDS - avd_started))"
 timeout --kill-after=5s 24m xvfb-run --auto-servernum --error-file "$emulator_xvfb_log" "$emulator" \
   -avd "$avd" -port 5554 -no-audio -no-snapshot -no-boot-anim \
   -gpu host -feature -Vulkan -accel on > "$emulator_log" 2>&1 &
@@ -162,7 +181,7 @@ while :; do
     break
   fi
   if (( SECONDS >= deadline )) || ! kill -0 "$emulator_pid" 2>/dev/null; then
-    echo "The Android test device did not finish booting." >&2
+    printf 'Android emulator boot failed after %d seconds.\n' "$((SECONDS - boot_started))" >&2
     report_device_failure "$emulator_log" "$emulator_xvfb_log"
     exit 1
   fi
@@ -181,7 +200,7 @@ fi
 if [[ "$run_native_units" == true ]]; then
   finish_gradle
 fi
-start_gradle :app:connectedDebugAndroidTest
+start_gradle 'Gradle connected instrumentation' :app:connectedDebugAndroidTest
 finish_gradle || {
   status=$?
   report_device_failure "$emulator_log" "$emulator_xvfb_log"
@@ -202,9 +221,22 @@ if [[ -z "$apk" ]]; then
   echo "No debug APK was produced for the Android picker test." >&2
   exit 1
 fi
+if [[ "$run_native_units" == true ]]; then
+  # These Gradle tasks use host-side fixtures and never connect to the Android
+  # device. The picker can exercise the already built APK while they run.
+  start_gradle 'Gradle dependency verification and native unit tests' \
+    :app:verifyAuditedAndroidDependencies :app:testDebugUnitTest
+fi
+
+picker_started=$SECONDS
+picker_status=0
 ANDROID_SERIAL="$serial" TRANSCRIBER_TEST_AVD="$avd" TRANSCRIBER_TEST_APK="$apk" \
-  node --test test/tool/ci/android-picker-device.integration.cjs || {
-  status=$?
+  node --test test/tool/ci/android-picker-device.integration.cjs || picker_status=$?
+printf 'Android picker recovery took %d seconds (exit %d).\n' "$((SECONDS - picker_started))" "$picker_status"
+if (( picker_status != 0 )); then
   report_device_failure "$emulator_log" "$emulator_xvfb_log"
-  exit "$status"
-}
+  exit "$picker_status"
+fi
+if [[ "$run_native_units" == true ]]; then
+  finish_gradle
+fi

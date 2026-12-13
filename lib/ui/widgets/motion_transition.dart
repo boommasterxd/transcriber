@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/theme/app_theme.dart';
 
 /// Resizes in place. Keep the anchor at the control that triggered the change.
-class MotionSize extends StatelessWidget {
+class MotionSize extends StatefulWidget {
   const MotionSize({
     super.key,
     required this.child,
@@ -14,15 +14,24 @@ class MotionSize extends StatelessWidget {
   final AlignmentGeometry alignment;
 
   @override
+  State<MotionSize> createState() => _MotionSizeState();
+}
+
+class _MotionSizeState extends State<MotionSize> {
+  final _contentKey = GlobalKey();
+
+  @override
   Widget build(BuildContext context) {
-    // A zero-duration AnimatedSize can mark itself dirty during layout.
-    if (MediaQuery.disableAnimationsOf(context)) return child;
+    // Keep editors and players mounted across preference changes. A zero
+    // duration AnimatedSize can mark itself dirty during layout.
+    final content = KeyedSubtree(key: _contentKey, child: widget.child);
+    if (MediaQuery.disableAnimationsOf(context)) return content;
     return AnimatedSize(
-      alignment: alignment,
+      alignment: widget.alignment,
       duration: const Duration(milliseconds: 260),
       reverseDuration: const Duration(milliseconds: 210),
       curve: Curves.easeOutCubic,
-      child: child,
+      child: content,
     );
   }
 }

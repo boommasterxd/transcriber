@@ -3,12 +3,14 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/models/app_settings.dart';
+import '../../data/models/speech_preferences.dart';
 import 'processing_recipients.dart';
 
 /// A pending result can surface long after the original picker was opened.
 Future<bool> confirmRecoveredAudio(
   BuildContext context,
   AppSettings settings,
+  SpeechPreferences speech,
 ) async {
   final strings = AppStrings.of(settings.language);
   final accepted = await showDialog<bool>(
@@ -24,7 +26,11 @@ Future<bool> confirmRecoveredAudio(
         children: [
           Text(strings.recoveredAudioBody),
           const SizedBox(height: 8),
-          ProcessingRecipients(settings: settings, strings: strings),
+          ProcessingRecipients(
+            settings: settings,
+            strings: strings,
+            speech: speech,
+          ),
         ],
       ),
       actions: [

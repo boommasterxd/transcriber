@@ -1,5 +1,6 @@
 package com.transcriber.app
 
+import android.content.res.Configuration
 import android.graphics.PixelFormat
 import android.os.Build
 import android.view.Gravity
@@ -24,6 +25,7 @@ class PillOverlay(private val service: DictationPillService) {
     private var content: FlutterView? = null
     private lateinit var publisher: ImeEventPublisher
     private lateinit var recorder: PcmAudioRecorder
+    private lateinit var methodHandler: ImeMethodHandler
     private val layout = params()
     private val monitor = View(service)
     private val window = PillDragLayout(service, ::position, placement::save).apply {
@@ -59,7 +61,10 @@ class PillOverlay(private val service: DictationPillService) {
         if (!observing) return
         metrics = manager.currentWindowMetrics
         val current = metrics.windowInsets
-        service.keyboardVisibility(current.isVisible(WindowInsets.Type.ime()))
+        val config = service.resources.configuration
+        val hardware = config.keyboard == Configuration.KEYBOARD_QWERTY &&
+            config.hardKeyboardHidden == Configuration.HARDKEYBOARDHIDDEN_NO
+        service.keyboardVisibility(current.isVisible(WindowInsets.Type.ime()) || hardware)
         if (showing) position()
     }
 
@@ -76,8 +81,9 @@ class PillOverlay(private val service: DictationPillService) {
         val messenger = host.dartExecutor.binaryMessenger
         publisher = ImeEventPublisher(messenger, service.editor)
         recorder = publisher.createRecorder(service)
-        publisher.register(recorder)
-        ImeMethodHandler(null, messenger, service.editor, recorder).register()
+        methodHandler = ImeMethodHandler(null, messenger, service.editor, recorder)
+        methodHandler.register()
+        publisher.register(recorder, methodHandler::stopCapture)
         KeyboardSettingsChannel(service, messenger).register()
         placement.bind(messenger, window)
         val bundle = FlutterInjector.instance().flutterLoader().findAppBundlePath()
@@ -89,6 +95,7 @@ class PillOverlay(private val service: DictationPillService) {
     fun show() {
         if (showing) return
         if (engine == null) createEngine()
+        placement.restore()
         position()
         manager.addView(window, layout)
         placement.attached(window)
@@ -101,7 +108,7 @@ class PillOverlay(private val service: DictationPillService) {
     fun hide() {
         if (!showing) return
         showing = false
-        recorder.stop()
+        methodHandler.stopCapture()
         publisher.emitEditorState(recorder)
         engine?.lifecycleChannel?.appIsInactive()
         engine?.lifecycleChannel?.appIsPaused()
@@ -120,9 +127,20 @@ class PillOverlay(private val service: DictationPillService) {
         if (showing && changed) manager.updateViewLayout(window, layout)
     }
 
+    fun restorePosition() {
+        placement.restore()
+        if (showing) position()
+    }
+
+    fun shortcut() {
+        val editor = service.editor
+        if (showing && editor.accepts(editor.sessionId)) placement.shortcut(editor.sessionId)
+    }
+
     fun releaseEngine() {
         hide()
         engine?.lifecycleChannel?.appIsDetached()
+        if (engine != null) methodHandler.dispose()
         placement.unbind()
         engine?.destroy()
         engine = null

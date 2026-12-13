@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -26,7 +27,7 @@ final class BufferedDictationClient implements LiveTranscriptionClient {
     sync: true,
   );
   final _cancellation = RemoteCancellation();
-  final _pages = <Uint8List>[];
+  final _pages = ListQueue<Uint8List>();
   static const _pageSize = 64 * 1024;
   int _length = 0;
   bool _ready = false;
@@ -135,11 +136,14 @@ final class BufferedDictationClient implements LiveTranscriptionClient {
 
   Stream<List<int>> _wave() async* {
     _cancellation.throwIfCancelled();
-    yield _waveHeader(_length, _config.sampleRate);
-    for (var i = 0; i < _pages.length; i++) {
+    var remaining = _length;
+    yield _waveHeader(remaining, _config.sampleRate);
+    while (remaining > 0) {
       _cancellation.throwIfCancelled();
-      final count = math.min(_pageSize, _length - i * _pageSize);
-      yield Uint8List.sublistView(_pages[i], 0, count);
+      final page = _pages.removeFirst();
+      final count = math.min(_pageSize, remaining);
+      remaining -= count;
+      yield count == _pageSize ? page : Uint8List.sublistView(page, 0, count);
     }
     _cancellation.throwIfCancelled();
   }
