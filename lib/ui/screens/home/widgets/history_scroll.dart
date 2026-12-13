@@ -28,6 +28,39 @@ class HistoryScroll extends ConsumerWidget {
     final value = ref.watch(historyControllerProvider);
     final history = ref.read(historyControllerProvider.notifier);
     final feed = history.feedForQuery(value);
+    final failed = feed?.loadStatus == HistoryLoadStatus.loadPreviousFailed;
+    // A fling can leave the entire retained page outside the viewport.
+    return Column(
+      children: [
+        MotionReveal(
+          child: failed
+              ? ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: MediaQuery.sizeOf(context).height * .45,
+                  ),
+                  child: SingleChildScrollView(
+                    primary: false,
+                    child: LoadFailure(
+                      message: strings.historyLoadFailed,
+                      strings: strings,
+                      compact: true,
+                      retry: () =>
+                          history.loadMore(previous: true, retryFailed: true),
+                    ),
+                  ),
+                )
+              : null,
+        ),
+        Expanded(child: _list(value, feed, history)),
+      ],
+    );
+  }
+
+  Widget _list(
+    AsyncValue<HistoryFeed> value,
+    HistoryFeed? feed,
+    HistoryController history,
+  ) {
     final autoLoad = !value.isLoading && (feed?.canLoadMore ?? false);
     return FadeEdges(
       topHeight: 16,

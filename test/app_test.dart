@@ -5,6 +5,7 @@ import 'package:transcriber/data/database/app_database.dart';
 import 'package:transcriber/data/models/app_settings.dart';
 import 'package:transcriber/data/models/audio_ownership.dart';
 import 'package:transcriber/data/models/transcript_note.dart';
+import 'package:transcriber/data/models/note_history.dart';
 import 'package:transcriber/data/repositories/notes_repository.dart';
 import 'package:transcriber/state/history_controller.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -140,11 +141,16 @@ void _registerBoundedHistoryTest() {
       (index) =>
           _sharedNote(id: 'note-$index', title: 'Sample $index', offset: index),
     );
-    await NotesRepository(database).saveAll(notes);
-    await _pumpApp(
-      tester,
-      AppSettings.initial().copyWith(onboarded: true),
-      database: database,
+    addTearDown(database.close);
+    final repository = _FailPreviousOnce(database);
+    await repository.saveAll(notes);
+    await tester.pumpWidget(
+      appScope(
+        database: database,
+        repository: repository,
+        settings: AppSettings.initial().copyWith(onboarded: true),
+        child: const TranscriberApp(),
+      ),
     );
     await tester.pumpAndSettle();
     final scope = ProviderScope.containerOf(
@@ -154,6 +160,15 @@ void _registerBoundedHistoryTest() {
       ('Sample 0', 550.0, 53),
       ('Sample 252', -550.0, 0),
     ]) {
+      if (offset == 0) {
+        tester.state<ScrollableState>(_historyScrollable()).position.jumpTo(0);
+        await tester.pumpAndSettle();
+        final retry = find.byIcon(Icons.refresh_rounded).hitTestable();
+        expect(retry, findsOneWidget);
+        await tester.tap(retry);
+        await tester.pumpAndSettle();
+        expect(retry, findsNothing);
+      }
       final note = find.text(title);
       await tester.scrollUntilVisible(
         note,
@@ -227,3 +242,28 @@ TranscriptNote _sharedNote({
   ),
   audioOwnership: AudioOwnership.external,
 );
+
+class _FailPreviousOnce extends NotesRepository {
+  _FailPreviousOnce(super.database);
+
+  bool _failed = false;
+
+  @override
+  Future<HistoryPage> loadHistoryPage({
+    String query = '',
+    HistoryCursor? cursor,
+    bool previous = false,
+    int limit = 50,
+  }) async {
+    if (previous && !_failed) {
+      _failed = true;
+      throw StateError('Previous page unavailable');
+    }
+    return super.loadHistoryPage(
+      query: query,
+      cursor: cursor,
+      previous: previous,
+      limit: limit,
+    );
+  }
+}

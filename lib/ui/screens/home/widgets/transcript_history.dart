@@ -5,7 +5,6 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../data/models/note_history.dart';
 import '../../../../state/history_controller.dart';
 import '../../../navigation.dart';
-import '../../../widgets/load_failure.dart';
 import '../../../widgets/motion_list.dart';
 import '../../../widgets/motion_transition.dart';
 import '../../../widgets/surfaces.dart';
@@ -80,15 +79,6 @@ class TranscriptHistory extends StatelessWidget {
           key: ValueKey(notes[i].id),
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (i == 0 &&
-                window.loadStatus == HistoryLoadStatus.loadPreviousFailed)
-              LoadFailure(
-                message: strings.historyLoadFailed,
-                strings: strings,
-                compact: true,
-                retry: () =>
-                    history.loadMore(previous: true, retryFailed: true),
-              ),
             if (index == 0 || i > 0 && period(i - 1) != group) _heading(group),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 10),

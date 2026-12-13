@@ -9,6 +9,7 @@ import 'package:transcriber/data/database/app_database.dart';
 import 'package:transcriber/data/models/app_settings.dart';
 import 'package:transcriber/data/models/remote_provider.dart';
 import 'package:transcriber/data/models/transcript_note.dart';
+import 'package:transcriber/data/repositories/notes_repository.dart';
 import 'package:transcriber/services/storage/audio_cache_manager.dart';
 import 'package:transcriber/services/storage/storage_paths.dart';
 import 'package:transcriber/state/connections_controller.dart';
@@ -74,10 +75,13 @@ Widget appScope({
   required AppDatabase database,
   required AppSettings settings,
   AudioCacheManager? cacheManager,
+  NotesRepository? repository,
   required Widget child,
 }) => ProviderScope(
   overrides: [
     databaseProvider.overrideWithValue(database),
+    if (repository != null)
+      notesRepositoryProvider.overrideWithValue(repository),
     initialSettingsProvider.overrideWithValue(settings),
     initialConnectionsProvider.overrideWithValue(const {}),
     initialNotesProvider.overrideWithValue(const []),
