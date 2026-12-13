@@ -28,11 +28,15 @@ Route<T> fadeSlideRoute<T>(Widget page) {
   );
 }
 
-Future<void> openSettingsRoute(BuildContext context) {
+Future<void> openSettingsRoute(
+  BuildContext context, {
+  bool showUpdates = true,
+}) {
   final focus = FocusManager.instance.primaryFocus;
   if (focus != null &&
       focus.context?.findAncestorWidgetOfExactType<EditableText>() != null) {
     focus.unfocus();
   }
-  return Navigator.of(context).push(fadeSlideRoute(const SettingsScreen()));
+  return Navigator.of(context)
+      .push(fadeSlideRoute(SettingsScreen(showUpdates: showUpdates)));
 }

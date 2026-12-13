@@ -7,6 +7,8 @@ import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 
 class MainActivity : FlutterActivity() {
+    private var updateChannel: UpdateChannel? = null
+    private var startupAllowed = false
     private var launcherIconChannel: LauncherIconChannel? = null
     private var recordingChannel: BoundedRecordingChannel? = null
     private var sensitiveClipboardChannel: SensitiveClipboardChannel? = null
@@ -24,6 +26,7 @@ class MainActivity : FlutterActivity() {
         val shareIntent = incoming.takeIf(::isExternalMediaIntent)?.let {
             Intent(it).setClass(this, ShareActivity::class.java)
         }
+        startupAllowed = shareIntent == null && incoming.action == Intent.ACTION_MAIN
         if (shareIntent != null) {
             // Only ShareActivity should receive the media intent.
             setIntent(Intent())
@@ -80,6 +83,7 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         val messenger = flutterEngine.dartExecutor.binaryMessenger
+        updateChannel = UpdateChannel(this, messenger, startupAllowed)
         launcherIconChannel = LauncherIconChannel(applicationContext, messenger)
         KeyboardSettingsChannel(this, messenger).register()
         val owner = AudioCacheQuota.shared.owner(cacheDir)
@@ -90,6 +94,8 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        updateChannel?.dispose()
+        updateChannel = null
         launcherIconChannel?.dispose()
         launcherIconChannel = null
         audioDocumentPickerChannel?.dispose()

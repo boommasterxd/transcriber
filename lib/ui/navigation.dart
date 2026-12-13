@@ -14,8 +14,11 @@ final navigatorKey = GlobalKey<NavigatorState>();
 class AppNavigator {
   const AppNavigator._();
 
-  static Future<void> openSettings(BuildContext context) {
-    return openSettingsRoute(context);
+  static Future<void> openSettings(
+    BuildContext context, {
+    bool showUpdates = true,
+  }) {
+    return openSettingsRoute(context, showUpdates: showUpdates);
   }
 
   static Future<void> openRecord(BuildContext context) =>

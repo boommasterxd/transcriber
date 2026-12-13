@@ -82,6 +82,16 @@ Keyboard audio remains in memory and is never written to application storage. St
 
 Live WebSocket payloads are limited to 5 MiB before JSON decoding, with compression disabled and a separate transport read budget. Invalid JSON or event fields terminate the session through a controlled error path. Native PCM handoff, provider partials and item IDs, the complete transcript and pending composition updates are bounded. Newer composing text replaces an older waiting update, while final writes complete in order.
 
+## Update verification
+
+Version checks send no credentials, installed version, audio or note data. GitHub receives the request and network metadata. Release descriptions are untrusted plain text. The app does not load their images or follow embedded links. Download URLs are built from the fixed repository and numeric stable tags. Redirects are restricted to HTTPS on GitHub and its release asset hosts. The 2 MiB metadata, 4 KiB checksum and 150 MiB APK limits apply to received bytes.
+
+Only a foreground user action starts the private download service. Each attempt has a five-minute deadline. The app caches one checksum-addressed artifact with bounded release metadata. A resume checks the checksum again and appends only an exact HTTP 206 range through the expected last byte. A full HTTP 200 response replaces the partial file. The worker checks size and hash before atomically promoting a completed file. Cancellation discards the transfer. On main activity startup, the worker prunes orphaned files and artifacts older than a day.
+
+The single `SHA256SUMS` entry must name the exact APK and match GitHub’s SHA-256 digest when supplied. Neither GitHub value establishes publisher identity. Android must find exactly one current signing certificate on each package matching the release workflow’s pinned fingerprint. The APK must match the installed application ID and advertised version, and increase both the version and Android build number. Signing key rotation requires explicit review and a separate migration plan.
+
+Before installation, Transcriber verifies the APK again and hashes the bytes staged into the Android installer session. Its mutable callback is scoped to the matching session and an explicit, non-exported receiver. Only the foreground main activity presents the system prompt. The app does not request general storage access, accept external APK paths or bypass installation restrictions.
+
 ## Residual Risks
 
 - provider retention, regional processing, billing, quotas, and account controls remain governed by each provider;

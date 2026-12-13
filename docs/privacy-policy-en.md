@@ -90,6 +90,16 @@ For direct and onward transfers to countries outside the European Economic Area 
 
 When you use cloud features, the app sends connection data directly to the API providers you choose. See [AI providers](#ai-providers) for information on abuse monitoring logs that can contain content and on the providers' privacy rules. BoomApps does not operate its own application server for these cloud features.
 
+### Updates via GitHub
+
+By default, Transcriber checks GitHub for new versions when the main app starts. You can turn off automatic checks during setup before the first check. If the app is already set up and no update preference has been saved, a notice lets you turn off automatic checks before the first automatic request. You can turn off automatic checks under ‘Settings → Updates’ and check manually at any time. GitHub receives technical connection data such as your IP address and the time of the request. Versions are compared on your device. No recordings, transcripts or API keys are sent during this check. The legal basis is our legitimate interest in informing you about available updates and security fixes (Article 6(1)(f) GDPR).
+
+The app downloads the installation file from GitHub to its local cache only at your request. You confirm installation in Android. When you request a download, connection data is transmitted to deliver the update. This is based on our legitimate interest in providing the update you selected securely (Article 6(1)(f) GDPR).
+
+For version checks and downloads, GitHub (GitHub B.V. or GitHub, Inc.) processes connection data as an independent controller. GitHub’s [retention criteria](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement#security-and-retention) also apply to these requests. GitHub processes data in the United States and elsewhere and identifies the [EU-U.S. Data Privacy Framework](https://www.dataprivacyframework.gov/participant/6174) or EU standard contractual clauses as applicable safeguards for [international transfers](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement#international-data-transfers).
+
+### Public pages on GitHub
+
 When you visit the public repository, download the app or open this policy on GitHub, GitHub processes technical data as the platform provider. Examples include your IP address, the time of access and the pages requested. GitHub uses such data to provide the platform, keep it reliable and secure, and detect abuse, among other purposes. Under [GitHub's privacy statement on retention](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement#security-and-retention), the retention period depends on the purpose and any legal obligations. GitHub also retains data as needed to fulfil contractual obligations, resolve disputes or enforce agreements.
 
 ## Public bug reports
