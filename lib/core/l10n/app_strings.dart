@@ -5,6 +5,7 @@ library;
 import '../../data/catalog/dictation_mode.dart';
 import '../../data/models/app_language.dart';
 import '../../data/models/app_accent.dart';
+import '../../data/models/feature_tips.dart';
 
 export '../../data/models/app_language.dart';
 
@@ -129,6 +130,29 @@ class AppStrings {
   String get setLlm => _string(_StringKey.setLlm);
   String get setLang => _string(_StringKey.setLang);
   String get setPriv => _string(_StringKey.setPriv);
+  String get hintTitle => _string(_StringKey.hintTitle);
+  String get hintToggle => _string(_StringKey.hintToggle);
+  String get hintNever => _string(_StringKey.hintNever);
+  String get hintLater => _string(_StringKey.hintLater);
+  String get hintPill => _string(_StringKey.hintPill);
+  String get hintKeyboard => _string(_StringKey.hintKeyboard);
+  String get hintSummary => _string(_StringKey.hintSummary);
+  String get hintDictionary => _string(_StringKey.hintDictionary);
+  String get hintCleanup => _string(_StringKey.hintCleanup);
+  String get hintSetup => _string(_StringKey.hintSetup);
+  String get hintMenu => _string(_StringKey.hintMenu);
+  String get dictionaryAction => _string(_StringKey.dictionaryAction);
+  String get cleanupAction => _string(_StringKey.cleanupAction);
+  String get tipsReadFailed => _string(_StringKey.tipsReadFailed);
+
+  String featureTipTitle(FeatureTip tip) => switch (tip) {
+    FeatureTip.pill => pillSection,
+    FeatureTip.keyboard => keyboardSection,
+    FeatureTip.summary => _string(_StringKey.hintSummaryTitle),
+    FeatureTip.dictionary => dictionaryTitle,
+    FeatureTip.cleanup => cleanupTitle,
+  };
+
   String get uiLang => _string(_StringKey.uiLang);
   String get system => _string(_StringKey.system);
   String get light => _string(_StringKey.light);

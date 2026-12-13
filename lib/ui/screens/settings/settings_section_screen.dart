@@ -5,6 +5,7 @@ import '../../../core/l10n/app_strings.dart';
 import '../../../state/settings_controller.dart';
 import '../../widgets/surfaces.dart';
 import 'widgets/appearance_section.dart';
+import 'widgets/feature_tip_settings.dart';
 import 'widgets/keyboard_guide.dart';
 import 'widgets/keyboard_section.dart';
 import 'widgets/language_section.dart';
@@ -18,6 +19,8 @@ List<Widget> generalPreferences(AppStrings strings) => [
   const AppearanceSection(),
   SectionLabel(strings.setLang),
   const LanguageSection(),
+  SectionLabel(strings.hintTitle),
+  const FeatureTipSettings(),
   SectionLabel(strings.setPriv),
   const PrivacySection(),
 ];
