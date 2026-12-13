@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import '../../data/catalog/dictation_mode.dart';
 import 'live_failure_classifier.dart';
 import 'live_socket.dart';
 import 'live_transcription.dart';
@@ -41,6 +42,7 @@ final class OpenAiLiveTranscriptionClient
   String? _committedItemId;
   int _partialCharacters = 0;
   bool _audioPending = false;
+  final _turn = _SpeechTurn();
   bool _awaitingCommit = false;
   int _commitSequence = 0;
   String? _commitEventId;
@@ -59,15 +61,38 @@ final class OpenAiLiveTranscriptionClient
     if (activeSocket == null || pcm.isEmpty || isClosed) return;
     _audioPending = true;
     send({'type': 'input_audio_buffer.append', 'audio': base64Encode(pcm)});
+    if ((_config.mode == DictationMode.turns || _config.requireFinalSegments) &&
+        _turn.add(pcm, _config.sampleRate) &&
+        _finishing == null) {
+      unawaited(_commitWhileRecording());
+    }
+  }
+
+  Future<void> _commitWhileRecording() async {
+    try {
+      await _commit();
+    } on TimeoutException {
+      if (!isClosed) failSetupOrEmit('connection_timeout');
+    } on LiveConnectionException {
+      // The socket has already notified the controller.
+    }
   }
 
   @override
-  Future<void> finish() {
+  Future<void> finish() async {
+    // The last samples can arrive while a previous turn is being transcribed.
+    final previous = _finishing;
+    if (previous != null) await previous;
+    if (_audioPending) await _commit();
+  }
+
+  Future<void> _commit() {
     if (_finishing case final pending?) return pending;
     if (isClosed || activeSocket == null || !_audioPending) {
       return Future.value();
     }
     _audioPending = false;
+    _turn.reset();
     _awaitingCommit = true;
     final completion = _finalization = Completer<void>();
     _commitEventId = 'finish-${++_commitSequence}';
@@ -84,12 +109,19 @@ final class OpenAiLiveTranscriptionClient
   }
 
   Map<String, Object> _sessionUpdate() {
+    final continuous = _config.mode == DictationMode.live;
+    final language = _config.languageCode;
+    final supportsLanguageList =
+        continuous || _config.modelId == 'gpt-transcribe';
     final transcription = <String, Object>{
       'model': _config.modelId,
-      'delay': 'low',
+      if (continuous) 'delay': 'low',
+      if (language != null)
+        if (supportsLanguageList)
+          'languages': [language]
+        else
+          'language': language,
     };
-    final language = _config.languageCode;
-    if (language != null) transcription['languages'] = [language];
     return {
       'type': 'session.update',
       'session': {
@@ -124,6 +156,8 @@ final class OpenAiLiveTranscriptionClient
     } else if (type ==
         'conversation.item.input_audio_transcription.completed') {
       _handleCompleted(message);
+    } else if (type == 'conversation.item.input_audio_transcription.failed') {
+      _handleError(message);
     } else if (type == 'error') {
       _handleError(message);
     }
@@ -242,5 +276,36 @@ final class OpenAiLiveTranscriptionClient
     _committedItemId = null;
     _audioPending = false;
     _failFinalization('connection_cancelled');
+  }
+}
+
+/// Manual turns keep server acknowledgements ordered. Prefer a speech pause,
+/// but bound uninterrupted dictation so interim text still reaches the IME.
+final class _SpeechTurn {
+  int _bytes = 0;
+  int _quietBytes = 0;
+  bool _speech = false;
+
+  bool add(Uint8List pcm, int rate) {
+    _bytes += pcm.length;
+    final samples = ByteData.sublistView(pcm);
+    var quiet = true;
+    for (var i = 0; i + 1 < pcm.length; i += 16) {
+      if (samples.getInt16(i, Endian.little).abs() > 420) {
+        quiet = false;
+        break;
+      }
+    }
+    _speech = _speech || !quiet;
+    _quietBytes = quiet ? _quietBytes + pcm.length : 0;
+    final second = rate * 2;
+    return (_speech && _bytes >= second && _quietBytes >= second ~/ 3) ||
+        _bytes >= second * 12;
+  }
+
+  void reset() {
+    _bytes = 0;
+    _quietBytes = 0;
+    _speech = false;
   }
 }

@@ -6,13 +6,13 @@ import android.view.inputmethod.InputConnection
 /** Guards access to the current InputConnection with a rotating editor session. */
 class ImeEditorContext(
     private val service: TranscriberInputMethodService,
-) {
+) : DictationEditor {
     private val gate = EditorSessionGate()
     private var visible = false
     private var composition: Pair<InputConnection, Int>? = null
     private var compositionConfirmed = false
 
-    val sessionId: String
+    override val sessionId: String
         get() = gate.sessionId
 
     fun start(editorInfo: EditorInfo?) {
@@ -25,10 +25,15 @@ class ImeEditorContext(
         gate.setVisible(isVisible)
     }
 
-    fun invalidate() {
+    override fun invalidate() {
         clearComposition()
         visible = false
         gate.invalidate()
+    }
+
+    override fun write(text: String, composing: Boolean): Boolean {
+        val connection = service.currentInputConnection ?: return false
+        return if (composing) setComposition(connection, text) else commitComposition(connection, text)
     }
 
     fun setComposition(connection: InputConnection, text: String): Boolean {
@@ -46,7 +51,7 @@ class ImeEditorContext(
         return changed
     }
 
-    fun clearComposition(): Boolean {
+    override fun clearComposition(): Boolean {
         val (connection) = composition ?: return false
         composition = null
         val confirmed = compositionConfirmed
@@ -62,10 +67,10 @@ class ImeEditorContext(
             selectionStart == candidatesEnd && selectionEnd == candidatesEnd
     }
 
-    fun accepts(candidate: String?): Boolean =
+    override fun accepts(candidate: String?): Boolean =
         visible && gate.accepts(candidate) && EditorFieldPolicy.isSupported(service.currentInputEditorInfo)
 
-    fun state(microphoneGranted: Boolean): Map<String, Any> {
+    override fun state(microphoneGranted: Boolean): Map<String, Any> {
         val supported = gate.accepts(gate.sessionId) &&
             EditorFieldPolicy.isSupported(service.currentInputEditorInfo)
         return mapOf(

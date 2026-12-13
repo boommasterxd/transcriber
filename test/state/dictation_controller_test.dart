@@ -1,8 +1,11 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:drift/native.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:transcriber/data/database/app_database.dart';
 import 'package:transcriber/data/models/app_settings.dart';
 import 'package:transcriber/data/models/remote_provider.dart';
@@ -15,6 +18,7 @@ import 'package:transcriber/state/dictation_state.dart';
 
 import 'dictation_test_support.dart';
 
+part 'dictation_controller_pill_cases.dart';
 part 'dictation_controller_session_cases.dart';
 part 'dictation_controller_race_cases.dart';
 
@@ -41,18 +45,6 @@ void main() {
     platform = FakeDictationPlatform();
     clients = [];
     configurations = [];
-    controller = DictationController(
-      settingsRepository: repository,
-      platform: platform,
-      clientFactory: (config) {
-        configurations.add(config);
-        final client = FakeLiveTranscriptionClient();
-        clients.add(client);
-        return client;
-      },
-      reconnectDelays: const [Duration.zero, Duration.zero],
-    );
-    await controller.initialize();
   });
 
   tearDown(() async {
@@ -64,11 +56,34 @@ void main() {
     await database.close();
   });
 
-  _registerStartupAndEditingTests();
-  _registerSessionLifecycleTests();
-  _registerPauseTests();
-  _registerSafetyTests();
-  _registerSessionRaceTests();
+  group('keyboard', () {
+    setUp(() => _initializeController(pill: false));
+    _registerStartupAndEditingTests();
+    _registerSessionLifecycleTests();
+    _registerPauseTests();
+    _registerSafetyTests();
+    _registerSessionRaceTests();
+  });
+  group('pill', () {
+    setUp(() => _initializeController(pill: true));
+    _registerPillTests();
+  });
+}
+
+Future<void> _initializeController({required bool pill}) async {
+  controller = DictationController(
+    settingsRepository: repository,
+    platform: platform,
+    appendConfirmed: pill,
+    clientFactory: (config) {
+      configurations.add(config);
+      final client = FakeLiveTranscriptionClient();
+      clients.add(client);
+      return client;
+    },
+    reconnectDelays: const [Duration.zero, Duration.zero],
+  );
+  await controller.initialize();
 }
 
 void _registerStartupAndEditingTests() {

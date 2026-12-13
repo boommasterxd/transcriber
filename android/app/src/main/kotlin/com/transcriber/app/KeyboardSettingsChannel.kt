@@ -4,6 +4,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import android.view.inputmethod.InputMethodManager
 import io.flutter.plugin.common.BinaryMessenger
@@ -21,6 +22,11 @@ class KeyboardSettingsChannel(
         channel.setMethodCallHandler { call, result ->
             when (call.method) {
                 "getStatus" -> result.success(status())
+                "positionPill" -> result.success(positionPill(call.arguments as? Int))
+                "openPillSettings" -> result.success(start(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)))
+                "disablePill" -> result.success(
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && DictationPillService.disable(),
+                )
                 "openInputMethodSettings" -> result.success(openInputMethodSettings())
                 "showInputMethodPicker" -> result.success(showInputMethodPicker())
                 "openAppSettings" -> result.success(openAppSettings())
@@ -37,7 +43,21 @@ class KeyboardSettingsChannel(
         }
     }
 
-    private fun status(): Map<String, Boolean> {
+    private fun positionPill(index: Int?): Boolean {
+        val supported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+        if (!supported || index == null || index !in 0..resetPosition) return false
+        val preferences = context.getSharedPreferences("dictation_pill", Context.MODE_PRIVATE).edit()
+        if (index == resetPosition) {
+            preferences.remove("horizontal").remove("vertical")
+        } else {
+            preferences.putFloat("horizontal", index / 2f).putFloat("vertical", -1f)
+        }
+        preferences.apply()
+        DictationPillService.restorePosition()
+        return true
+    }
+
+    private fun status(): Map<String, Any> {
         val manager = context.getSystemService(InputMethodManager::class.java)
         val component = ComponentName(context, TranscriberInputMethodService::class.java)
         val enabled = manager.enabledInputMethodList.any {
@@ -47,7 +67,21 @@ class KeyboardSettingsChannel(
             context.contentResolver,
             Settings.Secure.DEFAULT_INPUT_METHOD,
         ) == component.flattenToShortString()
-        return mapOf("enabled" to enabled, "selected" to selected)
+        val state = mutableMapOf<String, Any>(
+            "enabled" to enabled,
+            "selected" to selected,
+            "keyboardLabel" to context.applicationInfo.loadLabel(context.packageManager).toString(),
+        )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            state["pillLabel"] = context.getString(R.string.pill_label)
+            val pill = ComponentName(context, DictationPillService::class.java)
+            val services = Settings.Secure.getString(
+                context.contentResolver,
+                Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+            )
+            state["pill"] = services.orEmpty().split(':').any { ComponentName.unflattenFromString(it) == pill }
+        }
+        return state
     }
 
     private fun openInputMethodSettings(): Boolean = start(
@@ -73,6 +107,7 @@ class KeyboardSettingsChannel(
     }
 
     private companion object {
+        const val resetPosition = 3
         const val channelName = "app/keyboard/settings"
     }
 }
