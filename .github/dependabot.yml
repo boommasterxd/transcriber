@@ -11,10 +11,17 @@ updates:
     labels:
       - "dependencies"
     groups:
-      minor-patch:
-        update-types:
-          - "minor"
-          - "patch"
+      reviewed-tools:
+        patterns: ["typescript"]
+      reviewed-unstable:
+        patterns: ["oxfmt"]
+        update-types: [minor]
+      reviewed-majors:
+        patterns: ["*"]
+        update-types: [major]
+      routine:
+        patterns: ["*"]
+        update-types: [minor, patch]
 
   - package-ecosystem: "pub"
     directory: "/"
@@ -27,13 +34,29 @@ updates:
     labels:
       - "dependencies"
     groups:
-      minor-patch:
-        update-types:
-          - "minor"
-          - "patch"
+      reviewed-tools:
+        patterns:
+          - flutter
+          - flutter_test
+          - flutter_localizations
+          - intl
+          - build_runner
+          - drift_dev
+          - analyzer
+          - dart_code_linter
+          - flutter_lints
+      reviewed-unstable:
+        patterns: [just_audio, drift_flutter]
+        update-types: [minor]
+      reviewed-majors:
+        patterns: ["*"]
+        update-types: [major]
+      reviewed-libraries:
+        patterns: ["*"]
+        update-types: [minor, patch]
 
   - package-ecosystem: "gradle"
-    directory: "/android"
+    directories: ["/android", "/tool/ci/jvm"]
     schedule:
       interval: "weekly"
       day: "monday"
@@ -43,26 +66,18 @@ updates:
     labels:
       - "dependencies"
     groups:
-      minor-patch:
-        update-types:
-          - "minor"
-          - "patch"
-
-  - package-ecosystem: "gradle"
-    directory: "/tool/ci/jvm"
-    schedule:
-      interval: "weekly"
-      day: "monday"
-      time: "02:00"
-      timezone: "Europe/Berlin"
-    open-pull-requests-limit: 10
-    labels:
-      - "dependencies"
-    groups:
-      minor-patch:
-        update-types:
-          - "minor"
-          - "patch"
+      reviewed-tools:
+        patterns: ["jvm", "*kotlin*", "com.android.*", "*gradle*", "*flutter*", "com.google.guava:guava"]
+      reviewed-shared-junit:
+        patterns: ["junit:junit"]
+        group-by: dependency-name
+        update-types: [minor, patch]
+      reviewed-majors:
+        patterns: ["*"]
+        update-types: [major]
+      reviewed-libraries:
+        patterns: ["*"]
+        update-types: [minor, patch]
 
   - package-ecosystem: "github-actions"
     directory: "/"
@@ -76,7 +91,8 @@ updates:
       - "dependencies"
       - "github-actions"
     groups:
-      minor-patch:
-        update-types:
-          - "minor"
-          - "patch"
+      routine:
+        patterns: ["amannn/action-semantic-pull-request"]
+        update-types: [minor, patch]
+      reviewed-actions:
+        patterns: ["*"]

@@ -241,8 +241,14 @@ function registerPrTests(test, assert, directory) {
   });
   test("closed PR metadata cleanup never promotes main replacement receipts", () => {
     const { state, options } = fixture();
-    options.eventName = "pull_request_target";
-    options.event = { action: "closed", pull_request: { number: 7 } };
+    state.runs[10] = run(10, {
+      name: "Pull request closed",
+      event: "pull_request",
+      status: "completed",
+      conclusion: "success",
+    });
+    options.eventName = "workflow_run";
+    options.event = { action: "completed", workflow_run: { id: 10 } };
     state.caches.push(cache(3, "pr-only", { ref: "refs/pull/7/merge" }));
     state.prs[7] = { state: "closed", head: { sha: OLD, ref: "feature" } };
     runLifecycle(options);
