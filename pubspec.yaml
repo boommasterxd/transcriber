@@ -12,8 +12,8 @@ dependencies:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
-  material_ui: ^1.12.0
-  cupertino_ui: ^1.1.7
+  material_ui: ^1.13.0
+  cupertino_ui: ^1.1.8
 
   # State management
   flutter_riverpod: ^3.5.0
@@ -23,23 +23,23 @@ dependencies:
   just_audio: ^0.10.5
 
   # Platform integration
-  permission_handler: ^13.0.2
+  permission_handler: ^13.1.1
   path_provider: ^2.1.5
   path: ^1.9.1
   package_info_plus: ^10.2.2
 
   # Persistence
-  drift: ^2.35.4
+  drift: ^2.36.0
   drift_flutter: ^0.3.1
   # Local preferences and legacy migration.
   shared_preferences: ^2.5.6
   flutter_secure_storage: ^11.2.0
 
   # Networking (cloud providers)
-  http: ^1.6.0
+  http: ^1.7.0
 
   # Misc
-  uuid: ^4.5.3
+  uuid: ^4.7.0
   intl: ^0.20.2
   share_plus: ^13.3.1
   url_launcher: ^6.3.3
@@ -48,7 +48,7 @@ dev_dependencies:
   analyzer: ^14.7.0
   build_runner: ^2.17.1
   dart_code_linter: ^4.4.5
-  drift_dev: ^2.35.3
+  drift_dev: ^2.36.0
   flutter_lints: ^6.0.0
   flutter_test:
     sdk: flutter

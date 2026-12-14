@@ -7,7 +7,7 @@
     "node": "26.x"
   },
   "scripts": {
-    "lint": "npm run architecture && cd ../../.. && node tool/quality/node/check-directives.cjs && tool/quality/node/node_modules/.bin/oxlint --disable-nested-config --no-ignore -c tool/quality/node/.oxlintrc.json tool test/tool && tool/quality/node/node_modules/.bin/oxfmt --disable-nested-config --ignore-path /dev/null -c tool/quality/node/.oxfmtrc.json --check \"tool/**/*.{js,mjs,cjs,ts}\" \"test/tool/**/*.{js,mjs,cjs,ts}\"",
+    "lint": "npm run architecture && cd ../../.. && node tool/quality/node/check-directives.cjs && tool/quality/node/node_modules/.bin/oxlint --disable-nested-config --no-ignore=vcs,config --ignore-path /dev/null --ignore-pattern 'tool/quality/node/node_modules/**' --ignore-pattern 'tool/ci/jvm/build/**' -c tool/quality/node/.oxlintrc.json tool test/tool && tool/quality/node/node_modules/.bin/oxfmt --disable-nested-config --ignore-path /dev/null -c tool/quality/node/.oxfmtrc.json --check \"tool/**/*.{js,mjs,cjs,ts}\" \"test/tool/**/*.{js,mjs,cjs,ts}\"",
     "architecture": "cd ../../.. && node tool/quality/node/check-architecture.mjs",
     "duplicates": "cd ../../.. && tool/quality/node/node_modules/.bin/jscpd --config tool/quality/node/jscpd.json --fail-on-empty tool test/tool",
     "duplicates:dart": "cd ../../.. && tool/quality/node/node_modules/.bin/jscpd --config tool/quality/node/jscpd-dart.json --fail-on-empty lib test tool",
@@ -18,10 +18,10 @@
   "devDependencies": {
     "dependency-cruiser": "18.9.1",
     "jscpd": "5.4.3",
-    "oxfmt": "0.82.0",
-    "oxlint": "1.97.0",
+    "oxfmt": "0.83.0",
+    "oxlint": "1.98.0",
     "oxlint-plugin-complexity": "4.2.0",
     "oxlint-tsgolint": "7.0.2009",
-    "typescript": "6.0.3"
+    "typescript": "7.0.2"
   }
 }
