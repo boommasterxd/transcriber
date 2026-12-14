@@ -74,8 +74,8 @@ jobs:
           save-cache: 'true'
       - name: Populate Android and standalone JVM dependency roots
         run: |
-          android/gradlew -p android -I "$PWD/tool/ci/warm-gradle-cache.init.gradle" warmDependencyCache --no-daemon
-          android/gradlew -p tool/ci/jvm -I "$PWD/tool/ci/warm-gradle-cache.init.gradle" warmDependencyCache --no-daemon
+          bash tool/ci/retry-gradle-download.sh android/gradlew -p android -I "$PWD/tool/ci/warm-gradle-cache.init.gradle" warmDependencyCache --no-daemon
+          bash tool/ci/retry-gradle-download.sh android/gradlew -p tool/ci/jvm -I "$PWD/tool/ci/warm-gradle-cache.init.gradle" warmDependencyCache --no-daemon
       - uses: ./.github/actions/dependency-cache
         id: npm-save
         with:

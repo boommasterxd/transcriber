@@ -12,7 +12,7 @@ gradle.projectsEvaluated {
                         configuration.name.startsWith('robolectricSdk') ||
                         configuration.name.startsWith('kotlinCompiler') ||
                         configuration.name == 'kotlinBuildToolsApiClasspath' ||
-                        configuration.name == 'lintClassPath'
+                        configuration.name in ['lintClassPath', 'androidLintTool']
                     )
                 }.each { configuration ->
                     logger.lifecycle("Warming ${project.path}:${configuration.name}")

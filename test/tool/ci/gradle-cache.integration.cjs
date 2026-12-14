@@ -33,6 +33,8 @@ tasks.register('packagePlugin') {
 }
 artifacts { exported(file('build/plugin.jar')) { builtBy('packagePlugin') } }
 configurations.create('releaseRuntimeClasspath')
+configurations.create('androidLintTool')
+dependencies.add('androidLintTool', 'example:cache-fixture:1.0')
 dependencies.add('releaseRuntimeClasspath', 'example:cache-fixture:1.0')
 `,
   );
@@ -62,6 +64,7 @@ if (providers.gradleProperty('missingDependency').isPresent()) {
     '::robolectricSdk0',
     '::lintClassPath',
     ':plugin:releaseRuntimeClasspath',
+    ':plugin:androidLintTool',
   ]) {
     assert.ok(result.stdout.includes(`Warming ${configuration}`), result.stdout);
   }
