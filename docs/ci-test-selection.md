@@ -110,11 +110,16 @@ Restore steps expose native exact/matched-key outcomes and write summaries disti
 
 A verified Dependabot squash uses the repository token, which can suppress push and close events. A separate Actions-write job dispatches only `dependency-cache.yml` on `main` for dependency updates. The allowlisted title-checker update needs no warmup. Neither path reruns CI, Gitleaks or release builds.
 
-The unprivileged `Pull request closed` workflow signals closure. The `Dependabot auto-merge` workflow completes after every CI result, even if its jobs are skipped. Its completion replaces the direct CI subscription. Other completions, including late title checks, CodeQL and warmup, remain retry opportunities when active runs defer deletion. Job-level concurrency coalesces pending requests without interrupting an active cleanup or displacing the producer's own receipts.
+The unprivileged `Pull request closed` workflow is the only completion signal for `Cache lifecycle`. Job-level concurrency coalesces pending signals without interrupting an active cleanup. Each run checks all PR refs in the inventory, including previously deferred closures. Other workflow completions and timers never schedule retries.
 
-Before checkout, a queued reconciliation validates the live main SHA and defers superseded events to CodeQL completion on the newer main push. API errors and malformed revisions fail the job. The action still checks the live head before planning and deletion. Both cleanup jobs check out the trusted event revision of `main` without persisted credentials and run the local cache action with GitHub's Node 24 JavaScript action runtime. They install no packages or Node toolchain. Repository tooling and local tests continue to use Node 26.x. After context and inventory validation, a non-producer run can return early only when no PR cache or potentially replaceable generation exists. Matching prefixes never authorize deletion.
+Before checkout, a queued reconciliation validates the live main SHA and defers superseded events to the next regular cleanup. API errors and malformed revisions fail the job. The action still checks the live head before planning and deletion. Both cleanup jobs check out the trusted event revision of `main` without persisted credentials and run the local cache action with GitHub's Node 24 JavaScript action runtime. They install no packages or Node toolchain. Repository tooling and local tests continue to use Node 26.x. After context and inventory validation, a non-producer run can return early only when no PR cache or potentially replaceable generation exists. Matching prefixes never authorize deletion.
 
-The producer's follow-up cleanup runs after successful installation and cache post-save.
+The warmup skips exact hits when saving and preserves all native identities for recovery.
+A successful save step alone cannot prove a write. The warmup uses read-only Actions
+access to confirm a unique nonempty main entry created since saves began for the exact
+key. Only confirmed receipts schedule one separate cleanup job after a successful warmup.
+That job checks the creation time against the completed warm job's GitHub timestamps.
+Missing or ambiguous evidence defers cleanup.
 It retires only older compatible main generations with a uniquely identified nonempty
 replacement. The metadata-only `cache-lifecycle.yml` also removes closed-PR caches once
 associated runs finish, and retires replaced CodeQL snapshots per configuration and tool version. Current keys, open PRs, active consumers,
@@ -123,7 +128,7 @@ and portable GitHub plugin runtime in `tool/ci/cache-lifecycle` recheck main, ca
 PR state and active runs before deleting numeric cache IDs, cap each run at 100 deletions
 and verify the remaining inventory. API failures preserve uncertain caches.
 
-Deferred main rotation resumes on completion events using only a verified successful
+Deferred main rotation can resume at the next PR closure using only a verified successful
 main producer and its exact run attempt. An earlier main revision is accepted only
 after a complete bounded ancestor comparison proves that all declared native key,
 setup and install-hook inputs remain unchanged, including rename sources. Producer

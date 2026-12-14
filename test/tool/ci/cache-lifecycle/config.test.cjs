@@ -11,25 +11,19 @@ const policy = JSON.parse(fs.readFileSync(path.join(root, 'tool/ci/cache-lifecyc
 const covered = (file) =>
   policy.producerInputs.some((input) => (input.endsWith('/') ? file.startsWith(input) : file === input));
 
-test('every blocking completion resumes cleanup directly or through the unconditional CI follow-up', () => {
+test('only the unprivileged PR close signal schedules reconciliation', () => {
   const directory = path.join(root, '.github/workflows');
   const source = fs.readFileSync(path.join(directory, 'cache-lifecycle.yml'), 'utf8');
-  const [trigger] = source.split('    workflows:\n')[1].split('    types:');
-  const subscriptions = [...trigger.matchAll(/^ {6}- (?<value>.+)$/gm)].map((match) => match.groups.value);
-  const workflows = fs
-    .readdirSync(directory)
-    .filter((file) => file.endsWith('.yml') && file !== 'cache-lifecycle.yml')
-    .map((file) => {
-      return fs.readFileSync(path.join(directory, file), 'utf8').match(/^name: (?<value>.+)$/m).groups.value;
-    });
-  const followup = fs.readFileSync(path.join(directory, 'dependabot-auto-merge.yml'), 'utf8');
-  assert.ok(followup.includes('workflow_run:\n    workflows: [CI]\n    types: [completed]'));
-  assert.ok(subscriptions.includes('Dependabot auto-merge'));
-  assert.doesNotMatch(source.split('    runs-on:')[0], /conclusion/);
-  assert.deepEqual(
-    subscriptions.toSorted((left, right) => left.localeCompare(right)),
-    workflows.filter((name) => name !== 'CI').toSorted((left, right) => left.localeCompare(right)),
+  const signal = fs.readFileSync(path.join(directory, 'pr-closed.yml'), 'utf8');
+  assert.match(signal, /^name: Pull request closed$/m);
+  assert.match(signal, /on:\n {2}pull_request:\n {4}types: \[closed\]\n\npermissions: \{\}/);
+  assert.doesNotMatch(signal, /uses:|secrets\.|github\.token/);
+  assert.equal(
+    source.split('on:\n')[1].split('permissions:')[0].trim(),
+    'workflow_run:\n    workflows: [Pull request closed]\n    types: [completed]',
   );
+  assert.match(source, /group: cache-lifecycle\n {6}cancel-in-progress: false/);
+  assert.doesNotMatch(source.split('    runs-on:')[0], /conclusion/);
 });
 
 test('producer ancestry proof covers native hash inputs and setup entrypoints', () => {
@@ -105,10 +99,10 @@ test('cleanup alone can delete caches and read private pull-request state', () =
     if (file === 'cache-lifecycle.yml') {
       assert.match(cleanup, /git\/ref\/heads\/main[\s\S]*"\$head" == "\$GITHUB_SHA"/);
       assert.equal(cleanup.split("if: steps.revision.outputs.current == 'true'").length, 3);
-      assert.match(
-        fs.readFileSync(path.join(root, '.github/workflows/codeql.yml'), 'utf8'),
-        /push:\s+branches: \[main\]/,
-      );
+    } else {
+      assert.ok(source.includes('replacements: ${{ steps.confirm.outputs.json }}'));
+      assert.ok(cleanup.includes("needs.warm.result == 'success' && needs.warm.outputs.replacements != ''"));
+      assert.ok(cleanup.includes('CACHE_REPLACEMENTS: ${{ needs.warm.outputs.replacements }}'));
     }
     assert.ok(cleanup.includes('persist-credentials: false'));
     assert.ok(cleanup.includes('uses: ./tool/ci/cache-lifecycle'));

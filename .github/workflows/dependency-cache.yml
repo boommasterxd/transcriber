@@ -42,28 +42,37 @@ concurrency:
 jobs:
   warm:
     if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      actions: read
     runs-on: ubuntu-latest
     timeout-minutes: 40
     outputs:
-      replacements: ${{ steps.replacements.outputs.json }}
+      replacements: ${{ steps.confirm.outputs.json }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-node-tools
+        id: node-tools
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: "17"
       - uses: ./.github/actions/dependency-cache
+        id: gradle
         with:
           store: gradle
       - uses: ./.github/actions/setup-flutter
+        id: flutter
       - name: Populate Flutter and Pub stores
         run: |
           flutter precache --android
           flutter pub get --enforce-lockfile
           flutter build apk --debug --config-only --no-pub
+      - name: Record start of explicit cache saves
+        id: saving
+        run: echo "start=$(date -u +%FT%T.%3NZ)" >> "$GITHUB_OUTPUT"
       - uses: ./.github/actions/setup-android-ndk
         id: ndk
         with:
@@ -77,16 +86,19 @@ jobs:
         with:
           store: npm
           mode: save
+          exact-hit: ${{ steps.node-tools.outputs.npm-hit }}
       - uses: ./.github/actions/dependency-cache
         id: pub-save
         with:
           store: pub
           mode: save
+          exact-hit: ${{ steps.flutter.outputs.pub-hit }}
       - uses: ./.github/actions/dependency-cache
         id: gradle-save
         with:
           store: gradle
           mode: save
+          exact-hit: ${{ steps.gradle.outputs.cache-hit }}
       - name: Release scratch space before archiving the SDK
         run: |
           rm -rf build android/app/build .dart_tool/flutter_build android/.gradle
@@ -97,8 +109,8 @@ jobs:
         with:
           store: flutter-sdk
           mode: save
+          exact-hit: ${{ steps.flutter.outputs.flutter-sdk-hit }}
       - name: Publish native replacement identities
-        id: replacements
         env:
           NPM_KEY: ${{ steps.npm-save.outputs.cache-key }}
           NPM_PREFIX: ${{ steps.npm-save.outputs.cache-prefix }}
@@ -111,13 +123,12 @@ jobs:
           NDK_KEY: ${{ steps.ndk.outputs.cache-key }}
           NDK_PREFIX: ${{ steps.ndk.outputs.cache-prefix }}
         run: |
-          node <<'NODE' >> "$GITHUB_OUTPUT"
+          node <<'NODE'
           const stores = { npm: 'NPM', pub: 'PUB', gradle: 'GRADLE', 'flutter-sdk': 'FLUTTER', ndk: 'NDK' };
           const replacements = Object.entries(stores).map(([family, name]) => ({
             family, key: process.env[`${name}_KEY`], prefix: process.env[`${name}_PREFIX`],
           }));
           require('node:fs').writeFileSync(`${process.env.RUNNER_TEMP}/replacements.json`, JSON.stringify(replacements));
-          console.log(`json=${JSON.stringify(replacements)}`);
           NODE
       - name: Preserve replacement receipts for deferred cleanup
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -127,10 +138,41 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
+      - name: Confirm newly saved stores in the main inventory
+        id: confirm
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SAVE_START: ${{ steps.saving.outputs.start }}
+          NPM: ${{ steps.npm-save.outputs.save-outcome }}
+          PUB: ${{ steps.pub-save.outputs.save-outcome }}
+          GRADLE: ${{ steps.gradle-save.outputs.save-outcome }}
+          FLUTTER: ${{ steps.flutter-save.outputs.save-outcome }}
+          NDK: ${{ steps.ndk.outputs.save-outcome }}
+        run: |
+          node <<'NODE' >> "$GITHUB_OUTPUT"
+          const { createGhApi } = require('./tool/ci/cache-lifecycle/github.cjs');
+          const { cache, replacements } = require('./tool/ci/cache-lifecycle/planner.cjs');
+          const policy = require('./tool/ci/cache-lifecycle/policy.json');
+          const receipts = require(`${process.env.RUNNER_TEMP}/replacements.json`);
+          replacements([], receipts, policy);
+          const saved = receipts.filter(({ family }) =>
+            process.env[family === 'flutter-sdk' ? 'FLUTTER' : family.toUpperCase()] === 'success');
+          if (!saved.length) process.exit(0);
+          const api = createGhApi(policy.repository);
+          const rows = api.list(`repos/${policy.repository}/actions/caches?ref=refs/heads/main&per_page=100`, 'actions_caches').map(cache);
+          const start = Date.parse(process.env.SAVE_START);
+          const fresh = saved.filter(({ key }) => {
+            const matches = rows.filter(row => row.ref === 'refs/heads/main' && row.key === key);
+            return matches.length === 1 && matches[0].size_in_bytes > 0 && Date.parse(matches[0].created_at) >= start;
+          });
+          if (fresh.length) console.log(`json=${JSON.stringify(fresh)}`);
+          NODE
+
   cleanup:
     name: Retire replaced dependency caches
     needs: warm
-    if: github.ref == 'refs/heads/main' && needs.warm.result == 'success'
+    if: github.ref == 'refs/heads/main' && needs.warm.result == 'success' && needs.warm.outputs.replacements != ''
     runs-on: ubuntu-slim
     timeout-minutes: 10
     permissions:

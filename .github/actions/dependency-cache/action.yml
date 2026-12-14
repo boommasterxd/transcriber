@@ -7,7 +7,16 @@ inputs:
   mode:
     description: Restore by default; save is restricted to the main warmup.
     default: restore
+  exact-hit:
+    description: Skip saving a store already restored by its exact key.
+    default: 'false'
 outputs:
+  cache-hit:
+    description: Native exact restore result.
+    value: ${{ steps.restore.outputs.cache-hit }}
+  save-outcome:
+    description: Native save step outcome, pending independent inventory verification.
+    value: ${{ steps.save.outcome }}
   cache-key:
     description: Exact native primary cache identity.
     value: ${{ steps.identity.outputs.key }}
@@ -90,7 +99,8 @@ runs:
           printf '| %s | %s |\n' "$STORE" "$result"
         } >> "$GITHUB_STEP_SUMMARY"
     - name: Save complete trusted store
-      if: inputs.mode == 'save' && github.ref == 'refs/heads/main' && github.workflow == 'Dependency cache warmup' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+      if: inputs.mode == 'save' && inputs.exact-hit != 'true' && github.ref == 'refs/heads/main' && github.workflow == 'Dependency cache warmup' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+      id: save
       continue-on-error: true
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
