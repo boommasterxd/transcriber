@@ -8,6 +8,7 @@ import 'package:transcriber/services/processing/processing_request.dart';
 import 'package:transcriber/services/service_exceptions.dart';
 import 'package:transcriber/services/storage/managed_audio_file.dart';
 import 'package:transcriber/state/processing_controller.dart';
+import 'package:transcriber/ui/screens/detail/widgets/detail_audio_player.dart';
 import 'package:transcriber/ui/screens/settings/settings_screen.dart';
 import 'package:transcriber/ui/screens/share/share_overlay_sheet.dart';
 
@@ -15,10 +16,12 @@ import '../../../support/app_test_fakes.dart';
 import 'share_test_support.dart';
 
 void main() {
-  testWidgets(
-    'a touch during the summary fade keeps the transcript open',
-    _touchDuringFade,
-  );
+  for (final retainAudio in [false, true]) {
+    testWidgets(
+      'touch during summary keeps the transcript anchored (retain audio: $retainAudio)',
+      (tester) => _touchDuringFade(tester, retainAudio),
+    );
+  }
 
   testWidgets(
     'share starts once and a failed save can be retried without another upload',
@@ -101,11 +104,13 @@ void main() {
   );
 }
 
-Future<void> _touchDuringFade(WidgetTester tester) async {
+Future<void> _touchDuringFade(WidgetTester tester, bool retainAudio) async {
   final finishSummary = Completer<TranscriptNote>();
-  final controller = _FakeProcessingController([
-    finishSummary.future,
-  ], preview: shareTestNote(gist: '', points: [], todos: []));
+  final controller = _FakeProcessingController(
+    [finishSummary.future],
+    preview: shareTestNote(gist: '', points: [], todos: []),
+    retainAudio: retainAudio,
+  );
   tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
   await tester.pumpWidget(
     _shareApp(
@@ -123,9 +128,19 @@ Future<void> _touchDuringFade(WidgetTester tester) async {
   await tester.pump(const Duration(milliseconds: 300));
   final paragraph = find.text('Transcript line');
   final before = tester.getRect(paragraph);
-  finishSummary.complete(shareTestNote(gist: 'Finished overview'));
+  final player = find.byType(DetailAudioPlayer);
+  expect(player, retainAudio ? findsOneWidget : findsNothing);
+  if (retainAudio) {
+    expect(tester.widget<DetailAudioPlayer>(player).audioPath, isNull);
+  }
+  final result = shareTestNote(gist: 'Finished overview');
+  finishSummary.complete(
+    retainAudio ? result.copyWith(audioPath: '/audio/shared.m4a') : result,
+  );
   await tester.pump();
+  expect(tester.getRect(paragraph), before);
   await tester.pump(const Duration(milliseconds: 40));
+  expect(tester.getRect(paragraph), before);
   await tester.tap(paragraph);
   await tester.pumpAndSettle();
   expect(tester.getRect(paragraph), before);
@@ -193,8 +208,13 @@ Widget _shareApp({
 }
 
 final class _FakeProcessingController extends ProcessingController {
-  _FakeProcessingController(this._outcomes, {required this.preview});
+  _FakeProcessingController(
+    this._outcomes, {
+    required this.preview,
+    this.retainAudio = false,
+  });
 
+  final bool retainAudio;
   final List<Object> _outcomes;
   final TranscriptNote preview;
   Object? _owner;
@@ -222,7 +242,9 @@ final class _FakeProcessingController extends ProcessingController {
     final outcome = _outcomes.removeAt(0);
     if (outcome is Future<TranscriptNote>) {
       state = ProcessingState.summarizing(
-        ProcessingState(settings: shareTestSettings()),
+        ProcessingState(
+          settings: shareTestSettings().copyWith(autoDeleteAudio: !retainAudio),
+        ),
         preview,
       );
       state = ProcessingState(result: await outcome);

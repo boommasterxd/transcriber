@@ -3,9 +3,11 @@ part of 'app_strings.dart';
 const Map<_StringKey, Object> _enStrings = {
   _StringKey.updates: 'Updates',
   _StringKey.updateDisable: 'Turn off',
-  _StringKey.updateIntro: 'Transcriber checks GitHub for updates on launch.',
+  _StringKey.updateIntro:
+      'Transcriber checks GitHub on launch and when you open Updates.',
   _StringKey.updateOnLaunch: 'Check for updates',
-  _StringKey.updateOnLaunchHint: 'Check GitHub when the main app starts.',
+  _StringKey.updateOnLaunchHint:
+      'Check GitHub on launch and when opening Updates.',
   _StringKey.updateCheck: 'Check GitHub',
   _StringKey.updateChecking: 'Checking for updates',
   _StringKey.updateCurrent: 'Up to date',
@@ -57,8 +59,8 @@ const Map<_StringKey, Object> _enStrings = {
   _StringKey.dictionaryTitle: 'Dictionary',
   _StringKey.cleanupRecordings: 'Recordings and audio files',
   _StringKey.cleanupDictation: 'Dictation in text fields',
-  _StringKey.cleanupOff: 'Original',
-  _StringKey.cleanupAuto: 'Cleaned up',
+  _StringKey.cleanupOff: 'Off',
+  _StringKey.cleanupAuto: 'Auto',
   _StringKey.cleanupAdvanced: 'AI editing',
   _StringKey.cleanupOffBody:
       'You get the transcript exactly as the speech model returns it.',

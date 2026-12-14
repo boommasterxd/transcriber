@@ -149,6 +149,7 @@ class _ShareSheetContentState extends ConsumerState<ShareSheetContent>
       child: AppBottomSheetFrame(
         expand: true,
         child: MotionSwap(
+          crossFade: true,
           value: (state.hasError, state.preview != null || state.isDone),
           child: _selectBody(state),
         ),
@@ -186,8 +187,11 @@ class _ShareSheetContentState extends ConsumerState<ShareSheetContent>
     if (note != null) {
       return ShareResultBody(
         note: note,
-        automaticSummary: state.result == null
-            ? ProcessingProfile.resolve(settings).summary
+        pending: state.result == null
+            ? (
+                summary: ProcessingProfile.resolve(settings).summary,
+                awaitingAudio: !settings.autoDeleteAudio,
+              )
             : null,
         saving: _saving,
         issue: _issue,

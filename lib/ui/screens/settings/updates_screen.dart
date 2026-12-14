@@ -4,10 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_palette.dart';
-import '../../../data/models/app_release.dart';
 import '../../../state/app_version_provider.dart';
 import '../../../state/settings_controller.dart';
 import '../../../state/update_controller.dart';
+import '../../widgets/content_loading.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/reserved_space.dart';
 import '../../widgets/surfaces.dart';
@@ -26,24 +26,21 @@ class UpdatesScreen extends ConsumerStatefulWidget {
 class _UpdatesScreenState extends ConsumerState<UpdatesScreen>
     with WidgetsBindingObserver {
   Timer? _progress;
-  List<AppRelease> _history = const [];
+  bool _opening = true;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    // A failed refresh must not erase the notes already being browsed.
-    // This local history is never consulted for installation or verification.
-    ref.listenManual(updateProvider.select((v) => v.releases), (_, releases) {
-      if (releases.isNotEmpty) _history = releases;
-    }, fireImmediately: true);
     ref.listenManual(
       updateProvider.select((v) => v.stage),
       (_, stage) => _track(stage),
       fireImmediately: true,
     );
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) unawaited(ref.read(updateProvider.notifier).refreshAccess());
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      await ref.read(updateProvider.notifier).onOpen();
+      if (mounted) setState(() => _opening = false);
     });
   }
 
@@ -78,23 +75,46 @@ class _UpdatesScreenState extends ConsumerState<UpdatesScreen>
   @override
   Widget build(BuildContext context) {
     final s = ref.watch(stringsProvider);
-    final releases = ref.watch(
-      updateProvider.select((v) => v.displayed.releases),
+    final (releases, stage, failed) = ref.watch(
+      updateProvider.select((v) => (v.history, v.stage, v.failure != null)),
     );
+    final automatic = ref.watch(
+      updatePreferenceProvider.select((value) => value.value),
+    );
+    final loading =
+        releases.isEmpty &&
+        (stage == UpdateStage.checking ||
+            (_opening &&
+                automatic != false &&
+                stage == UpdateStage.idle &&
+                !failed));
     return SettingsPage(
       title: s.updates,
       children: [
-        const SurfaceCard(
-          padding: EdgeInsets.all(18),
+        SurfaceCard(
+          padding: const EdgeInsets.all(18),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [_InstalledVersion(), UpdateActions()],
+            children: [
+              const _InstalledVersion(),
+              UpdateActions(loading: loading),
+            ],
           ),
         ),
         const SizedBox(height: 14),
         const UpdateLaunchPreference(),
         SectionLabel(s.updateHistory),
-        ReleaseHistory(releases: releases.isEmpty ? _history : releases),
+        if (loading)
+          SurfaceCard(
+            child: ExcludeSemantics(
+              child: ContentLoading(
+                label: s.updateChecking,
+                shape: LoadingShape.releases,
+              ),
+            ),
+          )
+        else
+          ReleaseHistory(releases: releases),
       ],
     );
   }

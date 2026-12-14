@@ -115,7 +115,7 @@ You need an ARM64 Android phone or tablet, internet access and an [OpenAI or Gem
 3. Tap **Next** and choose a **Speech to text** model. Choose a **Summary** model or turn summaries off. Tap **Next**, customize the app and tap **Done**.
 4. Tap **Record**, allow microphone access and say a few words. Tap **Transcribe** to create your first note.
 
-Screenshots show the current source. Check the release notes for what’s in your APK. The main app checks GitHub at startup by default. Turn this off during setup or under [Settings → Updates](docs/using-transcriber.md#update-transcriber).
+Screenshots show the current source. Check the release notes for what’s in your APK. By default, the app checks GitHub on launch and when you open Updates without a recent result. Turn this off during setup or under [Settings → Updates](docs/using-transcriber.md#update-transcriber).
 
 ## Where your audio goes
 

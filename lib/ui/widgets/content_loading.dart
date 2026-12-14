@@ -10,7 +10,8 @@ enum LoadingShape {
   libraryCompact(68, 1),
   reader(300, 0),
   settings(150, 2),
-  models(177, 3);
+  models(177, 3),
+  releases(365, 5);
 
   const LoadingShape(this.height, this.rows);
   final double height;
@@ -43,7 +44,7 @@ class ContentLoading extends StatelessWidget {
               ),
             ),
           ),
-          const BusyDots(width: 32),
+          if (shape != LoadingShape.releases) const BusyDots(width: 32),
         ],
       ),
     );
@@ -67,20 +68,21 @@ class _PlaceholderPainter extends CustomPainter {
     }
     final history =
         shape == LoadingShape.library || shape == LoadingShape.libraryCompact;
-    final models = shape == LoadingShape.models;
+    final textOnly =
+        shape == LoadingShape.models || shape == LoadingShape.releases;
     final count = shape.rows;
     final inset = history ? 0.0 : 12.0;
     final width = math.max(0.0, size.width - 92 - 2 * inset);
-    const lengths = [.68, .84, .54, .74];
+    const lengths = [.68, .84, .54, .74, .6];
     for (var index = 0; index < count; index++) {
       final center = (index + .5) * size.height / count;
       final pulse = _pulse(index);
       paint.color = palette.accentSoft.withValues(alpha: pulse);
-      if (!models) {
+      if (!textOnly) {
         canvas.drawCircle(Offset(inset + 22, center), history ? 22 : 17, paint);
       }
       paint.color = palette.line.withValues(alpha: pulse);
-      final x = models ? inset : 58 + inset;
+      final x = textOnly ? inset : 58 + inset;
       _line(canvas, paint, Offset(x, center - 13), width * lengths[index], 11);
       _line(canvas, paint, Offset(x, center + 7), width * .43, 8);
       _line(canvas, paint, Offset(size.width - 30 - inset, center - 5), 30, 10);

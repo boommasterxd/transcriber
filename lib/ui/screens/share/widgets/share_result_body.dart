@@ -18,21 +18,21 @@ class ShareResultBody extends ConsumerWidget {
     required this.note,
     required this.saving,
     required this.onSave,
-    this.automaticSummary,
+    this.pending,
     this.issue,
   });
 
   final TranscriptNote note;
   final bool saving;
   final VoidCallback onSave;
-  final StageInfo? automaticSummary;
+  final ({StageInfo summary, bool awaitingAudio})? pending;
   final String? issue;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final strings = ref.watch(stringsProvider);
     final busy =
-        automaticSummary != null ||
+        pending != null ||
         ref.watch(noteSummaryProvider(note.id).select((phase) => phase.busy));
     return Column(
       children: [
@@ -44,7 +44,7 @@ class ShareResultBody extends ConsumerWidget {
               strings: strings,
               saving: saving,
               split: split,
-              automaticSummary: automaticSummary,
+              pending: pending,
             ),
           ),
         ),
@@ -56,11 +56,14 @@ class ShareResultBody extends ConsumerWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 MotionReveal(child: _saveIssue(context)),
-                PillButton.status(
-                  label: saving ? strings.shareSaving : strings.shSave,
-                  icon: saving ? null : Icons.bookmark_add_outlined,
-                  onTap: saving || busy ? null : onSave,
-                ),
+                if (saving)
+                  PillButton.status(label: strings.shareSaving, onTap: null)
+                else
+                  PillButton(
+                    label: strings.shSave,
+                    icon: Icons.bookmark_add_outlined,
+                    onTap: busy ? null : onSave,
+                  ),
               ],
             ),
           ),

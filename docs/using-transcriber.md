@@ -77,7 +77,7 @@ Both [editions](../README.md#choose-your-apk) include the Transcriber keyboard. 
 
 Both settings pages show **Default transcription model**. Tap the model to change it across the app, including recordings, imports and shares. The change applies to the next dictation. The keyboard and pill can use a matching live version from the same provider. This includes **Gemini Transcribe 1**, **Gemini 3.5 Transcribe** and **GPT Transcribe**. Files and recordings keep the selected file model. Long-press a name in the picker to see its exact identifier.
 
-With **Cleaned up** selected, the Transcriber keyboard shows a draft as you speak. Gemini Transcribe Live can revise earlier words in that draft when you pause. For example, say “Tuesday” and then “change Tuesday to Wednesday”. Only the current dictation is editable. The floating pill can only append confirmed phrases. GPT Live Transcribe finalizes individual phrases during pauses.
+With **Auto** selected, the Transcriber keyboard shows a draft as you speak. Gemini Transcribe Live can revise earlier words in that draft when you pause. For example, say “Tuesday” and then “change Tuesday to Wednesday”. Only the current dictation is editable. The floating pill can only append confirmed phrases. GPT Live Transcribe finalizes individual phrases during pauses.
 
 | Model label | When audio is sent |
 | --- | --- |
@@ -129,8 +129,8 @@ Open **Settings → Cleanup & dictionary → Text cleanup**. Choose separately f
 
 | Mode | What happens |
 | --- | --- |
-| **Original** | Keeps the provider's transcript. This is the default for recordings and files. |
-| **Cleaned up** | Removes common filler sounds without an additional request. Supported models can also handle spoken corrections. This is the default for dictation. |
+| **Off** | Keeps the provider's transcript. This is the default for recordings and files. |
+| **Auto** | Removes common filler sounds without an additional request. Supported models can also handle spoken corrections. This is the default for dictation. |
 | **AI editing** | Sends the recognized text and dictionary to the extra model shown before you enable it. Cleanup runs before summarization and adds processing time. Long recordings and live turns can incur multiple charges, even with summaries off. |
 
 Enable **AI editing** for at least one group, then open **Settings → Model selection → AI editing**. Choose a text model from any connected provider and confirm. The model applies to both groups if you enable AI editing for both. The picker is disabled when neither group uses AI editing. Your summary model stays unchanged.
@@ -164,7 +164,7 @@ Under **Language & region**, choose English or German for **App language**. **Au
 
 Updates keep your installed edition. To switch editions, see [Choose your APK](../README.md#choose-your-apk).
 
-After setup, opening the main app checks GitHub for stable releases by default. Tap **View update** on the notice, or open **Settings → Updates**. Your installed version appears below the app name. Tap **What’s new?** or a version in the list to read its release notes in Transcriber before downloading. **View on GitHub** opens the full release in your browser.
+After setup, the main app checks GitHub for stable releases and release notes on launch by default. Opening **Settings → Updates** also checks if there is no result or the last successful check was at least five minutes ago. An ongoing download or installation takes priority. You can also tap **View update** on the startup notice. Your installed version appears below the app name. Tap **What’s new?** or a version in the list to read its release notes in Transcriber before downloading. **View on GitHub** opens the full release in your browser.
 
 1. Tap **Download**. You can switch apps while Android downloads the APK. When you return, Transcriber checks the downloaded file and offers the next step. **Cancel** discards the download.
 2. If Android asks for permission, tap **Android settings**, enable **Allow from this source** for Transcriber and return. This permission is separate from permission granted to a browser for your first install. If your device is managed and the control is blocked, ask your administrator.

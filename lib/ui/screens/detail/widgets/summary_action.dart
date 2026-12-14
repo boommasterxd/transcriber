@@ -42,6 +42,7 @@ class ReaderSectionControl extends StatelessWidget {
       return MotionSwap(value: ready, child: action ?? choices);
     }
     return MotionSwap(
+      crossFade: true,
       value: ready,
       child: ready
           ? ReservedSpace(

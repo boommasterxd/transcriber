@@ -46,10 +46,14 @@ class UpdateController extends Notifier<UpdateView> {
   UpdateController({
     AndroidUpdates? platform,
     GitHubReleases Function()? client,
+    DateTime Function()? now,
   }) : _platform = platform ?? AndroidUpdates(),
+       _now = now ?? DateTime.now,
        _client = client ?? GitHubReleases.new;
 
   final AndroidUpdates _platform;
+  final DateTime Function() _now;
+  DateTime? _lastSuccess;
   final GitHubReleases Function() _client;
   GitHubReleases? _active;
   String? _verified;
@@ -69,7 +73,12 @@ class UpdateController extends Notifier<UpdateView> {
     if (_entered) return null;
     _entered = true;
     try {
-      if (!await _canCheck(notice) || !ref.mounted) return null;
+      if (!await _platform.startupAllowed() || !ref.mounted) return null;
+      if (!await _automatic(notice: notice) ||
+          !ref.mounted ||
+          state.stage != UpdateStage.idle) {
+        return null;
+      }
       await check();
       if (!ref.mounted ||
           !state.available ||
@@ -86,19 +95,47 @@ class UpdateController extends Notifier<UpdateView> {
     }
   }
 
-  Future<bool> _canCheck(Future<bool> Function() notice) async {
-    if (!await _platform.startupAllowed() || !ref.mounted) return false;
-    if (!await ref.read(updatePreferenceProvider.future) || !ref.mounted) {
+  Future<bool> _automatic({Future<bool> Function()? notice}) async {
+    try {
+      if (!await ref.read(updatePreferenceProvider.future) || !ref.mounted) {
+        return false;
+      }
+      // Only a launcher start can present the first-check notice.
+      if (await UpdatePreferences().firstCheck()) {
+        if (notice == null || !ref.mounted || !await notice()) return false;
+      }
+      return ref.mounted &&
+          ref.read(updatePreferenceProvider).asData?.value == true;
+    } on Object {
+      // An unreadable preference must not trigger a network request.
       return false;
     }
-    if (await UpdatePreferences().firstCheck()) {
-      if (!ref.mounted || !await notice() || !ref.mounted) return false;
+  }
+
+  bool get _fresh {
+    final last = _lastSuccess;
+    if (last == null) return false;
+    final age = _now().difference(last);
+    return !age.isNegative && age < const Duration(minutes: 5);
+  }
+
+  /// Only entering Updates can refresh the listing. Resuming the activity
+  /// must only resync the local installer and any running transfer.
+  Future<void> onOpen() async {
+    if (state.busy ||
+        state.downloaded ||
+        state.stage == UpdateStage.paused ||
+        _fresh) {
+      return refreshAccess();
     }
-    if (state.stage != UpdateStage.idle ||
-        ref.read(updatePreferenceProvider).asData?.value != true) {
-      return false;
+    final before = state;
+    final enabled = await _automatic();
+    if (!ref.mounted || !identical(before, state)) return;
+    if (enabled && ref.read(updatePreferenceProvider).asData?.value == true) {
+      await check();
+    } else {
+      await refreshAccess();
     }
-    return true;
   }
 
   Future<void> check() async {
@@ -111,15 +148,19 @@ class UpdateController extends Notifier<UpdateView> {
       if (!ref.mounted) return;
       final releases = await client.list();
       if (!ref.mounted) return;
-      await _restore(
-        UpdateView(
-          stage: UpdateStage.listed,
-          releases: releases,
-          available: releases.first.newerThan(installed),
-        ),
+      final listing = UpdateView(
+        stage: UpdateStage.listed,
+        releases: releases,
+        available: releases.first.newerThan(installed),
       );
+      _lastSuccess = _now();
+      await _restore(listing);
     } on Object catch (error) {
-      if (ref.mounted) await _restore(UpdateView(failure: _failure(error)));
+      if (ref.mounted) {
+        await _restore(
+          UpdateView(failure: _failure(error), history: state.history),
+        );
+      }
     } finally {
       client.close();
       _active = null;

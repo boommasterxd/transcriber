@@ -16,11 +16,12 @@ class UpdateView {
   const UpdateView({
     this.stage = UpdateStage.idle,
     this.releases = const [],
+    List<AppRelease>? history,
     this.available = false,
-    this.percent = 0,
+    this.progress = (percent: 0, release: null),
     this.failure,
-    this.transferring,
-  }) : previous = null;
+  }) : history = history ?? releases,
+       previous = null;
 
   UpdateView._checking(UpdateView current)
     : stage = UpdateStage.checking,
@@ -28,17 +29,22 @@ class UpdateView {
           ? null
           : current,
       releases = const [],
+      history = current.history,
       available = false,
-      percent = 0,
-      failure = null,
-      transferring = null;
+      progress = (percent: 0, release: null),
+      failure = null;
 
   final UpdateStage stage;
   final List<AppRelease> releases;
+
+  /// Read-only release notes can survive an offline check across page visits.
+  /// Never use these entries to select an APK.
+  final List<AppRelease> history;
   final bool available;
-  final int percent;
+  final ({int percent, AppRelease? release}) progress;
+  int get percent => progress.percent;
+  AppRelease? get transferring => progress.release;
   final UpdateFailure? failure;
-  final AppRelease? transferring;
 
   /// Presentation only. Operations must use the live stage and release data.
   final UpdateView? previous;
@@ -62,8 +68,9 @@ class UpdateView {
       UpdateView(
         stage: next,
         releases: releases,
+        history: history,
         available: available,
-        percent: progress,
+        progress: (percent: progress, release: null),
         failure: error,
       );
 
@@ -93,8 +100,8 @@ class UpdateView {
       },
       available: releases.isEmpty || available,
       releases: releases.isEmpty ? [release] : releases,
-      transferring: active ? release : null,
-      percent: transfer.percent,
+      history: history.isEmpty ? null : history,
+      progress: (percent: transfer.percent, release: active ? release : null),
       failure: transfer.failure,
     );
   }
