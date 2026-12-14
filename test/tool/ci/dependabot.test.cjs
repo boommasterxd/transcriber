@@ -2,7 +2,6 @@
 
 const assert = require('node:assert/strict');
 const childProcess = require('node:child_process');
-const fs = require('node:fs');
 const { current, merge } = require('../../../tool/ci/dependabot/run.cjs');
 const { eligible } = require('../../../tool/ci/dependabot/policy.cjs');
 const test = require('node:test');
@@ -12,13 +11,13 @@ const patch = 'dependency-name: lib\n  dependency-version: 1.2.3\n  update-type:
 const minor = patch.replace('patch', 'minor');
 
 /** @param {string} block @param {string} [path] */
-function allowed(block, path = 'tool/quality/node/package.json', ecosystem = 'npm_and_yarn') {
+function allowed(block, path = 'tool/quality/node/package.json', ecosystem = 'npm_and_yarn', rules = policy) {
   const message =
     'bump\n---\nupdated-dependencies:\n- ' +
     block +
     '\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>';
   return eligible(
-    policy,
+    rules,
     `dependabot/${ecosystem}/lib`,
     message,
     [{ filename: path, status: 'modified' }],
@@ -52,6 +51,53 @@ void test('all group members and files must be eligible', () => {
     assert.equal(allowed(patch.replace('lib', name), 'tool/ci/jvm/build.gradle.kts', 'gradle'), false);
   }
   assert.equal(allowed(patch, '.fvmrc', 'pub'), false);
+});
+
+test('literal exclusions preserve exact package and Android namespace boundaries', () => {
+  for (const name of [
+    'jvm',
+    'typescript',
+    'com.android',
+    'com.android.application',
+    'com.android:tools',
+    'com.google.guava:guava',
+    'flutter',
+    'flutter_test',
+    'flutter_localizations',
+    'intl',
+    'build_runner',
+    'drift_dev',
+    'analyzer',
+    'dart_code_linter',
+    'flutter_lints',
+  ]) {
+    assert.equal(allowed(patch.replace('lib', name.toUpperCase())), false, name);
+  }
+  for (const name of [
+    'jvmx',
+    'typescript-eslint',
+    'com.androidx',
+    'comXandroid',
+    'com.android-tools',
+    'com.google.guava:guava-testlib',
+    'flutter_riverpod',
+    'intl_utils',
+    'my_analyzer',
+  ]) {
+    assert.ok(allowed(patch.replace('lib', name)), name);
+  }
+});
+
+test('scopes, prefixes and metacharacters are literal and case insensitive', () => {
+  const rules = { ...policy, exclude: ['@Scope/', 'a.b', 'foo['], excludePrefixes: ['Example:'] };
+  const accepts = (name, config = rules) => allowed(patch.replace('lib', name), undefined, undefined, config);
+  for (const name of ['@SCOPE/pkg', 'a.B', 'foo[', 'example:tool']) {
+    assert.equal(accepts(name), false, name);
+  }
+  for (const name of ['@scopex/pkg', 'axb', 'foo', 'example-other', 'other:example:tool']) {
+    assert.ok(accepts(name), name);
+  }
+  assert.ok(accepts('example:tool', { ...rules, excludePrefixes: undefined }));
 });
 
 void test('actions require both upstream pins and an isolated version change', () => {
@@ -222,7 +268,7 @@ test('only an untouched, protected and passing head can be squashed and signal w
     assert.ok(Object.hasOwn(routes, route));
     return JSON.stringify(routes[route]);
   });
-  const output = t.mock.method(fs, 'appendFileSync', () => {});
+  const output = t.mock.method(process.stdout, 'write', () => true);
   checks[0].conclusion = 'failure';
   merge(policy, run);
   checks[0].conclusion = 'success';
@@ -236,5 +282,5 @@ test('only an untouched, protected and passing head can be squashed and signal w
   routes['issues/8/reactions'] = [];
   merge(policy, run);
   assert.equal(writes, 1);
-  assert.equal(output.mock.calls[0].arguments[1], 'merged=true\n');
+  assert.equal(output.mock.calls[0].arguments[0], 'merged=true\n');
 });

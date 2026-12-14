@@ -200,7 +200,9 @@ The active GitHub ruleset requires exactly `CI`, `gitleaks` and `Validate PR Tit
 
 ### Dependabot merge policy
 
-The [policy](../.github/dependabot-policy.json) and [guard](../tool/ci/dependabot/run.cjs) run from trusted main after successful PR CI. The scripts live under `tool/ci` so the existing Node quality gates check them. Both jobs verify the run, same-repository PR, current revisions and one verified GitHub-signed bot commit. They never run PR code, download PR artifacts or install project dependencies. Group names grant no permissions.
+The [policy](../.github/dependabot-policy.json) and [guard](../tool/ci/dependabot/run.cjs) run from trusted main after successful PR CI. The scripts live under `tool/ci` so the existing Node quality gates check them. Both jobs verify the run, same-repository PR, current revisions and one verified GitHub-signed bot commit. They never run PR code, download PR artifacts or install project dependencies. Group names grant no permissions. The guard reads the fixed policy file and accepts the event on standard input. Only fixed job outputs go to standard output. Diagnostics go to standard error.
+
+Policy exclusions are case-insensitive literals. Entries in `exclude` match exact names, except that a trailing slash matches a package scope. Optional `excludePrefixes` entries match literal prefixes. The Android namespace uses the exact name `com.android` and separate dot and colon prefixes so `com.androidx` stays distinct.
 
 - Only stable patch and minor updates with signed metadata and approved manifest or lockfile paths qualify. Before 1.0 only patches qualify. Kotlin (including the plugin named `jvm`), AGP, Gradle itself, Flutter SDK, platform constraints, verification metadata and excluded tools require review.
 - Actions require a complete pin-only diff in listed workflows. Each exact action, including its subpath, must match the allowlist. Both SHAs must resolve to their upstream version tags and advance within the same major. Composite actions, including the shared Node setup, stay under review.

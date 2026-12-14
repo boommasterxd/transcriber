@@ -1,6 +1,6 @@
 'use strict';
 
-/** @typedef {{files: Record<string,string[]>, exclude:string[], actions:string[], required:string[], skipTitle?:boolean, ci:string, repository:string}} Policy */
+/** @typedef {{files: Record<string,string[]>, exclude:string[], excludePrefixes?:string[], actions:string[], required:string[], skipTitle?:boolean, ci:string, repository:string}} Policy */
 /** @typedef {{filename:string,status:string,patch?:string, additions?:number, deletions?:number}} File */
 
 const excluded = /(?:^|[/:.-])(?:gradle|kotlin\w*|agp|flutter|jdk|node|nodejs|sdk|toolchain)(?:$|[/:.-])/i;
@@ -153,6 +153,17 @@ function actionAllowed(old, next, resolve) {
   );
 }
 
+/** @param {string} name @param {Policy} policy */
+function needsReview(name, policy) {
+  const normalized = name.toLowerCase();
+  return (
+    policy.exclude.some((entry) => {
+      const rule = entry.toLowerCase();
+      return rule.endsWith('/') ? normalized.startsWith(rule) : normalized === rule;
+    }) || (policy.excludePrefixes ?? []).some((prefix) => normalized.startsWith(prefix.toLowerCase()))
+  );
+}
+
 /** @param {Policy} policy @param {string} branch @param {string} message @param {File[]} files @param {(repo:string,tag:string)=>string} resolve */
 function eligible(policy, branch, message, files, resolve) {
   const [, ecosystem] = branch.split('/');
@@ -176,9 +187,7 @@ function eligible(policy, branch, message, files, resolve) {
     entries.length > 0 &&
     entries.every(
       (item) =>
-        item &&
-        (item.name === '@types/node' || !excluded.test(item.name)) &&
-        !policy.exclude.some((pattern) => new RegExp(pattern, 'i').test(item.name)),
+        item && (item.name === '@types/node' || !excluded.test(item.name)) && !needsReview(item.name, policy),
     )
   );
 }

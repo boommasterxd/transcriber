@@ -26,9 +26,11 @@
     ]
   },
   "exclude": [
-    "^jvm$", "^typescript$", "^com\\.android(?:[.:]|$)", "^com\\.google\\.guava:guava$",
-    "^(flutter|flutter_test|flutter_localizations|intl|build_runner|drift_dev|analyzer|dart_code_linter|flutter_lints)$"
+    "jvm", "typescript", "com.android", "com.google.guava:guava",
+    "flutter", "flutter_test", "flutter_localizations", "intl", "build_runner",
+    "drift_dev", "analyzer", "dart_code_linter", "flutter_lints"
   ],
+  "excludePrefixes": ["com.android.", "com.android:"],
   "actions": [
     "actions/checkout", "actions/download-artifact", "actions/setup-java", "actions/upload-artifact",
     "amannn/action-semantic-pull-request", "github/codeql-action/init", "github/codeql-action/analyze"
