@@ -8,6 +8,8 @@ The application toolchain is defined by `.fvmrc`, `pubspec.yaml`, and the Androi
 
 Repository-owned Node.js tooling must use the newest officially released Node.js LTS line. The current reviewed baseline is Node.js 26.x. In each reviewed LTS upgrade, keep the tooling package's `engines.node`, CI `node-version` selectors, and Node tooling documentation aligned with the newest released LTS line. `check-latest: true` keeps a selector current within its configured major; it does not satisfy the policy after a newer LTS major is released, and must not be treated as a permanent exemption. Node.js is for repository tooling; Flutter, Dart, and Android remain the application toolchain.
 
+The sole runtime exception is the local cache lifecycle action. On trusted GitHub Actions cleanup jobs it uses GitHub's built-in Node 24 JavaScript action runtime without installing a toolchain. Keep its entry point compatible with that runtime and validate it on both runtime lines. Local CLI use, repository checks and all project tooling selectors remain on Node 26.x.
+
 ## Architecture
 
 - `lib/core/` contains cross-cutting localization, theme, presentation helpers, and utilities.

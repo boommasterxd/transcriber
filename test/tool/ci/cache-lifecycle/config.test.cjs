@@ -102,6 +102,14 @@ test('cleanup alone can delete caches and read private pull-request state', () =
     const source = fs.readFileSync(path.join(root, '.github/workflows', file), 'utf8');
     const [, cleanup] = source.split('\n  cleanup:\n');
     assert.ok(cleanup.includes('ref: ${{ github.sha }}'));
+    if (file === 'cache-lifecycle.yml') {
+      assert.match(cleanup, /git\/ref\/heads\/main[\s\S]*"\$head" == "\$GITHUB_SHA"/);
+      assert.equal(cleanup.split("if: steps.revision.outputs.current == 'true'").length, 3);
+      assert.match(
+        fs.readFileSync(path.join(root, '.github/workflows/codeql.yml'), 'utf8'),
+        /push:\s+branches: \[main\]/,
+      );
+    }
     assert.ok(cleanup.includes('persist-credentials: false'));
     assert.ok(cleanup.includes('uses: ./tool/ci/cache-lifecycle'));
     assert.ok(cleanup.includes('CACHE_POLICY: tool/ci/cache-lifecycle/policy.json'));

@@ -32,11 +32,26 @@ jobs:
       actions: write
       pull-requests: read
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Defer superseded events to the newer main push's CodeQL completion
+        id: revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          head=$(timeout 30s gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')
+          [[ "$head" =~ ^[0-9a-f]{40}$ ]] || exit 1
+          if [[ "$head" == "$GITHUB_SHA" ]]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Deferring stale cleanup to the newer main revision." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - if: steps.revision.outputs.current == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
       - name: Revalidate metadata and prune eligible cache IDs
+        if: steps.revision.outputs.current == 'true'
         uses: ./tool/ci/cache-lifecycle
         env:
           CACHE_POLICY: tool/ci/cache-lifecycle/policy.json
