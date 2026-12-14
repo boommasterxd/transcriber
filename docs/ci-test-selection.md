@@ -8,7 +8,7 @@ The scope and final jobs use sparse working trees for their scripts and required
 
 Dependency vulnerability scanning remains mandatory on every non-documentation PR because advisory databases can change independently of lockfiles. The final gate rejects a plan that omits this check. The audit uses the [pinned OSV binary and input validation](code-quality.md#ci-jobs).
 
-The change-classification job validates npm dependency groups and runs the locked production npm audit whenever the plan selects dependency auditing. A failing preflight blocks the audit caller. Only this successful caller passes `npm-preflight-passed: true` to the reusable audit workflow. Scheduled, manual, and other reusable calls run the same preflight by default. OSV requires either successful validation and auditing or the explicitly prevalidated skip.
+The local CI action uses GitHub’s built-in Node 24 runtime for classification, gate verification and timing without installing dependencies. The blocking OSV job uses Node 26.x to validate npm dependency groups and audit the locked production graph before scanning. PR, scheduled and manual audits share these steps.
 
 Changes to the central CJS classifier and final gate, top-level Dart CI and quality helpers, and their regression tests require full checks. This includes test-plan generation, test execution, and parameter enforcement. The final-gate regressions reject failed, cancelled, or unexpectedly skipped work for these full plans. The isolated JVM failure fixture has an explicit workflow and JVM scope.
 
