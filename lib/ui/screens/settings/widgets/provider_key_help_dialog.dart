@@ -1,102 +1,63 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_palette.dart';
 import '../../../../data/catalog/remote_catalog.dart';
 import '../../../../data/models/remote_provider.dart';
 import '../../../../state/settings_controller.dart';
+import '../../../widgets/app_dialog.dart';
 import '../../../widgets/provider_logo.dart';
 
 class ProviderKeyHelpDialog extends ConsumerWidget {
-  const ProviderKeyHelpDialog({
-    super.key,
-    required this.provider,
-    required this.onOpenPage,
-  });
-
-  final RemoteProviderId provider;
-  final VoidCallback onOpenPage;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final palette = context.palette;
-    final t = ref.watch(stringsProvider);
-    final providerName = RemoteCatalog.provider(provider).name;
-    return AlertDialog(
-      scrollable: true,
-      title: Row(
-        children: [
-          ProviderLogo(provider: provider, size: 23),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              t.keyHelpTitle(providerName),
-              style: TextStyle(
-                color: palette.ink,
-                fontSize: 21,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-        ],
-      ),
-      content: _ProviderKeyHelpContent(provider: provider),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(
-            t.actionClose,
-            style: TextStyle(color: palette.muted, fontWeight: FontWeight.w700),
-          ),
-        ),
-        TextButton(
-          onPressed: () {
-            Navigator.of(context).pop();
-            onOpenPage();
-          },
-          child: Text(
-            t.openPage,
-            style: TextStyle(
-              color: palette.accentDeep,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _ProviderKeyHelpContent extends ConsumerWidget {
-  const _ProviderKeyHelpContent({required this.provider});
+  const ProviderKeyHelpDialog({super.key, required this.provider});
 
   final RemoteProviderId provider;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final palette = context.palette;
     final t = ref.watch(stringsProvider);
     final steps = provider == RemoteProviderId.openai
         ? t.keyHelpOpenAiSteps
         : t.keyHelpGoogleSteps;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        for (final step in steps)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 6),
-            child: Text(
-              step,
-              style: TextStyle(fontSize: 14, height: 1.4, color: palette.body),
-            ),
-          ),
-        const SizedBox(height: 6),
-        Text(
-          t.keyHelpNote,
-          style: TextStyle(fontSize: 12.5, color: palette.muted),
-        ),
-      ],
+    return AppDialog(
+      title: t.keyHelpTitle(RemoteCatalog.provider(provider).name),
+      symbol: ProviderLogo(provider: provider, size: 25),
+      labels: (cancel: t.actionClose, confirm: t.openPage),
+      content: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final (index, step) in steps.indexed) _HelpStep(index + 1, step),
+          Text(t.keyHelpNote, style: Theme.of(context).textTheme.bodySmall),
+        ],
+      ),
     );
   }
+}
+
+class _HelpStep extends StatelessWidget {
+  const _HelpStep(this.number, this.step);
+
+  final int number;
+  final String step;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: 30,
+          child: Text(
+            '$number.',
+            style: TextStyle(
+              color: context.palette.accentDeep,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+        Expanded(child: Text(step)),
+      ],
+    ),
+  );
 }

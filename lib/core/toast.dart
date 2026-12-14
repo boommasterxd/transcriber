@@ -1,22 +1,22 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'theme/app_palette.dart';
 import 'theme/app_theme.dart';
 
-/// App-wide messenger key so any layer can show a toast/snackbar without a
-/// local BuildContext, for example confirmations from nested screens.
-final GlobalKey<ScaffoldMessengerState> scaffoldMessengerKey =
-    GlobalKey<ScaffoldMessengerState>();
+final scaffoldMessengerKey = GlobalKey<ScaffoldMessengerState>();
 
-/// Floating notices keep their native swipe, undo and timeout behavior.
+enum NoticeKind { info, error, update, removed, noteDeleted, microphone }
+
 extension NoticeMotion on ScaffoldMessengerState {
   ScaffoldFeatureController<SnackBar, SnackBarClosedReason> showNotice(
-    SnackBar notice,
-  ) {
+    SnackBar notice, {
+    NoticeKind kind = NoticeKind.info,
+  }) {
     final media = MediaQuery.maybeOf(context);
     final reduced =
         media?.disableAnimations == true || media?.accessibleNavigation == true;
     return showSnackBar(
-      _NoticeFrame(notice, key: notice.key),
+      _NoticeFrame(notice, kind, key: notice.key),
       snackBarAnimationStyle: reduced
           ? AnimationStyle.noAnimation
           : const AnimationStyle(
@@ -27,84 +27,215 @@ extension NoticeMotion on ScaffoldMessengerState {
   }
 }
 
-// Keep Material's queue, live region, dismiss gesture and actions. Its default
-// height reveal slices the corners off a floating pill during the first frames.
+// ScaffoldMessenger owns the queue, action result and lifetime across routes.
+// The portal keeps the notice above the page without moving its content.
 class _NoticeFrame extends SnackBar {
-  _NoticeFrame(this.notice, {super.key, super.animation})
+  _NoticeFrame(this.notice, this.kind, {super.key, super.animation})
     : super(
         content: notice.content,
         action: notice.action,
         persist: notice.persist,
-        showCloseIcon: notice.showCloseIcon,
         duration: notice.duration,
-        behavior: notice.behavior,
-        width: notice.width,
+        behavior: SnackBarBehavior.floating,
       );
 
   final SnackBar notice;
+  final NoticeKind kind;
 
   @override
   SnackBar withAnimation(Animation<double> newAnimation, {Key? fallbackKey}) =>
-      _NoticeFrame(notice, key: key ?? fallbackKey, animation: newAnimation);
+      _NoticeFrame(
+        notice,
+        kind,
+        key: key ?? fallbackKey,
+        animation: newAnimation,
+      );
 
   @override
   State<SnackBar> createState() => _NoticeFrameState();
 }
 
 class _NoticeFrameState extends State<_NoticeFrame> {
+  final _portal = OverlayPortalController()..show();
+
   @override
-  Widget build(BuildContext context) {
-    final animation = widget.animation!;
-    final bar = widget.notice.withAnimation(
-      animation.drive(ConstantTween<double>(1)),
-    );
+  Widget build(BuildContext context) => OverlayPortal(
+    controller: _portal,
+    overlayChildBuilder: _overlay,
+    child: const SizedBox(height: 1),
+  );
+
+  Widget _overlay(BuildContext context) {
+    // A persistent undo belongs to the library. Keep the next reader's
+    // controls reachable without dismissing or finalizing the deletion.
+    if ((widget.kind == NoticeKind.noteDeleted ||
+            widget.kind == NoticeKind.update) &&
+        ModalRoute.of(context)?.isFirst == false) {
+      return const SizedBox.shrink();
+    }
     final reduced =
         MediaQuery.disableAnimationsOf(context) ||
         MediaQuery.accessibleNavigationOf(context);
-    final eased = animation.drive(CurveTween(curve: AppMotion.travel));
-    return FadeTransition(
-      opacity: reduced ? kAlwaysCompleteAnimation : eased,
-      child: SlideTransition(
-        position: reduced
-            ? const AlwaysStoppedAnimation(Offset.zero)
-            : Tween<Offset>(
-                begin: const Offset(0, .08),
+    final progress = reduced
+        ? kAlwaysCompleteAnimation
+        : widget.animation!.drive(CurveTween(curve: AppMotion.enter));
+    final inset = SnackBarTheme.of(context).insetPadding;
+    return Positioned.fill(
+      child: Padding(
+        padding: inset ?? const EdgeInsets.all(14),
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: FadeTransition(
+            opacity: progress,
+            child: SlideTransition(
+              position: Tween<Offset>(
+                begin: const Offset(0, -.14),
                 end: Offset.zero,
-              ).animate(eased),
-        child: bar,
+              ).animate(progress),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(21),
+                  boxShadow: [
+                    BoxShadow(
+                      color: context.palette.shadowLg,
+                      blurRadius: 18,
+                      offset: const Offset(0, 5),
+                    ),
+                  ],
+                ),
+                child: SnackBar(
+                  animation: kAlwaysCompleteAnimation,
+                  behavior: SnackBarBehavior.floating,
+                  dismissDirection: DismissDirection.up,
+                  margin: EdgeInsets.zero,
+                  padding: EdgeInsets.zero,
+                  content: _NoticeBody(widget.notice, widget.kind),
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
 }
 
-/// Shows a short floating toast. No-op if the messenger isn't mounted.
+class _NoticeBody extends StatelessWidget {
+  const _NoticeBody(this.notice, this.kind);
+
+  final SnackBar notice;
+  final NoticeKind kind;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final action = notice.action;
+    final close = notice.showCloseIcon == true;
+    final text = _message(p);
+    final undo = kind == NoticeKind.removed || kind == NoticeKind.noteDeleted;
+    final buttons = [
+      if (action != null)
+        if (undo)
+          IconButton(
+            tooltip: action.label,
+            style: IconButton.styleFrom(
+              foregroundColor: p.accentDeep,
+              backgroundColor: p.accentSoft,
+              minimumSize: const Size.square(48),
+            ),
+            icon: const Icon(Icons.undo_rounded),
+            onPressed: () {
+              ScaffoldMessenger.of(context)
+                  .removeCurrentSnackBar(reason: SnackBarClosedReason.action);
+              action.onPressed();
+            },
+          )
+        else
+          action,
+      if (close)
+        IconButton(
+          tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+          icon: Icon(Icons.close_rounded, color: p.muted, size: 20),
+          onPressed: () =>
+              ScaffoldMessenger.of(context)
+                  .hideCurrentSnackBar(reason: SnackBarClosedReason.dismiss),
+        ),
+    ];
+    return SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(14, 6, close ? 4 : 12, 6),
+      child: LayoutBuilder(
+        builder: (context, bounds) {
+          final em = MediaQuery.textScalerOf(context).scale(15);
+          final minimum = undo
+              ? 48 * buttons.length + 52 + em * 5
+              : em * (close ? 21 : 18);
+          if (buttons.isNotEmpty && bounds.maxWidth < minimum) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                text,
+                OverflowBar(
+                  alignment: MainAxisAlignment.end,
+                  children: buttons,
+                ),
+              ],
+            );
+          }
+          return Row(
+            children: [
+              Expanded(child: text),
+              ...buttons,
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _message(AppPalette p) {
+    final error = kind == NoticeKind.error;
+    final icon = switch (kind) {
+      NoticeKind.update => Icons.system_update_rounded,
+      NoticeKind.removed ||
+      NoticeKind.noteDeleted => Icons.delete_outline_rounded,
+      NoticeKind.microphone => Icons.mic_off_outlined,
+      NoticeKind.error => Icons.error_outline_rounded,
+      NoticeKind.info => Icons.info_outline_rounded,
+    };
+    return Padding(
+      padding: const EdgeInsets.only(top: 6, bottom: 6, right: 6),
+      child: Row(
+        children: [
+          CircleAvatar(
+            radius: 17,
+            backgroundColor: error ? p.coralSoft : p.accentSoft,
+            child: Icon(
+              icon,
+              size: 20,
+              color: error ? p.coralInk : p.accentDeep,
+            ),
+          ),
+          const SizedBox(width: 11),
+          Expanded(child: notice.content),
+        ],
+      ),
+    );
+  }
+}
+
 void showAppToast(
   String message, {
   bool isError = false,
   ScaffoldMessengerState? messenger,
 }) {
   final target = messenger ?? scaffoldMessengerKey.currentState;
-  if (target == null) return;
+  if (target == null || !target.mounted) return;
   target.hideCurrentSnackBar();
   target.showNotice(
     SnackBar(
-      content: isError
-          ? Builder(
-              builder: (context) => Row(
-                children: [
-                  Icon(
-                    Icons.error_outline_rounded,
-                    size: 20,
-                    color: DefaultTextStyle.of(context).style.color,
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(child: Text(message)),
-                ],
-              ),
-            )
-          : Text(message),
-      duration: Duration(seconds: isError ? 4 : 2),
-      behavior: SnackBarBehavior.floating,
+      content: Text(message),
+      duration: Duration(seconds: isError ? 5 : 3),
     ),
+    kind: isError ? NoticeKind.error : NoticeKind.info,
   );
 }

@@ -192,15 +192,13 @@ class _ProviderConnectCardState extends ConsumerState<ProviderConnectCard> {
     );
   }
 
-  void _showKeyHelp() {
-    showDialog<void>(
+  Future<void> _showKeyHelp() async {
+    final open = await showDialog<bool>(
       context: context,
       animationStyle: AppTheme.overlayMotion(context),
-      builder: (_) => ProviderKeyHelpDialog(
-        provider: widget.provider,
-        onOpenPage: _openKeyPage,
-      ),
+      builder: (_) => ProviderKeyHelpDialog(provider: widget.provider),
     );
+    if (mounted && open == true) await _openKeyPage();
   }
 
   void _toggleExpanded() {

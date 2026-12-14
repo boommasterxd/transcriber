@@ -136,6 +136,7 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
               )
             : null,
       ),
+      kind: NoticeKind.microphone,
     );
   }
 

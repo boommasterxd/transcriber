@@ -58,17 +58,16 @@ class TranscriberAppShell extends ConsumerWidget {
       darkTheme: AppTheme.build(Brightness.dark, accent),
       builder: (context, child) => LayoutBuilder(
         builder: (context, constraints) {
-          final safe = MediaQuery.paddingOf(context).horizontal;
-          final inset = ((constraints.maxWidth - safe - 480) / 2).clamp(
-            18.0,
-            double.infinity,
-          );
+          final safe = MediaQuery.paddingOf(context);
+          final inset = ((constraints.maxWidth - safe.horizontal - 480) / 2)
+              .clamp(14.0, double.infinity);
           return SnackBarTheme(
             data: SnackBarTheme.of(context).copyWith(
-              elevation: 0,
-              insetPadding: EdgeInsets.symmetric(
-                horizontal: inset,
-                vertical: 14,
+              insetPadding: EdgeInsets.only(
+                left: inset,
+                right: inset,
+                top: safe.top + 10,
+                bottom: 10,
               ),
             ),
             child: child!,

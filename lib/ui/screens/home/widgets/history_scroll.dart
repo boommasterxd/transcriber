@@ -69,45 +69,49 @@ class _HistoryScrollState extends ConsumerState<HistoryScroll> {
     HistoryController history,
   ) {
     final autoLoad = !value.isLoading && (feed?.canLoadMore ?? false);
-    return FadeEdges(
-      topHeight: 16,
-      bottomHeight: widget.trailingSpace,
-      builder: (context, controller) {
-        _resetScrollOnFilterChange(history.query.toLowerCase(), controller);
-        var scheduled = false;
-        void requestMoreAfterLayout() {
-          if (scheduled) return;
-          scheduled = true;
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            scheduled = false;
-            if (!context.mounted || !controller.hasClients) return;
-            final position = controller.position;
-            if (!position.hasContentDimensions || !_nearEnd(position)) return;
-            history.loadAdjacent(feed);
-          });
-          WidgetsBinding.instance.ensureVisualUpdate();
-        }
+    return LayoutBuilder(
+      builder: (_, bounds) => FadeEdges(
+        topHeight: 16,
+        // A tip stack can leave a short history viewport in landscape.
+        // Keep the header and rows readable above the stack.
+        bottomHeight: widget.trailingSpace.clamp(0, bounds.maxHeight * .2),
+        builder: (context, controller) {
+          _resetScrollOnFilterChange(history.query.toLowerCase(), controller);
+          var scheduled = false;
+          void requestMoreAfterLayout() {
+            if (scheduled) return;
+            scheduled = true;
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              scheduled = false;
+              if (!context.mounted || !controller.hasClients) return;
+              final position = controller.position;
+              if (!position.hasContentDimensions || !_nearEnd(position)) return;
+              history.loadAdjacent(feed);
+            });
+            WidgetsBinding.instance.ensureVisualUpdate();
+          }
 
-        if (autoLoad) requestMoreAfterLayout();
-        return NotificationListener<Notification>(
-          onNotification: (notification) {
-            final metrics = switch (notification) {
-              ScrollNotification(depth: 0, :final metrics) ||
-              ScrollMetricsNotification(depth: 0, :final metrics) => metrics,
-              _ => null,
-            };
-            if (autoLoad && metrics != null && _nearEnd(metrics)) {
-              requestMoreAfterLayout();
-            }
-            return false;
-          },
-          child: CustomScrollView(
-            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            controller: controller,
-            slivers: [...widget.slivers, ..._status(value, feed, history)],
-          ),
-        );
-      },
+          if (autoLoad) requestMoreAfterLayout();
+          return NotificationListener<Notification>(
+            onNotification: (notification) {
+              final metrics = switch (notification) {
+                ScrollNotification(depth: 0, :final metrics) ||
+                ScrollMetricsNotification(depth: 0, :final metrics) => metrics,
+                _ => null,
+              };
+              if (autoLoad && metrics != null && _nearEnd(metrics)) {
+                requestMoreAfterLayout();
+              }
+              return false;
+            },
+            child: CustomScrollView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              controller: controller,
+              slivers: [...widget.slivers, ..._status(value, feed, history)],
+            ),
+          );
+        },
+      ),
     );
   }
 

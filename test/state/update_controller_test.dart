@@ -15,30 +15,24 @@ void main() {
     () async {
       final flow = _Flow();
       final update = flow.controller;
-      final found = await update.onLaunch(
-        notice: () async {
-          expect(flow.calls, isEmpty);
-          return flow.container
-              .read(updatePreferenceProvider.notifier)
-              .save(true);
-        },
-      );
+      final found = await update.onLaunch();
       expect(found?.version, '1.2.0');
-      expect(await update.onLaunch(notice: _unexpectedNotice), isNull);
+      expect(await update.onLaunch(), isNull);
       expect(flow.calls, ['list']);
     },
   );
 
   test('a forwarded audio intent never checks for releases', () async {
     final flow = _Flow(main: false);
-    expect(await flow.controller.onLaunch(notice: _unexpectedNotice), isNull);
+    expect(await flow.controller.onLaunch(), isNull);
     expect(flow.calls, isEmpty);
   });
 
-  test('the first notice can defer the request', () async {
-    final flow = _Flow();
-    expect(await flow.controller.onLaunch(notice: () async => false), isNull);
-    expect(flow.calls, isEmpty);
+  test('current versions and failed checks stay silent at launch', () async {
+    for (final flow in [_Flow(installed: '1.2.0'), _Flow(offline: true)]) {
+      expect(await flow.controller.onLaunch(), isNull);
+      expect(flow.calls, ['list']);
+    }
   });
 
   test(
@@ -53,7 +47,7 @@ void main() {
       );
       container.invalidate(updatePreferenceProvider);
       expect(await container.read(updatePreferenceProvider.future), isFalse);
-      expect(await flow.controller.onLaunch(notice: _unexpectedNotice), isNull);
+      expect(await flow.controller.onLaunch(), isNull);
       expect(flow.calls, isEmpty);
       await flow.controller.check();
       expect(flow.calls, ['list']);
@@ -86,10 +80,6 @@ void main() {
   _transferTests();
 }
 
-Future<bool> _unexpectedNotice() async {
-  fail('No startup disclosure should be shown for this launch');
-}
-
 void _openingTests() {
   test(
     'opening after setup loads notes once even with concurrent visits',
@@ -114,7 +104,7 @@ void _openingTests() {
       final flow = _Flow();
       await flow.enable();
       final update = flow.controller;
-      await update.onLaunch(notice: _unexpectedNotice);
+      await update.onLaunch();
       expect(
         flow.container.read(updateProvider).history.first.notes,
         'Details',
@@ -131,13 +121,15 @@ void _openingTests() {
   );
 
   test(
-    'opening never bypasses the initial notice or a disabled preference',
+    'opening checks by default and respects a disabled preference',
     () async {
       final flow = _Flow();
       await flow.controller.onOpen();
+      expect(flow.calls, ['list']);
+      flow.now = flow.now.add(const Duration(minutes: 5));
       await flow.container.read(updatePreferenceProvider.notifier).save(false);
       await flow.controller.onOpen();
-      expect(flow.calls, isEmpty);
+      expect(flow.calls, ['list']);
     },
   );
 
@@ -229,7 +221,7 @@ void _transferTests() {
       final flow = _Flow()..saved = _transfer(TransferPhase.paused);
       await flow.container.read(updatePreferenceProvider.future);
       await flow.container.read(updatePreferenceProvider.notifier).save(false);
-      expect(await flow.controller.onLaunch(notice: _unexpectedNotice), isNull);
+      expect(await flow.controller.onLaunch(), isNull);
       await flow.controller.refreshAccess();
       expect(flow.stage, UpdateStage.paused);
       expect(flow.calls, isEmpty);
@@ -273,11 +265,15 @@ UpdateTransfer _transfer(TransferPhase phase) => UpdateTransfer(
 );
 
 class _Flow extends AndroidUpdates {
-  _Flow({this.main = true, this.offline = false}) {
+  _Flow({
+    this.main = true,
+    this.offline = false,
+    String installed = '1.1.0+999',
+  }) {
     SharedPreferences.setMockInitialValues({});
     container = ProviderContainer(
       overrides: [
-        appVersionProvider.overrideWith((_) async => '1.1.0+999'),
+        appVersionProvider.overrideWith((_) async => installed),
         updateProvider.overrideWith(
           () => UpdateController(
             platform: this,

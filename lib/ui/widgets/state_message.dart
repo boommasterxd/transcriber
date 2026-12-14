@@ -186,13 +186,17 @@ class InlineNotice extends StatelessWidget {
       liveRegion: true,
       child: Row(
         children: [
-          Icon(
-            icon ??
-                (info
-                    ? Icons.info_outline_rounded
-                    : Icons.error_outline_rounded),
-            color: info ? p.accentDeep : p.coralInk,
-            size: 20,
+          CircleAvatar(
+            radius: 16,
+            backgroundColor: info ? p.accentSoft : p.coralSoft,
+            child: Icon(
+              icon ??
+                  (info
+                      ? Icons.info_outline_rounded
+                      : Icons.error_outline_rounded),
+              color: info ? p.accentDeep : p.coralInk,
+              size: 19,
+            ),
           ),
           const SizedBox(width: 10),
           Expanded(

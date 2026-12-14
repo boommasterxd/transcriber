@@ -143,6 +143,12 @@ class AppStrings {
   String get hintDictionary => _string(_StringKey.hintDictionary);
   String get hintCleanup => _string(_StringKey.hintCleanup);
   String get hintSetup => _string(_StringKey.hintSetup);
+  String get hintPrevious => _string(_StringKey.hintPrevious);
+  String get hintNext => _string(_StringKey.hintNext);
+  String hintProgress(int current, int total) =>
+      _string(_StringKey.hintProgress)
+          .replaceAll('{current}', '$current')
+          .replaceAll('{total}', '$total');
   String get hintMenu => _string(_StringKey.hintMenu);
   String get dictionaryAction => _string(_StringKey.dictionaryAction);
   String get cleanupAction => _string(_StringKey.cleanupAction);
@@ -251,8 +257,6 @@ class AppStrings {
   String get recoveredAudioContinue =>
       _string(_StringKey.recoveredAudioContinue);
   String get updates => _string(_StringKey.updates);
-  String get updateDisable => _string(_StringKey.updateDisable);
-  String get updateIntro => _string(_StringKey.updateIntro);
   String get updateOnLaunch => _string(_StringKey.updateOnLaunch);
   String get updateOnLaunchHint => _string(_StringKey.updateOnLaunchHint);
   String get updateCheck => _string(_StringKey.updateCheck);
@@ -329,6 +333,7 @@ class AppStrings {
       _string(_StringKey.onboardingProgress)
           .replaceAll('{current}', '$current')
           .replaceAll('{total}', '$total');
+  String get restoreFailed => _string(_StringKey.restoreFailed);
   String get deleteNoteTitle => _string(_StringKey.deleteNoteTitle);
   String get deleteNoteBody => _string(_StringKey.deleteNoteBody);
   String get noteDeleted => _string(_StringKey.noteDeleted);
