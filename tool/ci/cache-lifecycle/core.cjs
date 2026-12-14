@@ -55,13 +55,6 @@ function context(options, rules, base) {
     producerContext(options, rules, base, head);
     return { head, producer: true };
   }
-  if (options.eventName === "pull_request_target") {
-    if (options.event.action !== "closed") {
-      throw new Error("Cleanup accepts only closed PR events");
-    }
-    identifier(object(options.event.pull_request).number);
-    return { head, producer: false };
-  }
   if (options.eventName !== "workflow_run" || options.event.action !== "completed") {
     throw new Error("Unsupported cleanup event");
   }
@@ -204,12 +197,7 @@ function runLifecycle(options) {
   const caches = inventory(options.api, base);
   const active = activeRuns(options.api, base, options.runId);
   const candidates = closedPullRequests(caches, options.api, base, active);
-  let receipts = [];
-  if (producer) {
-    receipts = options.replacements;
-  } else if (options.eventName === "workflow_run") {
-    receipts = recoverReceipts(options, rules, base, head);
-  }
+  const receipts = producer ? options.replacements : recoverReceipts(options, rules, base, head);
   candidates.push(...replacements(caches, receipts, rules));
   candidates.push(...codeql(caches, codeqlProofs(caches, options, head, base), rules, head));
   const unique = [...new Map(candidates.map((entry) => [entry.cache.id, entry])).values()];
