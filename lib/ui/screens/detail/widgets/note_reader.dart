@@ -73,7 +73,7 @@ class NoteReaderState extends ConsumerState<NoteReader>
   bool _reading = false;
   bool _overviewReady = false;
   bool _openingOverview = false;
-  late bool _automaticPreview = widget.automaticSummary != null;
+  double _readingHeight = 0;
   StageInfo? _outgoingStatus;
   final _sectionKey = GlobalKey();
   ScrollController? _reader;
@@ -83,13 +83,13 @@ class NoteReaderState extends ConsumerState<NoteReader>
 
   bool get _hasOverview => _note.hasOverview;
 
-  // Only tab changes need the scroll distance past the header. Read the
-  // current sliver geometry on demand instead of rebuilding on every scroll.
-  double get _pinnedOffset {
+  // Read geometry on interaction or summary arrival, never on every scroll.
+  RenderSliver? get _section {
     final header = _sectionKey.currentContext?.findRenderObject();
-    if (header is! RenderSliver || header.geometry == null) return 0;
-    return header.constraints.scrollOffset;
+    return header is RenderSliver && header.geometry != null ? header : null;
   }
+
+  double get _pinnedOffset => _section?.constraints.scrollOffset ?? 0;
 
   @override
   void didChangeDependencies() {
@@ -126,6 +126,7 @@ class NoteReaderState extends ConsumerState<NoteReader>
     if (widget.split) return;
     if (!_hasOverview) _reading = true;
     if (_openingOverview) {
+      _readingHeight = _section?.geometry?.scrollExtent ?? 0;
       _reveal.forward();
       setState(() {
         _openingOverview = false;
@@ -153,7 +154,6 @@ class NoteReaderState extends ConsumerState<NoteReader>
       _overviewReady = false;
     }
     if (_note.id != oldWidget.note.id) {
-      _automaticPreview = widget.automaticSummary != null;
       _reading = _overviewReady = false;
       _requestedTranscript = _transcript = false;
       _reveal.value = 1;
@@ -161,6 +161,9 @@ class NoteReaderState extends ConsumerState<NoteReader>
       final scroll = _reader;
       final scrolled = scroll != null && scroll.hasClients && scroll.offset > 1;
       _overviewReady = !widget.split && (_reading || scrolled);
+      _readingHeight = _reading && !scrolled
+          ? _section?.geometry?.scrollExtent ?? 0
+          : 0;
       _requestedTranscript = _transcript = _overviewReady;
       if (!_overviewReady) _showOverview(oldWidget.automaticSummary);
     }
@@ -182,7 +185,7 @@ class NoteReaderState extends ConsumerState<NoteReader>
           .animateBack(
             0,
             duration: const Duration(milliseconds: 130),
-            curve: Curves.easeInQuad,
+            curve: AppMotion.fade,
           )
           .orCancel;
     } on TickerCanceled {
@@ -196,7 +199,7 @@ class NoteReaderState extends ConsumerState<NoteReader>
     _reveal.animateTo(
       1,
       duration: const Duration(milliseconds: 180),
-      curve: Curves.easeOutQuad,
+      curve: AppMotion.enter,
     );
   }
 
@@ -333,7 +336,6 @@ class NoteReaderState extends ConsumerState<NoteReader>
       note: _note,
       strings: _strings,
       preview: widget.onToggle == null,
-      reserveTitleLabel: _automaticPreview,
       awaitingAudio: widget.awaitingAudio,
     ),
     if (widget.awaitingAudio || _note.audioPath != null)
@@ -366,14 +368,26 @@ class NoteReaderState extends ConsumerState<NoteReader>
         (_hasOverview || widget.automaticSummary != null) &&
         MediaQuery.heightOf(context) >= 440 &&
         MediaQuery.textScalerOf(context).scale(14) <= 21;
-    final control = Padding(
-      padding: const EdgeInsets.symmetric(vertical: 14),
-      child: ReaderSectionControl(
-        tabs: widget.split ? null : _tabs(controller),
-        action: _hasOverview && _outgoingStatus == null
-            ? null
-            : _summaryAction(phase),
-        progressLabel: _automaticPreview ? _strings.shSummarize : null,
+    // Keep a touched paragraph under the finger until the reader opens the
+    // overview. Otherwise retire the outgoing row as soon as its fade ends.
+    final control = MotionSize(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          minHeight: _overviewReady ? _readingHeight : 0,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 14),
+          child: Align(
+            alignment: Alignment.topCenter,
+            heightFactor: 1,
+            child: ReaderSectionControl(
+              tabs: widget.split ? null : _tabs(controller),
+              action: _hasOverview && _outgoingStatus == null
+                  ? null
+                  : _summaryAction(phase),
+            ),
+          ),
+        ),
       ),
     );
     if (!pin) return SliverToBoxAdapter(key: _sectionKey, child: control);
@@ -433,8 +447,8 @@ class NoteReaderState extends ConsumerState<NoteReader>
         await _reveal
             .animateBack(
               0,
-              duration: const Duration(milliseconds: 100),
-              curve: Curves.easeIn,
+              duration: const Duration(milliseconds: 115),
+              curve: AppMotion.fade,
             )
             .orCancel;
       } on TickerCanceled {
@@ -455,8 +469,11 @@ class NoteReaderState extends ConsumerState<NoteReader>
     if (reduced) {
       _reveal.value = 1;
     } else {
-      _reveal.duration = const Duration(milliseconds: 210);
-      _reveal.forward();
+      _reveal.animateTo(
+        1,
+        duration: const Duration(milliseconds: 190),
+        curve: AppMotion.enter,
+      );
     }
   }
 

@@ -35,9 +35,14 @@ class KeyboardSetupAction extends StatelessWidget {
     final palette = context.palette;
     final type = Theme.of(context).textTheme;
     final current = action;
+    final duration = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : current == null
+        ? AppMotion.collapse
+        : AppMotion.expand;
     return AnimatedPadding(
-      duration: AppTheme.motion(context, 210),
-      curve: Curves.easeOutCubic,
+      duration: duration,
+      curve: AppMotion.travel,
       padding: EdgeInsets.symmetric(
         horizontal: 18,
         vertical: current == null ? 4 : 15,
@@ -46,8 +51,8 @@ class KeyboardSetupAction extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           AnimatedContainer(
-            duration: AppTheme.motion(context, 210),
-            curve: Curves.easeOutCubic,
+            duration: duration,
+            curve: AppMotion.travel,
             constraints: BoxConstraints(
               minHeight: current == null ? kMinInteractiveDimension : 24,
             ),

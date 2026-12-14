@@ -48,6 +48,8 @@ class TranscriberAppShell extends ConsumerWidget {
     );
 
     return MaterialApp(
+      themeAnimationDuration: AppTheme.motion(context, 260),
+      themeAnimationCurve: AppMotion.fade,
       title: transparent ? '' : 'Transcriber',
       debugShowCheckedModeBanner: false,
       navigatorKey: navigatorKey,

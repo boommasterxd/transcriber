@@ -93,7 +93,7 @@ class _SplitLibraryState extends State<_SplitLibrary> {
                           CurveTween(
                             curve: MediaQuery.disableAnimationsOf(context)
                                 ? const Threshold(.001)
-                                : const Interval(0, .34, curve: Curves.easeIn),
+                                : const Interval(0, .70, curve: AppMotion.fade),
                           ),
                         ),
                       ),

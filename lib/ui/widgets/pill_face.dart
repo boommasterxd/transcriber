@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/app_palette.dart';
+import '../../core/theme/app_theme.dart';
 import 'voice_ribbon.dart';
 
 /// The settings illustration and the floating overlay use the same face.
@@ -113,7 +114,7 @@ class PillMicrophone extends StatelessWidget {
     final opacity = const Interval(
       .42,
       .94,
-      curve: Curves.easeInOut,
+      curve: AppMotion.fade,
     ).transform(expansion);
     return IgnorePointer(
       ignoring: opacity < .5,

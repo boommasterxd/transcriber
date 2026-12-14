@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/theme/app_theme.dart';
 import 'keyboard_action_target.dart';
 
 /// Briefly scales down its child to acknowledge touch or keyboard activation.
@@ -8,7 +9,7 @@ class PressableScale extends StatefulWidget {
     super.key,
     required this.child,
     required this.action,
-    this.pressedScale = 0.96,
+    this.pressedScale = 0.975,
     this.liveRegion = false,
   });
 
@@ -25,7 +26,7 @@ class _PressableScaleState extends State<PressableScale>
     with SingleTickerProviderStateMixin {
   late final _press = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 75),
+    duration: const Duration(milliseconds: 90),
     reverseDuration: const Duration(milliseconds: 165),
   )..addStatusListener(_finishTap);
   bool _held = false;
@@ -83,7 +84,7 @@ class _PressableScaleState extends State<PressableScale>
           : (onDown: _down, onUp: _up, onCancel: _cancel),
       child: ScaleTransition(
         scale: _press
-            .drive(CurveTween(curve: Curves.easeInOut))
+            .drive(CurveTween(curve: AppMotion.fade))
             .drive(Tween(begin: 1.0, end: reduced ? 1.0 : widget.pressedScale)),
         child: widget.child,
       ),

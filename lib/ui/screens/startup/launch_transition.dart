@@ -27,7 +27,7 @@ class LaunchTransition extends StatelessWidget {
             child: animate && motion != Duration.zero
                 ? AnimatedSwitcher(
                     duration: motion,
-                    switchOutCurve: Curves.easeInOut,
+                    switchOutCurve: AppMotion.fade,
                     child: mark,
                   )
                 : mark,

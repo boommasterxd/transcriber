@@ -101,7 +101,7 @@ class RecordTransition extends StatelessWidget {
     if (split) {
       final width = AppTheme.libraryWidth(size.width - safe.horizontal);
       final enter = progress.drive(
-        CurveTween(curve: const Interval(.34, 1, curve: Curves.easeOutCubic)),
+        CurveTween(curve: const Interval(.1, 1, curve: AppMotion.fade)),
       );
       return Material(
         type: MaterialType.transparency,
@@ -113,7 +113,7 @@ class RecordTransition extends StatelessWidget {
                 opacity: enter,
                 child: SlideTransition(
                   position: enter.drive(
-                    Tween(begin: const Offset(0, .018), end: Offset.zero),
+                    Tween(begin: const Offset(0, .01), end: Offset.zero),
                   ),
                   child: RepaintBoundary(
                     child: SafeArea(
@@ -165,7 +165,7 @@ class _DockTransition extends StatelessWidget {
         painter: _DockPaint(progress, origin, palette),
         child: FadeTransition(
           opacity: progress.drive(
-            CurveTween(curve: const Interval(.08, .66, curve: Curves.easeOut)),
+            CurveTween(curve: const Interval(.04, .70, curve: AppMotion.fade)),
           ),
           child: child,
         ),
@@ -196,7 +196,7 @@ class _DockPaint extends CustomPainter {
     final button = Rect.lerp(
       source,
       rect.deflate(6),
-      const Interval(0, .66, curve: Curves.easeInOut).transform(value),
+      const Interval(0, .66, curve: AppMotion.travel).transform(value),
     )!;
     brush.color = palette.action.withValues(alpha: alpha);
     canvas.drawRRect(RRect.fromRectAndRadius(button, radius), brush);

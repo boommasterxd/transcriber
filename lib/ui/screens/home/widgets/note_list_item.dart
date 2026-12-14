@@ -73,6 +73,7 @@ class NoteListItem extends StatelessWidget {
                       right: 12,
                     ),
                     child: AnimatedOpacity(
+                      curve: AppMotion.fade,
                       opacity: isLast || selected ? 0 : 1,
                       duration: AppTheme.motion(context, 160),
                       child: Divider(height: 1, thickness: 0.7, color: p.line),

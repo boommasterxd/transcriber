@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_palette.dart';
 import '../../../../state/settings_controller.dart';
+import '../../../widgets/app_switch.dart';
 import 'remote_stage.dart';
 
 /// The optional stage can be switched on or off from its entire heading.
@@ -44,10 +45,7 @@ class ModelTaskHeader extends ConsumerWidget {
                   header: true,
                   child: Text(title, style: style),
                 );
-                final toggle = Switch.adaptive(
-                  value: enabled,
-                  onChanged: onToggle,
-                );
+                final toggle = AppSwitch(value: enabled, onChanged: onToggle);
                 if (narrow && toggleable) {
                   return Wrap(
                     alignment: WrapAlignment.spaceBetween,

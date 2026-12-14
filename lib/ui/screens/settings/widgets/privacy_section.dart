@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_palette.dart';
 import '../../../../state/settings_controller.dart';
+import '../../../widgets/app_switch.dart';
 import '../../../widgets/motion_transition.dart';
 import '../../../widgets/privacy_policy_link.dart';
 import '../../../widgets/surfaces.dart';
@@ -25,7 +26,7 @@ class PrivacySection extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SwitchListTile.adaptive(
+            AppSwitchTile(
               contentPadding: const EdgeInsets.symmetric(
                 horizontal: 16,
                 vertical: 6,

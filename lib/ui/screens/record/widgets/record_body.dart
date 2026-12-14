@@ -87,6 +87,7 @@ class RecordStatusPill extends StatelessWidget {
         ? palette.chip
         : palette.coralSoft;
     return AnimatedContainer(
+      curve: AppMotion.fade,
       duration: AppTheme.motion(context, 180),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
       decoration: BoxDecoration(
@@ -106,6 +107,7 @@ class RecordStatusPill extends StatelessWidget {
                     ? Icon(Icons.check_rounded, color: color, size: 16)
                     : Center(
                         child: AnimatedContainer(
+                          curve: AppMotion.fade,
                           duration: AppTheme.motion(context, 180),
                           width: 9,
                           height: 9,

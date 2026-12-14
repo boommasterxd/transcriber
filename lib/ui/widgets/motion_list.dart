@@ -100,7 +100,7 @@ class _MotionListState<T> extends State<MotionList<T>>
     }
 
     if (delta > 0) {
-      state.insertItem(index, duration: AppTheme.motion(context, 235));
+      state.insertItem(index, duration: AppTheme.motion(context, 265));
     } else {
       state.removeItem(
         index,
@@ -112,7 +112,7 @@ class _MotionListState<T> extends State<MotionList<T>>
             hide: oldWidget.swipeToDelete,
           ),
         ),
-        duration: AppTheme.motion(context, 205),
+        duration: AppTheme.motion(context, 230),
       );
     }
   }
@@ -130,13 +130,17 @@ class _MotionListState<T> extends State<MotionList<T>>
   Widget _row(Animation<double> animation, Widget child, {bool hide = false}) {
     if (animation == kAlwaysCompleteAnimation) return child;
     return SizeTransition(
-      sizeFactor: animation.drive(CurveTween(curve: Curves.easeInOutCubic)),
+      sizeFactor: animation.drive(CurveTween(curve: AppMotion.travel)),
       alignment: Alignment.topCenter,
       child: FadeTransition(
         // The finger has already moved a swiped row offscreen.
         opacity: hide
             ? kAlwaysDismissedAnimation
-            : animation.drive(CurveTween(curve: const Interval(.4, 1))),
+            : animation.drive(
+                CurveTween(
+                  curve: const Interval(.24, 1, curve: AppMotion.fade),
+                ),
+              ),
         child: child,
       ),
     );
@@ -146,7 +150,7 @@ class _MotionListState<T> extends State<MotionList<T>>
   Widget build(BuildContext context) {
     final visible = _leaving ?? widget;
     return SliverFadeTransition(
-      opacity: _opacity,
+      opacity: _opacity.drive(CurveTween(curve: AppMotion.fade)),
       sliver: SliverAnimatedList(
         key: _list,
         initialItemCount: visible.items.length,

@@ -209,6 +209,7 @@ class _Fade extends StatelessWidget {
       height: height,
       child: IgnorePointer(
         child: AnimatedOpacity(
+          curve: AppMotion.fade,
           opacity: visible ? 1 : 0,
           duration: AppTheme.motion(context, 180),
           child: DecoratedBox(

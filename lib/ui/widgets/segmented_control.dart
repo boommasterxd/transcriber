@@ -173,8 +173,8 @@ class AnimatedSegmentedControl extends StatelessWidget {
         heightFactor: 1,
         child: AnimatedSlide(
           offset: Offset(selectedIndex * dx, 0),
-          duration: AppTheme.motion(context, 240),
-          curve: Curves.easeOutCubic,
+          duration: AppTheme.motion(context, 270),
+          curve: AppMotion.travel,
           child: RepaintBoundary(
             child: DecoratedBox(
               decoration: BoxDecoration(
@@ -237,7 +237,7 @@ class _Segment extends StatelessWidget {
     }
     return AnimatedContainer(
       duration: AppTheme.motion(context, 180),
-      curve: Curves.easeOutCubic,
+      curve: AppMotion.travel,
       constraints: const BoxConstraints(minHeight: 48),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
       decoration: BoxDecoration(
@@ -257,6 +257,7 @@ class _Segment extends StatelessWidget {
       child: Center(
         heightFactor: 1,
         child: AnimatedDefaultTextStyle(
+          curve: AppMotion.fade,
           duration: AppTheme.motion(context, 160),
           style: _compactLabelStyle.copyWith(
             color: option.enabled && selected
@@ -273,6 +274,7 @@ class _Segment extends StatelessWidget {
     final muted = MediaQuery.highContrastOf(context) ? .85 : .68;
     // Keep icon and glyph layout still while the selection thumb slides.
     return AnimatedOpacity(
+      curve: AppMotion.fade,
       opacity: selected || option.hasUpdate || !option.enabled ? 1 : muted,
       duration: AppTheme.motion(context),
       child: Row(
@@ -293,6 +295,7 @@ class _Segment extends StatelessWidget {
           ),
           if (vertical)
             AnimatedOpacity(
+              curve: AppMotion.fade,
               opacity: selected ? 1 : 0,
               duration: AppTheme.motion(context, 150),
               child: Icon(
@@ -323,7 +326,7 @@ class _Segment extends StatelessWidget {
           child: TweenAnimationBuilder<double>(
             tween: Tween(begin: 0, end: 1),
             duration: AppTheme.motion(context, 420),
-            curve: const Interval(.25, 1, curve: Curves.easeOutBack),
+            curve: const Interval(.18, 1, curve: AppMotion.enter),
             builder: (_, scale, child) =>
                 Transform.scale(scale: scale, child: child),
             child: DecoratedBox(

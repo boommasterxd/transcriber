@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'theme/app_theme.dart';
+
 /// App-wide messenger key so any layer can show a toast/snackbar without a
 /// local BuildContext, for example confirmations from nested screens.
 final GlobalKey<ScaffoldMessengerState> scaffoldMessengerKey =
@@ -18,8 +20,8 @@ extension NoticeMotion on ScaffoldMessengerState {
       snackBarAnimationStyle: reduced
           ? AnimationStyle.noAnimation
           : const AnimationStyle(
-              duration: Duration(milliseconds: 220),
-              reverseDuration: Duration(milliseconds: 160),
+              duration: Duration(milliseconds: 245),
+              reverseDuration: Duration(milliseconds: 185),
             ),
     );
   }
@@ -59,14 +61,14 @@ class _NoticeFrameState extends State<_NoticeFrame> {
     final reduced =
         MediaQuery.disableAnimationsOf(context) ||
         MediaQuery.accessibleNavigationOf(context);
-    final eased = animation.drive(CurveTween(curve: Curves.easeOutCubic));
+    final eased = animation.drive(CurveTween(curve: AppMotion.travel));
     return FadeTransition(
       opacity: reduced ? kAlwaysCompleteAnimation : eased,
       child: SlideTransition(
         position: reduced
             ? const AlwaysStoppedAnimation(Offset.zero)
             : Tween<Offset>(
-                begin: const Offset(0, .13),
+                begin: const Offset(0, .08),
                 end: Offset.zero,
               ).animate(eased),
         child: bar,

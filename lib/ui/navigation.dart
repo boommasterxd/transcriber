@@ -68,7 +68,10 @@ class _RecordRoute extends PageRouteBuilder<void> {
     : super(
         opaque: !origin.split,
         transitionDuration: origin.duration(context),
-        reverseTransitionDuration: AppTheme.motion(context, 265),
+        reverseTransitionDuration: AppTheme.motion(
+          context,
+          origin.split ? 265 : 315,
+        ),
         pageBuilder: (_, animation, _) => RecordScreen(
           key: hold?.key,
           origin: origin,

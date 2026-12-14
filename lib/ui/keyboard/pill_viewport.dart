@@ -89,7 +89,7 @@ class _PillViewportState extends State<PillViewport> {
           alignment: alignment,
           child: TweenAnimationBuilder<_PillFrame>(
             tween: _PillFrameTween(target),
-            curve: const Cubic(.26, .06, .2, 1),
+            curve: AppMotion.travel,
             duration: AppTheme.motion(
               context,
               target.expansion == 0 ? 240 : 310,

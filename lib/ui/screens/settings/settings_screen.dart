@@ -108,7 +108,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ),
                 VerticalDivider(width: 1, color: context.palette.line),
                 Expanded(
-                  child: MotionSwap(value: _selected, child: _selected),
+                  child: MotionSwap(
+                    value: _selected,
+                    crossFade: true,
+                    child: _selected,
+                  ),
                 ),
               ],
             ),

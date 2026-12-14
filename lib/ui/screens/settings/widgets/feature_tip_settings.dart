@@ -5,6 +5,7 @@ import '../../../../core/edition.dart';
 import '../../../../data/models/feature_tips.dart';
 import '../../../../state/feature_tips_controller.dart';
 import '../../../../state/settings_controller.dart';
+import '../../../widgets/app_switch.dart';
 import '../../../widgets/load_failure.dart';
 import '../../../widgets/motion_transition.dart';
 import '../../../widgets/surfaces.dart';
@@ -49,7 +50,7 @@ class FeatureTipSettings extends ConsumerWidget {
                           const Divider(height: 1, indent: 16, endIndent: 16),
                           for (final tip in FeatureTip.values)
                             if (!standardEdition || tip != FeatureTip.pill)
-                              SwitchListTile.adaptive(
+                              AppSwitchTile(
                                 title: Text(
                                   strings.featureTipTitle(tip),
                                   style: Theme.of(context).textTheme.bodyMedium,

@@ -32,6 +32,7 @@ class RecordHeader extends StatelessWidget {
           ),
         ),
         AnimatedOpacity(
+          curve: AppMotion.fade,
           opacity: holding ? 0 : 1,
           duration: AppTheme.motion(context, 180),
           child: ExcludeSemantics(
