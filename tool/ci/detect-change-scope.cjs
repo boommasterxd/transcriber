@@ -13,6 +13,7 @@ const CHECKS = ['workflow', 'dart', 'jvm', 'native', 'build', 'editions', 'depen
 const GITLEAKS_UPDATER_TEST = 'test/tool/ci/gitleaks-release.test.cjs';
 const WORKFLOW_ONLY = new Set([
   '.github/workflows/cache-lifecycle.yml',
+  '.github/workflows/commit-style-check.yml',
   '.github/workflows/pr-closed.yml',
   'tool/ci/cache-lifecycle/action.yml',
   'tool/ci/cache-lifecycle/core.cjs',
@@ -218,6 +219,10 @@ function nativeChecksForPath(path) {
       return ['jvm'];
     }
     if (path === `android/app/src/main/kotlin/${classPath}.kt`) {
+      // The update service also has Dart consumers.
+      if (name === 'com.transcriber.app.ReleaseAssets') {
+        return ['dart', 'jvm', 'native'];
+      }
       return ['jvm', 'native'];
     }
   }

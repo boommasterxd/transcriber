@@ -50,6 +50,7 @@ test('known paths request precisely their relevant checks', () => {
   const cases = [
     ['docs/nested/guide.md', []],
     ['.github/workflows/cache-lifecycle.yml', ['workflow']],
+    ['.github/workflows/commit-style-check.yml', ['workflow']],
     ['.github/workflows/pr-closed.yml', ['workflow']],
     ['tool/ci/cache-lifecycle/action.yml', ['workflow']],
     ['tool/ci/cache-lifecycle/planner.cjs', ['workflow']],
@@ -81,6 +82,8 @@ test('known paths request precisely their relevant checks', () => {
     ['android/app/src/main/kotlin/com/transcriber/app/ImeNavigationBarAppearance.kt', ['native']],
     ['android/app/src/main/kotlin/com/transcriber/app/BoundedWaveWriter.kt', ['jvm', 'native']],
     ['android/app/src/test/kotlin/com/transcriber/app/EditorSessionGateTest.kt', ['jvm']],
+    ['android/app/src/test/kotlin/com/transcriber/app/ReleaseAssetsTest.kt', ['jvm']],
+    ['android/app/src/main/kotlin/com/transcriber/app/ReleaseAssets.kt', ['dart', 'native']],
     ['android/app/src/test/kotlin/com/transcriber/app/BoundedWaveWriterTest.kt', ['jvm']],
     ['android/app/src/test/kotlin/com/transcriber/app/NavigationBarAppearanceTest.kt', ['native']],
     ['android/app/src/test/kotlin/com/transcriber/app/EditorFieldPolicyTest.kt', ['native']],

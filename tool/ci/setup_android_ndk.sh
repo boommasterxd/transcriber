@@ -51,21 +51,17 @@ install_ndk() {
   return "$status"
 }
 
-SDKMANAGER=
-for version in 28.0.13004108 28.2.13676358; do
-  if ndk_installed "$version"; then
-    printf 'NDK %s already installed and validated.\n' "$version"
-    continue
-  fi
-  if [[ ${1:-} == --check-only ]]; then
-    exit 1
-  fi
-  if [[ -z "$SDKMANAGER" ]]; then
-    SDKMANAGER=$(find_sdkmanager)
-    if [[ -z "$SDKMANAGER" ]]; then
-      printf 'Android sdkmanager is unavailable.\n' >&2
-      exit 1
-    fi
-  fi
-  install_ndk "$version" "$SDKMANAGER"
-done
+version=28.2.13676358
+if ndk_installed "$version"; then
+  printf 'NDK %s already installed and validated.\n' "$version"
+  exit 0
+fi
+if [[ ${1:-} == --check-only ]]; then
+  exit 1
+fi
+SDKMANAGER=$(find_sdkmanager)
+if [[ -z "$SDKMANAGER" ]]; then
+  printf 'Android sdkmanager is unavailable.\n' >&2
+  exit 1
+fi
+install_ndk "$version" "$SDKMANAGER"

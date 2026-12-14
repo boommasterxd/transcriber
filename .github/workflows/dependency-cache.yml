@@ -25,6 +25,7 @@ on:
       - tool/ci/jvm/gradle/**
       - tool/ci/warm-gradle-cache.init.gradle
       - tool/ci/setup_android_ndk.sh
+      - tool/quality/check_kotlin_quality.sh
       - tool/ci/cache-lifecycle/**
       - tool/quality/node/package*.json
       - tool/quality/node/.npmrc
@@ -77,6 +78,12 @@ jobs:
         id: ndk
         with:
           save-cache: 'true'
+      - uses: ./.github/actions/dependency-cache
+        id: detekt
+        with:
+          store: detekt
+      - name: Prepare checksum-verified Detekt tools
+        run: bash tool/quality/check_kotlin_quality.sh --prepare-only
       - name: Populate Android and standalone JVM dependency roots
         run: |
           bash tool/ci/retry-gradle-download.sh android/gradlew -p android -I "$PWD/tool/ci/warm-gradle-cache.init.gradle" warmDependencyCache --no-daemon
@@ -99,6 +106,12 @@ jobs:
           store: gradle
           mode: save
           exact-hit: ${{ steps.gradle.outputs.cache-hit }}
+      - uses: ./.github/actions/dependency-cache
+        id: detekt-save
+        with:
+          store: detekt
+          mode: save
+          exact-hit: ${{ steps.detekt.outputs.cache-hit }}
       - name: Release scratch space before archiving the SDK
         run: |
           rm -rf build android/app/build .dart_tool/flutter_build android/.gradle
@@ -120,11 +133,13 @@ jobs:
           GRADLE_PREFIX: ${{ steps.gradle-save.outputs.cache-prefix }}
           FLUTTER_KEY: ${{ steps.flutter-save.outputs.cache-key }}
           FLUTTER_PREFIX: ${{ steps.flutter-save.outputs.cache-prefix }}
+          DETEKT_KEY: ${{ steps.detekt-save.outputs.cache-key }}
+          DETEKT_PREFIX: ${{ steps.detekt-save.outputs.cache-prefix }}
           NDK_KEY: ${{ steps.ndk.outputs.cache-key }}
           NDK_PREFIX: ${{ steps.ndk.outputs.cache-prefix }}
         run: |
           node <<'NODE'
-          const stores = { npm: 'NPM', pub: 'PUB', gradle: 'GRADLE', 'flutter-sdk': 'FLUTTER', ndk: 'NDK' };
+          const stores = { npm: 'NPM', pub: 'PUB', gradle: 'GRADLE', 'flutter-sdk': 'FLUTTER', ndk: 'NDK', detekt: 'DETEKT' };
           const replacements = Object.entries(stores).map(([family, name]) => ({
             family, key: process.env[`${name}_KEY`], prefix: process.env[`${name}_PREFIX`],
           }));
@@ -148,6 +163,7 @@ jobs:
           PUB: ${{ steps.pub-save.outputs.save-outcome }}
           GRADLE: ${{ steps.gradle-save.outputs.save-outcome }}
           FLUTTER: ${{ steps.flutter-save.outputs.save-outcome }}
+          DETEKT: ${{ steps.detekt-save.outputs.save-outcome }}
           NDK: ${{ steps.ndk.outputs.save-outcome }}
         run: |
           node <<'NODE' >> "$GITHUB_OUTPUT"

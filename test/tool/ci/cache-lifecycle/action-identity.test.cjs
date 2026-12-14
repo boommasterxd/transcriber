@@ -58,6 +58,7 @@ function identity(setup, store, mode) {
         FLUTTER_INPUTS: 'flutter-digest',
         PUB_INPUTS: 'pub-digest',
         NPM_INPUTS: 'npm-digest',
+        DETEKT_INPUTS: 'detekt-digest',
         GRADLE_RUNTIME: 'gradle-runtime',
         GRADLE_INPUTS: 'gradle-digest',
         GITHUB_OUTPUT: setup.output,
@@ -72,9 +73,10 @@ function identity(setup, store, mode) {
 
 test('native dependency outputs preserve exact producer and consumer identities', (context) => {
   const setup = fixture(context);
-  for (const store of ['flutter-sdk', 'pub', 'npm', 'gradle']) {
+  for (const store of ['flutter-sdk', 'pub', 'npm', 'gradle', 'detekt']) {
     const restore = identity(setup, store, 'restore');
     assert.equal(identity(setup, store, 'save'), restore);
+    assert.equal(identity(setup, store, 'identity'), restore);
     const { key } = restore.match(/^key=(?<key>.+)$/m).groups;
     const { prefix } = restore.match(/^prefix=(?<prefix>.+)$/m).groups;
     assert.ok(key.startsWith(prefix), `${store} must preserve compatibility prefix`);
@@ -86,7 +88,7 @@ test('native dependency outputs preserve exact producer and consumer identities'
 test('warmup publishes native outputs without recomputing cache identities', (context) => {
   const setup = fixture(context);
   const env = { ...process.env, BASH_ENV: '', GITHUB_OUTPUT: setup.output, RUNNER_TEMP: setup.directory };
-  for (const store of ['NPM', 'PUB', 'GRADLE', 'FLUTTER', 'NDK']) {
+  for (const store of ['NPM', 'PUB', 'GRADLE', 'FLUTTER', 'NDK', 'DETEKT']) {
     env[`${store}_KEY`] = `native-${store}-key`;
     env[`${store}_PREFIX`] = `native-${store}-`;
   }
@@ -104,7 +106,7 @@ test('warmup publishes native outputs without recomputing cache identities', (co
   const replacements = JSON.parse(fs.readFileSync(path.join(setup.directory, 'replacements.json'), 'utf8'));
   assert.deepEqual(
     replacements.map(({ family }) => family),
-    ['npm', 'pub', 'gradle', 'flutter-sdk', 'ndk'],
+    ['npm', 'pub', 'gradle', 'flutter-sdk', 'ndk', 'detekt'],
   );
   for (const { family, key, prefix } of replacements) {
     const name = family === 'flutter-sdk' ? 'FLUTTER' : family.toUpperCase();

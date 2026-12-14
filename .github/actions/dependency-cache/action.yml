@@ -2,15 +2,18 @@ name: Shared dependency store
 description: Restore shared public download stores or save a complete trusted seed.
 inputs:
   store:
-    description: One of flutter-sdk, pub, npm or gradle.
+    description: One of flutter-sdk, pub, npm, detekt or gradle.
     required: true
   mode:
-    description: Restore by default; save is restricted to the main warmup.
+    description: Resolve identity, restore (default), or save during trusted main warmup.
     default: restore
   exact-hit:
     description: Skip saving a store already restored by its exact key.
     default: 'false'
 outputs:
+  cache-paths:
+    description: Native cache paths for the same-runner restore pair.
+    value: ${{ steps.identity.outputs.paths }}
   cache-hit:
     description: Native exact restore result.
     value: ${{ steps.restore.outputs.cache-hit }}
@@ -27,7 +30,7 @@ runs:
   using: composite
   steps:
     - name: Verify the Gradle Wrapper JAR
-      if: inputs.store == 'gradle' && inputs.mode == 'restore'
+      if: inputs.store == 'gradle' && inputs.mode != 'save'
       uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
     - name: Resolve compatible store identity
       id: identity
@@ -38,10 +41,11 @@ runs:
         FLUTTER_INPUTS: ${{ hashFiles('.fvmrc') }}
         PUB_INPUTS: ${{ hashFiles('pubspec.lock', 'pubspec.yaml') }}
         NPM_INPUTS: ${{ hashFiles('tool/quality/node/package-lock.json', 'tool/quality/node/package.json', 'tool/quality/node/.npmrc') }}
+        DETEKT_INPUTS: ${{ hashFiles('tool/quality/check_kotlin_quality.sh') }}
         GRADLE_RUNTIME: ${{ hashFiles('.fvmrc', 'android/gradle/wrapper/gradle-wrapper.properties') }}
         GRADLE_INPUTS: ${{ hashFiles('pubspec.lock', 'android/**/*.gradle.kts', 'android/gradle.properties', 'android/**/gradle.lockfile', 'android/**/verification-metadata.xml', 'tool/ci/jvm/*.gradle.kts', 'tool/ci/jvm/gradle.lockfile', 'tool/ci/jvm/gradle/verification-metadata.xml', 'tool/ci/warm-gradle-cache.init.gradle') }}
       run: |
-        [[ "$MODE" == restore || "$MODE" == save ]]
+        [[ "$MODE" == restore || "$MODE" == identity || "$MODE" == save ]]
         prefix="deps-v1-${RUNNER_OS}-${RUNNER_ARCH}"
         case "$STORE" in
           flutter-sdk)
@@ -59,6 +63,11 @@ runs:
             prefix="$prefix-npm-node26"
             digest="$NPM_INPUTS"
             paths="$HOME/.npm/_cacache"
+            ;;
+          detekt)
+            prefix="$prefix-detekt"
+            digest="$DETEKT_INPUTS"
+            paths="$HOME/.cache/transcriber/detekt/*.jar"
             ;;
           gradle)
             prefix="$prefix-gradle-java17-$GRADLE_RUNTIME"
@@ -79,7 +88,7 @@ runs:
       with:
         path: ${{ steps.identity.outputs.paths }}
         key: ${{ steps.identity.outputs.key }}
-        restore-keys: ${{ steps.identity.outputs.prefix }}
+        restore-keys: ${{ inputs.store != 'detekt' && steps.identity.outputs.prefix || '' }}
     - name: Report restore opportunity
       if: always() && inputs.mode == 'restore' && steps.identity.outcome == 'success'
       shell: bash
