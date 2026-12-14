@@ -2,6 +2,7 @@ import 'package:flutter/rendering.dart' show OverflowBoxFit;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/fade_edges.dart';
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -188,7 +189,8 @@ class _FeatureTipDeckState extends State<FeatureTipDeck> {
       child: InkWell(
         onTap: () => widget.actions.open(tip),
         child: LayoutBuilder(
-          builder: (_, bounds) => SingleChildScrollView(
+          builder: (_, bounds) => FadingScrollView(
+            color: context.palette.accentSoft,
             primary: false,
             child: ConstrainedBox(
               constraints: BoxConstraints(minHeight: bounds.minHeight),

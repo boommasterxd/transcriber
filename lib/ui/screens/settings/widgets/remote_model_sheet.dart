@@ -3,6 +3,7 @@ import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/fade_edges.dart';
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../data/catalog/remote_catalog.dart';
 import '../../../../data/models/remote_provider.dart';
@@ -158,7 +159,10 @@ class _RemoteModelSheetState extends ConsumerState<RemoteModelSheet> {
           if (catalog != null)
             CustomSemanticsAction(label: strings.refreshModels): _refreshModels,
         },
-        child: _catalogScrollView(strings, providers, catalog, query),
+        child: FadeEdges(
+          key: ValueKey(query),
+          child: _catalogScrollView(strings, providers, catalog, query),
+        ),
       ),
     );
   }
@@ -190,7 +194,6 @@ class _RemoteModelSheetState extends ConsumerState<RemoteModelSheet> {
     AsyncValue<List<RemoteModelInfo>>? catalog,
     RemoteModelsQuery query,
   ) => CustomScrollView(
-    key: ValueKey(query),
     slivers: [
       SliverToBoxAdapter(
         child: Padding(

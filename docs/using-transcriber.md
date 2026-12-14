@@ -8,6 +8,8 @@ Open **Settings → Model selection** before your first import. The provider und
 
 Tap a model row, choose a connected provider and tap a model to save it. To use a second provider, connect its key under **Settings → Providers & API keys** first. If a model is missing, use **Refresh models**. Availability depends on your account.
 
+Gemini lists higher model versions first. OpenAI lists models by creation time, newest first. The checkmark stays on your saved model when the list refreshes.
+
 ### Choose a processing speed
 
 Tap the **model name** or arrow to change models. Tap the **speed label** just before the arrow to change speed for that task. On narrow screens, **Standard** can appear as **Std.**

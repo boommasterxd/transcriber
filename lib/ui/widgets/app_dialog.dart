@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/fade_edges.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_theme.dart';
 
@@ -49,7 +50,8 @@ class AppDialog extends StatelessWidget {
       insetPadding: const EdgeInsets.all(20),
       constraints: const BoxConstraints(maxWidth: 420),
       clipBehavior: Clip.antiAlias,
-      child: SingleChildScrollView(
+      child: FadingScrollView(
+        color: DialogTheme.of(context).backgroundColor,
         padding: const EdgeInsets.all(AppTheme.gutter),
         child: Column(
           mainAxisSize: MainAxisSize.min,

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/fade_edges.dart';
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/toast.dart';
@@ -197,7 +198,7 @@ class _AdvancedSheet extends StatelessWidget {
     final p = context.palette;
     final t = Theme.of(context).textTheme;
     return AppBottomSheetFrame(
-      child: SingleChildScrollView(
+      child: FadingScrollView(
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

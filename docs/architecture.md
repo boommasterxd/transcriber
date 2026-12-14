@@ -65,6 +65,8 @@ Keyboard activation is optional. The setup pages share the transcription picker 
 
 `AppTheme` defines spacing, reading width, text hierarchy and motion. `AppPalette` maps each saved accent to light and dark surfaces, interactive colors and contrasting foregrounds. `AppScaffold` adds a soft accent gradient to the white or black canvas. Group related settings in `SurfaceCard` and reserve backdrop blur for floating controls. High contrast removes the gradient and translucency. Floating messages are centered within the safe area and limited to 480 logical pixels. They enter and leave with a short fade and slide while retaining Material's action, swipe and timeout behavior.
 
+Use `FadingScrollView` for vertically scrolling content and `FadeEdges` around lists and slivers. Each viewport fades only the edges with more content, including in dialogs and bottom sheets. Place fixed controls outside the fade. Keep horizontal pagers and text editing independent of these overlays.
+
 `AppMotion` in [app_theme.dart](../lib/core/theme/app_theme.dart) defines three curves. Use `travel` for changes in size or position that start and end at rest, `enter` for short reveals and `fade` for complementary opacity changes. During route transitions the incoming page becomes available to touch and screen readers together at half opacity. Keep gesture tracking and audio feedback independent of these transition durations.
 
 `VoiceRibbon` draws a common, illustrative waveform. The recorder and dictation keyboard drive its amplitude from microphone readings. Processing uses a repeating animation and staggered dots. `MotionLoop` stops when the subtree is inactive or the user requests reduced motion. A static hourglass replaces the moving dots in reduced-motion mode.
@@ -111,6 +113,8 @@ Provider behavior is split into small contracts:
 - `RemoteProviderClient` composes the three contracts for the factory.
 
 `OpenAiClient` and `GoogleClient` implement direct REST requests with the existing `http` stack. Provider model catalogs are loaded dynamically and filtered by `ProviderModelCapabilities` because neither catalog exposes complete audio-input and text-output modality metadata. Dedicated transcription models use provider-native transcription payloads, while compatible multimodal models receive audio plus a plain-text transcription instruction. Provider-specific payloads and errors remain behind those clients. API keys are transmitted in headers and are never placed in URLs, database rows, logs, or user-visible error details.
+
+`ProviderModelCatalog` orders each task's choices after collecting all pages. Gemini uses descending numeric major and minor versions from the model ID, base model ID or a dotted version field. OpenAI uses descending creation timestamps. Entries without usable metadata follow the ranked entries. The model ID breaks ties and remains the selection key.
 
 OpenAI inline audio requests encode file chunks as Base64 into the JSON body with a known content length. Gemini sends audio up to and including 1 MiB inline. Larger uploads stream through the Files API. Gemini transcription Interactions omit continuation IDs, and transcription and summary requests send `store: false`. Uploaded files are separate resources. A bounded best-effort deletion attempt for a known file runs independently of reporting the processing result.
 

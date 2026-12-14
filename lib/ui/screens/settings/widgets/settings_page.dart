@@ -1,10 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/fade_edges.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../widgets/app_scaffold.dart';
 import '../../../widgets/buttons.dart';
 import '../../../widgets/navigation_title.dart';
-import '../../../widgets/surfaces.dart';
 
 /// Settings can be pushed on a phone or occupy the secondary tablet pane.
 class SettingsPage extends StatelessWidget {
@@ -55,7 +55,7 @@ class SettingsPage extends StatelessWidget {
                 ),
               ),
               Expanded(
-                child: FadeEdges(
+                child: FadeEdges.builder(
                   builder: (context, controller) => CustomScrollView(
                     keyboardDismissBehavior:
                         ScrollViewKeyboardDismissBehavior.onDrag,

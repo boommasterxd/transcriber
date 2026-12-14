@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/fade_edges.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../data/models/transcript_note.dart';
@@ -83,7 +84,7 @@ class _TranscriptDetailScreenState extends ConsumerState<TranscriptDetailScreen>
                       constraints: BoxConstraints(
                         maxHeight: MediaQuery.heightOf(context) * .32,
                       ),
-                      child: SingleChildScrollView(
+                      child: FadingScrollView(
                         child: LoadFailure(
                           message: strings.noteLoadFailed,
                           strings: strings,

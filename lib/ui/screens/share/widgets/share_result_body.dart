@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/fade_edges.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../data/models/transcript_note.dart';
 import '../../../../services/processing/processing_profile.dart';
@@ -79,7 +80,7 @@ class ShareResultBody extends ConsumerWidget {
       constraints: BoxConstraints(
         maxHeight: MediaQuery.heightOf(context) * .25,
       ),
-      child: SingleChildScrollView(
+      child: FadingScrollView(
         padding: const EdgeInsets.only(bottom: 12),
         child: InlineNotice(message),
       ),

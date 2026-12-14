@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/fade_edges.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_theme.dart';
@@ -159,7 +160,7 @@ class KeyboardView extends StatelessWidget {
               ),
               Expanded(
                 child: Center(
-                  child: SingleChildScrollView(
+                  child: FadingScrollView(
                     primary: false,
                     padding: const EdgeInsets.symmetric(vertical: 4),
                     child: _StatusPanel(

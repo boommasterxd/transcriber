@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/fade_edges.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../state/history_controller.dart';
 import '../../../../state/settings_controller.dart';
@@ -26,7 +27,7 @@ class TabletEmptyPane extends ConsumerWidget {
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: AppTheme.readingWidth),
-        child: SingleChildScrollView(
+        child: FadingScrollView(
           primary: false,
           child: MotionSwap(
             value: title,

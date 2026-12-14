@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/fade_edges.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_theme.dart';
@@ -239,7 +240,8 @@ class _PillSurfaceState extends State<PillSurface> {
       ExcludeSemantics(
         child: ConstrainedBox(
           constraints: BoxConstraints(maxHeight: contentHeight),
-          child: SingleChildScrollView(
+          child: FadingScrollView(
+            color: PillFace.baseColor(context),
             primary: false,
             padding: const EdgeInsets.symmetric(vertical: 4),
             child: Column(
@@ -382,7 +384,8 @@ class _PillSurfaceState extends State<PillSurface> {
           icon: const Icon(Icons.close_rounded),
         ),
         Expanded(
-          child: SingleChildScrollView(
+          child: FadingScrollView(
+            color: PillFace.baseColor(context),
             primary: false,
             child: Semantics(
               container: true,

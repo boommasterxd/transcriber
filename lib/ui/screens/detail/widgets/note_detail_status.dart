@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/fade_edges.dart';
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../widgets/content_loading.dart';
@@ -25,7 +26,7 @@ class NoteDetailStatus extends StatelessWidget {
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 744),
-          child: SingleChildScrollView(
+          child: FadingScrollView(
             primary: false,
             padding: const EdgeInsets.all(AppTheme.gutter),
             child: ContentLoading(
@@ -38,7 +39,7 @@ class NoteDetailStatus extends StatelessWidget {
     }
     final reload = retry;
     return Center(
-      child: SingleChildScrollView(
+      child: FadingScrollView(
         primary: false,
         child: reload == null
             ? StateMessage(

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+import '../../../core/fade_edges.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/toast.dart';
 import '../../../data/models/transcript_note.dart';
@@ -331,7 +332,7 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
           onCancel: holding || _busy || _cancelling ? null : _cancel,
           holding: holding,
         ),
-        body: Center(child: SingleChildScrollView(child: body)),
+        body: Center(child: FadingScrollView(child: body)),
       ),
     );
   }
