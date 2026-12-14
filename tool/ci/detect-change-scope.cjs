@@ -11,6 +11,37 @@ function isCommitSha(value) {
 
 const CHECKS = ['workflow', 'dart', 'jvm', 'native', 'build', 'editions', 'dependency_audit'];
 const GITLEAKS_UPDATER_TEST = 'test/tool/ci/gitleaks-release.test.cjs';
+const WORKFLOW_ONLY = new Set([
+  '.github/workflows/cache-lifecycle.yml',
+  '.github/workflows/pr-closed.yml',
+  'tool/ci/cache-lifecycle/action.yml',
+  'tool/ci/cache-lifecycle/core.cjs',
+  'tool/ci/cache-lifecycle/github.cjs',
+  'tool/ci/cache-lifecycle/planner.cjs',
+  'tool/ci/cache-lifecycle/policy.json',
+  'tool/ci/cache-lifecycle/recovery.cjs',
+  'tool/ci/cache-lifecycle/run.cjs',
+  'tool/ci/cache-lifecycle/types.d.ts',
+  'test/tool/ci/cache-lifecycle/action-identity.test.cjs',
+  'test/tool/ci/cache-lifecycle/config.test.cjs',
+  'test/tool/ci/cache-lifecycle/io.cjs',
+  'test/tool/ci/cache-lifecycle/lifecycle.test.cjs',
+  'test/tool/ci/cache-lifecycle/recovery.cjs',
+  'test/tool/ci/cache-lifecycle/register.cjs',
+  'tool/ci/check-native-file-length.cjs',
+  'tool/ci/check-osv-npm-scope.cjs',
+  'tool/ci/report-runner-timing.cjs',
+  'test/tool/ci/check-native-file-length.test.cjs',
+  'test/tool/ci/check-osv-npm-scope.test.cjs',
+  'test/tool/ci/report-runner-timing.test.cjs',
+  'test/tool/ci/parallel-checks.test.cjs',
+  'test/tool/ci/setup-android-ndk.test.cjs',
+  'test/tool/ci/release-package.test.cjs',
+  'test/tool/ci/apk-signing.integration.cjs',
+  'test/tool/ci/dependabot-actions.test.cjs',
+  'test/tool/ci/dependabot.test.cjs',
+  GITLEAKS_UPDATER_TEST,
+]);
 
 function parseJvmClasses(source) {
   const names = source.split(/\r?\n/).filter((name) => name.length > 0);
@@ -77,8 +108,10 @@ function checksForPath(path) {
   ) {
     return CHECKS;
   }
-  // Workflows define CI, release, build, and maintenance behavior. Any edit can
-  // change the effective project gates or artifact pipeline, so validate fully.
+  if (WORKFLOW_ONLY.has(path)) {
+    return ['workflow'];
+  }
+  // Other workflows can change project gates or the artifact pipeline.
   if (
     /^\.github\/workflows\/[^/]+\.ya?ml$/.test(path) ||
     ['.github/dependabot.yml', '.github/release.yml'].includes(path)
@@ -97,9 +130,6 @@ function checksForPath(path) {
   }
   if (path === 'test/tool/ci/android-picker-device.integration.cjs') {
     return ['workflow', 'native'];
-  }
-  if (/^(?:tool|test\/tool)\/ci\/[^/]+\.cjs$/.test(path)) {
-    return ['workflow'];
   }
   if (affectsEditionChecks(path)) {
     return ['dart', 'native', 'build', 'editions'];

@@ -6,7 +6,6 @@ const JOB_NAMES = new Set([
   'Dart quality, tests and bundle',
   'JVM quality and tests',
   'Android quality and unit tests',
-  'Android edition APKs',
   'Dependency audit / OSV Scanner',
 ]);
 

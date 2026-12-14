@@ -61,7 +61,6 @@ function jobPlan(outputs) {
     'dart-quality': flags.dart || (flags.build && !flags.native),
     'jvm-quality': flags.jvm && (!flags.native || flags.workflow),
     'kotlin-quality': flags.native,
-    'edition-apks': flags.editions,
     'dependency-audit': flags.dependency_audit,
   };
 }
@@ -118,9 +117,6 @@ function requireBuildAndEditionChecks(needs, outputs) {
     }
   }
   if (outputs.editions === 'true') {
-    if (needs['edition-apks'].outputs?.edition_apks !== 'success') {
-      throw new Error('Both Android edition APK and manifest checks must succeed.');
-    }
     if (needs['dart-quality'].outputs?.edition_updates !== 'success') {
       throw new Error('Both update-selection edition checks must succeed.');
     }

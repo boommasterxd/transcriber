@@ -49,6 +49,11 @@ test('known paths request precisely their relevant checks', () => {
   /** @type {[string, string[]][]} */
   const cases = [
     ['docs/nested/guide.md', []],
+    ['.github/workflows/cache-lifecycle.yml', ['workflow']],
+    ['.github/workflows/pr-closed.yml', ['workflow']],
+    ['tool/ci/cache-lifecycle/action.yml', ['workflow']],
+    ['tool/ci/cache-lifecycle/planner.cjs', ['workflow']],
+    ['test/tool/ci/cache-lifecycle/config.test.cjs', ['workflow']],
     ['.github/workflows/release.yml', ['workflow', 'dart', 'jvm', 'native', 'build', 'editions']],
     ['.github/workflows/build-apk.yml', ['workflow', 'dart', 'jvm', 'native', 'build', 'editions']],
     ['.github/workflows/codeql.yml', ['workflow', 'dart', 'jvm', 'native', 'build', 'editions']],
@@ -121,11 +126,18 @@ test('known paths request precisely their relevant checks', () => {
   for (const [name, checks] of cases) {
     assert.deepEqual(classifyPaths([name]), scope(...checks), name);
   }
+  const cache = 'tool/ci/cache-lifecycle/policy.json';
+  assert.deepEqual(classifyPaths([cache, 'docs/guide.md']), scope('workflow'));
+  assert.deepEqual(classifyPaths([cache, 'lib/main.dart']), scope('workflow', 'dart', 'native', 'build'));
 });
 
 test('shared foundations, unknown paths and incomplete inputs require every check', () => {
   const full = scope('workflow', 'dart', 'jvm', 'native', 'build', 'editions');
   for (const name of [
+    'tool/ci/unknown.cjs',
+    'tool/ci/cache-lifecycle/unknown.cjs',
+    '.github/actions/dependency-cache/action.yml',
+    '.github/workflows/dependency-cache.yml',
     'pubspec.yaml',
     'pubspec.lock',
     'android/app/gradle.lockfile',
@@ -366,14 +378,10 @@ test('final CI independently proves docs-only from every commit in the PR', (con
   const { cwd, base } = fixture(context);
   const script = path.join(__dirname, '../../../tool/ci/require-ci-success.cjs');
   const skippedJobs = Object.fromEntries(
-    [
-      'workflow-lint',
-      'dart-quality',
-      'jvm-quality',
-      'kotlin-quality',
-      'edition-apks',
-      'dependency-audit',
-    ].map((name) => [name, { result: 'skipped' }]),
+    ['workflow-lint', 'dart-quality', 'jvm-quality', 'kotlin-quality', 'dependency-audit'].map((name) => [
+      name,
+      { result: 'skipped' },
+    ]),
   );
   function run(head) {
     const outputs = Object.fromEntries(Object.entries(scope()).map(([key, value]) => [key, String(value)]));
