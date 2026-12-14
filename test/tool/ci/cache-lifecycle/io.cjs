@@ -92,6 +92,7 @@ function registerIoTests(test, assert, directory) {
         GITHUB_EVENT_PATH: eventFile,
         GITHUB_RUN_ID: "99",
         GITHUB_STEP_SUMMARY: summary,
+        CACHE_POLICY: path.join(root, "missing.json"),
         CACHE_REPLACEMENTS: "[]",
       };
       const result = spawnSync(process.execPath, [path.join(directory, "run.cjs"), policyFile, "--dry-run"], {
@@ -101,6 +102,14 @@ function registerIoTests(test, assert, directory) {
       assert.equal(result.status, 0, result.stderr);
       assert.equal(JSON.parse(result.stdout).dryRun, true);
       assert.match(fs.readFileSync(summary, "utf8"), /Planned: 0/);
+      env.CACHE_POLICY = policyFile;
+      const action = spawnSync(process.execPath, [path.join(directory, "run.cjs")], {
+        env,
+        encoding: "utf8",
+      });
+      assert.equal(action.status, 0, action.stderr);
+      assert.equal(JSON.parse(action.stdout).activeRuns, null);
+      assert.deepEqual(JSON.parse(action.stdout).deleted, []);
       env.CACHE_REPLACEMENTS = "{}";
       const invalid = spawnSync(process.execPath, [path.join(directory, "run.cjs"), policyFile], {
         env,

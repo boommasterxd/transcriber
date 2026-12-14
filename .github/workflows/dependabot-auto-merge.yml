@@ -77,7 +77,10 @@ jobs:
 
   warmup:
     needs: merge
-    if: needs.merge.outputs.merged == 'true'
+    # The guarded GitHub Actions group only updates the title checker.
+    if: >-
+      needs.merge.outputs.merged == 'true' &&
+      !startsWith(github.event.workflow_run.head_branch, 'dependabot/github_actions/')
     runs-on: ubuntu-slim
     timeout-minutes: 5
     permissions:
