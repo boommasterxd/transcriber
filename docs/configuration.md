@@ -25,7 +25,7 @@ New installations default to Google Gemini for both stages. Existing provider an
 | Stage | OpenAI default | Google Gemini default |
 |---|---|---|
 | Transcription | `gpt-transcribe` | `gemini-transcribe-1` |
-| Summary | `gpt-6-luna` | `gemini-4-hydrogen` |
+| Summary and optional AI editing | `gpt-6-luna` | `gemini-4-hydrogen` |
 
 The keyboard and optional Android 13+ pill use the saved provider, language and key. The picker, setup screens and both dictation surfaces share a plan for the next session. These documented defaults remain available without a catalog refresh.
 
@@ -77,7 +77,7 @@ The app loads `speech_preferences_v1` from secure storage at the start of each p
 
 - [GPT Transcribe](https://developers.openai.com/api/docs/guides/speech-to-text) takes repeated `keywords[]` fields. Corresponding realtime sessions take a `keywords` array. GPT-4o transcription uses a prompt, except for diarization. Whisper gets a subset bounded to 220 UTF-8 bytes.
 - [Gemini Transcribe](https://aistudio.google.com/docs/transcribe) uses `custom_vocabulary`. [Gemini Live](https://aistudio.google.com/docs/live-api/live-transcribe) uses `customVocabulary`. The keyboard requests `SMART` in Auto mode when available. Off, AI editing and the append-only pill use `VERBATIM` turns. General audio models receive spelling hints in the transcription instruction.
-- **AI editing** initially offers `gpt-5.6-luna` or `gemini-3.8-flash`, independently of summary defaults. It uses one independently selected text model for all channels where it is enabled. The picker uses the same connected providers and text catalog as summaries. Legacy approvals remain restricted to their original transcription provider. If the selected provider has no key, the app keeps the original transcript instead of switching providers.
+- **AI editing** initially offers the summary default for the transcription provider. The app preserves any previously confirmed editing model. Changing the summary model does not change the editor. All channels with AI editing enabled share one editing model. The picker uses the same connected providers and text catalog as summaries. Legacy approvals remain restricted to their original transcription provider. If the selected provider has no key, the app keeps the original transcript instead of switching providers.
 
 ## Personal API Keys
 

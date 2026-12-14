@@ -15,14 +15,14 @@ class RemoteCatalog {
   static RemoteProvider provider(RemoteProviderId id) =>
       providers.firstWhere((p) => p.id == id);
 
-  /// Default chat/summary model id per provider (used until the user picks one).
+  /// Summaries and AI editing share defaults, but store independent choices.
   static const Map<RemoteProviderId, String> defaultChatModelId = {
     RemoteProviderId.openai: 'gpt-6-luna',
     RemoteProviderId.google: 'gemini-4-hydrogen',
   };
 
-  /// Also identifies the provider for legacy cleanup approvals.
-  static const cleanupDefaults = {
+  /// Frozen mapping for old approvals that stored no provider ID.
+  static const legacyCleanupModels = {
     RemoteProviderId.openai: 'gpt-5.6-luna',
     RemoteProviderId.google: 'gemini-3.8-flash',
   };
