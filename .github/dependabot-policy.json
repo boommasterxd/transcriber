@@ -1,0 +1,36 @@
+{
+  "repository": "boommasterxd/transcriber",
+  "ci": ".github/workflows/ci.yml",
+  "required": ["CI", "gitleaks", "Validate PR Title"],
+  "skipTitle": true,
+  "files": {
+    "npm_and_yarn": ["tool/quality/node/package.json", "tool/quality/node/package-lock.json"],
+    "pub": ["pubspec.yaml", "pubspec.lock"],
+    "gradle": [
+      "android/app/build.gradle.kts", "android/app/gradle.lockfile",
+      "tool/ci/jvm/build.gradle.kts", "tool/ci/jvm/gradle.lockfile"
+    ],
+    "github_actions": [
+      ".github/workflows/build-apk.yml",
+      ".github/workflows/cache-lifecycle.yml",
+      ".github/workflows/ci.yml",
+      ".github/workflows/codeql.yml",
+      ".github/workflows/commit-style-check.yml",
+      ".github/workflows/dependabot-auto-merge.yml",
+      ".github/workflows/dependency-audit.yml",
+      ".github/workflows/dependency-cache.yml",
+      ".github/workflows/gitleaks.yml",
+      ".github/workflows/release.yml",
+      ".github/workflows/update-flutter.yml",
+      ".github/workflows/update-gitleaks.yml"
+    ]
+  },
+  "exclude": [
+    "^jvm$", "^typescript$", "^com\\.android(?:[.:]|$)", "^com\\.google\\.guava:guava$",
+    "^(flutter|flutter_test|flutter_localizations|intl|build_runner|drift_dev|analyzer|dart_code_linter|flutter_lints)$"
+  ],
+  "actions": [
+    "actions/checkout", "actions/download-artifact", "actions/setup-java", "actions/upload-artifact",
+    "amannn/action-semantic-pull-request", "github/codeql-action/init", "github/codeql-action/analyze"
+  ]
+}

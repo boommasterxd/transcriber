@@ -24,6 +24,7 @@ const route=args.at(-1);let result={};
 if(route.includes('/artifacts?')){const a={name:'cache-lifecycle-receipts-2',expired:false,size_in_bytes:200};result={artifacts:state.mode==='missing'?[]:state.mode==='ambiguous'?[a,a]:[{...a,expired:state.mode==='expired'}]};}
 else if(route.includes('/actions/caches?'))result={actions_caches:[]};
 else if(route.includes('/actions/runs?'))result={workflow_runs:[]};
+else if(route.endsWith("/actions/runs/10"))result={id:10,run_attempt:1,name:"Pull request closed",path:".github/workflows/pr-closed.yml",head_branch:"feature",head_sha:"${HEAD}",event:"pull_request",status:"completed",conclusion:"success"};
 else if(route==='repos/example/project')result={full_name:'example/project',default_branch:'main'};
 else if(route.includes('/git/ref/'))result={object:{sha:'${HEAD}'}};
 if(state.mode==='malformed')result={broken:true};
@@ -82,12 +83,12 @@ function registerIoTests(test, assert, directory) {
       const eventFile = path.join(root, "event.json");
       const summary = path.join(root, "summary.md");
       fs.writeFileSync(policyFile, JSON.stringify(policy));
-      fs.writeFileSync(eventFile, JSON.stringify({ action: "closed", pull_request: { number: 7 } }));
+      fs.writeFileSync(eventFile, JSON.stringify({ action: "completed", workflow_run: { id: 10 } }));
       const env = {
         ...process.env,
         GITHUB_ACTIONS: "true",
         GITHUB_REPOSITORY: "example/project",
-        GITHUB_EVENT_NAME: "pull_request_target",
+        GITHUB_EVENT_NAME: "workflow_run",
         GITHUB_EVENT_PATH: eventFile,
         GITHUB_RUN_ID: "99",
         GITHUB_STEP_SUMMARY: summary,

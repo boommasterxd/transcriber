@@ -196,7 +196,17 @@ Automatic quality checks and secret scanning run on pull requests targeting `mai
 
 Only a nonempty, complete change set entirely below the root `docs/` directory and excluding the two bundled privacy policies takes the documentation short path. `tool/ci/detect-change-scope.cjs` compares the merge base with the PR head, includes both sides of renames, and defaults to full CI on uncertainty. Other recognized changes select relevant jobs, and Flutter tests use the analyzer dependency graph. Documentation-only changes intentionally skip all expensive jobs and still receive a real successful `CI` result. Root Markdown and other unknown inputs run full CI. Secret scanning and PR-title validation remain required. [CI test selection](ci-test-selection.md) documents mappings, local selection commands, and cache policy.
 
-The active GitHub ruleset requires exactly `CI`, `gitleaks` and `Validate PR Title`, with an up-to-date branch. The owner retains the [repository admin bypass](decisions/repository-admin-bypass.md). Actions must be pinned to complete commit SHAs. Dependabot proposes weekly updates for the isolated npm tooling package, Pub, GitHub Actions, and the Gradle projects in `/android` and `/tool/ci/jvm`. Its metadata-only automation separates read and write jobs, verifies actor, author and repository identity, and only enables auto-merge for npm minor and patch updates.
+The active GitHub ruleset requires exactly `CI`, `gitleaks` and `Validate PR Title`, with an up-to-date branch. The owner retains the [repository admin bypass](decisions/repository-admin-bypass.md). Actions must be pinned to complete commit SHAs. Dependabot proposes weekly updates for the isolated npm tooling package, Pub, GitHub Actions, and the Gradle projects in `/android` and `/tool/ci/jvm`. Version updates run on Mondays at 02:00 Europe/Berlin. Ordered groups separate routine changes from tooling, known pre-1.0 minors and major upgrades. The two Gradle roots share JUnit updates by dependency name. Security updates keep their independent schedule.
+
+### Dependabot merge policy
+
+The [policy](../.github/dependabot-policy.json) and [guard](../tool/ci/dependabot/run.cjs) run from trusted main after successful PR CI. The scripts live under `tool/ci` so the existing Node quality gates check them. Both jobs verify the run, same-repository PR, current revisions and one verified GitHub-signed bot commit. They never run PR code, download PR artifacts or install project dependencies. Group names grant no permissions.
+
+- Only stable patch and minor updates with signed metadata and approved manifest or lockfile paths qualify. Before 1.0 only patches qualify. Kotlin (including the plugin named `jvm`), AGP, Gradle itself, Flutter SDK, platform constraints, verification metadata and excluded tools require review.
+- Actions require a complete pin-only diff in listed workflows. Each exact action, including its subpath, must match the allowlist. Both SHAs must resolve to their upstream version tags and advance within the same major. Composite actions, including the shared Node setup, stay under review.
+- After a two-minute review window the write job repeats inspection, checks strict protection, the current CI run and required checks, and rejects discussion, review requests or an unclean merge state. Only the intentional Dependabot title skip is accepted. It requests an immediate squash bound to the exact head SHA and verifies the returned commit. Uncertain candidates remain open without a pending merge.
+
+Keep the groups, policy, workflow names and effective required checks aligned. See [cache reconciliation](ci-test-selection.md#shared-dependency-stores) for the post-merge handoff.
 
 ### CI Helper Regressions
 

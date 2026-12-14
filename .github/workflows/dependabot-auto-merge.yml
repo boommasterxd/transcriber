@@ -7,78 +7,84 @@ on:
 
 permissions: {}
 
+concurrency:
+  group: dependabot-${{ github.event.workflow_run.head_sha }}
+  cancel-in-progress: false
+
+env:
+  RUNTIME: tool/ci/dependabot/run.cjs
+
 jobs:
   inspect:
-    name: Inspect Dependabot update
-    runs-on: ubuntu-slim
-    timeout-minutes: 5
     if: >-
       github.event.workflow_run.event == 'pull_request' &&
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.actor.login == 'dependabot[bot]' &&
-      github.event.workflow_run.head_repository.full_name == github.repository &&
-      startsWith(github.event.workflow_run.head_branch, 'dependabot/npm_and_yarn/')
-    permissions:
-      contents: read
-      pull-requests: read
-    outputs:
-      number: ${{ steps.metadata.outputs.number }}
-    steps:
-      - name: Verify the current PR and the signed Dependabot update
-        id: metadata
-        env:
-          GH_TOKEN: ${{ github.token }}
-          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
-          BRANCH: ${{ github.event.workflow_run.head_branch }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          # Never check out a PR or consume files or artifacts from its job.
-          pulls="repos/$GITHUB_REPOSITORY/pulls"
-          candidates=$(gh api --method GET "$pulls" -f state=open -f base=main \
-            -f head="$GITHUB_REPOSITORY_OWNER:$BRANCH")
-          number=$(jq -r --arg sha "$HEAD_SHA" --arg repo "$GITHUB_REPOSITORY" '
-            select(length == 1) | .[0] |
-            select(.user.login == "dependabot[bot]" and .draft == false and
-              .head.sha == $sha and .head.repo.full_name == $repo and
-              .head.repo.fork == false and .base.repo.full_name == $repo and
-              .base.ref == "main") | .number' <<<"$candidates")
-          [[ "$number" =~ ^[0-9]+$ ]] || exit 0
-
-          files=$(gh api "$pulls/$number/files?per_page=3")
-          jq -e 'length > 0 and length <= 2 and all(.[];
-            .status == "modified" and (.filename == "tool/quality/node/package.json" or
-            .filename == "tool/quality/node/package-lock.json"))' <<<"$files" >/dev/null || exit 0
-
-          commits=$(gh api "$pulls/$number/commits?per_page=2")
-          # Dependabot signs a metadata block with one update type per dependency.
-          # Fail closed on extra commits, an unfamiliar format or a mixed group.
-          jq -e --arg sha "$HEAD_SHA" '
-            length == 1 and (.[0] |
-              .sha == $sha and .author.login == "dependabot[bot]" and
-              .commit.verification.verified == true and
-              (.commit.message | split("\n---\nupdated-dependencies:\n") |
-                length == 2 and (.[1] | split("\n...")[0] | split("\n") |
-                  map(select(startswith("- dependency-name: "))) as $deps |
-                  map(select(test("^ +update-type: "))) as $types |
-                  ($deps | length) > 0 and ($deps | length) == ($types | length) and
-                  all($types[]; test("^ +update-type: version-update:semver-(minor|patch)$")))))' \
-              <<<"$commits" >/dev/null || exit 0
-          echo "number=$number" >> "$GITHUB_OUTPUT"
-
-  merge:
-    name: Enable Dependabot auto-merge
-    needs: inspect
-    if: needs.inspect.outputs.number != ''
+      github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-slim
     timeout-minutes: 5
     permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+    outputs:
+      eligible: ${{ steps.guard.outputs.eligible }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26.x"
+          check-latest: true
+          package-manager-cache: false
+      - id: guard
+        run: node "$RUNTIME" .github/dependabot-policy.json inspect
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Allow initial review to start
+        if: steps.guard.outputs.eligible == 'true'
+        run: sleep 120
+
+  merge:
+    outputs:
+      merged: ${{ steps.squash.outputs.merged }}
+    needs: inspect
+    if: needs.inspect.outputs.eligible == 'true'
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      checks: read
       contents: write
       pull-requests: write
+      issues: read
     steps:
-      - name: Enable auto-merge for the inspected commit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26.x"
+          check-latest: true
+          package-manager-cache: false
+      - id: squash
+        run: node "$RUNTIME" .github/dependabot-policy.json merge
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  warmup:
+    needs: merge
+    if: needs.merge.outputs.merged == 'true'
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      # GITHUB_TOKEN merges do not trigger the producer's push event.
+      - name: Refresh trusted dependency stores
         env:
           GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ needs.inspect.outputs.number }}
-          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
-        run: gh pr merge --auto --squash --match-head-commit "$HEAD_SHA" --repo "$GITHUB_REPOSITORY" "$PR_NUMBER"
+        run: gh workflow run dependency-cache.yml --repo "$GITHUB_REPOSITORY" --ref main
