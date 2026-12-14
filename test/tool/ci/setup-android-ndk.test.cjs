@@ -69,8 +69,8 @@ function install(setup, version, revision = version) {
   return directory;
 }
 
-function run(setup, overrides = {}) {
-  return childProcess.spawnSync('bash', [script], {
+function run(setup, overrides = {}, args = []) {
+  return childProcess.spawnSync('bash', [script, ...args], {
     env: { ...setup.env, ...overrides },
     encoding: 'utf8',
     timeout: 10000,
@@ -80,6 +80,18 @@ function run(setup, overrides = {}) {
 function lines(file) {
   return fs.existsSync(file) ? fs.readFileSync(file, 'utf8').trim().split('\n') : [];
 }
+
+test('preflight needs both pinned revisions and never changes the SDK', (context) => {
+  const setup = fixture(context);
+  install(setup, versions[0]);
+  const probe = () => run(setup, {}, ['--check-only']).status;
+  assert.equal(probe(), 1);
+  install(setup, versions[1], '28.2.0');
+  assert.equal(probe(), 1);
+  install(setup, versions[1]);
+  assert.equal(probe(), 0);
+  assert.deepEqual(lines(setup.env.MOCK_LOG), []);
+});
 
 test('warm setup preserves validated installations and does not require sdkmanager', (context) => {
   const setup = fixture(context);

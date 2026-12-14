@@ -36,6 +36,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          sparse-checkout: |
+            tool/ci
+            tool/quality/node
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -265,7 +268,6 @@ jobs:
     outputs:
       native_tests: ${{ steps.native-tests.outcome }}
       bundle: ${{ steps.bundle.outcome }}
-      edition_apks: ${{ steps.edition-apks.outcome }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Set up Node.js
@@ -314,9 +316,36 @@ jobs:
           done
           echo 'No complete native Flutter debug bundle was found.' >&2
           exit 1
+
+  edition-apks:
+    name: Android edition APKs
+    needs: changes
+    if: needs.changes.outputs.editions == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    outputs:
+      edition_apks: ${{ steps.edition-apks.outcome }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Restore shared Gradle dependencies
+        uses: ./.github/actions/dependency-cache
+        with:
+          store: gradle
+      - name: Set up Flutter
+        uses: ./.github/actions/setup-flutter
+      - name: Resolve locked dependencies
+        run: flutter pub get --enforce-lockfile
+      - name: Reuse or install pinned Android NDKs
+        uses: ./.github/actions/setup-android-ndk
       - name: Build and verify both debug APK editions
         id: edition-apks
-        if: needs.changes.outputs.editions == 'true'
         shell: bash
         run: |
           export ANDROID_BUILD_TOOLS="$ANDROID_HOME/build-tools/36.0.0"
@@ -346,7 +375,7 @@ jobs:
   CI:
     name: CI
     if: always()
-    needs: [changes, workflow-lint, dart-quality, jvm-quality, kotlin-quality, dependency-audit]
+    needs: [changes, workflow-lint, dart-quality, jvm-quality, kotlin-quality, edition-apks, dependency-audit]
     runs-on: ubuntu-slim
     timeout-minutes: 5
     permissions:
@@ -356,6 +385,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          sparse-checkout: tool/ci
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
