@@ -31,7 +31,7 @@ final class SpeechPreferences {
 
   CleanupEditor selection(RemoteProviderId provider) =>
       editor ??
-      (provider: provider, modelId: RemoteCatalog.cleanupDefaults[provider]!);
+      (provider: provider, modelId: RemoteCatalog.chatDefault(provider));
 
   // Older approvals were limited to the transcription provider.
   SpeechPreferences forProvider(RemoteProviderId provider) {
@@ -140,7 +140,7 @@ final class SpeechPreferences {
     if (id is! String || id.isEmpty || id.length > 200) return null;
     for (final provider in RemoteProviderId.values) {
       final matches = legacy
-          ? id == RemoteCatalog.cleanupDefaults[provider]
+          ? id == RemoteCatalog.legacyCleanupModels[provider]
           : data['editorProvider'] == provider.id;
       if (matches) return (provider: provider, modelId: id);
     }
