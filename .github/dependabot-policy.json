@@ -6,20 +6,7 @@
   "files": {
     "npm_and_yarn": ["tool/quality/node/package.json", "tool/quality/node/package-lock.json"],
     "gradle": ["tool/ci/jvm/build.gradle.kts", "tool/ci/jvm/gradle.lockfile"],
-    "github_actions": [
-      ".github/workflows/build-apk.yml",
-      ".github/workflows/cache-lifecycle.yml",
-      ".github/workflows/ci.yml",
-      ".github/workflows/codeql.yml",
-      ".github/workflows/commit-style-check.yml",
-      ".github/workflows/dependabot-auto-merge.yml",
-      ".github/workflows/dependency-audit.yml",
-      ".github/workflows/dependency-cache.yml",
-      ".github/workflows/gitleaks.yml",
-      ".github/workflows/release.yml",
-      ".github/workflows/update-flutter.yml",
-      ".github/workflows/update-gitleaks.yml"
-    ]
+    "github_actions": [".github/workflows/commit-style-check.yml"]
   },
   "exclude": [
     "jvm", "typescript", "com.android", "com.google.guava:guava",
@@ -27,8 +14,5 @@
     "drift_dev", "analyzer", "dart_code_linter", "flutter_lints"
   ],
   "excludePrefixes": ["com.android.", "com.android:"],
-  "actions": [
-    "actions/checkout", "actions/download-artifact", "actions/setup-java", "actions/upload-artifact",
-    "amannn/action-semantic-pull-request", "github/codeql-action/init", "github/codeql-action/analyze"
-  ]
+  "actions": ["amannn/action-semantic-pull-request"]
 }

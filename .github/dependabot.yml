@@ -92,14 +92,7 @@ updates:
       - "github-actions"
     groups:
       routine:
-        patterns:
-          - actions/checkout
-          - actions/download-artifact
-          - actions/setup-java
-          - actions/upload-artifact
-          - amannn/action-semantic-pull-request
-          - github/codeql-action/init
-          - github/codeql-action/analyze
+        patterns: ["amannn/action-semantic-pull-request"]
         update-types: [minor, patch]
       reviewed-actions:
         patterns: ["*"]

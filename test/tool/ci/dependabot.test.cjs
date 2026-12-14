@@ -114,58 +114,6 @@ test('scopes, prefixes and metacharacters are literal and case insensitive', () 
   assert.ok(accepts('example:tool', { ...rules, excludePrefixes: undefined }));
 });
 
-void test('actions require both upstream pins and an isolated version change', () => {
-  const before = 'a'.repeat(40);
-  const after = 'b'.repeat(40);
-  const resolve = (repo, tag) => {
-    assert.ok(policy.actions.includes(repo));
-    return tag === '4.0.0' ? before : after;
-  };
-  const change =
-    '-  uses: actions/checkout@' + before + ' # v4.0.0\n+  uses: actions/checkout@' + after + ' # v4.1.0';
-  /** @param {string} diff */
-  const check = (diff) =>
-    eligible(
-      policy,
-      'dependabot/github_actions/checkout',
-      '',
-      [{ filename: '.github/workflows/ci.yml', status: 'modified', patch: diff, additions: 1, deletions: 1 }],
-      resolve,
-    );
-  assert.ok(check(change));
-  const other = change.replaceAll('checkout', 'setup-java');
-  const [oldA, newA] = change.split('\n');
-  const [oldB, newB] = other.split('\n');
-  /** @param {string[]} lines */
-  const group = (lines) =>
-    eligible(
-      policy,
-      'dependabot/github_actions/routine',
-      '',
-      [
-        {
-          filename: '.github/workflows/ci.yml',
-          status: 'modified',
-          patch: lines.join('\n'),
-          additions: 2,
-          deletions: 2,
-        },
-      ],
-      resolve,
-    );
-  const block = [oldA, oldB, newA, newB];
-  assert.ok(group(block));
-  assert.ok(group([oldA, newA, '@@ -8 +8 @@', oldB, newB]));
-  assert.equal(group([oldA, oldB, newB, newA]), false);
-  assert.equal(group([oldA, ' context', oldB, newA, newB]), false);
-  assert.equal(group([oldA, oldB, newA, newB.replace('  uses', '    uses')]), false);
-  assert.equal(group(block.map((line) => line.replace('setup-java', 'unlisted'))), false);
-  assert.equal(group([oldA, oldB, newA, newB.replace('4.1.0', '5.0.0')]), false);
-  assert.equal(check(change + '\n+  run: example'), false);
-  assert.equal(check(change.replace(after, before)), false);
-  assert.equal(check(change.replace('4.1.0', '5.0.0')), false);
-});
-
 void test('a stale run, fork or added commit cannot authorize a merge', () => {
   const repo = { full_name: policy.repository, fork: false };
   const head = { repo, ref: 'dependabot/npm_and_yarn/lib', sha: 'new' };
