@@ -6,6 +6,7 @@ import '../../../../data/catalog/model_name.dart';
 import '../../../../data/catalog/remote_catalog.dart';
 import '../../../../data/models/remote_provider.dart';
 import '../../../../data/models/transcript_note.dart';
+import '../../../widgets/model_label.dart';
 import '../../../widgets/provider_logo.dart';
 import '../../../widgets/surfaces.dart';
 
@@ -74,7 +75,7 @@ class _StageRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(label, style: Theme.of(context).textTheme.bodySmall),
-                Text(
+                ModelLabel(
                   [
                     providerLabel,
                     isLocal ? name : modelName(name),

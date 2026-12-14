@@ -48,7 +48,8 @@ class DictationState {
   String get preview => progress.preview;
   RemoteProviderId? get provider => selection.provider;
   String get modelId => selection.modelId;
-  DictationMode get mode => DictationMode.forModel(provider, modelId);
+  DictationMode get mode =>
+      selection.delivery ?? DictationMode.forModel(provider, modelId);
 
   bool get isActive => switch (phase) {
     DictationPhase.connecting ||
@@ -108,8 +109,10 @@ class DictationModelSelection {
   const DictationModelSelection({
     required this.provider,
     required this.modelId,
+    this.delivery,
   });
 
   final RemoteProviderId? provider;
   final String modelId;
+  final DictationMode? delivery;
 }

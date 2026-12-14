@@ -105,31 +105,38 @@ class OnboardingLayout extends StatelessWidget {
               strings: strings,
               split: split,
               typing: typing,
-              footer: split && showAction && index == step.index
-                  ? _action()
+              // PageView builds the next page before onPageChanged. Give it
+              // its own footer immediately so centered cards keep their y.
+              footer: split && showAction
+                  ? _action(SetupStep.values[index])
                   : null,
             ),
           ),
         ),
         MotionReveal(
           alignment: Alignment.bottomCenter,
-          child: !split && showAction ? _action() : null,
+          child: !split && showAction ? _action(step) : null,
         ),
       ],
     );
   }
 
-  Widget _action() => Padding(
+  Widget _action(SetupStep page) => Padding(
     padding: const EdgeInsets.fromLTRB(22, 8, 22, 20),
     // A page turn locks input without toggling the validity of the form.
     child: IgnorePointer(
-      ignoring: navigation.changing,
-      child: PillButton(
-        label: step == SetupStep.preferences ? strings.obStart : strings.obNext,
-        trailingIcon: step == SetupStep.preferences
-            ? Icons.check_rounded
-            : Icons.arrow_forward_rounded,
-        onTap: navigation.next,
+      ignoring: navigation.changing || page != step,
+      child: ExcludeSemantics(
+        excluding: page != step,
+        child: PillButton(
+          label: page == SetupStep.preferences
+              ? strings.obStart
+              : strings.obNext,
+          trailingIcon: page == SetupStep.preferences
+              ? Icons.check_rounded
+              : Icons.arrow_forward_rounded,
+          onTap: page == step ? navigation.next : null,
+        ),
       ),
     ),
   );

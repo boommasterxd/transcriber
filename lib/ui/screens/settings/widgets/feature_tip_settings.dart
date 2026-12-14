@@ -5,10 +5,10 @@ import '../../../../core/edition.dart';
 import '../../../../data/models/feature_tips.dart';
 import '../../../../state/feature_tips_controller.dart';
 import '../../../../state/settings_controller.dart';
-import '../../../widgets/content_loading.dart';
 import '../../../widgets/load_failure.dart';
 import '../../../widgets/motion_transition.dart';
 import '../../../widgets/surfaces.dart';
+import 'preference_switch.dart';
 
 class FeatureTipSettings extends ConsumerWidget {
   const FeatureTipSettings({super.key});
@@ -17,21 +17,16 @@ class FeatureTipSettings extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final strings = ref.watch(stringsProvider);
     final state = ref.watch(featureTipsProvider);
-    final tips = state.asData?.value;
+    final tips = state.value;
     final controller = ref.read(featureTipsProvider.notifier);
-    if (tips == null) {
+    if (state.hasError && !state.isLoading) {
       return SurfaceCard(
-        child: state.hasError && !state.isLoading
-            ? LoadFailure(
-                message: strings.tipsReadFailed,
-                retry: () => ref.invalidate(featureTipsProvider),
-                strings: strings,
-                compact: true,
-              )
-            : ContentLoading(
-                label: strings.loading,
-                shape: LoadingShape.settings,
-              ),
+        child: LoadFailure(
+          message: strings.tipsReadFailed,
+          retry: () => ref.invalidate(featureTipsProvider),
+          strings: strings,
+          compact: true,
+        ),
       );
     }
     return SurfaceCard(
@@ -40,30 +35,34 @@ class FeatureTipSettings extends ConsumerWidget {
         type: MaterialType.transparency,
         child: Column(
           children: [
-            SwitchListTile.adaptive(
+            PreferenceSwitch(
               title: Text(strings.hintToggle),
-              value: tips.enabled,
-              onChanged: controller.toggle,
+              value: tips?.enabled,
+              loadingLabel: strings.loading,
+              onChanged: state.isLoading ? null : controller.toggle,
             ),
-            MotionReveal(
-              child: tips.enabled
-                  ? Column(
-                      children: [
-                        const Divider(height: 1, indent: 16, endIndent: 16),
-                        for (final tip in FeatureTip.values)
-                          if (!standardEdition || tip != FeatureTip.pill)
-                            SwitchListTile.adaptive(
-                              title: Text(
-                                strings.featureTipTitle(tip),
-                                style: Theme.of(context).textTheme.bodyMedium,
+            if (tips != null)
+              MotionReveal(
+                child: tips.enabled
+                    ? Column(
+                        children: [
+                          const Divider(height: 1, indent: 16, endIndent: 16),
+                          for (final tip in FeatureTip.values)
+                            if (!standardEdition || tip != FeatureTip.pill)
+                              SwitchListTile.adaptive(
+                                title: Text(
+                                  strings.featureTipTitle(tip),
+                                  style: Theme.of(context).textTheme.bodyMedium,
+                                ),
+                                value: !tips.hidden.contains(tip),
+                                onChanged: state.isLoading
+                                    ? null
+                                    : (v) => controller.toggle(v, tip),
                               ),
-                              value: !tips.hidden.contains(tip),
-                              onChanged: (v) => controller.toggle(v, tip),
-                            ),
-                      ],
-                    )
-                  : null,
-            ),
+                        ],
+                      )
+                    : null,
+              ),
           ],
         ),
       ),

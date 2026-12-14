@@ -30,16 +30,47 @@ class AppBottomSheetFrame extends StatelessWidget {
     super.key,
     required this.child,
     this.expand = false,
+    this.contentHeight,
     this.contentPadding = EdgeInsets.zero,
-  });
+  }) : assert(!expand || contentHeight == null);
 
   final Widget child;
   final bool expand;
+
+  /// A stable viewport, clamped to the available space above the safe area.
+  final double? contentHeight;
   final EdgeInsetsGeometry contentPadding;
 
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
+    final body = Column(
+      mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 10, bottom: 4),
+          child: Container(
+            width: 36,
+            height: 4,
+            decoration: BoxDecoration(
+              color: MediaQuery.highContrastOf(context)
+                  ? palette.muted
+                  : palette.ink.withValues(alpha: 0.28),
+              borderRadius: BorderRadius.circular(AppTheme.radiusPill),
+            ),
+          ),
+        ),
+        Flexible(
+          fit: expand ? FlexFit.tight : FlexFit.loose,
+          child: Padding(
+            padding: contentPadding,
+            child: contentHeight == null
+                ? child
+                : SizedBox(height: contentHeight, child: child),
+          ),
+        ),
+      ],
+    );
     return Container(
       constraints: BoxConstraints(
         maxHeight: MediaQuery.sizeOf(context).height * 0.92,
@@ -52,30 +83,11 @@ class AppBottomSheetFrame extends StatelessWidget {
       ),
       child: SafeArea(
         top: false,
-        child: MotionSize(
-          child: Column(
-            mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(top: 10, bottom: 4),
-                child: Container(
-                  width: 36,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: MediaQuery.highContrastOf(context)
-                        ? palette.muted
-                        : palette.ink.withValues(alpha: 0.28),
-                    borderRadius: BorderRadius.circular(AppTheme.radiusPill),
-                  ),
-                ),
-              ),
-              Flexible(
-                fit: expand ? FlexFit.tight : FlexFit.loose,
-                child: Padding(padding: contentPadding, child: child),
-              ),
-            ],
-          ),
-        ),
+        child: expand
+            ? SizedBox.expand(child: body)
+            : contentHeight != null
+            ? body
+            : MotionSize(child: body),
       ),
     );
   }

@@ -12,7 +12,10 @@ RemoteModelInfo? geminiCatalogModel(Map raw, {required bool forTranscription}) {
     return null;
   }
   final methods = _generationMethods(raw['supportedGenerationMethods']);
-  if (methods == null) return null;
+  if (methods == null ||
+      (methods.length == 1 && methods.contains('bidiGenerateContent'))) {
+    return null;
+  }
   final id = name.startsWith('models/') ? name.substring(7) : name;
   final classify = forTranscription
       ? ProviderModelCapabilities.isGeminiTranscriptionModel

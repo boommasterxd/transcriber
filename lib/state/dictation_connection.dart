@@ -6,8 +6,11 @@ extension _DictationConnection on DictationController {
     final generation = ++_connectionGeneration;
     final client = _clientFactory(config);
     _client = client;
+    // A replacement spans this connection only. A reconnect starts a new
+    // provider document, so keep earlier confirmed text as a local prefix.
+    final prefix = config.smartTranscript ? _finalized : null;
     _clientSubscription = client.events.listen(
-      (event) => _handleClientEvent(event, sessionId, generation),
+      (event) => _handleClientEvent(event, sessionId, generation, prefix),
     );
     await client.connect();
     if (generation != _connectionGeneration || !_isCurrent(sessionId)) return;
@@ -22,6 +25,7 @@ extension _DictationConnection on DictationController {
     LiveTranscriptionEvent event,
     String sessionId,
     int generation,
+    String? prefix,
   ) {
     if (generation != _connectionGeneration ||
         !_ownsSession(sessionId, _sessionGeneration)) {
@@ -31,7 +35,9 @@ extension _DictationConnection on DictationController {
       case LiveTranscriptionReady():
         break;
       case LiveTranscriptionPartial(:final text):
-        if (_appendConfirmed) return;
+        if (_appendConfirmed || _state.phase == DictationPhase.connecting) {
+          return;
+        }
         if (!_fitsSessionTranscript(_finalized, text)) {
           unawaited(_abortWithError('provider_rejected'));
           return;
@@ -47,11 +53,13 @@ extension _DictationConnection on DictationController {
           _queueEdit(sessionId, _sessionTranscript);
         }
       case LiveTranscriptionFinal(:final text):
-        if (!_fitsSessionTranscript(_finalized, text)) {
+        if (_state.phase == DictationPhase.connecting) return;
+        final previous = prefix ?? _finalized;
+        if (!_fitsSessionTranscript(previous, text)) {
           unawaited(_abortWithError('provider_rejected'));
           return;
         }
-        _finalized = _joinTranscript(_finalized, text);
+        _finalized = _joinTranscript(previous, text);
         _partial = '';
         _setState(
           _state.copyWith(
@@ -105,6 +113,11 @@ extension _DictationConnection on DictationController {
     ({String sessionId, String text, int generation}) pending,
   ) async {
     try {
+      if (pending.text.isEmpty) {
+        // Clear only our confirmed composing range, never the host selection.
+        await _platform.clearComposingText(pending.sessionId);
+        return;
+      }
       final written = _insertsLive
           ? await _insertConfirmed(pending.sessionId, pending.text)
           : await _platform.setComposingText(pending.sessionId, pending.text);
@@ -139,6 +152,12 @@ extension _DictationConnection on DictationController {
       return;
     }
     final delay = _reconnectDelays[_reconnectAttempt++];
+    // Audio acknowledged by the old socket must never be replayed. Keep its
+    // last visible draft locally instead of losing it to the next partial.
+    if (_partial.isNotEmpty && !_appendConfirmed) {
+      _finalized = _sessionTranscript;
+      _partial = '';
+    }
     final cleanup = _disconnectClient();
     final disconnectedGeneration = _connectionGeneration;
     _setState(_state.copyWith(phase: DictationPhase.reconnecting));

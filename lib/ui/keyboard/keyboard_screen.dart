@@ -162,24 +162,24 @@ class KeyboardView extends StatelessWidget {
                   child: SingleChildScrollView(
                     primary: false,
                     padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: MotionSize(
-                      alignment: Alignment.center,
-                      child: _StatusPanel(
-                        state: state,
-                        strings: strings,
-                        showWave: showWave,
-                        waveform: waveform,
-                      ),
+                    child: _StatusPanel(
+                      state: state,
+                      strings: strings,
+                      showWave: showWave,
+                      waveform: waveform,
                     ),
                   ),
                 ),
               ),
               MotionSize(
                 alignment: Alignment.bottomCenter,
+                // The pause target grows into the keyboard padding as it fades.
+                clipBehavior: Clip.none,
                 child: _Controls(
                   state: state,
                   strings: strings,
                   actions: actions,
+                  showWave: showWave,
                 ),
               ),
             ],
@@ -203,21 +203,22 @@ class _StatusPanel extends StatelessWidget {
   final bool showWave;
   final Widget waveform;
 
-  bool get _connecting =>
+  bool get _waiting =>
       state.phase == DictationPhase.connecting ||
-      state.phase == DictationPhase.loading;
-
-  bool get _waiting => _connecting || state.phase == DictationPhase.stopping;
+      state.phase == DictationPhase.stopping;
 
   bool get _busy =>
-      _waiting ||
+      state.phase == DictationPhase.connecting ||
       state.phase == DictationPhase.reconnecting ||
       state.phase == DictationPhase.correcting;
 
   @override
   Widget build(BuildContext context) {
     final status = dictationStatusText(state, strings);
-    final ready = state.phase == DictationPhase.ready;
+    final idle =
+        state.phase == DictationPhase.ready ||
+        state.phase == DictationPhase.loading ||
+        state.phase == DictationPhase.stopping && showWave;
     final unavailable = state.phase == DictationPhase.unavailable;
     final error = state.phase == DictationPhase.error;
     if (error || unavailable) {
@@ -241,7 +242,7 @@ class _StatusPanel extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         MotionReveal(
-          child: ready
+          child: idle
               ? null
               : Semantics(
                   liveRegion: true,
@@ -266,15 +267,11 @@ class _StatusPanel extends StatelessWidget {
         ),
         MotionReveal(child: _busy ? const BusyDots() : null),
         MotionReveal(
-          child: state.isActive && !_connecting
+          child: state.isActive && !_waiting
               ? _Timer(elapsed: state.elapsed)
               : null,
         ),
-        MotionReveal(
-          child: showWave && (ready || state.isActive || _waiting)
-              ? waveform
-              : null,
-        ),
+        if (showWave) waveform,
       ],
     );
   }

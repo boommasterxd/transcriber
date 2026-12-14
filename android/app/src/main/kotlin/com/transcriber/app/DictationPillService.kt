@@ -47,6 +47,17 @@ class DictationPillService : AccessibilityService() {
             }
         }
 
+        override fun onUpdateSelection(
+            oldSelStart: Int,
+            oldSelEnd: Int,
+            newSelStart: Int,
+            newSelEnd: Int,
+            candidatesStart: Int,
+            candidatesEnd: Int,
+        ) {
+            editor.updateSelection(newSelStart, newSelEnd, candidatesStart, candidatesEnd)
+        }
+
         override fun onFinishInput() = finishEditor()
     }
 

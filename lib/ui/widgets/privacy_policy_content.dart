@@ -186,7 +186,6 @@ class PolicyLinkButton extends StatelessWidget {
           isSemanticButton: false,
           style: TextButton.styleFrom(
             foregroundColor: context.palette.accentDeep,
-            minimumSize: const Size(48, 48),
             alignment: AlignmentDirectional.centerStart,
           ),
           onPressed: () => onLink(uri),

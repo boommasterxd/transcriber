@@ -34,7 +34,6 @@ class ModelShortcut extends StatelessWidget {
         },
         style: TextButton.styleFrom(
           foregroundColor: color,
-          minimumSize: const Size(48, 48),
           padding: const EdgeInsets.symmetric(horizontal: 6),
           alignment: AlignmentDirectional.centerStart,
         ),

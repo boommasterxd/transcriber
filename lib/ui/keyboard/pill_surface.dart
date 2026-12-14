@@ -7,6 +7,7 @@ import '../../core/l10n/app_strings.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/catalog/model_name.dart';
+import '../../data/catalog/dictation_mode.dart';
 import '../../state/dictation_controller.dart';
 import '../../state/dictation_state.dart';
 import '../widgets/motion.dart';
@@ -112,9 +113,11 @@ class _PillSurfaceState extends State<PillSurface> {
     if (state.phase == DictationPhase.ready) {
       return [
         TextSpan(
-          text: state.mode.streamsAudio
-              ? strings.dictationLiveShort
-              : strings.dictationStopShort,
+          text: switch (state.mode) {
+            DictationMode.pending => strings.dictationTiming(state.mode),
+            DictationMode.afterStop => strings.dictationStopShort,
+            _ => strings.dictationLiveShort,
+          },
           style: type.labelLarge,
         ),
         TextSpan(text: modelName(state.modelId), style: type.labelSmall),
@@ -239,8 +242,13 @@ class _PillSurfaceState extends State<PillSurface> {
             padding: const EdgeInsets.symmetric(vertical: 4),
             child: Column(
               children: [
-                for (final label in labels)
-                  Text.rich(label, textAlign: TextAlign.center),
+                for (final (index, label) in labels.indexed)
+                  Text.rich(
+                    label,
+                    textAlign: TextAlign.center,
+                    maxLines: index == 1 ? 1 : null,
+                    overflow: index == 1 ? TextOverflow.ellipsis : null,
+                  ),
               ],
             ),
           ),

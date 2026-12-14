@@ -10,6 +10,7 @@ import '../../data/models/feature_tips.dart';
 export '../../data/models/app_language.dart';
 
 part 'app_string_key.dart';
+part 'app_strings_dictation.dart';
 part 'app_strings_de.dart';
 part 'app_strings_en.dart';
 
@@ -47,6 +48,7 @@ class AppStrings {
   String get cleanupOffBody => _string(_StringKey.cleanupOffBody);
   String get cleanupAutoBody => _string(_StringKey.cleanupAutoBody);
   String get cleanupSmartBody => _string(_StringKey.cleanupSmartBody);
+  String get cleanupDictationBody => _string(_StringKey.cleanupDictationBody);
   String get cleanupAdvancedBody => _string(_StringKey.cleanupAdvancedBody);
   String get cleanupModel => _string(_StringKey.cleanupModel);
   String get cleanupInactive => _string(_StringKey.cleanupInactive);
@@ -151,7 +153,7 @@ class AppStrings {
     FeatureTip.keyboard => keyboardSection,
     FeatureTip.summary => _string(_StringKey.hintSummaryTitle),
     FeatureTip.dictionary => dictionaryTitle,
-    FeatureTip.cleanup => cleanupTitle,
+    FeatureTip.cleanup => cleanupTab,
   };
 
   String get uiLang => _string(_StringKey.uiLang);
@@ -188,7 +190,6 @@ class AppStrings {
   String get keyVerified => _string(_StringKey.keyVerified);
   String get keyCheckFailed => _string(_StringKey.keyCheckFailed);
   String get keyHint => _string(_StringKey.keyHint);
-  String get geminiRequirements => _string(_StringKey.geminiRequirements);
   String get connectFirst => _string(_StringKey.connectFirst);
   String get noModels => _string(_StringKey.noModels);
   String get modelUnavailable => _string(_StringKey.modelUnavailable);
@@ -230,6 +231,7 @@ class AppStrings {
           .replaceAll('{provider}', provider);
   String get shareSaving => _string(_StringKey.shareSaving);
   String get copyFailed => _string(_StringKey.copyFailed);
+  String get shareFailed => _string(_StringKey.shareFailed);
   String get voiceNote => _string(_StringKey.voiceNote);
   String get recordingLabel => _string(_StringKey.recordingLabel);
   String get justNow => _string(_StringKey.justNow);
@@ -381,21 +383,6 @@ class AppStrings {
   String get micBlockedHelp => _string(_StringKey.micBlockedHelp);
   String get recordMicHelp => _string(_StringKey.recordMicHelp);
   String get dictationDefault => _string(_StringKey.dictationDefault);
-  String get keyboardSystem => _string(_StringKey.keyboardSystem);
-  String get keyboardPicker => _string(_StringKey.keyboardPicker);
-  String dictationTiming(DictationMode mode) => _string(
-    mode.streamsAudio ? _StringKey.dictationLive : _StringKey.dictationStop,
-  );
-  String dictationTransfer(
-    DictationMode mode,
-    String provider, {
-    required bool pill,
-  }) => _string(switch (mode) {
-    DictationMode.afterStop => _StringKey.dictationSendStop,
-    _ when pill => _StringKey.pillSendLive,
-    DictationMode.turns => _StringKey.dictationTurns,
-    DictationMode.live => _StringKey.dictationSendLive,
-  }).replaceAll('{provider}', provider);
   String get pillEnable => _string(_StringKey.pillEnable);
   String get pillSetup => _string(_StringKey.pillSetup);
   String get pillUnavailable => _string(_StringKey.pillUnavailable);

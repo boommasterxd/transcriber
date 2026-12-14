@@ -76,7 +76,7 @@ Can’t play a voice message right now? Share it to **Transcriber**. Start readi
   </tr>
 </table>
 
-Both use your selected transcription model. Live models can insert phrases as you speak. Other models send audio when you stop or reach the time limit. Only the pill needs Android Accessibility.
+Both use your selected transcription model or a matching live version from the same provider. Live models can insert phrases as you speak. Other models send audio when you stop or reach the time limit. Only the pill needs Android Accessibility.
 
 [Set up the pill](docs/using-transcriber.md#keep-your-current-keyboard) · [Enable the keyboard](docs/using-transcriber.md#use-the-transcriber-keyboard)
 
@@ -119,7 +119,7 @@ Screenshots show the current source. Check the release notes for what’s in you
 
 ## Where your audio goes
 
-**Importing, opening or sharing audio starts cloud processing immediately.** Check **Settings → Model selection** first. Your transcription provider receives audio and, where supported, dictionary hints. Automatic summaries are on by default and send the transcript to your summary provider. **Advanced** cleanup sends text and dictionary entries to your cleanup provider and can add time and cost.
+**Importing, opening or sharing audio starts cloud processing immediately.** Check **Settings → Model selection** first. Your transcription provider receives audio and, where supported, dictionary hints. Automatic summaries are on by default and send the transcript to your summary provider. **AI editing** sends text and dictionary entries to your cleanup provider and can add time and cost.
 
 Notes stay on your device in an unencrypted database. API keys use secure device storage. App data is excluded from Android backup and device transfer. Review AI output before relying on it.
 

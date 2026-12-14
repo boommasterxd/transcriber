@@ -34,7 +34,8 @@ class _SplitLibrary extends StatefulWidget {
 }
 
 class _SplitLibraryState extends State<_SplitLibrary> {
-  String? _selectedId;
+  ({String id, String title})? _selection;
+  String? get _selectedId => _selection?.id;
 
   @override
   Widget build(BuildContext context) {
@@ -46,8 +47,10 @@ class _SplitLibraryState extends State<_SplitLibrary> {
     final library = TranscriptLibrary(
       keyboardVisible: widget.typing,
       selectedId: _selectedId,
-      onSelect: (id) {
-        if (_selectedId != id) setState(() => _selectedId = id);
+      onSelect: (id, title) {
+        if (_selectedId != id) {
+          setState(() => _selection = (id: id, title: title));
+        }
       },
     );
     final reader = MotionPane(
@@ -57,6 +60,7 @@ class _SplitLibraryState extends State<_SplitLibrary> {
           : TranscriptDetailScreen(
               key: ValueKey(_selectedId),
               noteId: _selectedId!,
+              initialTitle: _selection?.title,
               emptyPane: const TabletEmptyPane(),
             ),
     );

@@ -70,6 +70,16 @@ class PillEditorTest {
     }
 
     @Test
+    fun neitherSelectionsNorAnotherKeyboardsDraftMayBeOverwritten() {
+        start()
+        editor.updateSelection(2, 8, -1, -1)
+        assertFalse(editor.write("late", composing = false))
+        editor.updateSelection(8, 8, 4, 8)
+        assertFalse(editor.write("late", composing = false))
+        verifyNoInteractions(connection)
+    }
+
+    @Test
     fun selectingTheFullKeyboardSuppressesThePill() {
         start()
         val keyboard = android.content.ComponentName(context, TranscriberInputMethodService::class.java)

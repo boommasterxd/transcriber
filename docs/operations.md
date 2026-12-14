@@ -140,7 +140,13 @@ Use non-production speech without personal information. Verify the complete matr
 - inspect light and dark themes, large system text, landscape constraints, visible focus, and TalkBack labels.
 
 Use isolated provider fixtures for `gpt-transcribe` and `gemini-transcribe-1`, including denied microphone permission, missing or invalid keys, provider rejection, network timeout, explicit cancel, and normal stop.
-Switch the saved Google transcription model from `gemini-3.5-transcribe` to `gemini-transcribe-1`. Verify that both surfaces show **Gemini Transcribe 1**. Confirm zero network traffic during recording and on discard. Stop a new session and verify exactly one transfer using `gemini-transcribe-1`. With `gpt-transcribe`, verify both surfaces open `gpt-live-transcribe` and files still use `gpt-transcribe`. Check that the keyboard previews text and commits it on stop. The pill should insert each confirmed phrase once, in order, while recording. Stop must add only the remaining text. Cancel must leave inserted phrases intact and drop pending results.
+Switch from `gemini-3.5-transcribe` to `gemini-transcribe-1`. Verify that both surfaces switch to **Gemini Transcribe Live 1** on the next session. Confirm microphone frames stream only after setup. In Cleaned up mode, revise an earlier word and verify that the keyboard replaces the draft without duplicating text. Disconnect and reconnect, then check that the next revision preserves previously confirmed text. With `gpt-transcribe`, verify that the live client confirms a phrase during a pause and continues with the next phrase. Files must keep the original file model. The keyboard commits once on stop. The pill inserts each confirmed phrase once while recording and keeps inserted phrases on cancel.
+
+Use synthetic model listings and socket fixtures to check a new snapshot, a same-version alias, ambiguous siblings and explicit refusals. Verify that a neutral setup carries no vocabulary or audio. A successful handshake alone must leave partials, corrections and finals unknown. Check a delayed response after credential or editor rotation and confirm that authentication, rate limits and connection failures never select a cheaper or later upload.
+
+For a new live alias with a dictionary, count model requests and socket setups. Advance the fixture clock by 30 days and reopen the same configuration. Expect one actual connection on the second start, with no catalog request or neutral setup. Refresh the listing with a different revision and verify that the old result is no longer used.
+
+With a file-only model, confirm zero audio traffic during recording and on discard. Stop a new session and verify exactly one audio transfer.
 
 ## Database Migration Verification
 
@@ -169,14 +175,14 @@ Use non-production audio without personal information. Test all selected combina
 
 Also test summary disabled, key replacement failure, provider throttling, network timeout, malformed provider responses, cancellation, and retry.
 
-With a mock provider, paste a list of synthetic names under **Text & dictionary**. Check case-insensitive duplicates, the 200-entry limit and persistence after restarting. Exercise recordings, sharing, keyboard and pill with cleanup off and on. Verify that only Advanced sends an extra text request, that live previews never trigger one and that a change of editor requires a new confirmation. Reject a cleanup request and check that the original text survives.
+With a mock provider, paste a list of synthetic names under **Cleanup & dictionary**. Check case-insensitive duplicates, the 200-entry limit and persistence after restarting. Exercise recordings, sharing, keyboard and pill with cleanup off and on. Verify that only **AI editing** sends an extra text request for cleanup, that live previews never trigger one and that a change of editor requires a new confirmation. Reject a cleanup request and check that the original text survives.
 
 Force a summary failure after successful transcription and verify that the regular screen saves a transcript-only note with a visible warning and immediately readable transcript. In the share popup, verify both explicit save and discard. Reopen a saved note and confirm that the warning and sanitized diagnostic remain, summary sections are hidden, and the full transcript is readable. Check phone and tablet layouts, keyboard operation, and TalkBack. With long transcript text and task lists, verify scrolling and full-text copy. For retained audio, verify play, pause and seeking with touch, keyboard and TalkBack. Transcription failures must still show the processing error screen without creating a note.
 
 ## Troubleshooting
 
 - Key validation fails: verify the key, project, API billing, quota, and network connection.
-- A model is absent from the live list: the provider must return it for the connected key and its name, description, and available API methods must pass purpose filtering. New versions do not require an app update. Confirm provider access and choose an available replacement for an unavailable saved model. Provider metadata cannot prove endpoint compatibility; unusually named specialists may require a filtering-rule correction.
+- A model is absent from the live list: the provider must return it for the connected key and its name, description, and available API methods must pass purpose filtering. New versions can work without an app update when the provider keeps a recognizable model family and a compatible protocol. Confirm provider access and choose an available replacement for an unavailable saved model. Provider metadata cannot prove endpoint compatibility; unusually named specialists may require a filtering-rule correction.
 - Import is rejected: verify the supported extension and the [size and duration limits](configuration.md#audio-formats-and-limits) for the selected model.
 - A shared file is rejected: confirm the source provides a supported filename and a readable audio stream.
 - Processing times out: retry on a stable network and inspect provider status without logging credentials or transcript content.

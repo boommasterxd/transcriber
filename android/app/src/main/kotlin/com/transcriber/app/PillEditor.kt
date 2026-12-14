@@ -18,6 +18,7 @@ internal class PillEditor(
 ) : DictationEditor {
     private val gate = EditorSessionGate()
     var active = false
+    private var safeSelection = false
 
     override val sessionId: String
         get() = gate.sessionId
@@ -26,8 +27,13 @@ internal class PillEditor(
         get() = gate.accepts(sessionId)
 
     fun begin(attribute: EditorInfo): Boolean {
+        safeSelection = attribute.initialSelStart == attribute.initialSelEnd
         active = EditorFieldPolicy.isSupported(attribute) && allowed()
         return active
+    }
+
+    fun updateSelection(start: Int, end: Int, composingStart: Int, composingEnd: Int) {
+        safeSelection = start >= 0 && start == end && composingStart < 0 && composingEnd < 0
     }
 
     fun show() {
@@ -63,7 +69,8 @@ internal class PillEditor(
     // AccessibilityInputConnection has no composing region. Never edit provisional text.
     override fun write(text: String, composing: Boolean): Boolean {
         val connection = writer()
-        if (connection == null || !accepts(sessionId) || !allowed()) return false
+        val writable = safeSelection && accepts(sessionId) && allowed()
+        if (!writable || connection == null) return false
         if (!composing && text.isNotEmpty()) connection.insert(text)
         return true
     }

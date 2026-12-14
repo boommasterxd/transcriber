@@ -7,6 +7,7 @@ import 'live_failure_classifier.dart';
 import 'live_socket_sender.dart';
 import 'live_socket_transport.dart';
 import 'live_transcription.dart';
+import 'setup_rejection.dart';
 
 abstract interface class LiveSocket {
   Stream<Object?> get messages;
@@ -143,6 +144,7 @@ abstract base class LiveSocketTranscriptionClient
   Completer<void>? _finishCompleter;
   Future<void>? _closing;
   bool isClosed = false;
+  bool get configuring => _connectionAttempt != null;
 
   @override
   Stream<LiveTranscriptionEvent> get events => eventController.stream;
@@ -201,11 +203,15 @@ abstract base class LiveSocketTranscriptionClient
             }
           },
           onError: (_) => _handleSocketFailure(socket, null),
-          onDone: () => _handleSocketFailure(
-            socket,
-            classifyLiveSocketClosure(socket.closeCode, socket.closeReason),
-          ),
+          onDone: () => _handleSocketFailure(socket, _closure(socket)),
         );
+  }
+
+  String? _closure(LiveSocket socket) {
+    final code = socket.closeCode;
+    final reason = socket.closeReason;
+    final rejected = configuring ? setupRejection(code, reason) : null;
+    return rejected ?? classifyLiveSocketClosure(code, reason);
   }
 
   void _handleSocketFailure(LiveSocket socket, String? code) {
@@ -231,6 +237,7 @@ abstract base class LiveSocketTranscriptionClient
         attempt,
       ).timeout(connectionTimeout);
       if (!_isCurrent(attempt)) throw const _LiveConnectionCancelled();
+      if (attempt.failure case final code?) throw LiveConnectionException(code);
       emit(const LiveTranscriptionReady());
     } on TimeoutException {
       attempt.cancel();
@@ -268,6 +275,7 @@ abstract base class LiveSocketTranscriptionClient
   void failSetupOrEmit(String code) {
     final setup = _connectionAttempt?.setup;
     if (setup != null) {
+      _connectionAttempt?.failure = code;
       if (!setup.isCompleted) {
         setup.completeError(LiveConnectionException(code));
       }
@@ -427,6 +435,7 @@ Future<void> _runBoundedCleanup(
 }
 
 final class _LiveConnectionAttempt {
+  String? failure;
   final Completer<void> setup = Completer<void>();
   final Completer<void> cancelled = Completer<void>();
   void Function()? _abort;

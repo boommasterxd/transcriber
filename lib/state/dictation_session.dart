@@ -52,10 +52,23 @@ extension _DictationSession on DictationController {
     _captureElapsed.stop();
   }
 
-  Future<void> _finishClient() async {
+  Future<void> _commitRemaining(String sessionId, int generation) async {
+    // All confirmed live pill segments have already gone through the writer.
+    if (_insertsLive || !_hasStagedText) return;
+    final committed = await _platform.commitText(sessionId, _sessionTranscript);
+    if (!committed && _ownsSession(sessionId, generation)) {
+      await _abortWithError('finalization_failed');
+    }
+  }
+
+  Future<void> _finishClient(String sessionId, int generation) async {
     if (!_connected) {
       await _disconnectClient();
-      return;
+      if (!_ownsSession(sessionId, generation) || _pendingAudio.isEmpty) return;
+      // Stop during reconnect must drain *unsent* frames once, on exactly
+      // the same route. Never re-upload frames given to the old socket.
+      await _connect(sessionId);
+      if (!_ownsSession(sessionId, generation)) return;
     }
     try {
       await _client?.finish();
@@ -104,7 +117,7 @@ extension _DictationSession on DictationController {
       speech: speech,
       credentials: DictationCredentials(key, cleanup: editorKey),
       provider: settings.asrProvider,
-      modelId: LiveDictationModelCatalog.modelFor(settings),
+      modelId: settings.asrModelId(settings.asrProvider),
       requireFinalSegments: _appendConfirmed,
       languageCode: LiveDictationModelCatalog.languageCodeFor(
         settings.asrProvider,
@@ -118,12 +131,22 @@ extension _DictationSession on DictationController {
     if (_stoppingAtLimit && code == 'connection_failed' && _hasStagedText) {
       return;
     }
-    final cleanup = _endSession(discard: true);
+    final interrupted = const {
+      'connection_failed',
+      'connection_timeout',
+      'reconnect_failed',
+    }.contains(code);
+    final keep =
+        interrupted && !_appendConfirmed && _config?.mode.streamsAudio == true;
+    final cleanup = _endSession(
+      discard: true,
+      draft: keep ? _sessionTranscript : '',
+    );
     _fail(code);
     await cleanup;
   }
 
-  Future<void> _endSession({bool discard = false}) {
+  Future<void> _endSession({bool discard = false, String draft = ''}) {
     final ongoing = _sessionCleanup;
     if (ongoing != null) return ongoing;
     final completed = Completer<void>();
@@ -135,6 +158,8 @@ extension _DictationSession on DictationController {
     _finalized = '';
     _partial = '';
     _config = null;
+    _catalogClient?.close();
+    _catalogClient = null;
     _pendingAudio.clear();
     _remainingPcmBytes = 0;
     _capturePaused = false;
@@ -144,18 +169,20 @@ extension _DictationSession on DictationController {
     _stopSessionTimers();
     _captureElapsed.reset();
     final sessionId = discard ? _editor?.sessionId : null;
-    unawaited(_cleanupSession(sessionId, completed));
+    unawaited(_cleanupSession(sessionId, completed, draft));
     return completed.future;
   }
 
   Future<void> _cleanupSession(
     String? discardedSessionId,
     Completer<void> completed,
+    String draft,
   ) async {
     try {
       await Future.wait([
         _disconnectClient(),
-        if (discardedSessionId != null) _discardRecording(discardedSessionId),
+        if (discardedSessionId != null)
+          _discardRecording(discardedSessionId, draft),
       ]);
     } catch (_) {
       // Cleanup failures must not keep the keyboard in a transient state.
@@ -165,7 +192,7 @@ extension _DictationSession on DictationController {
     }
   }
 
-  Future<void> _discardRecording(String sessionId) async {
+  Future<void> _discardRecording(String sessionId, String draft) async {
     try {
       await _stopRecording(sessionId);
     } catch (_) {
@@ -174,6 +201,10 @@ extension _DictationSession on DictationController {
     await _editorWrites;
     if (_appendConfirmed) return;
     try {
+      if (draft.isNotEmpty && _isCurrent(sessionId)) {
+        await _platform.commitText(sessionId, draft);
+        return;
+      }
       await _platform.clearComposingText(sessionId);
     } catch (_) {
       // Native lifecycle cleanup also clears composition for a revoked editor.

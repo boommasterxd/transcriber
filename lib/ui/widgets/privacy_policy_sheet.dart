@@ -140,7 +140,6 @@ class _PrivacyPolicySheetState extends State<PrivacyPolicySheet> {
     }
     final chapter = _history.lastOrNull;
     return MotionPane(
-      enter: true,
       value: (chapter, snapshot.hasError),
       child: ListView(
         key: PageStorageKey(chapter?.title ?? strings.privacyPolicy),

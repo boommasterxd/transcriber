@@ -163,7 +163,6 @@ class StateAction extends StatelessWidget {
     style: FilledButton.styleFrom(
       foregroundColor: context.palette.accentDeep,
       backgroundColor: context.palette.accentSoft,
-      minimumSize: const Size(48, 48),
     ),
     onPressed: onPressed,
     icon: Icon(icon, size: 19),

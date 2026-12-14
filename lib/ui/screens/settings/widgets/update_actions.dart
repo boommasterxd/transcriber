@@ -4,12 +4,14 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../data/models/app_release.dart';
 import '../../../../services/updates/github_releases.dart';
 import '../../../../state/settings_controller.dart';
 import '../../../../state/update_controller.dart';
 import '../../../widgets/state_message.dart';
 import '../../../widgets/buttons.dart';
 import '../../../widgets/motion_transition.dart';
+import '../../../widgets/reserved_space.dart';
 import 'release_notes.dart';
 
 class UpdateActions extends ConsumerWidget {
@@ -18,69 +20,81 @@ class UpdateActions extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(stringsProvider);
-    final state = ref.watch(updateProvider);
-    final controller = ref.read(updateProvider.notifier);
+    final current = ref.watch(updateProvider);
+    final state = current.displayed;
     final failure = state.failure;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        AnimatedContainer(
-          duration: AppTheme.motion(context),
-          height: state.available && failure == null ? 6 : 18,
-        ),
-        MotionReveal(
-          child: failure == null
-              ? null
-              : Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: InlineNotice(_message(s, failure)),
-                ),
-        ),
-        MotionReveal(
-          child: state.available || state.transferring != null
-              ? _ReleaseHeading(state)
-              : null,
-        ),
-        MotionSize(
-          child: MotionPane(
-            value: state.stage == UpdateStage.paused
-                ? UpdateStage.downloading
-                : state.stage,
-            child: switch (state.stage) {
-              UpdateStage.idle => PillButton(
-                label: s.updateCheck,
-                onTap: controller.check,
-                icon: Icons.refresh_rounded,
+    // Make room for a release heading and its action on the first frame.
+    // Longer notices and large type remain free to grow.
+    return ReservedSpace(
+      sample: _footprint(s),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SizedBox(height: 6),
+          if (failure != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: InlineNotice(_message(s, failure)),
+            ),
+          if (state.available || state.transferring != null)
+            _ReleaseHeading(s, state.transferring ?? state.latest),
+          // A failed check can be retried from the fixed header control.
+          if (failure == null || state.stage != UpdateStage.idle)
+            ExcludeFocus(
+              excluding: current.refreshing,
+              child: IgnorePointer(
+                ignoring: current.refreshing,
+                child: _action(state, s, ref.read(updateProvider.notifier)),
               ),
-              UpdateStage.checking => PillButton.status(
-                label: s.updateChecking,
-                onTap: null,
-              ),
-              UpdateStage.listed => const _ReleaseAction(),
-              UpdateStage.downloading ||
-              UpdateStage.paused => _DownloadProgress(state),
-              UpdateStage.verifying => PillButton.status(
-                label: s.updateVerifying,
-                onTap: null,
-              ),
-              UpdateStage.permission => _Guide(
-                permission: true,
-                onTap: controller.openSourceSettings,
-              ),
-              UpdateStage.ready => _Guide(
-                permission: false,
-                onTap: controller.install,
-              ),
-              UpdateStage.installing => PillButton.status(
-                label: s.updateConfirm,
-                onTap: null,
-              ),
-            },
-          ),
-        ),
-      ],
+            ),
+        ],
+      ),
     );
   }
+
+  Widget _footprint(AppStrings strings) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      const SizedBox(height: 6),
+      _ReleaseHeading(strings, null),
+      ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: AppTheme.actionHeight),
+        child: InlineNotice(strings.updateMissing, info: true),
+      ),
+    ],
+  );
+
+  Widget _action(
+    UpdateView state,
+    AppStrings s,
+    UpdateController controller,
+  ) => switch (state.stage) {
+    UpdateStage.idle => PillButton(
+      label: s.updateCheck,
+      onTap: controller.check,
+      icon: Icons.refresh_rounded,
+    ),
+    UpdateStage.checking => PillButton.status(
+      label: s.updateChecking,
+      onTap: null,
+    ),
+    UpdateStage.listed => const _ReleaseAction(),
+    UpdateStage.downloading || UpdateStage.paused => _DownloadProgress(state),
+    UpdateStage.verifying => PillButton.status(
+      label: s.updateVerifying,
+      onTap: null,
+    ),
+    UpdateStage.permission => _Guide(
+      permission: true,
+      onTap: controller.openSourceSettings,
+    ),
+    UpdateStage.ready => _Guide(permission: false, onTap: controller.install),
+    UpdateStage.installing => PillButton.status(
+      label: s.updateConfirm,
+      onTap: null,
+    ),
+  };
 
   String _message(AppStrings s, UpdateFailure failure) => switch (failure) {
     UpdateFailure.network => s.updateOffline,
@@ -94,14 +108,16 @@ class UpdateActions extends ConsumerWidget {
   };
 }
 
-class _ReleaseHeading extends ConsumerWidget {
-  const _ReleaseHeading(this.state);
-  final UpdateView state;
+class _ReleaseHeading extends StatelessWidget {
+  const _ReleaseHeading(this.strings, this.release);
+  final AppStrings strings;
+  final AppRelease? release;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final s = ref.watch(stringsProvider);
-    final release = state.transferring ?? state.latest;
+  Widget build(BuildContext context) {
+    final s = strings;
+    final item = release;
+    final version = item?.version ?? '0.0.0';
     final type = Theme.of(context).textTheme;
     final color = context.palette.accentDeep;
     return Padding(
@@ -112,12 +128,14 @@ class _ReleaseHeading extends ConsumerWidget {
         spacing: 8,
         children: [
           Text(
-            s.updateProgress(release.version),
-            semanticsLabel: s.updateAvailable(release.version),
+            s.updateProgress(version),
+            semanticsLabel: s.updateAvailable(version),
             style: type.titleMedium,
           ),
           TextButton.icon(
-            onPressed: () => showReleaseNotes(context, release),
+            onPressed: item == null
+                ? null
+                : () => showReleaseNotes(context, item),
             iconAlignment: IconAlignment.end,
             style: TextButton.styleFrom(
               foregroundColor: color,
@@ -138,7 +156,7 @@ class _ReleaseAction extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(stringsProvider);
-    final state = ref.watch(updateProvider);
+    final state = ref.watch(updateProvider.select((v) => v.displayed));
     final type = Theme.of(context).textTheme;
     if (!state.available) {
       return Row(

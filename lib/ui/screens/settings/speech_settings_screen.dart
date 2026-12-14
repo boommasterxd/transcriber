@@ -31,10 +31,13 @@ class _SpeechSettingsScreenState extends ConsumerState<SpeechSettingsScreen> {
     final preferences = ref.watch(speechPreferencesProvider);
     return SettingsPage(
       title: s.speechTitle,
-      list: _tab == SpeechTab.dictionary && preferences.hasValue
+      list:
+          _tab == SpeechTab.dictionary &&
+              preferences.hasValue &&
+              !preferences.hasError
           ? MotionPane.sliver(
               value: _tab,
-              sliver: DictionarySettings(words: preferences.requireValue.words),
+              sliver: DictionarySettings(words: preferences.value!.words),
             )
           : null,
       children: [
@@ -51,14 +54,10 @@ class _SpeechSettingsScreenState extends ConsumerState<SpeechSettingsScreen> {
         ),
         const SizedBox(height: 20),
         MotionPane(
-          value: (
-            _tab,
-            preferences.hasValue,
-            preferences.hasError,
-            preferences.isLoading,
-          ),
+          value: _tab,
           child: preferences.when(
             skipLoadingOnRefresh: preferences.hasValue,
+            skipLoadingOnReload: preferences.hasValue,
             loading: () =>
                 ContentLoading(label: s.loading, shape: LoadingShape.settings),
             error: (_, _) => LoadFailure(

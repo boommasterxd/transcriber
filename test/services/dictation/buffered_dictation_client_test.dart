@@ -18,7 +18,7 @@ import 'live_test_support.dart';
 
 const _google = LiveTranscriptionConfig(
   provider: RemoteProviderId.google,
-  modelId: 'gemini-transcribe-1',
+  modelId: 'gemini-3.8-flash',
   credentials: DictationCredentials('fixture'),
   languageCode: 'de-DE',
   speech: SpeechPreferences(words: ['Lübeck']),
@@ -26,7 +26,7 @@ const _google = LiveTranscriptionConfig(
 const _pageBytes = 64 * 1024;
 
 void main() {
-  test('discarding the Google default never constructs a transport', () async {
+  test('discarding buffered Gemini audio never opens a transport', () async {
     final session = createLiveTranscriptionClient(_google);
     expect(session, isA<BufferedDictationClient>());
     await http.runWithClient(() async {
@@ -87,7 +87,8 @@ Future<void> _gemini() async {
   await client.close();
   expect((events.single as LiveTranscriptionFinal).text, 'Example');
   final request = jsonDecode(utf8.decode(bodies.single)) as Map;
-  final audio = (request['input'] as List).single as Map;
+  final input = request['input'] as List;
+  final audio = input.last as Map;
   expect(audio['mime_type'], 'audio/wav');
   final wave = base64Decode(audio['data'] as String);
   expect(ascii.decode(wave.take(4).toList()), 'RIFF');
@@ -100,11 +101,9 @@ Future<void> _gemini() async {
   expect(wave.sublist(wave.length - 3), [29, 7, 8]);
   expect(request['model'], _google.modelId);
   expect(request['store'], isFalse);
-  expect(request['generation_config']['transcription_config'], {
-    'language_codes': ['de-DE'],
-    'custom_vocabulary': ['Lübeck'],
-    'mode': {'type': 'smart'},
-  });
+  expect(input.first['text'], contains('Language: de.'));
+  expect(input.first['text'], contains('Lübeck'));
+  expect(request.containsKey('generation_config'), isFalse);
   expect(transport.requests.single.contentLength, bodies.single.length);
 }
 

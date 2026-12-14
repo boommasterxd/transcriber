@@ -17,7 +17,7 @@ class PillButton extends StatelessWidget {
     required this.onTap,
     this.icon,
     this.trailingIcon,
-    this.height = 54,
+    this.compact = false,
   }) : liveRegion = false;
 
   /// Announces label changes while an action is in progress.
@@ -26,15 +26,15 @@ class PillButton extends StatelessWidget {
     required this.label,
     required this.onTap,
     this.icon,
-    this.height = 54,
-  }) : trailingIcon = null,
+  }) : compact = false,
+       trailingIcon = null,
        liveRegion = true;
 
   final String label;
   final VoidCallback? onTap;
   final IconData? icon;
   final IconData? trailingIcon;
-  final double height;
+  final bool compact;
   final bool liveRegion;
 
   @override
@@ -54,7 +54,9 @@ class PillButton extends StatelessWidget {
       child: AnimatedContainer(
         duration: AppTheme.motion(context, 180),
         curve: Curves.easeOutCubic,
-        constraints: BoxConstraints(minHeight: height),
+        constraints: BoxConstraints(
+          minHeight: compact ? kMinInteractiveDimension : AppTheme.actionHeight,
+        ),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         decoration: BoxDecoration(
           color: enabled ? palette.action : palette.chip,
@@ -108,13 +110,11 @@ class IconCircleButton extends StatelessWidget {
     required this.icon,
     this.semanticLabel,
     required this.onTap,
-    this.size = 42,
   });
 
   final IconData icon;
   final String? semanticLabel;
   final VoidCallback onTap;
-  final double size;
 
   @override
   Widget build(BuildContext context) {
@@ -139,19 +139,20 @@ class IconCircleButton extends StatelessWidget {
         action: (
           label: label,
           onActivate: onTap,
-          focusBorderRadius: BorderRadius.circular(size),
+          focusBorderRadius: BorderRadius.circular(AppTheme.radiusPill),
           selected: null,
           inMutuallyExclusiveGroup: false,
         ),
         pressedScale: 0.9,
-        child: _CircleTouchTarget(
-          child: SizedBox(
-            width: size,
-            height: size,
-            child: GlassSurface(
-              child: MotionSwap(
-                value: icon,
-                child: Icon(icon, size: size * 0.51, color: palette.ink),
+        child: SizedBox.square(
+          dimension: kMinInteractiveDimension,
+          child: GlassSurface(
+            child: MotionSwap(
+              value: icon,
+              child: Icon(
+                icon,
+                size: AppTheme.toolbarIconSize,
+                color: palette.ink,
               ),
             ),
           ),
@@ -248,19 +249,4 @@ class _IconSwatch extends StatelessWidget {
       ),
     );
   }
-}
-
-class _CircleTouchTarget extends StatelessWidget {
-  const _CircleTouchTarget({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => ConstrainedBox(
-    constraints: const BoxConstraints(
-      minWidth: kMinInteractiveDimension,
-      minHeight: kMinInteractiveDimension,
-    ),
-    child: Center(widthFactor: 1, heightFactor: 1, child: child),
-  );
 }

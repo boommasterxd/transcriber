@@ -167,7 +167,11 @@ class _ProcessingScreenState extends ConsumerState<ProcessingScreen>
         initialNote: saved,
         pending: saved != null || preview == null
             ? null
-            : (note: preview, summary: profile.summary),
+            : (
+                note: preview,
+                summary: profile.summary,
+                awaitingAudio: !settings.autoDeleteAudio,
+              ),
       );
     } else if (state.hasError) {
       final canRetryLocalSave = processingController.canRetryLocalSave(
@@ -189,6 +193,7 @@ class _ProcessingScreenState extends ConsumerState<ProcessingScreen>
       );
     } else {
       content = ProcessingScreenFrame(
+        anchorTop: true,
         child: ProcessingStatusContent(
           state: state,
           profile: profile,
@@ -204,7 +209,10 @@ class _ProcessingScreenState extends ConsumerState<ProcessingScreen>
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) discardProcessing();
       },
-      child: MotionPane(value: state.hasError, child: content),
+      child: MotionSwap(
+        value: (state.hasError, saved != null || preview != null),
+        child: content,
+      ),
     );
   }
 }

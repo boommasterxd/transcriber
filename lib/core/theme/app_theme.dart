@@ -13,6 +13,10 @@ class AppTheme {
   static const double dockInset = 14;
   static const double dockWidth = 384;
   static const double radiusPill = 9999;
+  static const double actionHeight = 54;
+  static const Size controlSize = Size.square(kMinInteractiveDimension);
+  static const double toolbarIconSize = 24;
+  static const double toolbarGap = 8;
   static const double radiusCard = 24;
   static const double radiusSheet = 32;
   static const double gutter = 22;
@@ -96,14 +100,23 @@ class AppTheme {
           borderRadius: BorderRadius.circular(radiusSheet),
         ),
       ),
+      iconButtonTheme: IconButtonThemeData(
+        style: IconButton.styleFrom(minimumSize: controlSize),
+      ),
       textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(foregroundColor: p.accentDeep),
+        style: TextButton.styleFrom(
+          foregroundColor: p.accentDeep,
+          minimumSize: controlSize,
+        ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(foregroundColor: p.accentDeep),
+        style: OutlinedButton.styleFrom(
+          foregroundColor: p.accentDeep,
+          minimumSize: controlSize,
+        ),
       ),
       filledButtonTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
+        style: FilledButton.styleFrom(minimumSize: controlSize),
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,

@@ -8,10 +8,12 @@ class MotionSize extends StatefulWidget {
     super.key,
     required this.child,
     this.alignment = Alignment.topCenter,
+    this.clipBehavior = Clip.hardEdge,
   });
 
   final Widget child;
   final AlignmentGeometry alignment;
+  final Clip clipBehavior;
 
   @override
   State<MotionSize> createState() => _MotionSizeState();
@@ -28,6 +30,7 @@ class _MotionSizeState extends State<MotionSize> {
     if (MediaQuery.disableAnimationsOf(context)) return content;
     return AnimatedSize(
       alignment: widget.alignment,
+      clipBehavior: widget.clipBehavior,
       duration: const Duration(milliseconds: 260),
       reverseDuration: const Duration(milliseconds: 210),
       curve: Curves.easeOutCubic,

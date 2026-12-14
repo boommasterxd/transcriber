@@ -4,7 +4,7 @@ part of 'processing_controller.dart';
 class ProcessingState {
   const ProcessingState({
     this.running = false,
-    this.progress = (step: ProcessingStep.transcribing, editor: null),
+    this.progress,
     this.fileName = '',
     this.result,
     this.error,
@@ -21,10 +21,12 @@ class ProcessingState {
       error = null;
 
   final bool running;
-  final ({ProcessingStep step, CleanupEditor? editor}) progress;
 
-  ProcessingStep get step => progress.step;
-  CleanupEditor? get editor => progress.editor;
+  /// Null until the actual stages, including optional cleanup, are known.
+  final ({ProcessingStep step, CleanupEditor? editor})? progress;
+
+  ProcessingStep get step => progress?.step ?? ProcessingStep.transcribing;
+  CleanupEditor? get editor => progress?.editor;
 
   final String fileName;
 
@@ -39,14 +41,13 @@ class ProcessingState {
 
   ProcessingState copyWith({
     bool? running,
-    ProcessingStep? step,
+    ({ProcessingStep step, CleanupEditor? editor})? progress,
     TranscriptNote? result,
     Object? error,
     AppSettings? settings,
-    CleanupEditor? editor,
   }) => ProcessingState(
     running: running ?? this.running,
-    progress: (step: step ?? this.step, editor: editor ?? this.editor),
+    progress: progress ?? this.progress,
     fileName: fileName,
     result: result ?? this.result,
     error: error ?? this.error,

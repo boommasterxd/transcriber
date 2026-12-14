@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../state/connections_controller.dart';
 import '../../../state/settings_controller.dart';
+import '../../../state/speech_preferences_controller.dart';
+import '../../widgets/content_loading.dart';
 import '../../widgets/state_message.dart';
 import 'api_keys_screen.dart';
 import 'speech_settings_screen.dart';
@@ -23,6 +25,11 @@ class ModelSettingsScreen extends ConsumerWidget {
     final connected = ref
         .watch(connectionsControllerProvider)
         .containsValue(true);
+    final preparingEditor =
+        connected &&
+        ref.watch(
+          speechPreferencesProvider.select((v) => v.isLoading && !v.hasValue),
+        );
     final keys = SettingsNavigationTile(
       title: strings.providerConnectionsTitle,
       icon: Icons.key_rounded,
@@ -41,7 +48,10 @@ class ModelSettingsScreen extends ConsumerWidget {
           ),
         const SizedBox(height: 16),
         const SummarySection(),
-        if (connected) ...[
+        if (preparingEditor) ...[
+          const SizedBox(height: 16),
+          ContentLoading(label: strings.loading, shape: LoadingShape.settings),
+        ] else if (connected) ...[
           const SizedBox(height: 16),
           const RemoteStageSettings(stage: RemoteStage.cleanup),
           const SizedBox(height: 24),

@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import '../../data/catalog/dictation_mode.dart';
+import '../../data/catalog/dictation_plan.dart';
 import '../../data/models/app_settings.dart';
 import '../../data/models/remote_provider.dart';
 import '../../data/models/speech_preferences.dart';
@@ -21,15 +22,22 @@ abstract final class LiveTranscriptionLimits {
       maximumSessionDuration.inSeconds * sampleRate * 2; // Mono PCM16.
 }
 
-/// Only OpenAI's default file model has a dedicated dictation counterpart.
+/// Resolve the dictation endpoint without changing the saved file model.
 abstract final class LiveDictationModelCatalog {
-  static String modelFor(AppSettings settings) => switch ((
-    settings.asrProvider,
-    settings.asrModelId(settings.asrProvider),
-  )) {
-    (RemoteProviderId.openai, 'gpt-transcribe') => 'gpt-live-transcribe',
-    (_, final model) => model,
-  };
+  static DictationProfile profile(
+    AppSettings settings,
+    SpeechPreferences preferences, {
+    required bool pill,
+    RemoteProviderId? forProvider,
+  }) {
+    final provider = forProvider ?? settings.asrProvider;
+    return (
+      language: languageCodeFor(provider, settings.transcriptionLanguage),
+      cleanup: preferences.forProvider(provider).dictation,
+      pill: pill,
+      vocabulary: preferences.words.isNotEmpty,
+    );
+  }
 
   static String? languageCodeFor(
     RemoteProviderId provider,
@@ -60,22 +68,67 @@ final class DictationCredentials {
 class LiveTranscriptionConfig {
   const LiveTranscriptionConfig({
     required this.provider,
-    required this.modelId,
+    required String modelId,
     required this.credentials,
     required this.languageCode,
     this.requireFinalSegments = false,
     this.speech = const SpeechPreferences(),
-  });
+  }) : fileId = modelId,
+       target = null,
+       inspectSetup = false,
+       observed = null;
+
+  LiveTranscriptionConfig._resolved(
+    LiveTranscriptionConfig source,
+    this.target,
+    this.inspectSetup,
+    this.observed,
+  ) : provider = source.provider,
+      fileId = source.fileId,
+      credentials = inspectSetup && source.speech.words.isNotEmpty
+          ? DictationCredentials(source.apiKey)
+          : source.credentials,
+      languageCode = source.languageCode,
+      requireFinalSegments = source.requireFinalSegments,
+      speech = inspectSetup && source.speech.words.isNotEmpty
+          ? SpeechPreferences(dictation: source.speech.dictation)
+          : source.speech;
 
   final RemoteProviderId provider;
-  final String modelId;
+  final String fileId;
+  final DictationTarget? target;
+  final bool inspectSetup;
+  final void Function(DictationFeature feature)? observed;
+  String get modelId => target?.id ?? DictationMode.modelFor(provider, fileId);
   final DictationCredentials credentials;
   String get apiKey => credentials.transcription;
   final String? languageCode;
   final bool requireFinalSegments;
   final SpeechPreferences speech;
 
-  DictationMode get mode => DictationMode.forModel(provider, modelId);
+  DictationMode get mode =>
+      target?.mode ?? DictationMode.forModel(provider, fileId);
+
+  DictationProfile get profile => (
+    language: languageCode,
+    cleanup: speech.dictation,
+    pill: requireFinalSegments,
+    vocabulary: speech.words.isNotEmpty,
+  );
+
+  LiveTranscriptionConfig resolve(
+    DictationTarget endpoint, {
+    required bool inspect,
+    required void Function(DictationFeature) record,
+  }) => LiveTranscriptionConfig._resolved(this, endpoint, inspect, record);
+
+  // SMART revises the full transcript on each turn. Only a keyboard with
+  // an editable composing range can apply those revisions safely.
+  bool get smartTranscript =>
+      provider == RemoteProviderId.google &&
+      (target?.smart ?? (mode == DictationMode.live)) &&
+      !requireFinalSegments &&
+      speech.dictation == CleanupMode.automatic;
 
   int get sampleRate =>
       mode.streamsAudio && provider == RemoteProviderId.openai ? 24000 : 16000;
@@ -96,6 +149,8 @@ final class LiveTranscriptionPartial extends LiveTranscriptionEvent {
 
 final class LiveTranscriptionFinal extends LiveTranscriptionEvent {
   const LiveTranscriptionFinal(this.text);
+
+  /// Complete connection transcript in SMART mode, one segment otherwise.
   final String text;
 }
 

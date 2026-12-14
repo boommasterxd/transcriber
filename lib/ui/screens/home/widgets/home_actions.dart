@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/app_palette.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../widgets/glass.dart';
 import '../../../widgets/motion.dart';
 import '../../../widgets/motion_transition.dart';
@@ -94,7 +95,10 @@ class _ImportButtonState extends State<_ImportButton> {
           inMutuallyExclusiveGroup: false,
         ),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 54, minWidth: 52),
+          constraints: const BoxConstraints(
+            minHeight: AppTheme.actionHeight,
+            minWidth: AppTheme.actionHeight,
+          ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [

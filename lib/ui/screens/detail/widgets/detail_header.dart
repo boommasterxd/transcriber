@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/app_palette.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../widgets/glass.dart';
 import '../../../widgets/motion_transition.dart';
 import '../../../widgets/navigation_title.dart';
@@ -20,8 +21,8 @@ class DetailHeader extends StatelessWidget {
   final bool copied;
   final ({
     VoidCallback? back,
-    VoidCallback share,
-    VoidCallback copy,
+    VoidCallback? share,
+    VoidCallback? copy,
     VoidCallback? delete,
   })
   actions;
@@ -33,20 +34,23 @@ class DetailHeader extends StatelessWidget {
       builder: (context, bounds) {
         final back = actions.back;
         final buttonsWidth =
-            2 * kMinInteractiveDimension +
+            3 * kMinInteractiveDimension +
             11 +
             (back == null ? 0 : kMinInteractiveDimension + 12) +
-            (actions.delete == null ? 0 : kMinInteractiveDimension + 9);
+            AppTheme.toolbarGap;
         final inline =
             bounds.maxWidth - buttonsWidth >=
             MediaQuery.textScalerOf(context).scale(112);
-        final heading = MotionSize(
+        final titleWidth = bounds.maxWidth - buttonsWidth;
+        final fontSize = titleWidth < 220 ? 19.0 : 24.0;
+        final fitsTwoLines =
+            inline &&
+            MediaQuery.textScalerOf(context).scale(fontSize) * 2.28 <=
+                kMinInteractiveDimension;
+        final heading = MotionSwap(
+          value: title,
           alignment: AlignmentDirectional.centerStart,
-          child: MotionSwap(
-            alignment: AlignmentDirectional.centerStart,
-            value: title,
-            child: NavigationTitle(title),
-          ),
+          child: NavigationTitle(title, singleLine: !fitsTwoLines),
         );
         final toolbar = Row(
           children: [
@@ -67,10 +71,12 @@ class DetailHeader extends StatelessWidget {
 
   Widget _back(VoidCallback back) => _group([
     _action(
-      actions.delete == null
+      actions.delete == null && actions.copy != null
           ? Icons.close_rounded
           : Icons.arrow_back_ios_new_rounded,
-      actions.delete == null ? strings.actionClose : strings.actionBack,
+      actions.delete == null && actions.copy != null
+          ? strings.actionClose
+          : strings.actionBack,
       back,
     ),
   ]);
@@ -92,22 +98,19 @@ class DetailHeader extends StatelessWidget {
       ),
       _action(Icons.ios_share_rounded, strings.actionShare, actions.share),
     ]),
-    MotionReveal(
-      axis: Axis.horizontal,
-      alignment: Alignment.centerRight,
-      child: actions.delete == null
-          ? null
-          : Padding(
-              padding: const EdgeInsets.only(left: 9),
-              child: _group([
-                _action(
-                  Icons.delete_outline_rounded,
-                  strings.actionDelete,
-                  actions.delete!,
-                ),
-              ]),
-            ),
-    ),
+    if (actions.delete == null)
+      const SizedBox(width: AppTheme.toolbarGap + kMinInteractiveDimension)
+    else
+      Padding(
+        padding: const EdgeInsetsDirectional.only(start: AppTheme.toolbarGap),
+        child: _group([
+          _action(
+            Icons.delete_outline_rounded,
+            strings.actionDelete,
+            actions.delete!,
+          ),
+        ]),
+      ),
   ];
 
   Widget _group(List<Widget> children) => GlassSurface(
@@ -120,14 +123,14 @@ class DetailHeader extends StatelessWidget {
   Widget _action(
     IconData icon,
     String label,
-    VoidCallback onTap, {
+    VoidCallback? onTap, {
     Color? color,
   }) => SizedBox.square(
     dimension: kMinInteractiveDimension,
     child: IconButton(
       tooltip: label,
       onPressed: onTap,
-      iconSize: 22,
+      iconSize: AppTheme.toolbarIconSize,
       color: color,
       icon: MotionSwap(value: icon, child: Icon(icon)),
     ),

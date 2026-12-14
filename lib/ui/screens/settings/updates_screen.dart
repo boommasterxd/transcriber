@@ -4,11 +4,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_palette.dart';
+import '../../../data/models/app_release.dart';
 import '../../../state/app_version_provider.dart';
 import '../../../state/settings_controller.dart';
 import '../../../state/update_controller.dart';
 import '../../widgets/motion.dart';
-import '../../widgets/motion_transition.dart';
+import '../../widgets/reserved_space.dart';
 import '../../widgets/surfaces.dart';
 import 'widgets/release_history.dart';
 import 'widgets/settings_page.dart';
@@ -25,11 +26,17 @@ class UpdatesScreen extends ConsumerStatefulWidget {
 class _UpdatesScreenState extends ConsumerState<UpdatesScreen>
     with WidgetsBindingObserver {
   Timer? _progress;
+  List<AppRelease> _history = const [];
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // A failed refresh must not erase the notes already being browsed.
+    // This local history is never consulted for installation or verification.
+    ref.listenManual(updateProvider.select((v) => v.releases), (_, releases) {
+      if (releases.isNotEmpty) _history = releases;
+    }, fireImmediately: true);
     ref.listenManual(
       updateProvider.select((v) => v.stage),
       (_, stage) => _track(stage),
@@ -71,7 +78,9 @@ class _UpdatesScreenState extends ConsumerState<UpdatesScreen>
   @override
   Widget build(BuildContext context) {
     final s = ref.watch(stringsProvider);
-    final releases = ref.watch(updateProvider.select((v) => v.releases));
+    final releases = ref.watch(
+      updateProvider.select((v) => v.displayed.releases),
+    );
     return SettingsPage(
       title: s.updates,
       children: [
@@ -79,16 +88,13 @@ class _UpdatesScreenState extends ConsumerState<UpdatesScreen>
           padding: EdgeInsets.all(18),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              MotionSize(child: _InstalledVersion()),
-              MotionSize(child: UpdateActions()),
-            ],
+            children: [_InstalledVersion(), UpdateActions()],
           ),
         ),
         const SizedBox(height: 14),
         const UpdateLaunchPreference(),
         SectionLabel(s.updateHistory),
-        MotionSize(child: ReleaseHistory(releases: releases)),
+        ReleaseHistory(releases: releases.isEmpty ? _history : releases),
       ],
     );
   }
@@ -105,8 +111,14 @@ class _InstalledVersion extends ConsumerWidget {
       settingsControllerProvider.select((v) => v.accent),
     );
     final type = Theme.of(context).textTheme;
-    final canRefresh = ref.watch(
-      updateProvider.select((v) => !v.busy && v.releases.isNotEmpty),
+    final (showRefresh, refreshing) = ref.watch(
+      updateProvider.select(
+        (v) => (
+          !v.displayed.busy &&
+              (v.displayed.releases.isNotEmpty || v.displayed.failure != null),
+          v.refreshing,
+        ),
+      ),
     );
     final logo = Image.asset(
       'assets/images/launcher/${accent.id}.png',
@@ -118,27 +130,36 @@ class _InstalledVersion extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(s.appName, style: type.titleLarge),
-        MotionSwap(
-          alignment: Alignment.centerLeft,
-          value: (version.isLoading, version.hasError),
-          child: version.when(
-            data: (value) => Text(
-              '${s.updateInstalled} · ${value.split('+').first}',
-              style: type.bodySmall,
-            ),
-            loading: () => BusyDots(width: 20, label: s.loading),
-            error: (_, _) => Text(s.versionUnavailable, style: type.bodySmall),
+        version.when(
+          data: (value) => Text(
+            '${s.updateInstalled} · ${value.split('+').first}',
+            style: type.bodySmall,
           ),
+          loading: () => ReservedSpace(
+            alignment: AlignmentDirectional.centerStart,
+            sample: Text('${s.updateInstalled} · 0.0.0', style: type.bodySmall),
+            child: BusyDots(width: 20, label: s.loading),
+          ),
+          error: (_, _) => Text(s.versionUnavailable, style: type.bodySmall),
         ),
       ],
     );
-    final refresh = canRefresh
+    final refresh = showRefresh
         ? IconButton(
-            tooltip: s.updateCheck,
-            onPressed: ref.read(updateProvider.notifier).check,
-            icon: Icon(Icons.refresh_rounded, color: context.palette.action),
+            tooltip: refreshing ? null : s.updateCheck,
+            onPressed: refreshing
+                ? null
+                : ref.read(updateProvider.notifier).check,
+            icon: refreshing
+                ? SizedBox.square(
+                    dimension: 24,
+                    child: Center(
+                      child: BusyDots(width: 22, label: s.updateChecking),
+                    ),
+                  )
+                : Icon(Icons.refresh_rounded, color: context.palette.action),
           )
-        : const SizedBox.shrink();
+        : const SizedBox.square(dimension: kMinInteractiveDimension);
     return LayoutBuilder(
       builder: (context, bounds) {
         final labelWidth = MediaQuery.textScalerOf(context).scale(22) * 6;

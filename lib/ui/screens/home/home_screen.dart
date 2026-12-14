@@ -39,7 +39,7 @@ class TranscriptLibrary extends ConsumerStatefulWidget {
 
   final bool keyboardVisible;
   final String? selectedId;
-  final ValueChanged<String>? onSelect;
+  final void Function(String id, String title)? onSelect;
 
   @override
   ConsumerState<TranscriptLibrary> createState() => _TranscriptLibraryState();
@@ -78,40 +78,46 @@ class _TranscriptLibraryState extends ConsumerState<TranscriptLibrary> {
     final split = widget.onSelect != null;
     return Stack(
       children: [
-        HistoryScroll(
-          strings: strings,
-          emptyView: _emptyView(strings, history, split),
-          trailingSpace: bottom,
-          slivers: [
-            SliverToBoxAdapter(
-              child: LibraryHeader(
-                title: (count: feed?.totalCount, compact: split),
-                query: history.query,
-                searching: _searching,
-                onSearch: (query) {
-                  if (_searching) history.search(query);
-                },
-                onToggleSearch: _searching
-                    ? _closeSearch
-                    : () => setState(() => _searching = true),
+        Column(
+          children: [
+            Expanded(
+              child: HistoryScroll(
+                strings: strings,
+                emptyView: _emptyView(strings, history, split),
+                trailingSpace: bottom,
+                slivers: [
+                  SliverToBoxAdapter(
+                    child: LibraryHeader(
+                      title: (count: feed?.totalCount, compact: split),
+                      query: history.query,
+                      searching: _searching,
+                      onSearch: (query) {
+                        if (_searching) history.search(query);
+                      },
+                      onToggleSearch: _searching
+                          ? _closeSearch
+                          : () => setState(() => _searching = true),
+                    ),
+                  ),
+                  TranscriptHistory(
+                    key: ValueKey(history.query.toLowerCase()),
+                    feed: feed,
+                    history: history,
+                    strings: strings,
+                    selectedId: widget.selectedId,
+                    onSelect: widget.onSelect,
+                  ),
+                ],
               ),
             ),
-            SliverToBoxAdapter(
-              child: FeatureTipCard(
-                visible:
-                    !_searching &&
-                    !widget.keyboardVisible &&
-                    !page.hasError &&
-                    feed != null,
-              ),
-            ),
-            TranscriptHistory(
-              key: ValueKey(history.query.toLowerCase()),
-              feed: feed,
-              history: history,
-              strings: strings,
-              selectedId: widget.selectedId,
-              onSelect: widget.onSelect,
+            // A late suggestion must never displace a visible transcript row.
+            FeatureTipCard(
+              bottom: bottom,
+              visible:
+                  !_searching &&
+                  !widget.keyboardVisible &&
+                  !page.hasError &&
+                  feed != null,
             ),
           ],
         ),

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_palette.dart';
 import '../../../../services/remote/remote_api_client.dart';
+import '../../../widgets/model_label.dart';
 import '../../../widgets/pressable_scale.dart';
 
 /// Activates a model choice independently of keyboard focus traversal.
@@ -17,14 +18,14 @@ class RemoteModelOption extends StatelessWidget {
   final RemoteModelInfo model;
   final String? timing;
   final bool selected;
-  final VoidCallback onActivate;
+  final VoidCallback? onActivate;
 
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
     final radius = BorderRadius.circular(18);
     return MouseRegion(
-      cursor: SystemMouseCursors.click,
+      cursor: onActivate == null ? MouseCursor.defer : SystemMouseCursors.click,
       child: PressableScale(
         pressedScale: 0.98,
         action: (
@@ -43,13 +44,7 @@ class RemoteModelOption extends StatelessWidget {
           ),
           child: Row(
             children: [
-              Expanded(
-                child: Tooltip(
-                  message: model.id,
-                  excludeFromSemantics: true,
-                  child: _label(context),
-                ),
-              ),
+              Expanded(child: _label(context)),
               if (selected) ...[
                 const SizedBox(width: 10),
                 Icon(Icons.check_rounded, color: palette.accentDeep, size: 23),
@@ -65,8 +60,9 @@ class RemoteModelOption extends StatelessWidget {
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Text(
+      ModelLabel(
         model.display,
+        modelId: model.id,
         style: TextStyle(
           fontSize: 16,
           fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
@@ -76,7 +72,12 @@ class RemoteModelOption extends StatelessWidget {
       ),
       if (timing != null) ...[
         const SizedBox(height: 3),
-        Text(timing!, style: Theme.of(context).textTheme.bodySmall),
+        Text(
+          timing!,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
       ],
     ],
   );

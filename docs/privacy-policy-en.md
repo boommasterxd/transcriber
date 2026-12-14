@@ -44,11 +44,13 @@ The cloud feature you choose requires your own API key and the relevant audio re
 
 ### Clipboard and sharing
 
-When you copy, the app puts the transcript or the selected passage on the Android clipboard. When you share a note, the app passes its title, transcript and any short summary to the destination app you choose. If the app knows that the title or short summary was AI-generated, it labels the relevant text and includes its AI origin in machine-readable form.
+When you copy, the app puts the transcript or the selected passage on the Android clipboard. When you share a note, the app you choose receives the title, transcript and, if available, the summary, key points and tasks, including their completion status. Known AI-generated content is labelled in the Markdown text.
 
 ### Dictation
 
-The dictation keyboard and dictation pill use the selected transcription model. For live dictation, the app streams microphone audio to the selected provider during dictation. For other models, the app temporarily holds the audio in memory and sends it only when recording ends, including when the time limit is reached. If you discard the recording beforehand, no audio is sent in this case. The app does not create a local audio file for dictation. The recognized text appears in the active text field.
+The dictation keyboard and dictation pill use the selected model or a matching live variant from the same provider. When you start dictation, the app may check live support with the provider before recording. This check sends no audio, personal text or dictionary entries. To avoid repeated checks, the app stores technical information about the model and its capabilities on your device. The app remembers confirmed capabilities without a fixed expiry date. It updates entries when it detects changes and replaces older entries when the space reserved for them is full. It uses unconfirmed model information for up to 24 hours and explicit rejections of a capability for up to one hour. When you change or remove the API key, the app resets this information for that provider.
+
+For live dictation, the app streams microphone audio to the selected provider during dictation. For other models, the app temporarily holds the audio in memory and sends it only when recording ends, including when the time limit is reached. If you discard the recording beforehand, no audio is sent in this case. The app does not create a local audio file for dictation. The recognized text appears in the active text field.
 
 If you cancel live dictation, audio already sent may remain with the provider.
 

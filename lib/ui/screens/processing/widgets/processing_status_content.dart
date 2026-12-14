@@ -8,6 +8,7 @@ import '../../../../state/processing_controller.dart';
 import '../../../widgets/motion.dart';
 import '../../../widgets/motion_transition.dart';
 import '../../../widgets/provider_logo.dart';
+import '../../../widgets/reserved_space.dart';
 import '../../../widgets/surfaces.dart';
 import '../../../widgets/voice_ribbon.dart';
 
@@ -34,90 +35,88 @@ class ProcessingStatusContent extends StatelessWidget {
     final cleaning = state.step == ProcessingStep.cleaning;
     final transcribing = state.step == ProcessingStep.transcribing;
     final editor = state.editor;
-    final type = Theme.of(context).textTheme;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         const VoiceRibbon(height: 124, moving: true),
         const SizedBox(height: 22),
-        Semantics(
-          header: true,
-          liveRegion: true,
-          child: MotionSize(
-            alignment: Alignment.center,
-            child: MotionSwap(
-              value: state.step,
-              child: Text(
-                switch (state.step) {
-                  ProcessingStep.transcribing => strings.shTranscribe,
-                  ProcessingStep.cleaning => strings.cleanupTitle,
-                  ProcessingStep.summarizing => strings.shSummarize,
-                },
-                style: type.headlineMedium,
-                textAlign: TextAlign.center,
-              ),
+        _heading(context),
+        if (fileName?.isNotEmpty == true)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              fileName!,
+              style: Theme.of(context).textTheme.bodySmall,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
             ),
           ),
-        ),
-        MotionReveal(
-          child: fileName?.isNotEmpty == true
-              ? Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(
-                    fileName!,
-                    style: type.bodySmall,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                  ),
-                )
-              : null,
-        ),
         const SizedBox(height: 28),
-        SurfaceCard(
-          padding: EdgeInsets.symmetric(
-            horizontal: MediaQuery.textScalerOf(context).scale(17) > 22
-                ? 12
-                : 20,
-          ),
-          child: Column(
-            children: [
-              _Stage(
-                label: strings.shStep1,
-                info: profile.asr,
-                active: transcribing,
-                completed: !transcribing,
-              ),
-              MotionReveal(
-                child: editor == null
-                    ? null
-                    : Column(
-                        children: [
-                          Divider(height: 1, color: context.palette.line),
-                          _Stage(
-                            label: strings.cleanupTitle,
-                            info: StageInfo(
-                              name: editor.modelId,
-                              provider: editor.provider,
-                            ),
-                            active: cleaning,
-                            completed: summarizing,
-                          ),
-                        ],
-                      ),
-              ),
-              if (summarize) ...[
-                Divider(height: 1, color: context.palette.line),
+        if (state.progress == null)
+          BusyDots(label: strings.loading)
+        else
+          SurfaceCard(
+            padding: EdgeInsets.symmetric(
+              horizontal: MediaQuery.textScalerOf(context).scale(17) > 22
+                  ? 12
+                  : 20,
+            ),
+            child: Column(
+              children: [
                 _Stage(
-                  label: strings.shStep2,
-                  info: profile.summary,
-                  active: summarizing,
+                  label: strings.shStep1,
+                  info: profile.asr,
+                  active: transcribing,
+                  completed: !transcribing,
                 ),
+                if (editor != null) ...[
+                  Divider(height: 1, color: context.palette.line),
+                  _Stage(
+                    label: strings.cleanupTitle,
+                    info: StageInfo(
+                      name: editor.modelId,
+                      provider: editor.provider,
+                    ),
+                    active: cleaning,
+                    completed: summarizing,
+                  ),
+                ],
+                if (summarize) ...[
+                  Divider(height: 1, color: context.palette.line),
+                  _Stage(
+                    label: strings.shStep2,
+                    info: profile.summary,
+                    active: summarizing,
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
-        ),
       ],
+    );
+  }
+
+  Widget _heading(BuildContext context) {
+    final titles = {
+      ProcessingStep.transcribing: strings.shTranscribe,
+      ProcessingStep.cleaning: strings.cleanupTitle,
+      ProcessingStep.summarizing: strings.shSummarize,
+    };
+    Widget label(String text) => Text(
+      text,
+      style: Theme.of(context).textTheme.headlineMedium,
+      textAlign: TextAlign.center,
+    );
+    return Semantics(
+      header: true,
+      liveRegion: true,
+      child: ReservedSpace(
+        sample: Stack(
+          children: [for (final text in titles.values) label(text)],
+        ),
+        child: label(titles[state.step]!),
+      ),
     );
   }
 }
@@ -171,6 +170,8 @@ class _Stage extends StatelessWidget {
                   ],
                 ),
                 style: type.bodySmall,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 textAlign: stacked ? TextAlign.center : TextAlign.start,
               ),
             ],

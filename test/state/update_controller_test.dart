@@ -91,6 +91,24 @@ Future<bool> _unexpectedNotice() async {
 
 void _transferTests() {
   test(
+    'a visible previous release cannot start a transfer during refresh',
+    () async {
+      final flow = _Flow();
+      final update = flow.controller;
+      await update.check();
+      final release = flow.container.read(updateProvider).latest;
+      final refresh = update.check();
+      final pending = flow.container.read(updateProvider);
+      expect(pending.displayed.latest, same(release));
+      expect(pending.stage, UpdateStage.checking);
+      expect(pending.available, isFalse);
+      await Future.wait([update.download(), update.install(), refresh]);
+      expect(flow.calls, ['list', 'list']);
+      expect(flow.container.read(updateProvider).refreshing, isFalse);
+    },
+  );
+
+  test(
     'an active replaced asset can be cancelled but never installed',
     () async {
       final old = _release('1.2.0', 'b');

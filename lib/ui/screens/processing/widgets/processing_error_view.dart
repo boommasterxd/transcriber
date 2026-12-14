@@ -125,17 +125,13 @@ class ProcessingErrorContent extends StatelessWidget {
         PillButton(
           label: presentation.actionLabel,
           icon: _actionIcon,
-          height: _isScreen ? 56 : 52,
           onTap: actions.actionFor(presentation),
         ),
         if (actions.onClose case final close?) ...[
           const SizedBox(height: 14),
           TextButton(
             onPressed: close,
-            style: TextButton.styleFrom(
-              minimumSize: const Size(48, 48),
-              foregroundColor: context.palette.muted,
-            ),
+            style: TextButton.styleFrom(foregroundColor: context.palette.muted),
             child: Text(presentation.dismissLabel),
           ),
         ],

@@ -215,9 +215,12 @@ class ProcessingController extends Notifier<ProcessingState> {
         : null;
     final credentials = await _credentialsFor(settings, editor);
     cancellation.throwIfCancelled();
-    if (editor != null && credentials.editorApiKey.trim().isNotEmpty) {
-      state = state.copyWith(editor: editor);
-    }
+    state = state.copyWith(
+      progress: (
+        step: ProcessingStep.transcribing,
+        editor: credentials.editorApiKey.trim().isEmpty ? null : editor,
+      ),
+    );
     return ref
         .read(processingPipelineProvider)
         .process(
@@ -318,7 +321,7 @@ class ProcessingController extends Notifier<ProcessingState> {
 
   void _updateStep(ProcessingStep step) {
     if (ref.mounted && !_discardRequested && state.step != step) {
-      state = state.copyWith(step: step);
+      state = state.copyWith(progress: (step: step, editor: state.editor));
     }
   }
 

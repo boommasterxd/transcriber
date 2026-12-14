@@ -20,7 +20,18 @@ class UpdateView {
     this.percent = 0,
     this.failure,
     this.transferring,
-  });
+  }) : previous = null;
+
+  UpdateView._checking(UpdateView current)
+    : stage = UpdateStage.checking,
+      previous = current.releases.isEmpty && current.failure == null
+          ? null
+          : current,
+      releases = const [],
+      available = false,
+      percent = 0,
+      failure = null,
+      transferring = null;
 
   final UpdateStage stage;
   final List<AppRelease> releases;
@@ -28,6 +39,11 @@ class UpdateView {
   final int percent;
   final UpdateFailure? failure;
   final AppRelease? transferring;
+
+  /// Presentation only. Operations must use the live stage and release data.
+  final UpdateView? previous;
+  bool get refreshing => previous != null;
+  UpdateView get displayed => previous ?? this;
 
   AppRelease get latest => releases.first;
 

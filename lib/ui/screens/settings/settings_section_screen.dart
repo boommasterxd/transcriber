@@ -3,11 +3,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/l10n/app_strings.dart';
 import '../../../state/settings_controller.dart';
-import '../../widgets/motion_transition.dart';
 import '../../widgets/surfaces.dart';
 import 'widgets/appearance_section.dart';
 import 'widgets/feature_tip_settings.dart';
-import 'widgets/keyboard_guide.dart';
 import 'widgets/keyboard_section.dart';
 import 'widgets/language_section.dart';
 import 'widgets/privacy_section.dart';
@@ -20,10 +18,10 @@ List<Widget> generalPreferences(AppStrings strings) => [
   const AppearanceSection(),
   SectionLabel(strings.setLang),
   const LanguageSection(),
-  SectionLabel(strings.hintTitle),
-  const MotionSize(child: FeatureTipSettings()),
   SectionLabel(strings.setPriv),
   const PrivacySection(),
+  SectionLabel(strings.hintTitle),
+  const FeatureTipSettings(),
 ];
 
 class SettingsSectionScreen extends ConsumerWidget {
@@ -44,7 +42,7 @@ class SettingsSectionScreen extends ConsumerWidget {
     return SettingsPage(
       title: keyboard ? strings.keyboardSection : strings.setGeneral,
       children: keyboard
-          ? const [KeyboardSection(), SizedBox(height: 16), KeyboardGuide()]
+          ? const [KeyboardSection()]
           : generalPreferences(strings),
     );
   }

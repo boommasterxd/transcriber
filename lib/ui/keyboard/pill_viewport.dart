@@ -34,7 +34,7 @@ class _PillViewportState extends State<PillViewport> {
   static const _window = MethodChannel('app/dictation/pillWindow');
   static final _buttons = IconButtonThemeData(
     style: IconButton.styleFrom(
-      fixedSize: const Size.square(48),
+      fixedSize: AppTheme.controlSize,
       padding: EdgeInsets.zero,
     ),
   );
@@ -135,7 +135,8 @@ class _PillViewportState extends State<PillViewport> {
         width = math.min(width, maxWidth);
       }
       var textHeight = 0.0;
-      for (final label in widget.labels) {
+      for (final (index, label) in widget.labels.indexed) {
+        painter.maxLines = index == 1 ? 1 : null;
         painter.text = label;
         painter.layout(maxWidth: math.max(0.0, width - horizontal));
         textHeight += painter.height;

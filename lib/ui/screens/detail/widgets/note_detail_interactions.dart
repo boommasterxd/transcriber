@@ -2,7 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:material_ui/material_ui.dart' show BuildContext;
+import 'package:material_ui/material_ui.dart'
+    show BuildContext, ScaffoldMessenger;
 import 'package:share_plus/share_plus.dart';
 
 import '../../../../core/l10n/app_strings.dart';
@@ -53,14 +54,29 @@ mixin NoteDetailInteractionState<T extends ConsumerStatefulWidget>
     });
   }
 
-  void shareNote(TranscriptNote note) {
+  Future<void> shareNote(TranscriptNote note) async {
     final strings = ref.read(stringsProvider);
+    final text = noteShareText(note, strings);
     final subject = note.titleIsAiGenerated == false
         ? note.title
         : strings.voiceNote;
-    SharePlus.instance.share(
-      ShareParams(text: noteShareText(note, strings), subject: subject),
-    );
+    if (text.isNotEmpty) {
+      try {
+        await SharePlus.instance.share(
+          ShareParams(text: text, subject: subject),
+        );
+        return;
+      } on Exception {
+        // Platform errors may contain the note. Show only a local message.
+      }
+    }
+    if (mounted) {
+      showAppToast(
+        strings.shareFailed,
+        isError: true,
+        messenger: ScaffoldMessenger.maybeOf(context),
+      );
+    }
   }
 
   Future<bool> confirmAndDeleteNote(

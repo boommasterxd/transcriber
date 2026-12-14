@@ -69,7 +69,7 @@ class HoldRecordingRow extends StatelessWidget {
         const SizedBox(width: 6),
         Expanded(
           child: Container(
-            constraints: const BoxConstraints(minHeight: 54),
+            constraints: const BoxConstraints(minHeight: AppTheme.actionHeight),
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
             decoration: BoxDecoration(
               color: colors.accentSoft,
@@ -87,7 +87,7 @@ class SlidePauseTarget extends StatelessWidget {
   const SlidePauseTarget({
     required this.slide,
     required this.label,
-    this.size = 54,
+    this.size = AppTheme.actionHeight,
     super.key,
   });
 

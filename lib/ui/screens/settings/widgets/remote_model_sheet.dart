@@ -13,7 +13,8 @@ import '../../../../state/settings_controller.dart';
 import '../../../widgets/state_message.dart';
 import '../../../widgets/app_bottom_sheet.dart';
 import '../../../widgets/buttons.dart';
-import '../../../widgets/motion_transition.dart';
+import '../../../widgets/glass.dart';
+import '../../../widgets/motion.dart';
 import '../../../widgets/provider_logo.dart';
 import '../../../widgets/segmented_control.dart';
 import 'remote_model_options.dart';
@@ -31,6 +32,7 @@ Future<RemoteModelChoice?> showRemoteModelSheet(
   required RemoteStage stage,
   required RemoteModelSelection selection,
   required List<RemoteProviderId> allowedProviders,
+  bool pill = false,
 }) {
   final container = ProviderScope.containerOf(context, listen: false);
   final providers = _connectedProviders(
@@ -46,6 +48,7 @@ Future<RemoteModelChoice?> showRemoteModelSheet(
       stage: stage,
       selection: selection,
       allowedProviders: allowedProviders,
+      pill: pill,
     ),
   );
 }
@@ -66,11 +69,13 @@ class RemoteModelSheet extends ConsumerStatefulWidget {
     required this.stage,
     required this.selection,
     required this.allowedProviders,
+    this.pill = false,
   });
 
   final RemoteStage stage;
   final RemoteModelSelection selection;
   final List<RemoteProviderId> allowedProviders;
+  final bool pill;
 
   @override
   ConsumerState<RemoteModelSheet> createState() => _RemoteModelSheetState();
@@ -79,6 +84,7 @@ class RemoteModelSheet extends ConsumerStatefulWidget {
 class _RemoteModelSheetState extends ConsumerState<RemoteModelSheet> {
   late RemoteProviderId _provider;
   bool _completed = false;
+  bool _pullArmed = false;
 
   ProviderContainer get _container =>
       ProviderScope.containerOf(context, listen: false);
@@ -146,18 +152,6 @@ class _RemoteModelSheetState extends ConsumerState<RemoteModelSheet> {
     AsyncValue<List<RemoteModelInfo>>? catalog,
     RemoteModelsQuery query,
   ) {
-    final scrollView = _catalogScrollView(strings, providers, catalog, query);
-    // The catalog's loading state supplies static feedback in reduced motion.
-    final refresh = MediaQuery.disableAnimationsOf(context)
-        ? RefreshIndicator.noSpinner(
-            onRefresh: _refreshModels,
-            child: scrollView,
-          )
-        : RefreshIndicator(
-            onRefresh: _refreshModels,
-            semanticsLabel: strings.refreshModels,
-            child: scrollView,
-          );
     return CallbackShortcuts(
       bindings: {const SingleActivator(LogicalKeyboardKey.f5): _refreshModels},
       child: Semantics(
@@ -165,31 +159,42 @@ class _RemoteModelSheetState extends ConsumerState<RemoteModelSheet> {
           if (catalog != null)
             CustomSemanticsAction(label: strings.refreshModels): _refreshModels,
         },
-        child: refresh,
+        child: RefreshIndicator.noSpinner(
+          onRefresh: _refreshModels,
+          onStatusChange: _onPullStatus,
+          child: _catalogScrollView(strings, providers, catalog, query),
+        ),
       ),
     );
+  }
+
+  void _onPullStatus(RefreshIndicatorStatus? status) {
+    final armed =
+        status == RefreshIndicatorStatus.armed ||
+        status == RefreshIndicatorStatus.snap;
+    if (mounted && armed != _pullArmed) setState(() => _pullArmed = armed);
   }
 
   Widget _refreshButton(
     AppStrings strings,
     AsyncValue<List<RemoteModelInfo>>? catalog,
   ) {
-    final visible =
-        catalog?.isLoading == false &&
-        (catalog?.asData?.value.isNotEmpty ?? false);
+    final visible = catalog?.value?.isNotEmpty ?? false;
     return SizedBox.square(
       dimension: kMinInteractiveDimension,
-      child: MotionSwap(
-        value: visible,
-        child: visible
-            ? IconCircleButton(
-                icon: Icons.refresh_rounded,
-                semanticLabel: strings.refreshModels,
-                onTap: _refreshModels,
-                size: 36,
-              )
-            : const SizedBox.shrink(),
-      ),
+      child: catalog?.isLoading == true
+          ? GlassSurface(
+              child: Center(child: BusyDots(label: strings.modelsLoading)),
+            )
+          : _pullArmed || (visible && !catalog!.hasError)
+          ? IconCircleButton(
+              icon: _pullArmed
+                  ? Icons.arrow_upward_rounded
+                  : Icons.refresh_rounded,
+              semanticLabel: strings.refreshModels,
+              onTap: _refreshModels,
+            )
+          : null,
     );
   }
 
@@ -199,8 +204,12 @@ class _RemoteModelSheetState extends ConsumerState<RemoteModelSheet> {
     AsyncValue<List<RemoteModelInfo>>? catalog,
     RemoteModelsQuery query,
   ) => CustomScrollView(
-    shrinkWrap: true,
-    physics: const AlwaysScrollableScrollPhysics(),
+    key: ValueKey(query),
+    // Keep pull-to-refresh without Android stretching the header and rows.
+    scrollBehavior: ScrollConfiguration.of(context).copyWith(overscroll: false),
+    physics: const AlwaysScrollableScrollPhysics(
+      parent: ClampingScrollPhysics(),
+    ),
     slivers: [
       SliverToBoxAdapter(
         child: Padding(
@@ -244,9 +253,12 @@ class _RemoteModelSheetState extends ConsumerState<RemoteModelSheet> {
         RemoteModelOptions(
           query: query,
           catalog: catalog,
-          selectedModelId: _provider == widget.selection.provider
-              ? widget.selection.modelId
-              : null,
+          selection: (
+            pill: widget.pill,
+            id: _provider == widget.selection.provider
+                ? widget.selection.modelId
+                : null,
+          ),
           actions: (
             select: (modelId) => _selectModel(query, catalog, modelId),
             refresh: _refreshModels,
@@ -275,13 +287,9 @@ class _RemoteModelSheetState extends ConsumerState<RemoteModelSheet> {
         ? null
         : ref.watch(remoteModelsProvider(query));
     return AppBottomSheetFrame(
+      contentHeight: 480,
       contentPadding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
-      // Reserve the header and four rows so short lists and retries keep
-      // the provider switch under the user's finger.
-      child: ConstrainedBox(
-        constraints: BoxConstraints(minHeight: providers.length > 1 ? 348 : 0),
-        child: _catalogBody(strings, providers, catalog, query),
-      ),
+      child: _catalogBody(strings, providers, catalog, query),
     );
   }
 }

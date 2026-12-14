@@ -12,9 +12,46 @@ import '../../../../state/settings_controller.dart';
 import '../../../route_motion.dart';
 import '../../../widgets/motion.dart';
 import '../../../widgets/motion_transition.dart';
+import '../../../widgets/model_label.dart';
 import '../../../widgets/provider_logo.dart';
+import '../../../widgets/reserved_space.dart';
 import '../../../widgets/voice_ribbon.dart';
 import '../../settings/api_keys_screen.dart';
+
+/// Lay out the progress card and tabs in one slot. Large type can make the
+/// tabs stack vertically, so use their actual layout rather than a fixed height.
+class ReaderSectionControl extends StatelessWidget {
+  const ReaderSectionControl({
+    super.key,
+    required this.tabs,
+    required this.action,
+    required this.progressLabel,
+  });
+
+  final Widget? tabs;
+  final Widget? action;
+  final String? progressLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final choices = tabs;
+    if (choices == null) return action ?? const SizedBox.shrink();
+    final ready = action == null;
+    final label = progressLabel;
+    if (label == null) {
+      return MotionSwap(value: ready, child: action ?? choices);
+    }
+    return MotionSwap(
+      value: ready,
+      child: ready
+          ? ReservedSpace(
+              sample: SummaryAction.progressSize(context, label),
+              child: choices,
+            )
+          : ReservedSpace(sample: motionContent(true, choices), child: action!),
+    );
+  }
+}
 
 class SummaryAction extends ConsumerWidget {
   const SummaryAction({
@@ -106,7 +143,26 @@ class SummaryAction extends ConsumerWidget {
     );
   }
 
-  Widget _row(Widget mark, Widget label, [Widget? trailing]) => Padding(
+  // Only measure the two text lines. No hidden animation or subscription.
+  static Widget progressSize(BuildContext context, String label) {
+    final type = Theme.of(context).textTheme;
+    return _row(
+      const SizedBox(width: 42, height: 40),
+      Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(right: 23),
+            child: Text(label, style: type.titleSmall),
+          ),
+          const SizedBox(height: 4),
+          Text(' ', style: type.bodySmall),
+        ],
+      ),
+    );
+  }
+
+  static Widget _row(Widget mark, Widget label, [Widget? trailing]) => Padding(
     padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
     child: Row(
       children: [
@@ -215,7 +271,7 @@ class SummaryAction extends ConsumerWidget {
               ProviderLogo(provider: target.provider, size: 15),
               const SizedBox(width: 5),
               Flexible(
-                child: Text(
+                child: ModelLabel(
                   '${target.providerName} · ${modelName(target.name)}',
                   style: type.bodySmall?.copyWith(color: context.palette.muted),
                 ),

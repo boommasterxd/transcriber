@@ -1,3 +1,6 @@
+import '../../data/catalog/dictation_plan.dart';
+import '../../data/models/remote_provider.dart';
+import 'dictation_catalog.dart';
 import 'gemini_model_catalog.dart';
 import 'provider_model_capabilities.dart';
 import 'remote_model_info.dart';
@@ -6,11 +9,18 @@ import 'remote_model_info.dart';
 class ProviderModelCatalog {
   ProviderModelCatalog._(_CatalogModels models)
     : _transcription = _sortedModels(models.transcription),
-      _summaries = _sortedModels(models.summaries);
+      _summaries = _sortedModels(models.summaries),
+      dictation = Map.unmodifiable({
+        for (final id in models.transcription.keys)
+          id: ?models.routes.forFile(id),
+      });
+
+  final Map<String, DictationHint> dictation;
 
   factory ProviderModelCatalog.openAi(Iterable<Map> rows) {
-    final models = _CatalogModels();
+    final models = _CatalogModels(RemoteProviderId.openai);
     for (final row in rows) {
+      models.routes.add(row);
       final id = row['id'];
       if (id is! String) continue;
       final transcription =
@@ -26,9 +36,10 @@ class ProviderModelCatalog {
   static Future<ProviderModelCatalog> loadGooglePages(
     Stream<Iterable<Map>> pages,
   ) async {
-    final models = _CatalogModels();
+    final models = _CatalogModels(RemoteProviderId.google);
     await for (final rows in pages) {
       for (final row in rows) {
+        models.routes.add(row);
         final transcription = geminiCatalogModel(row, forTranscription: true);
         final summary = geminiCatalogModel(row, forTranscription: false);
         models.add(
@@ -57,6 +68,9 @@ class ProviderModelCatalog {
 }
 
 class _CatalogModels {
+  _CatalogModels(RemoteProviderId provider)
+    : routes = DictationCatalog(provider);
+  final DictationCatalog routes;
   final transcription = <String, RemoteModelInfo>{};
   final summaries = <String, RemoteModelInfo>{};
 

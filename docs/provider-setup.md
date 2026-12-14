@@ -47,7 +47,7 @@ Open **Settings → Model selection** to check which provider handles each step.
 | --- | --- | --- |
 | Speech to text | Audio and, on supported models, dictionary hints | When you tap **Transcribe**, select a file, open audio or share it to Transcriber. A recovered file selection requires confirmation. |
 | Keyboard or pill | Audio and supported dictionary hints, using the speech-to-text provider | Live as you speak or after recording ends, as shown in [dictation settings](using-transcriber.md#dictate-into-another-app). |
-| Advanced text cleanup | Recognized text and dictionary entries | Before summarization or insertion, potentially in several requests during live dictation. |
+| AI editing | Recognized text and dictionary entries | Before summarization or insertion, potentially in several requests during live dictation. |
 | Summary | Transcript text | Automatically when enabled for a recording or file, or when you request a summary for a note. Dictation never generates a summary. |
 
-Choosing **Advanced** for either input group enables the [cleanup model picker](using-transcriber.md#choose-how-to-clean-up-speech). You can use another connected provider even if summaries are off. Provider retention and charges depend on your account. Check [processing speed](using-transcriber.md#choose-a-processing-speed) before choosing a paid option.
+Choosing **AI editing** for either input group enables the [cleanup model picker](using-transcriber.md#choose-how-to-clean-up-speech). You can use another connected provider even if summaries are off. Provider retention and charges depend on your account. Check [processing speed](using-transcriber.md#choose-a-processing-speed) before choosing a paid option.
