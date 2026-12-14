@@ -46,7 +46,10 @@ case "${1:-}" in
   android)
     start_check detekt bash tool/quality/check_kotlin_quality.sh
     cd android
-    start_check native-tests ./gradlew :app:verifyAuditedAndroidDependencies :app:testDebugUnitTest
+    # A fresh CI checkout has no incremental Kotlin history to reuse.
+    start_check native-tests ./gradlew -Pkotlin.incremental=false \
+      -Pkotlin.compiler.execution.strategy=in-process \
+      :app:verifyAuditedAndroidDependencies :app:testDebugUnitTest
     ;;
   *)
     echo 'Expected dart or android.' >&2

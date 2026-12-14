@@ -3,3 +3,4 @@ com.transcriber.app.BoundedWaveWriter
 com.transcriber.app.ShareFileNamePolicy
 com.transcriber.app.ShareImportControl
 com.transcriber.app.ShareImportCoordinator
+com.transcriber.app.ReleaseAssets

@@ -1,5 +1,9 @@
 name: Set up project Flutter
 description: Install the FVM-pinned SDK using shared restore-only SDK and Pub stores.
+inputs:
+  restore-gradle:
+    description: Restore Gradle alongside Flutter on the Android CI runner.
+    default: 'false'
 outputs:
   flutter-sdk-hit:
     description: Native exact flutter-sdk restore result.
@@ -20,6 +24,23 @@ runs:
       id: flutter-sdk
       with:
         store: flutter-sdk
+        mode: ${{ inputs.restore-gradle == 'true' && 'identity' || 'restore' }}
+    - uses: ./.github/actions/dependency-cache
+      if: inputs.restore-gradle == 'true'
+      id: gradle
+      with:
+        store: gradle
+        mode: identity
+    - name: Restore Flutter and Gradle concurrently
+      if: inputs.restore-gradle == 'true'
+      uses: ./tool/ci/restore
+      env:
+        FLUTTER_KEY: ${{ steps.flutter-sdk.outputs.cache-key }}
+        FLUTTER_PREFIX: ${{ steps.flutter-sdk.outputs.cache-prefix }}
+        FLUTTER_PATHS: ${{ steps.flutter-sdk.outputs.cache-paths }}
+        GRADLE_KEY: ${{ steps.gradle.outputs.cache-key }}
+        GRADLE_PREFIX: ${{ steps.gradle.outputs.cache-prefix }}
+        GRADLE_PATHS: ${{ steps.gradle.outputs.cache-paths }}
     - uses: ./.github/actions/dependency-cache
       id: pub
       with:

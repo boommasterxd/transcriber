@@ -7,7 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
 
-const versions = ['28.0.13004108', '28.2.13676358'];
+const [obsolete, required] = ['28.0.13004108', '28.2.13676358'];
 const script = path.resolve(__dirname, '../../../tool/ci/setup_android_ndk.sh');
 
 function fixture(context) {
@@ -81,37 +81,35 @@ function lines(file) {
   return fs.existsSync(file) ? fs.readFileSync(file, 'utf8').trim().split('\n') : [];
 }
 
-test('preflight needs both pinned revisions and never changes the SDK', (context) => {
+test('preflight ignores obsolete revisions and never changes the SDK', (context) => {
   const setup = fixture(context);
-  install(setup, versions[0]);
+  install(setup, obsolete);
   const probe = () => run(setup, {}, ['--check-only']).status;
   assert.equal(probe(), 1);
-  install(setup, versions[1], '28.2.0');
+  install(setup, required, '28.2.0');
   assert.equal(probe(), 1);
-  install(setup, versions[1]);
+  install(setup, required);
   assert.equal(probe(), 0);
   assert.deepEqual(lines(setup.env.MOCK_LOG), []);
 });
 
 test('warm setup preserves validated installations and does not require sdkmanager', (context) => {
   const setup = fixture(context);
-  const directories = versions.map((version) => install(setup, version));
+  const directory = install(setup, required);
   fs.rmSync(setup.manager);
   const result = run(setup);
   assert.equal(result.status, 0, result.stderr);
   assert.deepEqual(lines(setup.env.MOCK_LOG), []);
-  for (const directory of directories) {
-    assert.equal(fs.readFileSync(path.join(directory, 'keep'), 'utf8'), 'existing installation');
-  }
+  assert.equal(fs.readFileSync(path.join(directory, 'keep'), 'utf8'), 'existing installation');
 });
 
-test('partial cache restores replace only the invalid installation', (context) => {
+test('invalid restores are replaced without touching unrelated revisions', (context) => {
   const setup = fixture(context);
-  const preserved = install(setup, versions[0]);
-  const replaced = install(setup, versions[1], '28.2.0');
+  const preserved = install(setup, obsolete);
+  const replaced = install(setup, required, '28.2.0');
   const result = run(setup);
   assert.equal(result.status, 0, result.stderr);
-  assert.deepEqual(lines(setup.env.MOCK_LOG), [versions[1]]);
+  assert.deepEqual(lines(setup.env.MOCK_LOG), [required]);
   assert.equal(fs.existsSync(path.join(preserved, 'keep')), true);
   assert.equal(fs.existsSync(path.join(replaced, 'keep')), false);
 });
@@ -120,7 +118,7 @@ test('persistent installation failure preserves its exit status and stops after 
   const setup = fixture(context);
   const result = run(setup, { MOCK_FAILURE: 'true' });
   assert.equal(result.status, 42);
-  assert.deepEqual(lines(setup.env.MOCK_LOG), Array(4).fill(versions[0]));
+  assert.deepEqual(lines(setup.env.MOCK_LOG), Array(4).fill(required));
   assert.deepEqual(lines(setup.env.MOCK_SLEEP_LOG), ['5', '10', '15']);
   assert.match(result.stderr, /could not be installed and validated/);
 });
@@ -129,6 +127,6 @@ test('sdkmanager success without the requested revision is rejected', (context) 
   const setup = fixture(context);
   const result = run(setup, { MOCK_INVALID: 'true' });
   assert.equal(result.status, 1);
-  assert.deepEqual(lines(setup.env.MOCK_LOG), Array(4).fill(versions[0]));
+  assert.deepEqual(lines(setup.env.MOCK_LOG), Array(4).fill(required));
   assert.match(result.stderr, /could not be installed and validated/);
 });

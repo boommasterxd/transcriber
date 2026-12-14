@@ -219,6 +219,10 @@ jobs:
         uses: ./.github/actions/dependency-cache
         with:
           store: gradle
+      - name: Restore verified Detekt tools
+        uses: ./.github/actions/dependency-cache
+        with:
+          store: detekt
       - name: Check Kotlin quality
         if: needs.changes.outputs.native != 'true'
         run: bash tool/quality/check_kotlin_quality.sh
@@ -265,16 +269,18 @@ jobs:
           java-version: |
             21
             17
-      - name: Restore shared Gradle dependencies
-        uses: ./.github/actions/dependency-cache
-        with:
-          store: gradle
-      - name: Set up Flutter
+      - name: Set up Flutter and restore Gradle dependencies
         uses: ./.github/actions/setup-flutter
+        with:
+          restore-gradle: 'true'
       - name: Resolve locked dependencies
         run: flutter pub get --enforce-lockfile
-      - name: Reuse or install pinned Android NDKs
+      - name: Reuse or install the pinned Android NDK
         uses: ./.github/actions/setup-android-ndk
+      - name: Restore verified Detekt tools
+        uses: ./.github/actions/dependency-cache
+        with:
+          store: detekt
       - name: Enforce native and shell file length
         if: ${{ !cancelled() }}
         run: node tool/ci/check-native-file-length.cjs

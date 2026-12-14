@@ -28,7 +28,7 @@ runs:
         CURRENT_REF: ${{ github.ref }}
         CURRENT_EVENT: ${{ github.event_name }}
         CURRENT_WORKFLOW: ${{ github.workflow }}
-        CACHE_KEY: android-ndk-v1-${{ runner.os }}-${{ runner.arch }}-28.0.13004108-28.2.13676358
+        CACHE_KEY: android-ndk-v1-${{ runner.os }}-${{ runner.arch }}-28.2.13676358
         CACHE_PREFIX: android-ndk-v1-${{ runner.os }}-${{ runner.arch }}-
       run: |
         if [[ "$SAVE_CACHE" != false && "$SAVE_CACHE" != true ]]; then
@@ -46,7 +46,7 @@ runs:
         fi
         printf 'sdk-root=%s\nkey=%s\n' "$sdk_root" "$CACHE_KEY" >> "$GITHUB_OUTPUT"
         printf 'prefix=%s\n' "$CACHE_PREFIX" >> "$GITHUB_OUTPUT"
-    - name: Check preinstalled NDKs before downloading the archive
+    - name: Check preinstalled NDK before downloading the archive
       id: local
       shell: bash
       run: |
@@ -60,10 +60,9 @@ runs:
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: |
-          ${{ steps.identity.outputs.sdk-root }}/ndk/28.0.13004108
           ${{ steps.identity.outputs.sdk-root }}/ndk/28.2.13676358
         key: ${{ steps.identity.outputs.key }}
-    - name: Validate or install pinned NDKs
+    - name: Validate or install pinned NDK
       shell: bash
       run: bash "$GITHUB_ACTION_PATH/../../../tool/ci/setup_android_ndk.sh"
     - name: Report NDK cache restoration
@@ -88,6 +87,5 @@ runs:
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: |
-          ${{ steps.identity.outputs.sdk-root }}/ndk/28.0.13004108
           ${{ steps.identity.outputs.sdk-root }}/ndk/28.2.13676358
         key: ${{ steps.identity.outputs.key }}
