@@ -83,7 +83,10 @@ class RecordControls extends StatelessWidget {
               child: TextButton.icon(
                 key: actions.resumeKey,
                 style: TextButton.styleFrom(
-                  minimumSize: const Size(48, 54),
+                  minimumSize: const Size(
+                    kMinInteractiveDimension,
+                    AppTheme.actionHeight,
+                  ),
                   padding: const EdgeInsets.symmetric(horizontal: 6),
                   backgroundColor: palette.accentSoft,
                   foregroundColor: palette.accentDeep,
@@ -108,7 +111,7 @@ class RecordControls extends StatelessWidget {
                       tooltip: pauseLabel,
                       onPressed: actions.togglePause,
                       style: IconButton.styleFrom(
-                        minimumSize: const Size.square(56),
+                        minimumSize: const Size.square(AppTheme.actionHeight),
                       ),
                       icon: MotionSwap(
                         value: paused,
@@ -151,7 +154,7 @@ class RecordControls extends StatelessWidget {
             ? null
             : Icons.stop_rounded,
         label: label,
-        height: compact ? 48 : 54,
+        compact: compact,
         onTap: actions.stop,
       );
     },

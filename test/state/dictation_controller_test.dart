@@ -6,19 +6,28 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:transcriber/data/catalog/dictation_mode.dart';
+import 'package:transcriber/data/catalog/dictation_plan.dart';
 import 'package:transcriber/data/database/app_database.dart';
 import 'package:transcriber/data/models/app_settings.dart';
 import 'package:transcriber/data/models/remote_provider.dart';
 import 'package:transcriber/data/models/speech_preferences.dart';
 import 'package:transcriber/data/models/transcription_language.dart';
+import 'package:transcriber/data/repositories/dictation_cache.dart';
 import 'package:transcriber/data/repositories/settings_repository.dart';
 import 'package:transcriber/services/dictation/dictation_platform.dart';
 import 'package:transcriber/services/dictation/live_transcription.dart';
+import 'package:transcriber/services/dictation/live_transcription_client_factory.dart';
+import 'package:transcriber/services/remote/provider_model_catalog.dart';
 import 'package:transcriber/state/dictation_controller.dart';
 import 'package:transcriber/state/dictation_state.dart';
 
+import '../services/dictation/live_test_support.dart';
 import 'dictation_test_support.dart';
 
+part 'dictation_controller_gemini_cases.dart';
+part 'dictation_discovery_cases.dart';
+part 'dictation_negotiation_cases.dart';
 part 'dictation_controller_pill_cases.dart';
 part 'dictation_controller_session_cases.dart';
 part 'dictation_controller_race_cases.dart';
@@ -66,6 +75,8 @@ void main() {
     _registerSafetyTests();
     _registerSessionRaceTests();
   });
+  group('discovery', _discoveryTests);
+  group('Gemini Live', _registerGeminiTests);
   group('pill', () {
     setUp(() => _initializeController(pill: true));
     _registerPillTests();

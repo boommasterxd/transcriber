@@ -37,6 +37,7 @@ final class CleanDictationClient implements LiveTranscriptionClient {
   Future<void> _pending = Future.value();
   final _queued = StringBuffer();
   static final _leadingPunctuation = RegExp(r'^[.,!?;:)}\]]');
+  LiveTranscriptionPartial? _latestDraft;
   var _inFlight = '';
   var _active = false;
   var _closed = false;
@@ -51,7 +52,10 @@ final class CleanDictationClient implements LiveTranscriptionClient {
 
   void _receive(LiveTranscriptionEvent event) {
     if (_closed || _disconnected) return;
-    if (event is LiveTranscriptionPartial && _active) return;
+    if (event is LiveTranscriptionPartial && _active) {
+      _latestDraft = event;
+      return;
+    }
     if (event is LiveTranscriptionDisconnected) {
       _flushOnDisconnect();
     }
@@ -59,6 +63,7 @@ final class CleanDictationClient implements LiveTranscriptionClient {
       if (!_closed) _events.add(event);
       return;
     }
+    _latestDraft = null;
     final segment = event.text.trim();
     if (segment.isEmpty) return;
     if (_config.speech.dictation == CleanupMode.automatic) {
@@ -91,6 +96,13 @@ final class CleanDictationClient implements LiveTranscriptionClient {
     if (_inFlight.isNotEmpty) _emitFinal(_inFlight);
     if (_queued.isNotEmpty) _emitFinal(_queued.toString());
     _queued.clear();
+    _releaseDraft();
+  }
+
+  void _releaseDraft() {
+    final draft = _latestDraft;
+    _latestDraft = null;
+    if (!_closed && draft != null) _events.add(draft);
   }
 
   // Combine turns received while a request is in flight. Stopping waits for
@@ -109,6 +121,7 @@ final class CleanDictationClient implements LiveTranscriptionClient {
     } finally {
       _inFlight = '';
       _active = false;
+      _releaseDraft();
     }
   }
 

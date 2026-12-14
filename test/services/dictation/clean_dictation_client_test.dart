@@ -80,6 +80,22 @@ void main() {
     },
   );
 
+  test('only the newest held draft follows a corrected turn', () async {
+    final (fixture, started, response) = _pendingEdit();
+    fixture.source.emit(const LiveTranscriptionFinal('First.'));
+    await started;
+    fixture.source.emit(const LiveTranscriptionPartial('Se'));
+    fixture.source.emit(const LiveTranscriptionPartial('Second'));
+    response.complete(jsonResponse({}, statusCode: 503));
+    await fixture.client.finish();
+    expect(fixture.finals, ['First.']);
+    expect(
+      fixture.events.whereType<LiveTranscriptionPartial>().single.text,
+      'Second',
+    );
+    expect(fixture.transport.requests, hasLength(1));
+  });
+
   test('closing discards queued text and suppresses late replies', () async {
     final (fixture, started, response) = _pendingEdit();
     fixture.source.emit(const LiveTranscriptionFinal('Discard this'));

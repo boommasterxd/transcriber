@@ -88,7 +88,11 @@ Iterable<Widget> _entries(String notes) sync* {
     r'^(fix|feat|chore|refactor|docs|test|perf|ci|build|style)(\([^)]{1,60}\))?!?:\s+',
   );
   final markdownLink = RegExp(r'\[([^\]\n]{1,256})\]\(https?://[^)\s]+\)');
-  for (final line in const LineSplitter().convert(notes)) {
+  final visibleNotes = notes.replaceAll(
+    RegExp(r'<!--.*?-->', dotAll: true),
+    '',
+  );
+  for (final line in const LineSplitter().convert(visibleNotes)) {
     final raw = line.trim();
     final title = heading.hasMatch(raw);
     final bullet = list.hasMatch(raw);

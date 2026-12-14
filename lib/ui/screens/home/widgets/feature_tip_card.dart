@@ -13,16 +13,20 @@ import '../../../../state/settings_controller.dart';
 import '../../../../state/speech_preferences_controller.dart';
 import '../../../keyboard/keyboard_status_loader.dart';
 import '../../../route_motion.dart';
-import '../../../widgets/motion_transition.dart';
 import '../../settings/model_settings_screen.dart';
 import '../../settings/settings_section_screen.dart';
 import '../../settings/speech_settings_screen.dart';
 
 /// Hold one suggestion stable until the user dismisses it or leaves the library.
 class FeatureTipCard extends ConsumerStatefulWidget {
-  const FeatureTipCard({super.key, required this.visible});
+  const FeatureTipCard({
+    super.key,
+    required this.visible,
+    required this.bottom,
+  });
 
   final bool visible;
+  final double bottom;
 
   @override
   ConsumerState<FeatureTipCard> createState() => _FeatureTipCardState();
@@ -33,8 +37,10 @@ class _FeatureTipCardState extends ConsumerState<FeatureTipCard> {
   bool _closed = false;
 
   @override
-  Widget build(BuildContext context) =>
-      MotionReveal(child: widget.visible && !_closed ? _suggestion() : null);
+  Widget build(BuildContext context) {
+    if (!widget.visible || _closed) return const SizedBox.shrink();
+    return _suggestion() ?? const SizedBox.shrink();
+  }
 
   Widget? _suggestion() {
     final tips = ref.watch(featureTipsProvider).asData?.value;
@@ -66,16 +72,27 @@ class _FeatureTipCardState extends ConsumerState<FeatureTipCard> {
           return const SizedBox.shrink();
         }
         if (_shown == null) _rememberTip(tip);
-        return _Tip(
-          tip: tip,
-          strings: strings,
-          onOpen: () => _open(tip),
-          onHide: (permanent) {
-            setState(() => _closed = true);
-            if (permanent) {
-              ref.read(featureTipsProvider.notifier).toggle(false, tip);
-            }
-          },
+        return Padding(
+          padding: EdgeInsets.only(bottom: widget.bottom),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.heightOf(context) * .34,
+            ),
+            child: SingleChildScrollView(
+              primary: false,
+              child: _Tip(
+                tip: tip,
+                strings: strings,
+                onOpen: () => _open(tip),
+                onHide: (permanent) {
+                  setState(() => _closed = true);
+                  if (permanent) {
+                    ref.read(featureTipsProvider.notifier).toggle(false, tip);
+                  }
+                },
+              ),
+            ),
+          ),
         );
       },
     );

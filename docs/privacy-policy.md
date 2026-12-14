@@ -44,11 +44,13 @@ Ein eigener API-Schlüssel und die jeweilige Audioaufnahme oder der Transkriptte
 
 ### Zwischenablage und Teilen
 
-Beim Kopieren legt die App das Transkript oder den markierten Ausschnitt in der Android-Zwischenablage ab. Beim Teilen einer Notiz übergibt die App den Titel, das Transkript und eine gegebenenfalls vorhandene Kurzfassung an die von Ihnen gewählte Ziel-App. Ist der Titel oder die Kurzfassung nachweislich KI-generiert, kennzeichnet die App den jeweiligen Text und gibt dessen KI-Herkunft auch maschinenlesbar mit.
+Beim Kopieren legt die App das Transkript oder den markierten Ausschnitt in der Android-Zwischenablage ab. Beim Teilen einer Notiz erhält die von Ihnen gewählte Ziel-App den Titel, das Transkript und, soweit vorhanden, die Zusammenfassung, Kernpunkte und Aufgaben einschließlich ihres Erledigungsstands. Bekannte KI-Inhalte sind im Markdown-Text gekennzeichnet.
 
 ### Diktieren
 
-Die Diktier-Tastatur und die Diktier-Pille verwenden das ausgewählte Transkriptionsmodell. Beim Live-Diktat überträgt die App das Mikrofonsignal während des Diktats an den gewählten Anbieter. Bei anderen Modellen hält die App das Audio vorübergehend im Arbeitsspeicher und sendet es erst am Ende der Aufnahme, auch beim Erreichen des Zeitlimits. Verwerfen Sie die Aufnahme vorher, wird in diesem Fall kein Audio gesendet. Die App legt für Diktate keine lokale Audiodatei an. Der erkannte Text erscheint im aktiven Textfeld.
+Die Diktier-Tastatur und die Diktier-Pille verwenden das ausgewählte Modell oder eine passende Live-Variante desselben Anbieters. Wenn Sie ein Diktat starten, kann die App vor der Aufnahme die Live-Unterstützung beim Anbieter prüfen. Dabei sendet sie weder Audio noch persönliche Texte oder Wörterbucheinträge. Um wiederholte Prüfungen zu vermeiden, speichert die App technische Angaben zum Modell und seinen Funktionen auf dem Gerät. Bestätigte Funktionen merkt sich die App ohne feste Frist. Sie aktualisiert die Einträge bei erkannten Änderungen und ersetzt ältere Einträge, wenn der Speicherplatz dafür ausgeschöpft ist. Unbestätigte Modellangaben verwendet sie bis zu 24 Stunden, ausdrückliche Ablehnungen einer Funktion bis zu einer Stunde. Wenn Sie den API-Schlüssel wechseln oder entfernen, setzt die App diese Angaben für den jeweiligen Anbieter zurück.
+
+Beim Live-Diktat überträgt die App das Mikrofonsignal während des Diktats an den gewählten Anbieter. Bei anderen Modellen hält die App das Audio vorübergehend im Arbeitsspeicher und sendet es erst am Ende der Aufnahme, auch beim Erreichen des Zeitlimits. Verwerfen Sie die Aufnahme vorher, wird in diesem Fall kein Audio gesendet. Die App legt für Diktate keine lokale Audiodatei an. Der erkannte Text erscheint im aktiven Textfeld.
 
 Wenn Sie ein Live-Diktat abbrechen, können bereits gesendete Audiodaten beim Anbieter verbleiben.
 

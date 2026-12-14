@@ -70,14 +70,15 @@ void _registerCatalogTests(_ConnectionsFixture fixture) {
     addTearDown(asrSubscription.close);
     addTearDown(summarySubscription.close);
 
-    final first = await fixture.container.read(asrProvider.future);
+    // Both choices must use the verified credential's catalog immediately.
+    final first = fixture.container.read(asrProvider).requireValue;
     expect(first.map((model) => model.id), ['gpt-4o-transcribe']);
-    final second = await fixture.container.read(summaryProvider.future);
+    final second = fixture.container.read(summaryProvider).requireValue;
     expect(second.map((model) => model.id), ['gpt-4o']);
     expect(fixture.tester.calls, [(asr.provider, 'old-key')]);
 
     await fixture.controller.connect(asr.provider, 'new-key');
-    final rotated = await fixture.container.read(asrProvider.future);
+    final rotated = fixture.container.read(asrProvider).requireValue;
     expect(rotated.map((model) => model.id), ['gpt-transcribe']);
     expect(fixture.tester.calls, [
       (asr.provider, 'old-key'),

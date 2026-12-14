@@ -8,6 +8,7 @@ import '../models/app_settings.dart';
 import '../models/remote_provider.dart';
 import '../models/speech_preferences.dart';
 import '../models/transcription_language.dart';
+import 'dictation_cache.dart';
 
 /// Persists non-secret settings in Drift and provider keys in secure storage.
 class SettingsRepository {
@@ -16,6 +17,7 @@ class SettingsRepository {
 
   final AppDatabase _database;
   final FlutterSecureStorage _secure;
+  late final dictationCache = DictationCache(_secure);
 
   static const _speechKey = 'speech_preferences_v1';
 
@@ -70,12 +72,19 @@ class SettingsRepository {
 
   Future<void> setApiKey(RemoteProviderId provider, String key) {
     _ensureSupported(provider);
-    return _secure.write(key: _apiKeyKey(provider), value: key);
+    return dictationCache.rotate(
+      provider,
+      () => _secure.write(key: _apiKeyKey(provider), value: key),
+      unchanged: () async => await apiKey(provider) == key,
+    );
   }
 
   Future<void> deleteApiKey(RemoteProviderId provider) {
     _ensureSupported(provider);
-    return _secure.delete(key: _apiKeyKey(provider));
+    return dictationCache.rotate(
+      provider,
+      () => _secure.delete(key: _apiKeyKey(provider)),
+    );
   }
 
   Future<Map<RemoteProviderId, bool>> connectedProviders() async {

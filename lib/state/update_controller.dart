@@ -103,7 +103,7 @@ class UpdateController extends Notifier<UpdateView> {
 
   Future<void> check() async {
     if (state.busy) return;
-    state = const UpdateView(stage: UpdateStage.checking);
+    state = UpdateView._checking(state);
     _verified = null;
     final client = _active = _client();
     try {

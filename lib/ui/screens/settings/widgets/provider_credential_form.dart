@@ -9,6 +9,7 @@ import '../../../../state/settings_controller.dart';
 import '../../../widgets/state_message.dart';
 import '../../../widgets/motion.dart';
 import '../../../widgets/motion_transition.dart';
+import '../../../widgets/reserved_space.dart';
 
 class ProviderCredentialForm extends ConsumerWidget {
   const ProviderCredentialForm({
@@ -32,10 +33,6 @@ class ProviderCredentialForm extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (provider == RemoteProviderId.google) ...[
-          Text(strings.geminiRequirements, style: hintStyle),
-          const SizedBox(height: 9),
-        ],
         _ProviderApiKeyInput(
           provider: provider,
           controller: controller,
@@ -165,12 +162,8 @@ class _ProviderApiKeyInput extends ConsumerWidget {
     final button = ValueListenableBuilder(
       valueListenable: controller,
       builder: (context, value, _) => _ProviderConnectButton(
-        label: busy
-            ? strings.providerChecking
-            : connected
-            ? strings.replaceKey
-            : strings.connect,
-        busy: busy,
+        label: connected ? strings.replaceKey : strings.connect,
+        progress: busy ? strings.providerChecking : null,
         onPressed: busy || value.text.trim().isEmpty ? null : actions.connect,
       ),
     );
@@ -268,17 +261,21 @@ class _ProviderApiKeyField extends ConsumerWidget {
 class _ProviderConnectButton extends StatelessWidget {
   const _ProviderConnectButton({
     required this.label,
-    required this.busy,
+    required this.progress,
     required this.onPressed,
   });
 
   final String label;
-  final bool busy;
+  final String? progress;
   final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
+    final text = Text(
+      label,
+      style: const TextStyle(fontWeight: FontWeight.w700),
+    );
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 48),
       child: FilledButton(
@@ -291,18 +288,12 @@ class _ProviderConnectButton extends StatelessWidget {
           ),
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
         ),
-        child: MotionSize(
-          alignment: Alignment.center,
-          child: MotionSwap(
-            value: busy,
-            child: busy
-                ? BusyDots(label: label)
-                : Text(
-                    label,
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-          ),
-        ),
+        child: progress == null
+            ? text
+            : ReservedSpace(
+                sample: text,
+                child: BusyDots(label: progress),
+              ),
       ),
     );
   }

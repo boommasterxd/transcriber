@@ -64,7 +64,8 @@ Tap the magnifying glass in **Transcripts** to search by title. Use **Clear sear
 - Without an overview, tap **Summarize transcript** to send the text to the provider shown on the button. This works even if the audio was deleted. Stop the request with the stop button. Automatic summaries stay off if you disabled them.
 - If the summary fails, you can still read the transcript. Tap **Retry summary** to send the text again. In a shared preview, tap **Save** to keep it. If saving fails, tap **Save** again to retry the local save without sending the audio again.
 - Tap play to listen to retained audio. Drag across the waveform to seek. The played portion uses your accent color and the remaining audio stays gray.
-- In a saved note, use **Copy transcript** for the text alone or **Share note** to open Android’s share menu.
+- **Copy transcript** copies only the spoken text. To copy an excerpt, select it and tap **Copy**.
+- **Share note** opens Android’s share menu with the title and transcript, plus any summary, numbered key points and tasks with their completion status. Known AI-generated sections are labelled. Apps that support Markdown can display the bold headings and lists. Other apps show the Markdown as text.
 
 ## Keep or remove audio
 
@@ -74,10 +75,15 @@ Open **Settings** on a phone or **Settings → General** on a tablet. Under **Pr
 
 Both [editions](../README.md#choose-your-apk) include the Transcriber keyboard. Full also offers the floating pill. The pill appears with other software keyboards. The Transcriber keyboard has its own controls. Only the pill requires Android Accessibility.
 
-Both settings pages show **Default transcription model**. Tap the model to change it across the app, including recordings, imports and shares. The change applies to the next dictation. With **GPT Transcribe** selected, the keyboard and pill show and use **GPT Live Transcribe**. Recordings and files still use **GPT Transcribe**. Long-press a name in the picker to see its exact identifier.
+Both settings pages show **Default transcription model**. Tap the model to change it across the app, including recordings, imports and shares. The change applies to the next dictation. The keyboard and pill can use a matching live version from the same provider. This includes **Gemini Transcribe 1**, **Gemini 3.5 Transcribe** and **GPT Transcribe**. Files and recordings keep the selected file model. Long-press a name in the picker to see its exact identifier.
+
+With **Cleaned up** selected, the Transcriber keyboard shows a draft as you speak. Gemini Transcribe Live can revise earlier words in that draft when you pause. For example, say “Tuesday” and then “change Tuesday to Wednesday”. Only the current dictation is editable. The floating pill can only append confirmed phrases. GPT Live Transcribe finalizes individual phrases during pauses.
 
 | Model label | When audio is sent |
 | --- | --- |
+| **Live check on start** | The app checks support before recording. The check sends no audio or personal text. If supported, audio streams while you speak. |
+| **Live audio** | The provider accepts streaming audio. The app has yet to observe when this model returns text. |
+| **Live audio · Segments** | Audio streams while you speak. Text usually appears when you pause. The pill inserts confirmed phrases only. |
 | **Live dictation** | Audio goes to the provider as you speak. With some models, the keyboard updates the text when you pause. The pill inserts each confirmed phrase while you dictate. Cancelling leaves inserted text in place. Discarding cannot recall audio already sent. |
 | **Send after recording** | Audio stays in memory until you stop or reach a limit. Discard beforehand to send nothing. |
 
@@ -113,21 +119,21 @@ With TalkBack and a hardware keyboard, focus the dictation pill and use the Acti
 
 ## Add names and technical terms
 
-Open **Settings → Text & dictionary → Dictionary**. Type the spelling you want and tap **+** or confirm on the keyboard. To add several terms, paste a list with one entry per line. The dictionary accepts up to 200 entries, each up to 48 characters long. Avoid the angle brackets `<` and `>`. Use the magnifying glass to search, tap a term to edit it or tap the minus icon to remove it. **Undo** restores a removed entry.
+Open **Settings → Cleanup & dictionary → Dictionary**. Type the spelling you want and tap **+** or confirm on the keyboard. To add several terms, paste a list with one entry per line. The dictionary accepts up to 200 entries, each up to 48 characters long. Avoid the angle brackets `<` and `>`. Use the magnifying glass to search, tap a term to edit it or tap the minus icon to remove it. **Undo** restores a removed entry.
 
 The app saves your list on the device. Supported models receive it as a spelling hint for new recordings, imports, shares and dictation. Suggestions can improve recognition, but a model can still mishear a word. Whisper accepts a shorter list. OpenAI diarization models skip hints during recognition.
 
 ## Choose how to clean up speech
 
-Under **Settings → Text & dictionary → Cleanup**, choose a mode for **Recordings & files** (including shared audio) and one for **Dictation keyboard** (**Keyboard & pill** in Full). Changes apply to the next session. Existing notes keep their text.
+Open **Settings → Cleanup & dictionary → Text cleanup**. Choose separately for **Recordings and audio files** (including shared audio) and **Dictation in text fields** (the keyboard and, in Full, the dictation pill). Changes apply to the next session. Existing notes keep their text.
 
 | Mode | What happens |
 | --- | --- |
-| **Off** | Keeps the provider's transcript. This is the default for recordings and files. |
-| **Auto** | Removes common filler sounds without an additional request. Supported models can also handle spoken corrections. This is the default for dictation. |
-| **Advanced** | Sends the recognized text and dictionary to the extra model shown before you enable it. Cleanup runs before summarization and adds processing time. Long recordings and live turns can incur multiple charges, even with summaries off. |
+| **Original** | Keeps the provider's transcript. This is the default for recordings and files. |
+| **Cleaned up** | Removes common filler sounds without an additional request. Supported models can also handle spoken corrections. This is the default for dictation. |
+| **AI editing** | Sends the recognized text and dictionary to the extra model shown before you enable it. Cleanup runs before summarization and adds processing time. Long recordings and live turns can incur multiple charges, even with summaries off. |
 
-Enable **Advanced** for at least one group, then open **Settings → Model selection → Text cleanup**. Choose a text model from any connected provider and confirm. Both groups share this choice when set to Advanced. Switching both to Off or Auto disables the picker. Your summary model stays unchanged.
+Enable **AI editing** for at least one group, then open **Settings → Model selection → AI editing**. Choose a text model from any connected provider and confirm. The model applies to both groups if you enable AI editing for both. The picker is disabled when neither group uses AI editing. Your summary model stays unchanged.
 
 If an edit fails, Transcriber keeps the original text for that request. Check names, numbers and corrections before sending a message. Cancelling live pill dictation leaves text already inserted in place.
 

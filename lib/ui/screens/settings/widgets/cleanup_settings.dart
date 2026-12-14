@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../core/edition.dart';
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/toast.dart';
@@ -12,6 +11,7 @@ import '../../../../state/settings_controller.dart';
 import '../../../../state/speech_preferences_controller.dart';
 import '../../../widgets/app_bottom_sheet.dart';
 import '../../../widgets/buttons.dart';
+import '../../../widgets/model_label.dart';
 import '../../../widgets/motion_transition.dart';
 import '../../../widgets/provider_logo.dart';
 import '../../../widgets/segmented_control.dart';
@@ -40,7 +40,7 @@ class CleanupSettings extends ConsumerWidget {
         ),
         const SizedBox(height: 14),
         _ModeCard(
-          title: standardEdition ? s.keyboardSection : s.cleanupDictation,
+          title: s.cleanupDictation,
           icon: Icons.keyboard_alt_outlined,
           mode: active.dictation,
           editor: active.selection(provider),
@@ -52,7 +52,7 @@ class CleanupSettings extends ConsumerWidget {
             children: [
               Flexible(
                 child: Text(
-                  s.shStep1,
+                  s.transcriptionTaskTitle,
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
               ),
@@ -60,7 +60,7 @@ class CleanupSettings extends ConsumerWidget {
               ProviderLogo(provider: provider, size: 18),
               const SizedBox(width: 10),
               Expanded(
-                child: Text(
+                child: ModelLabel(
                   modelName(id),
                   style: Theme.of(context).textTheme.labelLarge,
                 ),
@@ -100,6 +100,7 @@ class _ModeCard extends ConsumerWidget {
     final labels = [s.cleanupOff, s.cleanupAuto, s.cleanupAdvanced];
     final description = switch (mode) {
       CleanupMode.off => s.cleanupOffBody,
+      CleanupMode.automatic when dictation => s.cleanupDictationBody,
       CleanupMode.automatic => smart ? s.cleanupSmartBody : s.cleanupAutoBody,
       CleanupMode.advanced => s.cleanupAdvancedBody,
     };
@@ -162,7 +163,7 @@ class _ModeCard extends ConsumerWidget {
         );
     if (!saved && context.mounted) {
       showAppToast(
-        s.modelLoadFailed,
+        s.wordSaveError,
         isError: true,
         messenger: ScaffoldMessenger.maybeOf(context),
       );
@@ -211,7 +212,7 @@ class _AdvancedSheet extends StatelessWidget {
                 ProviderLogo(provider: editor.provider, size: 22),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Text(
+                  child: ModelLabel(
                     '${RemoteCatalog.provider(editor.provider).name} · ${modelName(editor.modelId)}',
                     style: t.titleSmall,
                   ),

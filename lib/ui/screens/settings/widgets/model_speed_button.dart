@@ -18,21 +18,22 @@ class ModelSpeedButton extends ConsumerWidget {
     required this.stage,
     required this.selection,
     required this.available,
+    required this.loading,
   });
 
   final bool compact;
   final RemoteStage stage;
   final RemoteModelSelection selection;
   final bool available;
+  final bool loading;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(stringsProvider);
     final preferences = ref.watch(speechPreferencesProvider);
-    final speeds = preferences.asData?.value.speeds;
-    final max = maximumSpeed(stage, selection.provider, selection.modelId);
-    final enabled =
-        speeds != null && available && max != ProcessingSpeed.standard;
+    final speeds = preferences.value?.speeds;
+    final reason = _disabledReason(s, preferences);
+    final enabled = reason == null;
     final selected =
         speeds?.forModel(stage, selection.provider, selection.modelId) ??
         ProcessingSpeed.standard;
@@ -43,11 +44,6 @@ class ModelSpeedButton extends ConsumerWidget {
       RemoteStage.cleanup => s.cleanupTitle,
     };
     final description = '$task, ${s.speedGroup}, ${labels[selected.index]}';
-    final reason = preferences.hasError
-        ? s.speechReadFailed
-        : !available
-        ? s.modelUnavailable
-        : s.speedUnavailable;
     final palette = context.palette;
     final iconOnly = compact || MediaQuery.textScalerOf(context).scale(13) > 14;
     return Semantics(
@@ -86,6 +82,14 @@ class ModelSpeedButton extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  String? _disabledReason(AppStrings s, AsyncValue<Object> preferences) {
+    if (loading || preferences.isLoading) return s.loading;
+    if (preferences.hasError) return s.speechReadFailed;
+    if (!available) return s.modelUnavailable;
+    final max = maximumSpeed(stage, selection.provider, selection.modelId);
+    return max == ProcessingSpeed.standard ? s.speedUnavailable : null;
   }
 
   Future<void> _choose(

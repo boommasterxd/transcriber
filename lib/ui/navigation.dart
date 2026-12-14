@@ -37,10 +37,16 @@ class AppNavigator {
     RecordHandoff? fromHold,
   }) => Navigator.of(context).push(_RecordRoute(context, origin, fromHold));
 
-  static Future<void> openDetail(BuildContext context, String noteId) =>
-      Navigator.of(
-        context,
-      ).push(fadeSlideRoute(context, TranscriptDetailScreen(noteId: noteId)));
+  static Future<void> openDetail(
+    BuildContext context,
+    String noteId,
+    String title,
+  ) => Navigator.of(context).push(
+    fadeSlideRoute(
+      context,
+      TranscriptDetailScreen(noteId: noteId, initialTitle: title),
+    ),
+  );
 
   /// Starts the processing [request]; the processing screen routes to the
   /// detail screen on success. When [replace] is true the current route is

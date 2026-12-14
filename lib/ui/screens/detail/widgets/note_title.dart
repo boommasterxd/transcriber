@@ -2,11 +2,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/app_palette.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/formatting.dart';
 import '../../../../data/models/transcript_note.dart';
 import '../../../widgets/note_source_mark.dart';
 import '../../../widgets/motion_transition.dart';
-import '../../../widgets/surfaces.dart';
+import '../../../widgets/navigation_title.dart';
 
 class NoteTitle extends StatelessWidget {
   const NoteTitle({
@@ -14,13 +15,15 @@ class NoteTitle extends StatelessWidget {
     required this.note,
     required this.strings,
     required this.preview,
-    this.pending = false,
+    this.reserveTitleLabel = false,
+    this.awaitingAudio = false,
   });
 
   final TranscriptNote note;
   final AppStrings strings;
   final bool preview;
-  final bool pending;
+  final bool reserveTitleLabel;
+  final bool awaitingAudio;
 
   @override
   Widget build(BuildContext context) {
@@ -33,27 +36,15 @@ class NoteTitle extends StatelessWidget {
           MotionSwap(
             value: note.title,
             alignment: Alignment.centerLeft,
-            child: ScreenTitle(note.title),
+            child: NavigationTitle(note.title, singleLine: true),
           ),
         ],
-        MotionReveal(
-          child: note.titleIsAiGenerated == true
-              ? Padding(
-                  padding: const EdgeInsets.only(top: 7),
-                  child: _detail(
-                    context,
-                    Icons.auto_awesome_outlined,
-                    strings.aiGeneratedTitle,
-                  ),
-                )
-              : null,
-        ),
       ],
     );
   }
 
   Widget _header(BuildContext context, BoxConstraints bounds) {
-    final withoutAudio = !preview && !pending && note.audioPath == null;
+    final withoutAudio = !preview && !awaitingAudio && note.audioPath == null;
     final stacked =
         withoutAudio &&
         bounds.maxWidth < MediaQuery.textScalerOf(context).scale(308);
@@ -103,6 +94,16 @@ class NoteTitle extends StatelessWidget {
           ),
         ),
         Text(metadata.join('  ·  '), style: type.bodySmall),
+        if (reserveTitleLabel || note.titleIsAiGenerated == true)
+          AnimatedOpacity(
+            opacity: note.titleIsAiGenerated == true ? 1 : 0,
+            duration: AppTheme.motion(context),
+            child: _detail(
+              context,
+              Icons.auto_awesome_outlined,
+              strings.aiGeneratedTitle,
+            ),
+          ),
       ],
     );
   }

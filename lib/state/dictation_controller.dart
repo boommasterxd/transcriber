@@ -4,15 +4,24 @@ import 'dart:collection';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import '../data/catalog/dictation_evidence.dart';
+import '../data/catalog/dictation_mode.dart';
+import '../data/catalog/dictation_plan.dart';
 import '../data/models/app_settings.dart';
+import '../data/models/remote_provider.dart';
 import '../data/models/speech_preferences.dart';
+import '../data/repositories/dictation_lease.dart';
 import '../data/repositories/settings_repository.dart';
 import '../services/dictation/dictation_platform.dart';
 import '../services/dictation/live_transcription.dart';
 import '../services/dictation/live_transcription_client_factory.dart';
+import '../services/remote/provider_model_capabilities.dart';
+import '../services/remote/remote_api_client.dart';
+import '../services/remote/remote_client_factory.dart';
 import 'dictation_state.dart';
 
 part 'dictation_connection.dart';
+part 'dictation_negotiation.dart';
 part 'dictation_session.dart';
 
 /// Coordinates one editor-bound, non-persistent dictation session.
@@ -61,6 +70,8 @@ final class DictationController extends ChangeNotifier {
   StreamSubscription<LiveTranscriptionEvent>? _clientSubscription;
   LiveTranscriptionClient? _client;
   LiveTranscriptionConfig? _config;
+  RemoteProviderClient? _catalogClient;
+  int _idleRevision = 0;
   KeyboardEditorState? _editor;
   KeyboardEditorState? _reportedEditor;
   Timer? _elapsedTimer;
@@ -94,13 +105,13 @@ final class DictationController extends ChangeNotifier {
   ValueListenable<List<double>> get waveformLevels => _waveformLevels;
 
   Future<void> initialize({AppSettings? initialSettings}) async {
-    if (initialSettings != null) updateIdleModel(initialSettings);
     _platformSubscription ??= _platform.events.listen(_handlePlatformEvent);
     final editor = await _platform.editorState();
     await _applyEditor(_reportedEditor ?? editor);
-    if (initialSettings == null) {
-      updateIdleModel(await _settingsRepository.load());
-    }
+    await _displayIdle(
+      initialSettings ?? await _settingsRepository.load(),
+      ++_idleRevision,
+    );
   }
 
   /// A delayed Android shortcut cannot start dictation in a different field.
@@ -136,21 +147,12 @@ final class DictationController extends ChangeNotifier {
       ),
     );
     try {
-      final config = await _readConfiguration(sessionId, generation);
-      if (config == null || !_ownsSession(sessionId, generation)) return;
-      _config = config;
-      _setState(
-        _state.copyWith(
-          selection: DictationModelSelection(
-            provider: config.provider,
-            modelId: config.modelId,
-          ),
-        ),
-      );
+      final requested = await _readConfiguration(sessionId, generation);
+      if (requested == null || !_ownsSession(sessionId, generation)) return;
+      await _negotiate(requested, sessionId, generation);
       if (!_ownsSession(sessionId, generation)) return;
+      final config = _config!;
       _startSessionLimits(sessionId, generation, config.sampleRate);
-      await _connect(sessionId);
-      if (!_ownsSession(sessionId, generation)) return;
       await _changeRecording(
         () => _platform.startRecording(sessionId, config.sampleRate),
       );
@@ -193,27 +195,21 @@ final class DictationController extends ChangeNotifier {
         await cancel();
         return;
       }
-      await _finishClient();
+      await _finishClient(sessionId, generation);
       if (!_ownsSession(sessionId, generation)) return;
       await _editorWrites;
       if (!_ownsSession(sessionId, generation)) return;
-      // Live pill finals, including the last turn, went through the writer.
-      final transcript = _insertsLive ? '' : _sessionTranscript;
-      if (transcript.isNotEmpty) {
-        final committed = await _platform.commitText(sessionId, transcript);
-        if (!committed && _ownsSession(sessionId, generation)) {
-          await _abortWithError('finalization_failed');
-          return;
-        }
-      }
+      await _commitRemaining(sessionId, generation);
       if (!_ownsSession(sessionId, generation)) return;
       await _endSession();
       if (generation + 1 == _sessionGeneration) _setReadyState();
     } catch (error) {
       if (_ownsSession(sessionId, generation)) {
-        await _abortWithError(
-          error is LiveConnectionException ? error.code : 'finalization_failed',
-        );
+        await _abortWithError(switch (error) {
+          LiveConnectionException(:final code) => code,
+          TimeoutException() => 'connection_timeout',
+          _ => 'finalization_failed',
+        });
       }
     }
   }
@@ -364,17 +360,7 @@ final class DictationController extends ChangeNotifier {
 
   void updateIdleModel(AppSettings settings) {
     if (_state.isActive) return;
-    final provider = settings.asrProvider;
-    final modelId = LiveDictationModelCatalog.modelFor(settings);
-    if (_state.provider == provider && _state.modelId == modelId) return;
-    _setState(
-      _state.copyWith(
-        selection: DictationModelSelection(
-          provider: provider,
-          modelId: modelId,
-        ),
-      ),
-    );
+    unawaited(_displayIdle(settings, ++_idleRevision));
   }
 
   void _setReadyState() {

@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart' show RenderSliver;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -22,14 +23,16 @@ import 'transcript_selection.dart';
 /// Saved notes and unsaved shared audio use the same lazy reading surface.
 /// A preview has no write actions until the user chooses to save it.
 class NoteReader extends ConsumerStatefulWidget {
-  const NoteReader({
+  NoteReader({
     super.key,
     required this.note,
     required this.strings,
     required this.onToggle,
-    this.automaticSummary,
+    ({StageInfo summary, bool awaitingAudio})? pending,
     this.split = false,
-  }) : saving = false;
+  }) : saving = false,
+       automaticSummary = pending?.summary,
+       awaitingAudio = pending?.awaitingAudio ?? false;
 
   const NoteReader.preview({
     super.key,
@@ -38,12 +41,14 @@ class NoteReader extends ConsumerStatefulWidget {
     required this.saving,
     this.automaticSummary,
     this.split = false,
-  }) : onToggle = null;
+  }) : onToggle = null,
+       awaitingAudio = false;
 
   final TranscriptNote note;
   final bool saving;
   final bool split;
   final StageInfo? automaticSummary;
+  final bool awaitingAudio;
   final AppStrings strings;
   final ValueChanged<int>? onToggle;
 
@@ -55,7 +60,7 @@ class NoteReaderState extends ConsumerState<NoteReader>
     with SingleTickerProviderStateMixin {
   late final _reveal = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 540),
+    duration: const Duration(milliseconds: 180),
     value: 1,
   );
 
@@ -69,13 +74,24 @@ class NoteReaderState extends ConsumerState<NoteReader>
   bool _requestedTranscript = false;
   bool _reading = false;
   bool _overviewReady = false;
-  double _pinnedOffset = 0;
+  bool _openingOverview = false;
+  late bool _automaticPreview = widget.automaticSummary != null;
+  StageInfo? _outgoingStatus;
+  final _sectionKey = GlobalKey();
   ScrollController? _reader;
   Widget? _transcriptColumn;
   TranscriptNote get _note => widget.note;
   AppStrings get _strings => widget.strings;
 
   bool get _hasOverview => _note.hasOverview;
+
+  // Only tab changes need the scroll distance past the header. Read the
+  // current sliver geometry on demand instead of rebuilding on every scroll.
+  double get _pinnedOffset {
+    final header = _sectionKey.currentContext?.findRenderObject();
+    if (header is! RenderSliver || header.geometry == null) return 0;
+    return header.constraints.scrollOffset;
+  }
 
   @override
   void didChangeDependencies() {
@@ -84,6 +100,8 @@ class NoteReaderState extends ConsumerState<NoteReader>
       return;
     }
     _reveal.value = 1;
+    _openingOverview = false;
+    _outgoingStatus = null;
     if (_transcript == _requestedTranscript) return;
     _transcript = _requestedTranscript;
     if (!_transcript) _overviewReady = false;
@@ -107,7 +125,15 @@ class NoteReaderState extends ConsumerState<NoteReader>
   // User intent outlives a clipboard confirmation or a scroll back to the top.
   // There is nothing to repaint until the overview actually becomes available.
   void markReading() {
-    if (!widget.split && !_hasOverview) _reading = true;
+    if (widget.split) return;
+    if (!_hasOverview) _reading = true;
+    if (_openingOverview) {
+      _reveal.forward();
+      setState(() {
+        _openingOverview = false;
+        _overviewReady = _requestedTranscript = true;
+      });
+    }
   }
 
   @override
@@ -120,14 +146,16 @@ class NoteReaderState extends ConsumerState<NoteReader>
         _strings != oldWidget.strings) {
       _transcriptColumn = null;
     }
-    if (widget.split != oldWidget.split) {
+    if (widget.split != oldWidget.split || _note.id != oldWidget.note.id) {
       // Stop an in-flight tab switch before its delayed scroll adjustment.
+      _outgoingStatus = null;
+      _openingOverview = false;
       _reveal.value = 1;
       _transcript = _requestedTranscript;
-      _pinnedOffset = 0;
       _overviewReady = false;
     }
     if (_note.id != oldWidget.note.id) {
+      _automaticPreview = widget.automaticSummary != null;
       _reading = _overviewReady = false;
       _requestedTranscript = _transcript = false;
       _reveal.value = 1;
@@ -136,11 +164,38 @@ class NoteReaderState extends ConsumerState<NoteReader>
       final scrolled = scroll != null && scroll.hasClients && scroll.offset > 1;
       _overviewReady = !widget.split && (_reading || scrolled);
       _requestedTranscript = _transcript = _overviewReady;
-      if (!_overviewReady && !MediaQuery.disableAnimationsOf(context)) {
-        _reveal.duration = const Duration(milliseconds: 450);
-        _reveal.forward(from: 0);
-      }
+      if (!_overviewReady) _showOverview(oldWidget.automaticSummary);
     }
+  }
+
+  Future<void> _showOverview(StageInfo? previous) async {
+    if (MediaQuery.disableAnimationsOf(context)) return;
+    if (widget.split && previous == null) {
+      _reveal.forward(from: 0);
+      return;
+    }
+    // Keep only one selectable document mounted. A touch during the outgoing
+    // fade cancels the switch before the paragraph under the finger disappears.
+    _openingOverview = true;
+    _transcript = !widget.split;
+    _outgoingStatus = widget.split ? previous : null;
+    try {
+      await _reveal
+          .animateBack(
+            .08,
+            duration: const Duration(milliseconds: 95),
+            curve: Curves.easeInOut,
+          )
+          .orCancel;
+    } on TickerCanceled {
+      return;
+    }
+    if (!mounted || !_openingOverview) return;
+    setState(() {
+      _outgoingStatus = null;
+      _openingOverview = _transcript = false;
+    });
+    _reveal.animateTo(1, curve: Curves.easeOutCubic);
   }
 
   @override
@@ -200,41 +255,26 @@ class NoteReaderState extends ConsumerState<NoteReader>
               slivers: [
                 SelectionContainer.disabled(
                   child: SliverToBoxAdapter(
-                    child: MotionSize(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: _intro(phase),
-                      ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: _intro(phase),
                     ),
                   ),
                 ),
-                if (widget.split && _hasOverview)
-                  const SliverToBoxAdapter(child: SizedBox(height: 18))
+                if (widget.split && _hasOverview && _outgoingStatus == null)
+                  const SliverToBoxAdapter(child: SizedBox(height: 14))
                 else
                   SelectionContainer.disabled(
-                    child: _sectionControl(context, controller, phase),
-                  ),
-                if (!widget.split && (_transcript || !_hasOverview))
-                  SliverFadeTransition(
-                    opacity: _reveal,
-                    sliver: TranscriptRows(
-                      lines: _note.transcript,
-                      heading: _hasOverview ? null : _strings.shTranscript,
-                      onInteraction: markReading,
-                    ),
-                  )
-                else if (_hasOverview)
-                  for (final section in _overview())
-                    SelectionContainer.disabled(child: section),
-                if (widget.onToggle != null && widget.automaticSummary == null)
-                  SliverFadeTransition(
-                    opacity: _reveal,
-                    sliver: SliverToBoxAdapter(
-                      child: SelectionContainer.disabled(
-                        child: _models(context),
-                      ),
+                    child: SliverFadeTransition(
+                      opacity: widget.split
+                          ? _reveal
+                          : kAlwaysCompleteAnimation,
+                      sliver: _sectionControl(context, controller, phase),
                     ),
                   ),
+                // Clip scrolling content at the header's actual lower edge.
+                // The page gradient stays visible around the pill throughout.
+                SliverClipRect(sliver: _readingContent(context)),
               ],
             ),
           ),
@@ -243,6 +283,40 @@ class NoteReaderState extends ConsumerState<NoteReader>
       if (widget.split) return view;
       return _selectableTranscript(view);
     },
+  );
+
+  Widget _readingContent(BuildContext context) => SliverMainAxisGroup(
+    slivers: [
+      if (!widget.split && (_transcript || !_hasOverview))
+        SliverFadeTransition(
+          opacity: _reveal,
+          sliver: TranscriptRows(
+            lines: _note.transcript,
+            heading: !_hasOverview || _overviewReady || _openingOverview
+                ? _strings.shTranscript
+                : null,
+            onInteraction: markReading,
+          ),
+        )
+      else if (_hasOverview && !_openingOverview)
+        SelectionContainer.disabled(
+          child: NoteOverview(
+            note: _note,
+            strings: _strings,
+            onToggle: widget.onToggle,
+            opacity: _reveal,
+          ),
+        ),
+      if (widget.onToggle != null &&
+          widget.automaticSummary == null &&
+          !_openingOverview)
+        SliverFadeTransition(
+          opacity: _reveal,
+          sliver: SliverToBoxAdapter(
+            child: SelectionContainer.disabled(child: _models(context)),
+          ),
+        ),
+    ],
   );
 
   Widget _selectableTranscript(Widget view) => TranscriptSelection(
@@ -257,20 +331,17 @@ class NoteReaderState extends ConsumerState<NoteReader>
       note: _note,
       strings: _strings,
       preview: widget.onToggle == null,
-      pending: widget.automaticSummary != null,
+      reserveTitleLabel: _automaticPreview,
+      awaitingAudio: widget.awaitingAudio,
     ),
-    MotionReveal(
-      child: switch (_note.audioPath) {
-        final path? => Padding(
-          padding: const EdgeInsets.only(top: 16),
-          child: DetailAudioPlayer(
-            audioPath: path,
-            durationSec: _note.durationSec,
-          ),
+    if (widget.awaitingAudio || _note.audioPath != null)
+      Padding(
+        padding: const EdgeInsets.only(top: 16),
+        child: DetailAudioPlayer(
+          audioPath: _note.audioPath,
+          durationSec: _note.durationSec,
         ),
-        null => null,
-      },
-    ),
+      ),
     MotionReveal(
       child: switch ((_note.summaryError, phase)) {
         (final error?, SummaryPhase.idle) => Padding(
@@ -293,35 +364,20 @@ class NoteReaderState extends ConsumerState<NoteReader>
         (_hasOverview || widget.automaticSummary != null) &&
         MediaQuery.heightOf(context) >= 440 &&
         MediaQuery.textScalerOf(context).scale(14) <= 21;
-    final control = MotionSize(
-      child: MotionSwap(
-        value: _hasOverview,
-        alignment: Alignment.topCenter,
-        child: Padding(
-          padding: EdgeInsets.only(
-            top: _hasOverview ? 18 : 14,
-            bottom: _hasOverview ? 16 : 24,
-          ),
-          child: _hasOverview ? _tabs(controller) : _summaryAction(phase),
-        ),
+    final control = Padding(
+      padding: const EdgeInsets.symmetric(vertical: 14),
+      child: ReaderSectionControl(
+        tabs: widget.split ? null : _tabs(controller),
+        action: _hasOverview && _outgoingStatus == null
+            ? null
+            : _summaryAction(phase),
+        progressLabel: _automaticPreview ? _strings.shSummarize : null,
       ),
     );
-    // The builder still tracks the current offset for tab changes. Reuse the
-    // sliver until pinning actually changes, including during a fling.
-    Widget pinned(Color color) => PinnedHeaderSliver(
-      child: RepaintBoundary(
-        child: ColoredBox(color: color, child: control),
-      ),
-    );
-    final regular = pin
-        ? pinned(Colors.transparent)
-        : SliverToBoxAdapter(child: control);
-    final sticky = pin ? pinned(context.palette.bg) : regular;
-    return SliverLayoutBuilder(
-      builder: (context, constraints) {
-        _pinnedOffset = constraints.scrollOffset;
-        return _pinnedOffset > 0 ? sticky : regular;
-      },
+    if (!pin) return SliverToBoxAdapter(key: _sectionKey, child: control);
+    return PinnedHeaderSliver(
+      key: _sectionKey,
+      child: RepaintBoundary(child: control),
     );
   }
 
@@ -359,13 +415,14 @@ class NoteReaderState extends ConsumerState<NoteReader>
     }
     return SummaryAction(
       note: _note,
-      phase: phase,
-      automaticTarget: widget.automaticSummary,
+      phase: _outgoingStatus == null ? phase : SummaryPhase.requesting,
+      automaticTarget: widget.automaticSummary ?? _outgoingStatus,
       preview: widget.onToggle == null,
     );
   }
 
   Future<void> _select(bool transcript, ScrollController scroll) async {
+    if (_openingOverview && transcript) return markReading();
     if (_requestedTranscript == transcript) return;
     final reduced = MediaQuery.disableAnimationsOf(context);
     setState(() => _requestedTranscript = transcript);
@@ -399,50 +456,6 @@ class NoteReaderState extends ConsumerState<NoteReader>
       _reveal.duration = const Duration(milliseconds: 210);
       _reveal.forward();
     }
-  }
-
-  List<Widget> _overview() {
-    final ai = _note.hasAiGeneratedSummary;
-    final todos = _note.todos;
-    final sections = <Widget>[
-      if (_note.gist.isNotEmpty)
-        NoteSummary(
-          label: ai
-              ? _strings.aiGeneratedSummary
-              : _strings.unknownSummaryOrigin,
-          text: _note.gist,
-          generated: ai,
-        ),
-      if (_note.points.isNotEmpty) ...[
-        NoteHeading(ai ? _strings.aiGeneratedPoints : _strings.shPoints),
-        NoteKeyPoints(points: _note.points),
-        const SliverToBoxAdapter(child: SizedBox(height: 10)),
-      ],
-      if (todos.isNotEmpty) ...[
-        NoteHeading(
-          ai ? _strings.aiGeneratedActions : _strings.shActions,
-          counter: widget.onToggle == null
-              ? null
-              : '${todos.where((item) => item.done).length} / ${todos.length}',
-        ),
-        NoteTodos(todos: todos, onToggle: widget.onToggle),
-      ],
-    ];
-    return [
-      for (final (index, section) in sections.indexed)
-        SliverFadeTransition(
-          opacity: _reveal.drive(
-            CurveTween(
-              curve: Interval(
-                (index * .08).clamp(0, .45),
-                1,
-                curve: Curves.easeOutCubic,
-              ),
-            ),
-          ),
-          sliver: section,
-        ),
-    ];
   }
 
   Widget _models(BuildContext context) => Padding(

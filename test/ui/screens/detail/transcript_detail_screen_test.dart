@@ -28,6 +28,13 @@ void main() {
     addTearDown(() => messenger.setMockMethodCallHandler(clipboard, null));
   });
 
+  testWidgets(
+    'copy keeps the transcript literal and share exports the labelled note',
+    (tester) => _checkNoteExport(tester, copies, strings),
+  );
+
+  testWidgets('empty legacy notes do not open the share sheet', _emptyExport);
+
   testWidgets('wide reader copies only the selected transcript excerpt', (
     tester,
   ) async {
@@ -74,6 +81,7 @@ void main() {
                   ? null
                   : (
                       note: preview,
+                      awaitingAudio: false,
                       summary: const StageInfo(
                         name: 'gpt-test',
                         provider: RemoteProviderId.openai,
@@ -102,6 +110,94 @@ void main() {
       expect(call.arguments, note.fullTranscriptText);
     },
   );
+}
+
+List<MethodCall> _captureShares() {
+  const channel = MethodChannel('dev.fluttercommunity.plus/share');
+  final messenger =
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  final shares = <MethodCall>[];
+  messenger.setMockMethodCallHandler(channel, (call) async {
+    shares.add(call);
+    return 'example.receiver';
+  });
+  addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+  return shares;
+}
+
+Future<void> _emptyExport(WidgetTester tester) async {
+  final shares = _captureShares();
+  final strings = AppStrings.of(AppLanguage.en);
+  final note = TranscriptNote.fromJson({
+    'id': 'empty',
+    'createdAt': '2026-01-01T10:00:00',
+  });
+  await tester.pumpWidget(_app(note, TranscriptDetailScreen(noteId: note.id)));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byTooltip(strings.actionShare));
+  await tester.pumpAndSettle();
+  expect(find.text(strings.shareFailed), findsOneWidget);
+  expect(shares, isEmpty);
+}
+
+Future<void> _checkNoteExport(
+  WidgetTester tester,
+  List<MethodCall> copies,
+  AppStrings strings,
+) async {
+  final shares = _captureShares();
+  final note = TranscriptNote.fromJson({
+    'id': 'export',
+    'createdAt': '2026-01-01T10:00:00',
+    'title': 'Team meeting',
+    'titleIsAiGenerated': true,
+    'gist': 'We meet on Wednesday.',
+    'points': ['Room 2', ' ', 'Start at ten'],
+    'todos': [
+      {'text': 'Book the room', 'done': true},
+      {'text': 'Bring drafts'},
+    ],
+    'transcript': [
+      {'text': 'Meet on Wednesday.'},
+      {'text': 'Bring *both* drafts.'},
+    ],
+  });
+  await tester.pumpWidget(_app(note, TranscriptDetailScreen(noteId: note.id)));
+  await tester.pumpAndSettle();
+  await tester.tap(find.byTooltip(strings.copyTranscript));
+  await tester.pump();
+  expect(copies.single.method, 'setSensitiveText');
+  expect(copies.single.arguments, 'Meet on Wednesday.\nBring *both* drafts.');
+  expect(shares, isEmpty);
+
+  await tester.tap(find.byTooltip(strings.actionShare));
+  await tester.pumpAndSettle();
+  expect(shares.single.method, 'share');
+  expect(shares.single.arguments, {
+    'subject': strings.voiceNote,
+    'text': r'''**Team meeting** (AI title)
+
+**AI-generated summary**
+
+We meet on Wednesday.
+
+**AI-generated key points**
+
+1. Room 2
+2. Start at ten
+
+**AI-generated tasks**
+
+- [x] Book the room
+- [ ] Bring drafts
+
+**Transcript**
+
+Meet on Wednesday.
+
+Bring \*both\* drafts.''',
+  });
+  expect(copies, hasLength(1));
 }
 
 Future<void> _selectFirstWord(WidgetTester tester) async {

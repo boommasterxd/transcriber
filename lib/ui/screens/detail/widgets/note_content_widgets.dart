@@ -1,9 +1,57 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../data/models/transcript_note.dart';
 import '../../../widgets/todo_tile.dart';
+
+class NoteOverview extends StatelessWidget {
+  const NoteOverview({
+    super.key,
+    required this.note,
+    required this.strings,
+    required this.onToggle,
+    required this.opacity,
+  });
+
+  final TranscriptNote note;
+  final AppStrings strings;
+  final ValueChanged<int>? onToggle;
+  final Animation<double> opacity;
+
+  @override
+  Widget build(BuildContext context) {
+    final ai = note.hasAiGeneratedSummary;
+    final todos = note.todos;
+    final sections = <Widget>[
+      if (note.gist.isNotEmpty)
+        NoteSummary(
+          label: ai ? strings.aiGeneratedSummary : strings.unknownSummaryOrigin,
+          text: note.gist,
+          generated: ai,
+        ),
+      if (note.points.isNotEmpty) ...[
+        NoteHeading(ai ? strings.aiGeneratedPoints : strings.shPoints),
+        NoteKeyPoints(points: note.points),
+        const SliverToBoxAdapter(child: SizedBox(height: 10)),
+      ],
+      if (todos.isNotEmpty) ...[
+        NoteHeading(
+          ai ? strings.aiGeneratedActions : strings.shActions,
+          counter: onToggle == null
+              ? null
+              : '${todos.where((item) => item.done).length} / ${todos.length}',
+        ),
+        NoteTodos(todos: todos, onToggle: onToggle),
+      ],
+    ];
+    return SliverFadeTransition(
+      opacity: opacity,
+      sliver: SliverMainAxisGroup(slivers: sections),
+    );
+  }
+}
 
 class NoteSummary extends StatelessWidget {
   const NoteSummary({

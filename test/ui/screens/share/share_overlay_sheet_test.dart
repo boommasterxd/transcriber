@@ -16,6 +16,11 @@ import 'share_test_support.dart';
 
 void main() {
   testWidgets(
+    'a touch during the summary fade keeps the transcript open',
+    _touchDuringFade,
+  );
+
+  testWidgets(
     'share starts once and a failed save can be retried without another upload',
     (tester) async {
       tester.platformDispatcher.accessibilityFeaturesTestValue =
@@ -94,6 +99,42 @@ void main() {
       expect(finished, isTrue);
     },
   );
+}
+
+Future<void> _touchDuringFade(WidgetTester tester) async {
+  final finishSummary = Completer<TranscriptNote>();
+  final controller = _FakeProcessingController([
+    finishSummary.future,
+  ], preview: shareTestNote(gist: '', points: [], todos: []));
+  tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+  await tester.pumpWidget(
+    _shareApp(
+      createProcessing: () => controller,
+      child: ShareSheetContent(
+        audio: const ManagedAudioFile(
+          path: '/audio/shared.m4a',
+          ownership: AudioOwnership.temporary,
+        ),
+        onFinished: () {},
+      ),
+    ),
+  );
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 300));
+  final paragraph = find.text('Transcript line');
+  final before = tester.getRect(paragraph);
+  finishSummary.complete(shareTestNote(gist: 'Finished overview'));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 40));
+  await tester.tap(paragraph);
+  await tester.pumpAndSettle();
+  expect(tester.getRect(paragraph), before);
+  expect(find.text('Finished overview'), findsNothing);
+  expect(find.bySemanticsLabel(shareTestStrings.overviewReady), findsOneWidget);
+  await tester.tap(find.text(shareTestStrings.overview));
+  await tester.pumpAndSettle();
+  expect(find.text('Finished overview'), findsOneWidget);
+  expect(controller.commitCalls, 0);
 }
 
 Future<void> _finishWhileReading(

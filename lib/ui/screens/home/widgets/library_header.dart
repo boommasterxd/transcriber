@@ -8,6 +8,7 @@ import '../../../../state/settings_controller.dart';
 import '../../../navigation.dart';
 import '../../../widgets/buttons.dart';
 import '../../../widgets/motion_transition.dart';
+import '../../../widgets/reserved_space.dart';
 import 'home_search_bar.dart';
 import 'model_shortcut.dart';
 
@@ -57,11 +58,10 @@ class LibraryHeader extends ConsumerWidget {
                   ),
                 ),
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: AppTheme.toolbarGap),
               IconCircleButton(
                 icon: searching ? Icons.close_rounded : Icons.search_rounded,
                 semanticLabel: searching ? strings.actionClose : strings.search,
-                size: 48,
                 onTap: onToggleSearch,
               ),
               MotionReveal(
@@ -69,9 +69,14 @@ class LibraryHeader extends ConsumerWidget {
                 alignment: AlignmentDirectional.centerEnd,
                 child: searching
                     ? null
-                    : IconCircleButton(
-                        icon: Icons.settings_outlined,
-                        onTap: () => AppNavigator.openSettings(context),
+                    : Padding(
+                        padding: const EdgeInsetsDirectional.only(
+                          start: AppTheme.toolbarGap,
+                        ),
+                        child: IconCircleButton(
+                          icon: Icons.settings_outlined,
+                          onTap: () => AppNavigator.openSettings(context),
+                        ),
                       ),
               ),
             ],
@@ -90,6 +95,11 @@ class LibraryHeader extends ConsumerWidget {
     final type = Theme.of(context).textTheme;
     final heading = (title.compact ? type.headlineMedium : type.headlineLarge)!;
     final count = title.count ?? 0;
+    final countStyle = AppTheme.mono(
+      color: context.palette.muted,
+      size: heading.fontSize! * 0.74,
+      weight: FontWeight.w500,
+    );
     return Semantics(
       header: true,
       excludeSemantics: true,
@@ -104,18 +114,11 @@ class LibraryHeader extends ConsumerWidget {
             textBaseline: TextBaseline.alphabetic,
             children: [
               Text(strings.homeTitle, style: heading),
-              if (count > 0)
-                MotionSwap(
-                  value: count,
-                  child: Text(
-                    '$count',
-                    style: AppTheme.mono(
-                      color: context.palette.muted,
-                      size: heading.fontSize! * 0.74,
-                      weight: FontWeight.w500,
-                    ),
-                  ),
-                ),
+              ReservedSpace(
+                alignment: AlignmentDirectional.centerStart,
+                sample: Text('00', style: countStyle),
+                child: Text(count > 0 ? '$count' : '', style: countStyle),
+              ),
             ],
           ),
         ),

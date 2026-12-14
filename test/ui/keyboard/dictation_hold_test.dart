@@ -2,6 +2,7 @@ import 'dart:ui' show SemanticsAction;
 
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter/services.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:transcriber/core/l10n/app_strings.dart';
@@ -10,6 +11,7 @@ import 'package:transcriber/core/theme/app_theme.dart';
 import 'package:transcriber/data/models/app_settings.dart';
 import 'package:transcriber/data/models/remote_provider.dart';
 import 'package:transcriber/data/models/speech_preferences.dart';
+import 'package:transcriber/data/repositories/dictation_cache.dart';
 import 'package:transcriber/data/repositories/settings_repository.dart';
 import 'package:transcriber/state/dictation_controller.dart';
 import 'package:transcriber/state/dictation_state.dart';
@@ -21,6 +23,8 @@ import '../../state/dictation_test_support.dart';
 
 class _Settings extends Fake implements SettingsRepository {
   @override
+  final dictationCache = DictationCache(const FlutterSecureStorage());
+  @override
   Future<AppSettings> load() async => AppSettings.initial();
   @override
   Future<String?> apiKey(RemoteProviderId provider) async => 'fixture';
@@ -30,6 +34,7 @@ class _Settings extends Fake implements SettingsRepository {
 }
 
 void main() {
+  setUp(() => FlutterSecureStorage.setMockInitialValues({}));
   testWidgets('Pill semantics pause, resume, and discard one recording', (
     tester,
   ) async {

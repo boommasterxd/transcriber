@@ -5,6 +5,7 @@ import '../../../../core/theme/app_palette.dart';
 import '../../../../core/toast.dart';
 import '../../../../data/models/remote_provider.dart';
 import '../../../../data/models/speech_preferences.dart';
+import '../../../../services/remote/remote_model_info.dart';
 import '../../../../state/connections_controller.dart';
 import '../../../../state/remote_models_provider.dart';
 import '../../../../state/settings_controller.dart';
@@ -35,12 +36,11 @@ class RemoteStageSettings extends ConsumerWidget {
     final settings = ref.watch(settingsControllerProvider);
     final cleanup = stage == RemoteStage.cleanup;
     final speech = cleanup ? ref.watch(speechPreferencesProvider) : null;
-    final preferences = speech?.asData?.value.forProvider(settings.asrProvider);
+    final preferences = speech?.value?.forProvider(settings.asrProvider);
     final inactive = cleanup && preferences?.advanced != true;
-    final card = inactive
+    return inactive
         ? _inactive(context, ref, speech!)
         : _card(context, ref, preferences?.editor);
-    return cleanup ? MotionSize(child: card) : card;
   }
 
   Widget _inactive(
@@ -132,6 +132,7 @@ class RemoteStageSettings extends ConsumerWidget {
                         Divider(height: 1, color: context.palette.line),
                         LayoutBuilder(
                           builder: (context, bounds) => SelectedModelRow(
+                            transcription: transcription,
                             key: ValueKey('model-row-${stage.name}'),
                             selection: selection,
                             catalog: catalog,
@@ -143,14 +144,11 @@ class RemoteStageSettings extends ConsumerWidget {
                               providers,
                             ),
                             speed: ModelSpeedButton(
-                              compact: bounds.maxWidth < 326,
+                              compact: bounds.maxWidth < 364,
                               stage: stage,
                               selection: selection,
-                              available:
-                                  catalog?.asData?.value.any(
-                                    (model) => model.id == selection.modelId,
-                                  ) ??
-                                  false,
+                              loading: catalog?.isLoading ?? false,
+                              available: _contains(catalog, selection.modelId),
                             ),
                           ),
                         ),
@@ -163,6 +161,11 @@ class RemoteStageSettings extends ConsumerWidget {
       ),
     );
   }
+
+  bool _contains(AsyncValue<List<RemoteModelInfo>>? catalog, String id) {
+    if (catalog == null || catalog.hasError) return false;
+    return catalog.value?.any((model) => model.id == id) ?? false;
+  }
 }
 
 Future<void> chooseRemoteModel(
@@ -170,13 +173,15 @@ Future<void> chooseRemoteModel(
   BuildContext context,
   WidgetRef ref,
   RemoteModelSelection selection,
-  List<RemoteProviderId> providers,
-) async {
+  List<RemoteProviderId> providers, {
+  bool pill = false,
+}) async {
   final choice = await showRemoteModelSheet(
     context,
     stage: stage,
     selection: selection,
     allowedProviders: providers,
+    pill: pill,
   );
   if (choice == null || !context.mounted) return;
   if (stage != RemoteStage.cleanup) {

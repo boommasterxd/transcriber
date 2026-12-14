@@ -1,9 +1,11 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import '../../data/catalog/dictation_plan.dart';
 import 'live_failure_classifier.dart';
 import 'live_socket.dart';
 import 'live_transcription.dart';
+import 'setup_rejection.dart';
 
 /// Gemini Live transcription client with the API key in a handshake header.
 final class GoogleLiveTranscriptionClient
@@ -32,6 +34,10 @@ final class GoogleLiveTranscriptionClient
       );
 
   final LiveTranscriptionConfig _config;
+  String _previous = '';
+  String _draft = '';
+  bool _sentAudio = false;
+  bool _finishing = false;
 
   @override
   Future<void> connect() => connectWithSetup(liveUri, {
@@ -41,6 +47,7 @@ final class GoogleLiveTranscriptionClient
   @override
   void addAudio(Uint8List pcm) {
     if (activeSocket == null || pcm.isEmpty || isClosed) return;
+    _sentAudio = true;
     send({
       'realtimeInput': {
         'audio': {
@@ -52,9 +59,12 @@ final class GoogleLiveTranscriptionClient
   }
 
   @override
-  Future<void> finish() => sendAndAwaitFinal({
-    'realtimeInput': {'audioStreamEnd': true},
-  });
+  Future<void> finish() {
+    _finishing = true;
+    return sendAndAwaitFinal({
+      'realtimeInput': {'audioStreamEnd': true},
+    });
+  }
 
   Map<String, Object> _setupMessage() {
     final languageCodes = <String>[];
@@ -67,9 +77,7 @@ final class GoogleLiveTranscriptionClient
         },
         'inputAudioTranscription': {
           'languageCodes': languageCodes,
-          // SMART rewrites earlier turns. A pill can append but cannot safely
-          // replace text already committed to another app.
-          'mode': 'VERBATIM',
+          'mode': _config.smartTranscript ? 'SMART' : 'VERBATIM',
           if (_config.speech.words.isNotEmpty)
             'customVocabulary': _config.speech.words,
         },
@@ -82,14 +90,15 @@ final class GoogleLiveTranscriptionClient
     if (isClosed) return;
     final message = decodeMessage(raw);
     if (message == null) return;
-    if (message.containsKey('setupComplete')) {
-      _handleSetupComplete(message);
-      return;
-    }
     if (message.containsKey('error')) {
       _handleProviderError(message);
       return;
     }
+    if (message.containsKey('setupComplete')) {
+      _handleSetupComplete(message);
+      return;
+    }
+    if (configuring || (!_sentAudio && !_finishing)) return;
     _handleServerContent(message);
   }
 
@@ -114,7 +123,14 @@ final class GoogleLiveTranscriptionClient
       rejectMalformedResponse();
       return;
     }
-    failSetupOrEmit(classifyProviderFailure(code: code, message: detail));
+    final status = error['status'];
+    final refused =
+        configuring && (status == null || status == 'INVALID_ARGUMENT')
+        ? setupRejection(code ?? status, detail)
+        : null;
+    failSetupOrEmit(
+      refused ?? classifyProviderFailure(code: code, message: detail),
+    );
   }
 
   void _handleServerContent(Map<String, dynamic> message) {
@@ -147,22 +163,45 @@ final class GoogleLiveTranscriptionClient
   }) {
     if (!content.containsKey(key)) return true;
     final value = content[key];
-    if (value is! Map || value['text'] is! String) {
+    if (value is! Map) {
       rejectMalformedResponse();
       return false;
     }
-    final rawText = value['text'] as String;
-    if (rawText.length > LiveTranscriptionLimits.maximumTranscriptCharacters) {
+    // The API omits text when a spoken edit clears the whole document.
+    final snapshot = !partial && _config.smartTranscript;
+    final rawText = snapshot && !value.containsKey('text') ? '' : value['text'];
+    if (rawText is! String ||
+        rawText.length > LiveTranscriptionLimits.maximumTranscriptCharacters) {
       rejectMalformedResponse();
       return false;
     }
     final text = rawText.trim();
-    if (text.isEmpty) return true;
+    if (text.isEmpty && !snapshot) return true;
+    _observe(text, partial);
     emit(
       partial ? LiveTranscriptionPartial(text) : LiveTranscriptionFinal(text),
     );
     if (!partial) completeFinalization();
     return true;
+  }
+
+  void _observe(String text, bool partial) {
+    final record = _config.observed;
+    if (record == null) return;
+    if (partial) {
+      _draft = text;
+      record(DictationFeature.partial);
+      if (!_finishing) record(DictationFeature.continuous);
+      return;
+    }
+    record(DictationFeature.finalText);
+    final revised = !text.startsWith(_previous);
+    final suffix = revised ? '' : text.substring(_previous.length).trimLeft();
+    if (_config.smartTranscript && (revised || !suffix.startsWith(_draft))) {
+      record(DictationFeature.correction);
+    }
+    _draft = '';
+    _previous = text;
   }
 
   static final Uri liveUri = Uri.parse(

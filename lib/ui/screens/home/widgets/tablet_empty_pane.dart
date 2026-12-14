@@ -28,7 +28,7 @@ class TabletEmptyPane extends ConsumerWidget {
         constraints: const BoxConstraints(maxWidth: AppTheme.readingWidth),
         child: SingleChildScrollView(
           primary: false,
-          child: MotionPane(
+          child: MotionSwap(
             value: title,
             child: title != null
                 ? HomeEmptyState(title: title)

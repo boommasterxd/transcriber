@@ -20,7 +20,7 @@ void main() {
       (connector) => GoogleLiveTranscriptionClient(
         const LiveTranscriptionConfig(
           provider: RemoteProviderId.google,
-          modelId: 'gemini-transcribe-live-1',
+          modelId: 'gemini-transcribe-1',
           credentials: DictationCredentials('secret-google-key'),
           languageCode: null,
           speech: SpeechPreferences(words: ['BigQuery']),
@@ -43,7 +43,7 @@ void _registerTranscriptionTests() {
     expect(setup['setup']['model'], 'models/gemini-transcribe-live-1');
     expect(setup['setup']['inputAudioTranscription'], {
       'languageCodes': <String>[],
-      'mode': 'VERBATIM',
+      'mode': 'SMART',
       'customVocabulary': ['BigQuery'],
     });
 

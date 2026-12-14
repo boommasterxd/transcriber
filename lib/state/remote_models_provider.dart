@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../data/catalog/dictation_evidence.dart';
 import '../data/catalog/model_name.dart';
 import '../data/models/remote_provider.dart';
 import '../services/remote/remote_api_client.dart';
@@ -23,10 +24,7 @@ final _remoteModelCatalogProvider = FutureProvider.autoDispose
       retry: (_, _) => null,
     );
 
-Future<_CatalogSnapshot?> _loadCatalog(
-  Ref ref,
-  RemoteProviderId provider,
-) async {
+FutureOr<_CatalogSnapshot?> _loadCatalog(Ref ref, RemoteProviderId provider) {
   final controller = ref.watch(connectionsControllerProvider.notifier);
   final (connected, revision, _) = ref.watch(
     connectionsControllerProvider.select(
@@ -42,9 +40,17 @@ Future<_CatalogSnapshot?> _loadCatalog(
   final verified = controller.takeVerifiedCatalog(provider, revision);
   if (verified != null) {
     final snapshot = _CatalogSnapshot(verified.catalog, verified.loadedAt);
-    if (!snapshot.isStale) return _keepCatalog(ref, snapshot);
+    if (!snapshot.isStale) return _keepCatalog(ref, provider, snapshot);
   }
 
+  return _fetchCatalog(ref, provider, controller);
+}
+
+Future<_CatalogSnapshot?> _fetchCatalog(
+  Ref ref,
+  RemoteProviderId provider,
+  ConnectionsController controller,
+) async {
   var disposed = false;
   RemoteProviderClient? pendingClient;
   ref.onDispose(() {
@@ -59,19 +65,53 @@ Future<_CatalogSnapshot?> _loadCatalog(
   try {
     final catalog = await client.loadModelCatalog();
     if (disposed) return null;
-    return _keepCatalog(ref, _CatalogSnapshot(catalog, DateTime.now()));
+    return _keepCatalog(
+      ref,
+      provider,
+      _CatalogSnapshot(catalog, DateTime.now()),
+    );
   } finally {
     pendingClient = null;
     client.close();
   }
 }
 
-_CatalogSnapshot _keepCatalog(Ref ref, _CatalogSnapshot snapshot) {
+_CatalogSnapshot _keepCatalog(
+  Ref ref,
+  RemoteProviderId provider,
+  _CatalogSnapshot snapshot,
+) {
   final link = ref.keepAlive();
   final expiration = Timer(_catalogRetention, link.close);
   ref.onDispose(expiration.cancel);
+  unawaited(_publishHints(ref, provider, snapshot.catalog));
   return snapshot;
 }
+
+Future<void> _publishHints(
+  Ref ref,
+  RemoteProviderId provider,
+  ProviderModelCatalog catalog,
+) async {
+  final cache = ref.read(settingsRepositoryProvider).dictationCache;
+  try {
+    final current = await cache.read(provider);
+    if (!ref.mounted) return;
+    await cache.catalog(provider, catalog.dictation, current.epoch);
+    if (ref.mounted) ref.invalidate(dictationEvidenceProvider(provider));
+  } catch (_) {
+    // A storage failure must not discard a valid live model list.
+  }
+}
+
+final dictationEvidenceProvider = FutureProvider.autoDispose
+    .family<DictationEvidence, RemoteProviderId>((ref, provider) {
+      ref.watch(connectionsControllerProvider);
+      return ref
+          .watch(settingsRepositoryProvider)
+          .dictationCache
+          .read(provider);
+    });
 
 /// Revalidates on picker entry or explicit refresh, without starting a second
 /// load while a shared request is already pending.

@@ -3,10 +3,13 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import '../../data/catalog/dictation_mode.dart';
+import '../../data/catalog/dictation_plan.dart';
+import '../../data/models/speech_preferences.dart';
 import '../remote/transcription_prompt.dart';
 import 'live_failure_classifier.dart';
 import 'live_socket.dart';
 import 'live_transcription.dart';
+import 'setup_rejection.dart';
 
 /// OpenAI Realtime transcription client using header-based BYOK authentication.
 final class OpenAiLiveTranscriptionClient
@@ -40,6 +43,9 @@ final class OpenAiLiveTranscriptionClient
   final LiveTranscriptionConfig _config;
   final Duration _finalizationTimeout;
   final Map<String, StringBuffer> _partials = {};
+  final _completed = <String>{};
+  final _seenDeltas = <String>{};
+  bool _sentAudio = false;
   String? _committedItemId;
   int _partialCharacters = 0;
   bool _audioPending = false;
@@ -61,10 +67,11 @@ final class OpenAiLiveTranscriptionClient
   void addAudio(Uint8List pcm) {
     if (activeSocket == null || pcm.isEmpty || isClosed) return;
     _audioPending = true;
+    _sentAudio = true;
     send({'type': 'input_audio_buffer.append', 'audio': base64Encode(pcm)});
-    if ((_config.mode == DictationMode.turns || _config.requireFinalSegments) &&
-        _turn.add(pcm, _config.sampleRate) &&
-        _finishing == null) {
+    // Even continuous transcription corrects its draft only on commit.
+    // Finalize at a speech pause while later audio keeps streaming.
+    if (_turn.add(pcm, _config.sampleRate) && _finishing == null) {
       unawaited(_commitWhileRecording());
     }
   }
@@ -111,8 +118,9 @@ final class OpenAiLiveTranscriptionClient
 
   Map<String, Object> _sessionUpdate() {
     final continuous = _config.mode == DictationMode.live;
+    final keywords = RegExp(r'^gpt-(?:live-)?transcribe(?:-|$)')
+        .hasMatch(_config.modelId);
     final language = _config.languageCode;
-    final keywords = continuous || _config.modelId == 'gpt-transcribe';
     final words = _config.speech.words;
     final transcription = <String, Object>{
       'model': _config.modelId,
@@ -120,7 +128,7 @@ final class OpenAiLiveTranscriptionClient
       if (language != null)
         if (keywords) 'languages': [language] else 'language': language,
       if (keywords && words.isNotEmpty) 'keywords': words,
-      'prompt': ?spellingPrompt(_config.modelId, words),
+      'prompt': ?_context(words, keywords),
     };
     return {
       'type': 'session.update',
@@ -137,6 +145,24 @@ final class OpenAiLiveTranscriptionClient
     };
   }
 
+  String? _context(List<String> words, bool keywords) {
+    final id = _config.modelId;
+    final spelling = spellingPrompt(id, words);
+    final freeText =
+        keywords ||
+        (id.startsWith('gpt-4o-') &&
+            id.contains('transcribe') &&
+            !id.contains('diarize'));
+    if (!freeText || _config.speech.dictation != CleanupMode.automatic) {
+      return spelling;
+    }
+    const style =
+        'A clean, punctuated dictation in the original language, '
+        'without filler words or false starts, retaining the final spoken '
+        'correction, names, negations and numbers.';
+    return spelling == null ? style : '$style Spellings: ${jsonEncode(words)}';
+  }
+
   @override
   void handleSocketMessage(Object? raw) {
     if (isClosed) return;
@@ -147,20 +173,42 @@ final class OpenAiLiveTranscriptionClient
       rejectMalformedResponse();
       return;
     }
-    if (type == 'session.updated') {
-      completeSetup();
-    } else if (type == 'input_audio_buffer.committed') {
-      _handleCommitted(message);
-    } else if (type == 'conversation.item.input_audio_transcription.delta') {
-      _handleDelta(message);
-    } else if (type ==
-        'conversation.item.input_audio_transcription.completed') {
-      _handleCompleted(message);
-    } else if (type == 'conversation.item.input_audio_transcription.failed') {
-      _handleError(message);
-    } else if (type == 'error') {
-      _handleError(message);
+    if (type == 'session.updated') return _acknowledge(message['session']);
+    if (type == 'error') return _handleError(message);
+    if (configuring || !_sentAudio) return;
+    switch (type) {
+      case 'input_audio_buffer.committed':
+        _handleCommitted(message);
+      case 'conversation.item.input_audio_transcription.delta':
+        _handleDelta(message);
+      case 'conversation.item.input_audio_transcription.completed':
+        _handleCompleted(message);
+      case 'conversation.item.input_audio_transcription.failed':
+        _handleError(message);
     }
+  }
+
+  void _acknowledge(Object? session) {
+    if (!configuring) return;
+    if (session == null && !_config.inspectSetup) {
+      completeSetup();
+      return;
+    }
+    if (session is! Map || session['type'] != 'transcription') {
+      rejectMalformedResponse();
+      return;
+    }
+    final audio = session['audio'];
+    final input = audio is Map ? audio['input'] : null;
+    final transcribe = input is Map ? input['transcription'] : null;
+    if (input is! Map ||
+        input['turn_detection'] != null ||
+        transcribe is! Map ||
+        transcribe['model'] != _config.modelId) {
+      failSetupOrEmit('configuration_rejected');
+      return;
+    }
+    completeSetup();
   }
 
   void _handleCommitted(Map<String, dynamic> message) {
@@ -169,7 +217,7 @@ final class OpenAiLiveTranscriptionClient
       rejectMalformedResponse();
       return;
     }
-    if (!_awaitingCommit) return;
+    if (!_awaitingCommit || _completed.contains(itemId)) return;
     _committedItemId = itemId as String;
     // With server VAD disabled, the next acknowledgement is our manual commit.
     _awaitingCommit = false;
@@ -187,7 +235,13 @@ final class OpenAiLiveTranscriptionClient
       rejectMalformedResponse();
       return;
     }
-    if (delta.isEmpty) return;
+    if (delta.isEmpty || _completed.contains(itemId)) return;
+    final event = message['event_id'];
+    if (_validItemId(event) && !_remember(_seenDeltas, event as String)) return;
+    _config.observed?.call(DictationFeature.partial);
+    if (!_awaitingCommit && itemId != _committedItemId && _audioPending) {
+      _config.observed?.call(DictationFeature.continuous);
+    }
     if ((!_partials.containsKey(itemId) &&
             _partials.length >= LiveTranscriptionLimits.maximumPartialItems) ||
         _partialCharacters + delta.length >
@@ -198,6 +252,9 @@ final class OpenAiLiveTranscriptionClient
     final partial = _partials.putIfAbsent(itemId as String, StringBuffer.new)
       ..write(delta);
     _partialCharacters += delta.length;
+    // A following turn can stream before the previous final arrives.
+    // Keep its draft behind the pending edit instead of overwriting it.
+    if (_committedItemId != null && itemId != _committedItemId) return;
     emit(LiveTranscriptionPartial(partial.toString()));
   }
 
@@ -211,15 +268,32 @@ final class OpenAiLiveTranscriptionClient
       rejectMalformedResponse();
       return;
     }
+    if (itemId != _committedItemId) return;
+    _remember(_completed, itemId as String);
     final partial = _partials.remove(itemId);
     if (partial != null) _partialCharacters -= partial.length;
-    if (itemId != _committedItemId) return;
     _committedItemId = null;
     final normalizedTranscript = transcript.trim();
+    _config.observed?.call(DictationFeature.finalText);
+    if (partial != null &&
+        !normalizedTranscript.startsWith(partial.toString().trim())) {
+      _config.observed?.call(DictationFeature.correction);
+    }
     if (normalizedTranscript.isNotEmpty) {
       emit(LiveTranscriptionFinal(normalizedTranscript));
+    } else if (partial != null) {
+      emit(const LiveTranscriptionPartial(''));
+    }
+    if (_partials.isNotEmpty) {
+      emit(LiveTranscriptionPartial(_partials.values.last.toString()));
     }
     _completeFinalization();
+  }
+
+  bool _remember(Set<String> ids, String id) {
+    if (!ids.add(id)) return false;
+    if (ids.length > 512) ids.remove(ids.first);
+    return true;
   }
 
   void _completeFinalization() {
@@ -251,7 +325,17 @@ final class OpenAiLiveTranscriptionClient
       }
       return;
     }
-    final failure = classifyProviderFailure(code: code, message: rawMessage);
+    final kind = error['type'];
+    final invalid = kind == null || kind == 'invalid_request_error';
+    final rejection = configuring && invalid
+        ? setupRejection(
+            code ?? error['type'],
+            rawMessage,
+            parameter: error['param'],
+          )
+        : null;
+    final failure =
+        rejection ?? classifyProviderFailure(code: code, message: rawMessage);
     failSetupOrEmit(failure);
     _failFinalization(failure);
   }
@@ -272,6 +356,8 @@ final class OpenAiLiveTranscriptionClient
   @override
   void onClosing() {
     _partials.clear();
+    _completed.clear();
+    _seenDeltas.clear();
     _partialCharacters = 0;
     _committedItemId = null;
     _audioPending = false;

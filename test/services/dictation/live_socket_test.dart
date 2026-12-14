@@ -222,6 +222,7 @@ void _registerIncomingFrameTests() {
     final connected = client.connect();
     connection.peer.add('{"setupComplete":{}}');
     await connected;
+    client.addAudio(Uint8List(2));
     final padding = 'a' * (3 * 1024 * 1024);
     connection.peer.add(utf8.encode(_partialMessage('First', padding)));
     connection.peer.add(_partialMessage('Second', padding));
@@ -263,6 +264,7 @@ void _registerIncomingFrameTests() {
       addTearDown(client.close);
       final events = collectEvents(client);
       await connectLiveClient(client, socket, {'setupComplete': {}});
+      client.addAudio(Uint8List(2));
       socket.controller.add(_partialMessage('Discarded', 'a' * (256 * 1024)));
       // Let the socket subscription receive the frame before discarding it.
       await Future<void>.value();

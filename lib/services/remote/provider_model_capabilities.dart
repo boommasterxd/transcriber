@@ -6,7 +6,7 @@ abstract final class ProviderModelCapabilities {
     r'^ft:([^:]+):[a-zA-Z0-9._-]+:[a-zA-Z0-9._-]*:[a-zA-Z0-9_-]+$',
   );
   static final _openAiText = RegExp(r'^(?:gpt-|chatgpt-|o\d+(?:[-.]|$))');
-  static final _openAiAudio = RegExp(r'^(?:gpt-|whisper-)');
+  static final _openAiAudio = RegExp(r'^(?:gpt-|chatgpt-|whisper-)');
   static final _specialistId = _tokens(
     'tts|image|imagen|video|sora|embedding|embeddings|moderation|robotics|'
     'robotic|omni|banana|veo|lyria|live|realtime|translate|translation|'

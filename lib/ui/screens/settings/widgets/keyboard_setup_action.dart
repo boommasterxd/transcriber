@@ -69,9 +69,6 @@ class KeyboardSetupAction extends StatelessWidget {
                       ),
                       const SizedBox(height: 14),
                       FilledButton.icon(
-                        style: FilledButton.styleFrom(
-                          minimumSize: const Size(48, 48),
-                        ),
                         onPressed: current.invoke,
                         icon: MotionSwap(
                           value: current.invoke == null,

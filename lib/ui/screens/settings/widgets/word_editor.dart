@@ -115,7 +115,6 @@ class _WordEditorState extends ConsumerState<WordEditor> {
               style: IconButton.styleFrom(
                 backgroundColor: filled ? p.action : p.accentSoft,
                 foregroundColor: filled ? p.onAction : p.action,
-                minimumSize: const Size.square(48),
               ),
               icon: MotionSwap(
                 value: _busy,

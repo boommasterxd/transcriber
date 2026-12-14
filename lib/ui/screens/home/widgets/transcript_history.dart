@@ -27,16 +27,16 @@ class TranscriptHistory extends StatelessWidget {
   final HistoryController history;
   final AppStrings strings;
   final String? selectedId;
-  final ValueChanged<String>? onSelect;
+  final void Function(String id, String title)? onSelect;
 
   @override
   Widget build(BuildContext context) {
     final window = feed;
-    if (window != null && window.paged) return _pages(context, window);
-    final groups = groupNotesByAge(
-      feed?.entries ?? const [],
-      now: DateTime.now(),
-    );
+    // Mount the first real list with its rows already in place. Only edits to
+    // an existing group should play the insertion and dismissal transitions.
+    if (window == null) return const SliverToBoxAdapter();
+    if (window.paged) return _pages(context, window);
+    final groups = groupNotesByAge(window.entries, now: DateTime.now());
     return SliverMainAxisGroup(
       slivers: [
         for (final period in HistoryPeriod.values)
@@ -128,9 +128,9 @@ class TranscriptHistory extends StatelessWidget {
           FocusScope.of(context).unfocus();
           final select = onSelect;
           if (select != null) {
-            select(note.id);
+            select(note.id, note.title);
           } else {
-            AppNavigator.openDetail(context, note.id);
+            AppNavigator.openDetail(context, note.id, note.title);
           }
         },
       ),

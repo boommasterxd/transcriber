@@ -4,18 +4,18 @@ import 'package:permission_handler/permission_handler.dart';
 
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/toast.dart';
-import '../../../widgets/content_loading.dart';
-import '../../../widgets/motion_transition.dart';
 import 'keyboard_setup_action.dart';
+
+typedef MicrophoneSetup = ({Widget step, bool granted});
 
 /// Requests microphone access from the app's activity for keyboard dictation.
 class KeyboardMicrophoneStep extends StatefulWidget {
   const KeyboardMicrophoneStep({
     required this.strings,
-    required this.next,
+    required this.builder,
     super.key,
   });
-  final Widget Function(bool granted) next;
+  final Widget Function(MicrophoneSetup?) builder;
 
   final AppStrings strings;
 
@@ -94,55 +94,43 @@ class _KeyboardMicrophoneStepState extends State<KeyboardMicrophoneStep>
   }
 
   @override
-  Widget build(BuildContext context) => MotionPane(
-    value: _permission == null,
-    child: _permission == null
-        ? ContentLoading(
-            label: widget.strings.loading,
-            shape: LoadingShape.settings,
-          )
-        : _steps(_permission!),
-  );
-
-  Widget _steps(PermissionStatus permission) {
+  Widget build(BuildContext context) {
+    final permission = _permission;
+    if (permission == null) return widget.builder(null);
     final strings = widget.strings;
     final permanentlyDenied = permission.isPermanentlyDenied;
     final granted = permission.isGranted;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        KeyboardSetupAction(
-          number: 1,
-          label: granted
-              ? strings.keyboardMicGranted
-              : _denied
-              ? strings.micNotGranted
-              : strings.dictationMic,
-          done: granted,
-          action: granted
-              ? null
-              : (
-                  title: permanentlyDenied
-                      ? strings.micPermissionSettings
-                      : strings.keyboardMicEnable,
-                  icon: permanentlyDenied
-                      ? Icons.open_in_new_rounded
-                      : Icons.mic_none_rounded,
-                  invoke: _requesting
-                      ? null
-                      : permanentlyDenied
-                      ? openAppSettings
-                      : _request,
-                  instructions: Text(
-                    permanentlyDenied
-                        ? strings.micBlockedHelp
-                        : strings.dictationMicHelp,
-                  ),
+    return widget.builder((
+      granted: granted,
+      step: KeyboardSetupAction(
+        number: 1,
+        label: granted
+            ? strings.keyboardMicGranted
+            : _denied
+            ? strings.micNotGranted
+            : strings.dictationMic,
+        done: granted,
+        action: granted
+            ? null
+            : (
+                title: permanentlyDenied
+                    ? strings.micPermissionSettings
+                    : strings.keyboardMicEnable,
+                icon: permanentlyDenied
+                    ? Icons.open_in_new_rounded
+                    : Icons.mic_none_rounded,
+                invoke: _requesting
+                    ? null
+                    : permanentlyDenied
+                    ? openAppSettings
+                    : _request,
+                instructions: Text(
+                  permanentlyDenied
+                      ? strings.micBlockedHelp
+                      : strings.dictationMicHelp,
                 ),
-        ),
-        const Divider(height: 1, indent: 18, endIndent: 18),
-        widget.next(granted),
-      ],
-    );
+              ),
+      ),
+    ));
   }
 }

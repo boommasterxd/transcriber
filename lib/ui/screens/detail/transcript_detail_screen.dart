@@ -10,7 +10,6 @@ import '../../../state/settings_controller.dart';
 import '../../widgets/app_scaffold.dart';
 import '../../widgets/load_failure.dart';
 import '../../widgets/motion_transition.dart';
-import '../../widgets/navigation_title.dart';
 import 'widgets/detail_header.dart';
 import 'widgets/note_detail_interactions.dart';
 import 'widgets/note_detail_status.dart';
@@ -25,12 +24,14 @@ class TranscriptDetailScreen extends ConsumerStatefulWidget {
     this.emptyPane,
     this.pending,
     this.initialNote,
+    this.initialTitle,
   });
 
   final String noteId;
   final Widget? emptyPane;
-  final ({TranscriptNote note, StageInfo summary})? pending;
+  final ({TranscriptNote note, StageInfo summary, bool awaitingAudio})? pending;
   final TranscriptNote? initialNote;
+  final String? initialTitle;
 
   @override
   ConsumerState<TranscriptDetailScreen> createState() =>
@@ -60,74 +61,87 @@ class _TranscriptDetailScreenState extends ConsumerState<TranscriptDetailScreen>
         (detail.isLoading && !detail.hasValue ? widget.initialNote : null);
     final strings = ref.watch(stringsProvider);
     void reload() => ref.invalidate(provider);
-    if (note == null) {
-      final missing = !detail.isLoading && !detail.hasError;
-      if (missing && _embedded) return widget.emptyPane!;
-      final status = NoteDetailStatus(
-        loading: detail.isLoading,
-        strings: strings,
-        retry: missing ? null : reload,
-      );
-      if (_embedded) return status;
-      return AppScaffold(
-        appBar: AppBar(title: NavigationTitle(strings.shTranscript)),
-        body: status,
-      );
-    }
+    final missing = note == null && !detail.isLoading && !detail.hasError;
+    if (missing && _embedded) return widget.emptyPane!;
     final content = ReaderLayout(
       singleColumnWidth: _embedded ? AppTheme.readingWidth : 744,
       builder: (_, split) => Column(
         children: [
-          _toolbar(note, strings),
-          MotionReveal(
-            child: detail.hasError && !detail.isLoading
-                ? ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxHeight: MediaQuery.heightOf(context) * .32,
-                    ),
-                    child: SingleChildScrollView(
-                      child: LoadFailure(
-                        message: strings.noteLoadFailed,
-                        strings: strings,
-                        retry: reload,
-                        compact: true,
+          _toolbar(note, strings, detail.isLoading),
+          if (note == null)
+            Expanded(
+              child: NoteDetailStatus(
+                loading: detail.isLoading,
+                strings: strings,
+                retry: missing ? null : reload,
+              ),
+            )
+          else ...[
+            MotionReveal(
+              child: detail.hasError && !detail.isLoading
+                  ? ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxHeight: MediaQuery.heightOf(context) * .32,
                       ),
-                    ),
-                  )
-                : null,
-          ),
-          Expanded(
-            child: NoteReader(
-              key: _reader,
-              split: split,
-              note: note,
-              strings: strings,
-              automaticSummary: pending?.summary,
-              onToggle: (index) =>
-                  ref.read(provider.notifier).toggleTodo(index),
+                      child: SingleChildScrollView(
+                        child: LoadFailure(
+                          message: strings.noteLoadFailed,
+                          strings: strings,
+                          retry: reload,
+                          compact: true,
+                        ),
+                      ),
+                    )
+                  : null,
             ),
-          ),
+            Expanded(
+              child: NoteReader(
+                key: _reader,
+                split: split,
+                note: note,
+                strings: strings,
+                pending: pending == null
+                    ? null
+                    : (
+                        summary: pending.summary,
+                        awaitingAudio: pending.awaitingAudio,
+                      ),
+                onToggle: (index) =>
+                    ref.read(provider.notifier).toggleTodo(index),
+              ),
+            ),
+          ],
         ],
       ),
     );
     return _embedded ? content : AppScaffold(body: SafeArea(child: content));
   }
 
-  Widget _toolbar(TranscriptNote note, AppStrings strings) => DetailHeader(
-    title: note.title,
-    strings: strings,
-    copied: copiedNoteId == note.id,
-    actions: (
-      back: _embedded ? null : () => Navigator.of(context).maybePop(),
-      share: () {
-        _reader.currentState?.markReading();
-        shareNote(note);
-      },
-      copy: () {
-        _reader.currentState?.markReading();
-        copyNote(note);
-      },
-      delete: widget.pending == null ? () => _delete(note) : null,
-    ),
-  );
+  Widget _toolbar(TranscriptNote? note, AppStrings strings, bool loading) =>
+      DetailHeader(
+        title:
+            note?.title ??
+            (loading ? widget.initialTitle : null) ??
+            strings.shTranscript,
+        strings: strings,
+        copied: note != null && copiedNoteId == note.id,
+        actions: (
+          back: _embedded ? null : () => Navigator.of(context).maybePop(),
+          share: note == null
+              ? null
+              : () {
+                  _reader.currentState?.markReading();
+                  shareNote(note);
+                },
+          copy: note == null
+              ? null
+              : () {
+                  _reader.currentState?.markReading();
+                  copyNote(note);
+                },
+          delete: widget.pending == null && note != null
+              ? () => _delete(note)
+              : null,
+        ),
+      );
 }

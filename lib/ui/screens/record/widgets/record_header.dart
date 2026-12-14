@@ -4,6 +4,7 @@ import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../widgets/motion_transition.dart';
+import '../../../widgets/reserved_space.dart';
 
 class RecordHeader extends StatelessWidget {
   const RecordHeader({
@@ -60,7 +61,10 @@ class RecordHeader extends StatelessWidget {
                         size: 19,
                       ),
                     ),
-                    label: MotionSize(
+                    label: ReservedSpace(
+                      sample: Text(
+                        captured ? strings.cancel : strings.recCancel,
+                      ),
                       alignment: Alignment.centerRight,
                       child: MotionSwap(
                         value: captured,
@@ -73,7 +77,6 @@ class RecordHeader extends StatelessWidget {
                       foregroundColor: captured
                           ? context.palette.coralInk
                           : context.palette.ink,
-                      minimumSize: const Size(48, 48),
                     ),
                   ),
           ),

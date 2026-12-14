@@ -6,19 +6,23 @@ import '../../../../core/theme/app_palette.dart';
 import '../../../../data/catalog/dictation_mode.dart';
 import '../../../../data/catalog/model_name.dart';
 import '../../../../data/catalog/remote_catalog.dart';
-import '../../../../services/dictation/live_transcription.dart';
+import '../../../../data/models/remote_provider.dart';
+import '../../../../state/dictation_display.dart';
 import '../../../../services/dictation/dictation_platform.dart';
 import '../../../../state/connections_controller.dart';
 import '../../../../state/settings_controller.dart';
 import '../../../keyboard/keyboard_status_loader.dart';
 import '../../../widgets/content_loading.dart';
 import '../../../widgets/load_failure.dart';
+import '../../../widgets/model_label.dart';
+import '../../../widgets/reserved_space.dart';
 import '../../../widgets/state_message.dart';
 import '../../../widgets/motion_transition.dart';
 import '../../../widgets/provider_logo.dart';
 import '../../../widgets/surfaces.dart';
 import '../api_keys_screen.dart';
 import 'dictation_preview.dart';
+import 'keyboard_guide.dart';
 import 'keyboard_microphone_step.dart';
 import 'keyboard_setup_action.dart';
 import 'pill_setup.dart';
@@ -43,10 +47,13 @@ class KeyboardSection extends ConsumerWidget {
     final provider = ref.watch(settingsControllerProvider).asrProvider;
     final connected =
         ref.watch(connectionsControllerProvider)[provider] == true;
-    return KeyboardStatusLoader(
+    // Read both platform states in parallel. Mount the steps and their
+    // footer together so the guide never travels down an unfinished form.
+    Widget content(MicrophoneSetup? mic) => KeyboardStatusLoader(
       platform: platform,
-      builder: (context, status, actions) => MotionSize(
-        child: Column(
+      builder: (context, status, actions) {
+        final waiting = status == null || connected && mic == null;
+        return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             DictationPreview(
@@ -54,6 +61,10 @@ class KeyboardSection extends ConsumerWidget {
               title: pill ? strings.pillMode : strings.keyboardMode,
             ),
             const SizedBox(height: 16),
+            if (!pill || status?.pill != null) ...[
+              _DefaultModel(pill: pill),
+              const SizedBox(height: 14),
+            ],
             if (actions.failed)
               LoadFailure(
                 message: strings.setupReadFailed,
@@ -61,7 +72,7 @@ class KeyboardSection extends ConsumerWidget {
                 strings: strings,
                 retry: actions.refresh,
               )
-            else if (status == null)
+            else if (waiting)
               ContentLoading(
                 label: strings.loading,
                 shape: LoadingShape.settings,
@@ -71,45 +82,60 @@ class KeyboardSection extends ConsumerWidget {
                 icon: Icons.phone_android_rounded,
                 title: strings.pillUnavailable,
               )
-            else ...[
-              _DefaultModel(pill: pill),
-              const SizedBox(height: 14),
-              if (!connected)
-                SettingsNavigationTile(
-                  title: strings.addKey,
-                  icon: Icons.key_rounded,
-                  page: const ApiKeysScreen(),
-                ),
-              if (connected || (pill && status.pill == true))
-                _setup(strings, status, actions, connected),
-              MotionReveal(
-                child: pill && status.pill == true
-                    ? Padding(
-                        padding: const EdgeInsets.fromLTRB(4, 12, 4, 0),
-                        child: Text(strings.pillGesture),
-                      )
-                    : null,
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(5, 14, 5, 0),
-                child: Text(
-                  strings.keyboardPrivacy,
-                  style: Theme.of(context).textTheme.bodySmall
-                      ?.copyWith(height: 1.4),
-                ),
-              ),
+            else
+              ..._instructions(context, strings, status, actions, mic),
+            if (!pill && (actions.failed || !waiting)) ...[
+              const SizedBox(height: 16),
+              const KeyboardGuide(),
             ],
           ],
+        );
+      },
+    );
+    return connected
+        ? KeyboardMicrophoneStep(strings: strings, builder: content)
+        : content(null);
+  }
+
+  List<Widget> _instructions(
+    BuildContext context,
+    AppStrings strings,
+    KeyboardStatus status,
+    KeyboardStatusActions actions,
+    MicrophoneSetup? mic,
+  ) {
+    final activePill = pill && status.pill == true;
+    return [
+      if (mic == null)
+        SettingsNavigationTile(
+          title: strings.addKey,
+          icon: Icons.key_rounded,
+          page: const ApiKeysScreen(),
+        ),
+      if (mic != null || activePill) _setup(strings, status, actions, mic),
+      MotionReveal(
+        child: activePill
+            ? Padding(
+                padding: const EdgeInsets.fromLTRB(4, 12, 4, 0),
+                child: Text(strings.pillGesture),
+              )
+            : null,
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(5, 14, 5, 0),
+        child: Text(
+          strings.keyboardPrivacy,
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(height: 1.4),
         ),
       ),
-    );
+    ];
   }
 
   Widget _setup(
     AppStrings strings,
     KeyboardStatus status,
     KeyboardStatusActions actions,
-    bool connected,
+    MicrophoneSetup? mic,
   ) {
     Widget next(bool granted) => pill
         ? PillSetup(
@@ -129,9 +155,16 @@ class KeyboardSection extends ConsumerWidget {
       clip: true,
       child: Material(
         type: MaterialType.transparency,
-        child: connected
-            ? KeyboardMicrophoneStep(strings: strings, next: next)
-            : next(false),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (mic != null) ...[
+              mic.step,
+              const Divider(height: 1, indent: 18, endIndent: 18),
+            ],
+            next(mic?.granted ?? false),
+          ],
+        ),
       ),
     );
   }
@@ -148,8 +181,10 @@ class _DefaultModel extends ConsumerWidget {
     final settings = ref.watch(settingsControllerProvider);
     final provider = settings.asrProvider;
     final modelId = settings.asrModelId(provider);
-    final dictationId = LiveDictationModelCatalog.modelFor(settings);
-    final mode = DictationMode.forModel(provider, dictationId);
+    final target = ref.watch(
+      dictationDisplayProvider((provider: provider, pill: pill)),
+    )(modelId);
+    final dictationId = target.id;
     final connections = ref.watch(connectionsControllerProvider);
     final providers = RemoteCatalog.asrProviders
         .where((p) => connections[p] == true)
@@ -161,10 +196,14 @@ class _DefaultModel extends ConsumerWidget {
         borderRadius: BorderRadius.circular(18),
         onTap: providers.isEmpty
             ? null
-            : () => chooseRemoteModel(RemoteStage.transcription, context, ref, (
-                provider: provider,
-                modelId: modelId,
-              ), providers),
+            : () => chooseRemoteModel(
+                RemoteStage.transcription,
+                context,
+                ref,
+                (provider: provider, modelId: modelId),
+                providers,
+                pill: pill,
+              ),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
           child: Row(
@@ -183,21 +222,14 @@ class _DefaultModel extends ConsumerWidget {
                     children: [
                       Text(strings.dictationDefault, style: type.bodySmall),
                       const SizedBox(height: 2),
-                      Text(
+                      ModelLabel(
                         dictationId == modelId
                             ? ref.watch(transcriptionNameProvider)
                             : modelName(dictationId),
                         style: type.titleMedium,
                       ),
                       const SizedBox(height: 3),
-                      Text(
-                        strings.dictationTransfer(
-                          mode,
-                          RemoteCatalog.provider(provider).name,
-                          pill: pill,
-                        ),
-                        style: type.bodySmall?.copyWith(height: 1.35),
-                      ),
+                      _DeliveryLabel(strings, provider, target.mode, pill),
                     ],
                   ),
                 ),
@@ -208,6 +240,29 @@ class _DefaultModel extends ConsumerWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _DeliveryLabel extends StatelessWidget {
+  const _DeliveryLabel(this.strings, this.provider, this.mode, this.pill);
+  final AppStrings strings;
+  final RemoteProviderId provider;
+  final DictationMode mode;
+  final bool pill;
+
+  @override
+  Widget build(BuildContext context) {
+    final name = RemoteCatalog.provider(provider).name;
+    final style = Theme.of(context).textTheme.bodySmall?.copyWith(height: 1.35);
+    Widget label(DictationMode value) =>
+        Text(strings.dictationTransfer(value, name, pill: pill), style: style);
+    return ReservedSpace(
+      alignment: AlignmentDirectional.topStart,
+      sample: Stack(
+        children: [for (final value in DictationMode.values) label(value)],
+      ),
+      child: label(mode),
     );
   }
 }

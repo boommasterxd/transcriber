@@ -84,7 +84,8 @@ class DetailAudioPlayer extends StatefulWidget {
     this.playerFactory = createDefaultDetailAudioPlayer,
   });
 
-  final String audioPath;
+  /// Null while the processing run is still preparing the retained file.
+  final String? audioPath;
   final int durationSec;
   final DetailAudioPlayerFactory playerFactory;
 
@@ -93,8 +94,6 @@ class DetailAudioPlayer extends StatefulWidget {
 }
 
 class _DetailAudioPlayerState extends State<DetailAudioPlayer> {
-  static const _controlSize = 48.0;
-
   DetailAudioPlayerPort? _player;
   Future<DetailAudioPlayerPort?>? _initialization;
   StreamSubscription<Duration>? _positionSubscription;
@@ -143,10 +142,12 @@ class _DetailAudioPlayerState extends State<DetailAudioPlayer> {
   }
 
   Future<void> _checkSource() async {
+    final path = widget.audioPath;
+    if (path == null) return;
     final generation = _sourceGeneration;
     var present = false;
     try {
-      present = await File(widget.audioPath).exists();
+      present = await File(path).exists();
     } on FileSystemException {
       // The note remains readable even when its audio is no longer accessible.
     }
@@ -159,9 +160,11 @@ class _DetailAudioPlayerState extends State<DetailAudioPlayer> {
       _initialization ??= _initialize(_sourceGeneration);
 
   Future<DetailAudioPlayerPort?> _initialize(int generation) async {
+    final path = widget.audioPath;
+    if (path == null) return null;
     try {
       final player = _player = widget.playerFactory();
-      final duration = await player.load(widget.audioPath);
+      final duration = await player.load(path);
       if (!_isCurrent(generation)) return null;
       _positionSubscription = player.positionStream.listen((position) {
         if (identical(_player, player)) _handlePosition(position);
@@ -328,7 +331,6 @@ class _DetailAudioPlayerState extends State<DetailAudioPlayer> {
       tooltip: _playing ? strings.audioPause : strings.audioPlay,
       style:
           IconButton.styleFrom(
-            minimumSize: const Size.square(_controlSize),
             tapTargetSize: MaterialTapTargetSize.padded,
             backgroundColor: palette.action,
             foregroundColor: palette.onAction,

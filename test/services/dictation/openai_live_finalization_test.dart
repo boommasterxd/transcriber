@@ -25,6 +25,26 @@ void main() {
 
   _registerLateTurnTests();
   test(
+    'keyboard receives a corrected GPT turn while dictation continues',
+    _liveCorrections,
+  );
+  test('Realtime Whisper sends only its supported language hint', () async {
+    await harness.close();
+    harness = createOpenAiHarness(
+      modelId: 'gpt-realtime-whisper',
+      speech: const SpeechPreferences(words: ['Lübeck']),
+    );
+    await connectLiveClient(harness.client, harness.socket, {
+      'type': 'session.updated',
+    });
+    final setup = jsonDecode(harness.socket.sent.single);
+    expect(setup['session']['audio']['input']['transcription'], {
+      'model': 'gpt-realtime-whisper',
+      'delay': 'low',
+      'language': 'de',
+    });
+  });
+  test(
     'keeps the selected OpenAI model and drains the tail after a pause',
     () => _verifyTurns(continuous: false),
   );
@@ -50,6 +70,40 @@ void main() {
   );
 }
 
+Future<void> _liveCorrections() async {
+  harness.client.addAudio(Uint8List(32000)..fillRange(0, 32000, 42));
+  await _draft('first', 'Wir fahren nach Lüb');
+  harness.client.addAudio(Uint8List(16000));
+  await pumpEventQueue();
+  expect(harness.socket.sent.last, contains('input_audio_buffer.commit'));
+  await _committed('first');
+  _appendAudio();
+  await _draft('second', 'Morgen');
+  final drafts = harness.events.whereType<LiveTranscriptionPartial>();
+  expect(drafts.single.text, 'Wir fahren nach Lüb');
+  await _completed('first', 'Wir fahren nach Lübeck.');
+  expect(_finals(), ['Wir fahren nach Lübeck.']);
+  expect(drafts.last.text, 'Morgen');
+  await _draft('second', ' früh');
+  expect(drafts.last.text, 'Morgen früh');
+  final finish = harness.client.finish();
+  await _committed('second');
+  await _completed('second', 'Morgen früh.');
+  await finish;
+  expect(_finals(), ['Wir fahren nach Lübeck.', 'Morgen früh.']);
+}
+
+Future<void> _draft(String id, String delta) async {
+  harness.socket.controller.add(
+    jsonEncode({
+      'type': 'conversation.item.input_audio_transcription.delta',
+      'item_id': id,
+      'delta': delta,
+    }),
+  );
+  await pumpEventQueue();
+}
+
 void _registerLateTurnTests() {
   test('a duplicate older final cannot finish a newer audio turn', () async {
     expect(
@@ -68,6 +122,7 @@ void _registerLateTurnTests() {
               'delay': 'low',
               'languages': ['de'],
               'keywords': ['Lübeck'],
+              'prompt': contains('final spoken correction'),
             },
             'turn_detection': null,
           },
@@ -126,7 +181,7 @@ List<String> _finals() => harness.events
 
 Future<void> _verifyTurns({required bool continuous}) async {
   await harness.close();
-  final model = continuous ? 'gpt-live-transcribe' : 'gpt-transcribe';
+  final model = continuous ? 'gpt-live-transcribe' : 'gpt-4o-transcribe';
   harness = createOpenAiHarness(
     modelId: model,
     requireFinalSegments: continuous,
@@ -137,8 +192,9 @@ Future<void> _verifyTurns({required bool continuous}) async {
   final setup = jsonDecode(harness.socket.sent.first);
   expect(setup['session']['audio']['input']['transcription'], {
     'model': model,
+    'prompt': contains('without filler words'),
     if (continuous) 'delay': 'low',
-    'languages': ['de'],
+    if (continuous) 'languages': ['de'] else 'language': 'de',
   });
   harness.client.addAudio(Uint8List(32000)..fillRange(0, 32000, 42));
   harness.client.addAudio(Uint8List(16000));

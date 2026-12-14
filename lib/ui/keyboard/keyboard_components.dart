@@ -28,49 +28,47 @@ class _TopBar extends StatelessWidget {
           icon: const Icon(Icons.keyboard_alt_outlined),
         ),
         Expanded(
-          child: MotionSize(
-            alignment: Alignment.center,
-            child: MotionSwap(
-              value: (provider, state.modelId),
-              child: Column(
-                children: [
-                  if (large && state.modelId.isNotEmpty)
-                    Text(
-                      strings.dictationTiming(state.mode),
-                      style: Theme.of(context).textTheme.labelMedium,
-                    )
-                  else
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        if (provider != null && !large) ...[
-                          ProviderLogo(provider: provider, size: 18),
-                          const SizedBox(width: 7),
-                        ],
-                        Flexible(
-                          child: Text(
-                            name,
-                            style: Theme.of(context).textTheme.titleSmall,
-                            textAlign: TextAlign.center,
-                          ),
-                        ),
-                      ],
-                    ),
-                  if (state.modelId.isNotEmpty)
-                    Tooltip(
-                      message:
-                          '$name · ${modelName(state.modelId)} · ${strings.dictationTiming(state.mode)}',
+          child: MotionSwap(
+            value: (provider, state.modelId),
+            child: Column(
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (provider != null && !large) ...[
+                      ProviderLogo(provider: provider, size: 18),
+                      const SizedBox(width: 7),
+                    ],
+                    Flexible(
                       child: Text(
-                        large
-                            ? modelName(state.modelId)
-                            : '${modelName(state.modelId)} · ${strings.dictationTiming(state.mode)}',
+                        name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.bodySmall,
+                        style: Theme.of(context).textTheme.titleSmall,
+                        textAlign: TextAlign.center,
                       ),
                     ),
-                ],
-              ),
+                  ],
+                ),
+                if (state.modelId.isEmpty)
+                  ExcludeSemantics(
+                    child: Text(
+                      ' ',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  )
+                else
+                  Tooltip(
+                    message:
+                        '$name · ${modelName(state.modelId)} · ${strings.dictationTiming(state.mode)}',
+                    child: Text(
+                      modelName(state.modelId),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+              ],
             ),
           ),
         ),
@@ -174,10 +172,12 @@ class _Controls extends StatelessWidget {
     required this.state,
     required this.strings,
     required this.actions,
+    required this.showWave,
   });
   final DictationState state;
   final AppStrings strings;
   final KeyboardActions actions;
+  final bool showWave;
 
   @override
   Widget build(BuildContext context) {
@@ -203,7 +203,18 @@ class _Controls extends StatelessWidget {
         onCancel: actions.cancel,
       );
     }
-    if (state.phase == DictationPhase.stopping) return const SizedBox.shrink();
+    if (state.phase == DictationPhase.loading ||
+        state.phase == DictationPhase.stopping) {
+      return ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 360),
+        child: PillButton.status(
+          label: showWave
+              ? dictationStatusText(state, strings)
+              : strings.loading,
+          onTap: null,
+        ),
+      );
+    }
     if (state.isActive) {
       if (slide != null && state.phase != DictationPhase.reconnecting) {
         return ConstrainedBox(
@@ -213,8 +224,7 @@ class _Controls extends StatelessWidget {
       }
       return _activeControls(resume);
     }
-    if (state.phase == DictationPhase.unavailable ||
-        state.phase == DictationPhase.loading) {
+    if (state.phase == DictationPhase.unavailable) {
       return const SizedBox.shrink();
     }
     final failed = state.phase == DictationPhase.error;
@@ -266,7 +276,7 @@ class _ConnectionCancelControl extends StatelessWidget {
       label: Text(label),
       style: OutlinedButton.styleFrom(
         foregroundColor: context.palette.body,
-        minimumSize: const Size(152, 48),
+        minimumSize: const Size(152, AppTheme.actionHeight),
         side: BorderSide(color: context.palette.line2),
         shape: const StadiumBorder(),
         textStyle: Theme.of(context).textTheme.labelLarge,

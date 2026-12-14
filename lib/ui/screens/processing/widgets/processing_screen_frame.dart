@@ -3,9 +3,14 @@ import 'package:material_ui/material_ui.dart';
 import '../../../widgets/app_scaffold.dart';
 
 class ProcessingScreenFrame extends StatelessWidget {
-  const ProcessingScreenFrame({super.key, required this.child});
+  const ProcessingScreenFrame({
+    super.key,
+    required this.child,
+    this.anchorTop = false,
+  });
 
   final Widget child;
+  final bool anchorTop;
 
   @override
   Widget build(BuildContext context) => AppScaffold(
@@ -15,10 +20,16 @@ class ProcessingScreenFrame extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 22),
           child: ConstrainedBox(
             constraints: BoxConstraints(minHeight: constraints.maxHeight),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 480),
-                child: child,
+            child: Align(
+              alignment: anchorTop ? Alignment.topCenter : Alignment.center,
+              child: Padding(
+                padding: EdgeInsets.only(
+                  top: anchorTop ? constraints.maxHeight * .12 : 0,
+                ),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 480),
+                  child: child,
+                ),
               ),
             ),
           ),

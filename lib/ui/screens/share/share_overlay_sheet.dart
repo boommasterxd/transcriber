@@ -142,26 +142,25 @@ class _ShareSheetContentState extends ConsumerState<ShareSheetContent>
     final state = processingController.isOwnedBy(processingOwner)
         ? current
         : const ProcessingState();
-    final body = _selectBody(state);
     final media = MediaQuery.of(context);
 
     return Padding(
       padding: EdgeInsets.only(bottom: media.viewInsets.bottom),
       child: AppBottomSheetFrame(
-        expand: body.fill,
-        child: MotionPane(
-          value: (state.hasError, body.fill),
-          child: body.content,
+        expand: true,
+        child: MotionSwap(
+          value: (state.hasError, state.preview != null || state.isDone),
+          child: _selectBody(state),
         ),
       ),
     );
   }
 
-  _ShareBody _selectBody(ProcessingState state) {
+  Widget _selectBody(ProcessingState state) {
     if (state.hasError) {
       final strings = ref.watch(stringsProvider);
-      return _ShareBody(
-        content: ConstrainedBox(
+      return Center(
+        child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: AppTheme.readingWidth),
           child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(28, 12, 28, 24),
@@ -185,30 +184,21 @@ class _ShareSheetContentState extends ConsumerState<ShareSheetContent>
     final AppSettings settings =
         state.settings ?? ref.watch(settingsControllerProvider);
     if (note != null) {
-      return _ShareBody(
-        fill: true,
-        content: ShareResultBody(
-          note: note,
-          automaticSummary: state.result == null
-              ? ProcessingProfile.resolve(settings).summary
-              : null,
-          saving: _saving,
-          issue: _issue,
-          onSave: _save,
-        ),
+      return ShareResultBody(
+        note: note,
+        automaticSummary: state.result == null
+            ? ProcessingProfile.resolve(settings).summary
+            : null,
+        saving: _saving,
+        issue: _issue,
+        onSave: _save,
       );
     }
-    return _ShareBody(
-      content: _ShareProcessingBody(settings: settings, state: state),
+    return Align(
+      alignment: Alignment.topCenter,
+      child: _ShareProcessingBody(settings: settings, state: state),
     );
   }
-}
-
-class _ShareBody {
-  const _ShareBody({required this.content, this.fill = false});
-
-  final Widget content;
-  final bool fill;
 }
 
 class _ShareProcessingBody extends ConsumerWidget {
@@ -224,7 +214,12 @@ class _ShareProcessingBody extends ConsumerWidget {
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: AppTheme.readingWidth),
       child: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(inset, 18, inset, 28),
+        padding: EdgeInsets.fromLTRB(
+          inset,
+          MediaQuery.heightOf(context) * .09,
+          inset,
+          28,
+        ),
         child: ProcessingStatusContent(
           state: state,
           profile: ProcessingProfile.resolve(settings),
