@@ -4,6 +4,7 @@ import 'dart:ui' as ui show Gradient;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/l10n/app_strings.dart';
+import '../../../core/l10n/device_language.dart';
 import '../../../core/theme/app_accent.dart';
 import '../../../core/theme/app_palette.dart';
 import '../../../core/theme/app_theme.dart';
@@ -15,11 +16,7 @@ class LaunchMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final strings = AppStrings.of(
-      AppLanguage.fromCode(
-        View.of(context).platformDispatcher.locale.languageCode,
-      ),
-    );
+    final strings = AppStrings.of(deviceLanguage);
     final colors = AppPalette.from(
       MediaQuery.platformBrightnessOf(context),
       AppAccent.blue,

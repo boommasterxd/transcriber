@@ -27,6 +27,7 @@ import '../../../support/app_test_fakes.dart';
 const _channel = MethodChannel('app/audio_import');
 final _strings = AppStrings.of(AppLanguage.de);
 const _settings = AppSettings(
+  appearance: AppearanceSettings(language: AppLanguage.de),
   summary: SummarySettings(provider: RemoteProviderId.openai),
 );
 

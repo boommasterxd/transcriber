@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'core/l10n/device_language.dart';
 import 'data/database/app_database.dart';
 import 'data/database/legacy_audio_repair.dart';
 import 'data/database/legacy_preferences_migrator.dart';
@@ -247,15 +248,18 @@ Future<AppBootstrapData> loadAppBootstrap({
   try {
     final legacyPreferences =
         preferences ?? await SharedPreferences.getInstance();
+    final defaultLanguage = deviceLanguage;
     final migrator = LegacyPreferencesMigrator(
       database: resolvedDatabase,
       preferences: legacyPreferences,
+      defaultLanguage: defaultLanguage,
       secureStorage: secureStorage,
     );
     final cleanupLegacyCredentials = await migrator.migrate();
     final settingsRepository = SettingsRepository(
       resolvedDatabase,
       secureStorage: secureStorage,
+      defaultLanguage: defaultLanguage,
     );
     final resolvedCacheManager = cacheManager ?? AudioCacheManager();
     await repairLegacyRecordings(
