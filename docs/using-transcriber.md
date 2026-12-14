@@ -166,7 +166,9 @@ On first use, Transcriber starts in German if German is the primary language on 
 
 Updates keep your installed edition. To switch editions, see [Choose your APK](../README.md#choose-your-apk).
 
-After setup, the main app checks GitHub for stable releases and release notes on launch by default. Opening **Settings → Updates** also checks if there is no result or the last successful check was at least five minutes ago. An ongoing download or installation takes priority. The check runs silently. When an update is available, tap **View update** in the notification. Your installed version appears below the app name. Tap **What’s new?** or a version in the list to read its release notes in Transcriber before downloading. **View on GitHub** opens the full release in your browser.
+After setup, the main app checks GitHub for stable releases and release notes on launch by default. Opening **Settings → Updates** also checks if there is no result or the last successful check was at least five minutes ago. An ongoing download or installation takes priority. The check runs silently. When an update is available, tap **View update** in the notification. Your installed version appears below the app name.
+
+Tap **What’s new?** or a version in the list to read its release notes before downloading. Transcriber keeps GitHub’s category headings and change titles but hides the author names and pull request numbers GitHub appends to each entry. **View on GitHub** opens the full release in your browser.
 
 1. Tap **Download**. You can switch apps while Android downloads the APK. When you return, Transcriber checks the downloaded file and offers the next step. **Cancel** discards the download.
 2. If Android asks for permission, tap **Android settings**, enable **Allow from this source** for Transcriber and return. This permission is separate from permission granted to a browser for your first install. If your device is managed and the control is blocked, ask your administrator.
