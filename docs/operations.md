@@ -46,7 +46,7 @@ bash tool/sdk/run.sh flutter run
 2. On **Choose models**, select a **Speech to text** model. Select a **Summary** model or disable summaries. Tap **Next**.
 3. On **Language & style**, select the app language, audio language and appearance. Tap **Done**. Recording asks for microphone access separately. Importing and sharing work without it.
 
-Later, use **Settings → Model selection** to change models and **Settings → Providers & API keys** to manage connections. Tap a model or focus it and press Enter or Space to save it. Dismissing the picker without selecting a model preserves the current choice. Use **Refresh models**, pull to refresh, F5 or the TalkBack refresh action to reload the list.
+Later, use **Settings → Model selection** to change models and **Settings → Providers & API keys** to manage connections. Tap a model or focus it and press Enter or Space to save it. Dismissing the picker without selecting a model preserves the current choice. Use **Refresh models**, F5 or the TalkBack refresh action to reload the list.
 
 Appearance, language and privacy are on the settings overview on phones and under **General** on tablets. The overview footer shows the installed app version and build number.
 
@@ -56,7 +56,7 @@ On a test installation, change the color after opening the app from the launcher
 
 For dictation, open **Settings > Dictation keyboard**. Check the default model, then follow **Allow microphone**, **Open keyboard list** and **Choose keyboard**. Test **Settings > Dictation pill** separately and confirm that **Open Accessibility** appears only after granting microphone access. Android owns the input-method picker. The same page displays the current status and offers a collapsible dictation guide.
 
-Check the audio and transcript recipients under **Model selection**. Selecting a file, opening it with Transcriber or sharing it from another app starts processing automatically. Verify that each stage shows its provider and model. Save the finished share result to keep it. Use Android Back or drag down to discard the preview. If saving fails, tap **Save** again to retry without resending the audio.
+Check the audio and transcript recipients under **Model selection**. Selecting a file, opening it with Transcriber or sharing it from another app starts processing automatically. Verify that each stage shows its provider and model. Save the finished share result to keep it. Use Android Back or drag down from the start of the list. Cancel the discard prompt to keep reading, or confirm to discard the transcript. If saving fails, tap **Save** again to retry without resending the audio.
 
 ## Validation
 

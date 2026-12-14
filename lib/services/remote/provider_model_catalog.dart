@@ -27,8 +27,15 @@ class ProviderModelCatalog {
           ProviderModelCapabilities.isOpenAiTranscriptionModel(id);
       final summary = ProviderModelCapabilities.isOpenAiSummaryModel(id);
       if (!transcription && !summary) continue;
-      final model = RemoteModelInfo(id: id);
-      models.add(transcription ? model : null, summary ? model : null);
+      final created = row['created'];
+      models.add(
+        _CatalogEntry(
+          RemoteModelInfo(id: id),
+          created is int && created > 0 ? created : 0,
+        ),
+        transcription: transcription,
+        summary: summary,
+      );
     }
     return ProviderModelCatalog._(models);
   }
@@ -42,9 +49,12 @@ class ProviderModelCatalog {
         models.routes.add(row);
         final transcription = geminiCatalogModel(row, forTranscription: true);
         final summary = geminiCatalogModel(row, forTranscription: false);
+        final model = transcription ?? summary;
+        if (model == null) continue;
         models.add(
-          transcription,
-          summary == null ? null : transcription ?? summary,
+          _CatalogEntry.google(model, row),
+          transcription: transcription != null,
+          summary: summary != null,
         );
       }
     }
@@ -58,28 +68,67 @@ class ProviderModelCatalog {
       forTranscription ? _transcription : _summaries;
 
   static List<RemoteModelInfo> _sortedModels(
-    Map<String, RemoteModelInfo> models,
-  ) => List.unmodifiable(
-    RemoteModelInfo.distinguish(
-      models.values.toList()
-        ..sort((left, right) => left.id.compareTo(right.id)),
-    ),
+    Map<String, _CatalogEntry> models,
+  ) {
+    final sorted = models.values.toList()..sort();
+    return List.unmodifiable(
+      RemoteModelInfo.distinguish([for (final entry in sorted) entry.model]),
+    );
+  }
+}
+
+/// Sort once per listing and keep provider metadata out of the selected model.
+class _CatalogEntry implements Comparable<_CatalogEntry> {
+  const _CatalogEntry(this.model, this.rank, [this.minor = 0]);
+
+  final RemoteModelInfo model;
+  final int rank;
+  final int minor;
+
+  // Gemini aliases can carry the generation in their base model. A bare
+  // snapshot such as "001" in the version field is not a generation.
+  static final _generation = RegExp(
+    r'^(?:models/)?gemini-(?:transcribe-)?(\d{1,6})(?:\.(\d{1,6}))?(?:-|$)',
   );
+  static final _version = RegExp(r'^([1-9]\d?)\.(\d{1,6})$');
+
+  factory _CatalogEntry.google(RemoteModelInfo model, Map row) {
+    final base = row['baseModelId'];
+    final version = row['version'];
+    final match =
+        _generation.firstMatch(model.id) ??
+        (base is String ? _generation.firstMatch(base) : null) ??
+        (version is String ? _version.firstMatch(version) : null);
+    if (match == null) return _CatalogEntry(model, 0);
+    return _CatalogEntry(
+      model,
+      int.parse(match[1]!),
+      int.parse(match[2] ?? '0'),
+    );
+  }
+
+  @override
+  int compareTo(_CatalogEntry other) {
+    final primary = other.rank.compareTo(rank);
+    if (primary != 0) return primary;
+    final secondary = other.minor.compareTo(minor);
+    return secondary != 0 ? secondary : model.id.compareTo(other.model.id);
+  }
 }
 
 class _CatalogModels {
   _CatalogModels(RemoteProviderId provider)
     : routes = DictationCatalog(provider);
   final DictationCatalog routes;
-  final transcription = <String, RemoteModelInfo>{};
-  final summaries = <String, RemoteModelInfo>{};
+  final transcription = <String, _CatalogEntry>{};
+  final summaries = <String, _CatalogEntry>{};
 
-  void add(RemoteModelInfo? asrModel, RemoteModelInfo? summaryModel) {
-    if (asrModel != null) {
-      transcription.putIfAbsent(asrModel.id, () => asrModel);
-    }
-    if (summaryModel != null) {
-      summaries.putIfAbsent(summaryModel.id, () => summaryModel);
-    }
+  void add(
+    _CatalogEntry entry, {
+    required bool transcription,
+    required bool summary,
+  }) {
+    if (transcription) this.transcription[entry.model.id] ??= entry;
+    if (summary) summaries[entry.model.id] ??= entry;
   }
 }

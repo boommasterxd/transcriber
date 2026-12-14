@@ -9,10 +9,13 @@ class PillFace extends StatelessWidget {
   const PillFace({required this.child, super.key});
   final Widget child;
 
+  static Color baseColor(BuildContext context) =>
+      context.palette.isDark ? const Color(0xff19191c) : context.palette.bg;
+
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final base = p.isDark ? const Color(0xff19191c) : p.bg;
+    final base = baseColor(context);
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(32),

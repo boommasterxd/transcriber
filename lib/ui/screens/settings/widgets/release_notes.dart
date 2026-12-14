@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../../core/fade_edges.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/toast.dart';
 import '../../../../data/models/app_release.dart';
@@ -40,37 +41,39 @@ class _ReleaseNotes extends ConsumerWidget {
         .formatShortDate(release.published.toLocal());
     final entries = _entries(release.notes).take(100).toList();
     return AppBottomSheetFrame(
-      child: ListView(
-        shrinkWrap: true,
-        padding: const EdgeInsets.fromLTRB(22, 16, 22, 20),
-        children: [
-          ScreenTitle(s.updateNotes),
-          const SizedBox(height: 4),
-          Text(
-            '${s.updateProgress(release.version)} · $date',
-            style: type.bodyMedium?.copyWith(color: context.palette.muted),
-          ),
-          const SizedBox(height: 18),
-          if (entries.isEmpty)
-            StateMessage(
-              icon: Icons.article_outlined,
-              title: s.updateNotesEmpty,
-            )
-          else
-            ...entries,
-          const SizedBox(height: 14),
-          Divider(height: 1, color: context.palette.line),
-          const SizedBox(height: 8),
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: TextButton.icon(
-              onPressed: () =>
-                  openReleasePage(release.page, s.updateLinkFailed),
-              icon: const Icon(Icons.open_in_new_rounded, size: 18),
-              label: Text(s.updateGithub),
+      child: FadeEdges(
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.fromLTRB(22, 16, 22, 20),
+          children: [
+            ScreenTitle(s.updateNotes),
+            const SizedBox(height: 4),
+            Text(
+              '${s.updateProgress(release.version)} · $date',
+              style: type.bodyMedium?.copyWith(color: context.palette.muted),
             ),
-          ),
-        ],
+            const SizedBox(height: 18),
+            if (entries.isEmpty)
+              StateMessage(
+                icon: Icons.article_outlined,
+                title: s.updateNotesEmpty,
+              )
+            else
+              ...entries,
+            const SizedBox(height: 14),
+            Divider(height: 1, color: context.palette.line),
+            const SizedBox(height: 8),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                onPressed: () =>
+                    openReleasePage(release.page, s.updateLinkFailed),
+                icon: const Icon(Icons.open_in_new_rounded, size: 18),
+                label: Text(s.updateGithub),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

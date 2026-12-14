@@ -2,6 +2,7 @@ import 'package:flutter/rendering.dart' show RenderSliver;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/fade_edges.dart';
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -10,7 +11,6 @@ import '../../../../services/processing/processing_profile.dart';
 import '../../../../state/note_summary_controller.dart';
 import '../../../widgets/motion_transition.dart';
 import '../../../widgets/segmented_control.dart';
-import '../../../widgets/surfaces.dart';
 import 'detail_audio_player.dart';
 import 'detail_transcript_block.dart';
 import 'note_content_widgets.dart';
@@ -217,7 +217,7 @@ class NoteReaderState extends ConsumerState<NoteReader>
     );
   }
 
-  Widget _fullText() => FadeEdges(
+  Widget _fullText() => FadeEdges.builder(
     key: ValueKey(_note.id),
     topHeight: 8,
     builder: (_, controller) => _selectableTranscript(
@@ -241,7 +241,7 @@ class NoteReaderState extends ConsumerState<NoteReader>
     ),
   );
 
-  Widget _primaryPane(SummaryPhase phase) => FadeEdges(
+  Widget _primaryPane(SummaryPhase phase) => FadeEdges.builder(
     key: ValueKey(_note.id),
     topHeight: 8,
     builder: (context, controller) {

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_theme.dart';
 import 'app_scaffold.dart';
+import 'bottom_sheet_drag.dart';
 import 'motion_transition.dart';
 
 Future<T?> showAppBottomSheet<T>(
@@ -15,6 +16,7 @@ Future<T?> showAppBottomSheet<T>(
   sheetAnimationStyle: AppTheme.overlayMotion(context, sheet: true),
   useRootNavigator: true,
   isScrollControlled: true,
+  enableDrag: false,
   useSafeArea: useSafeArea,
   showDragHandle: false,
   backgroundColor: Colors.transparent,
@@ -22,7 +24,8 @@ Future<T?> showAppBottomSheet<T>(
   constraints: MediaQuery.sizeOf(context).width >= AppTheme.tabletMinWidth
       ? BoxConstraints(maxWidth: maxWidth)
       : null,
-  builder: (context) => RepaintBoundary(child: builder(context)),
+  builder: (context) =>
+      BottomSheetDrag(child: RepaintBoundary(child: builder(context))),
 );
 
 class AppBottomSheetFrame extends StatelessWidget {

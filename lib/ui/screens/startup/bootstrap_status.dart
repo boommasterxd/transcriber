@@ -6,6 +6,7 @@ import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/fade_edges.dart';
 import '../../../core/l10n/app_strings.dart';
 import '../../../core/l10n/device_language.dart';
 import '../../../core/theme/app_theme.dart';
@@ -62,7 +63,7 @@ class BootstrapStatus extends StatelessWidget {
   Widget _failure(AppStrings strings, VoidCallback? dismiss) => AppScaffold(
     body: SafeArea(
       child: Center(
-        child: SingleChildScrollView(
+        child: FadingScrollView(
           padding: const EdgeInsets.all(24),
           child: StateMessage(
             icon: Icons.restart_alt_rounded,

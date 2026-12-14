@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/fade_edges.dart';
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -233,7 +234,7 @@ class _SpeedSheet extends StatelessWidget {
     ];
     final theme = Theme.of(context).textTheme;
     return AppBottomSheetFrame(
-      child: SingleChildScrollView(
+      child: FadingScrollView(
         padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

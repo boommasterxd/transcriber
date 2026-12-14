@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/fade_edges.dart';
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -31,7 +32,7 @@ class SetupRail extends StatelessWidget {
       strings.setupModels,
       strings.setupPreferences,
     ];
-    return SingleChildScrollView(
+    return FadingScrollView(
       padding: const EdgeInsets.symmetric(vertical: 12),
       child: Column(
         mainAxisSize: MainAxisSize.min,

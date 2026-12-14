@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/fade_edges.dart';
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -9,7 +10,6 @@ import '../../../widgets/app_scaffold.dart';
 import '../../../widgets/buttons.dart';
 import '../../../widgets/motion_transition.dart';
 import '../../../widgets/segmented_control.dart';
-import '../../../widgets/surfaces.dart';
 import '../onboarding_step_gate.dart';
 import 'onboarding_step_content.dart';
 import 'setup_rail.dart';
@@ -159,7 +159,7 @@ class _StepViewport extends StatelessWidget {
   final AppStrings strings;
 
   @override
-  Widget build(BuildContext context) => FadeEdges(
+  Widget build(BuildContext context) => FadeEdges.builder(
     topHeight: 12,
     builder: (context, controller) => LayoutBuilder(
       builder: (context, bounds) => SingleChildScrollView(

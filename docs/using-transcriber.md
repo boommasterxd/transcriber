@@ -8,6 +8,8 @@ Open **Settings → Model selection** before your first import. The provider und
 
 Tap a model row, choose a connected provider and tap a model to save it. To use a second provider, connect its key under **Settings → Providers & API keys** first. If a model is missing, use **Refresh models**. Availability depends on your account.
 
+Gemini lists higher model versions first. OpenAI lists models by creation time, newest first. The checkmark stays on your saved model when the list refreshes.
+
 ### Choose a processing speed
 
 Tap the **model name** or arrow to change models. Tap the **speed label** just before the arrow to change speed for that task. On narrow screens, **Standard** can appear as **Std.**
@@ -29,7 +31,7 @@ A paid speed applies only to the selected task, provider and model. Switching mo
 | --- | --- | --- |
 | Microphone | Tap **Record**. On first use, read the microphone explanation and tap **Allow microphone**. Recording starts once permission is granted. Tap **Pause** to take a break or **Transcribe** to finish and send the recording. | The app saves the note and opens it. |
 | File on your device | Tap **Import** and select one audio file. Processing starts immediately. | The app saves the note and opens it. |
-| Voice message or external file | In the other app, share one audio file to **Transcriber** or choose Transcriber in Android’s **Open with** menu. Processing starts immediately. | Tap **Save** to keep the result. Swipe the panel down or use Android Back to leave without saving. |
+| Voice message or external file | In the other app, share one audio file to **Transcriber** or choose Transcriber in Android’s **Open with** menu. Processing starts immediately. | Tap **Save** to keep the result. At the top, swipe down or use Android Back and confirm **Discard** to leave without saving. |
 
 With microphone access enabled, you can also hold **Record** while speaking. Slide to the pause icon to take a break, or lift your finger to start transcription immediately. After any pause, tap **Resume** to record hands-free or hold it and release to transcribe. The pause icon appears opposite your finger so you can slide to it again.
 

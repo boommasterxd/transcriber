@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'fade_edges.dart';
 import 'theme/app_palette.dart';
 import 'theme/app_theme.dart';
 
@@ -161,7 +162,8 @@ class _NoticeBody extends StatelessWidget {
                   .hideCurrentSnackBar(reason: SnackBarClosedReason.dismiss),
         ),
     ];
-    return SingleChildScrollView(
+    return FadingScrollView(
+      color: SnackBarTheme.of(context).backgroundColor,
       padding: EdgeInsets.fromLTRB(14, 6, close ? 4 : 12, 6),
       child: LayoutBuilder(
         builder: (context, bounds) {

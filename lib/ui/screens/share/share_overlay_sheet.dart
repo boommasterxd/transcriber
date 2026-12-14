@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/fade_edges.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../data/models/app_settings.dart';
 import '../../../data/models/transcript_note.dart';
@@ -12,6 +13,7 @@ import '../../../state/processing_controller.dart';
 import '../../../state/settings_controller.dart';
 import '../../navigation.dart';
 import '../../widgets/app_bottom_sheet.dart';
+import '../../widgets/app_dialog.dart';
 import '../../widgets/motion_transition.dart';
 import '../detail/widgets/reader_layout.dart';
 import '../processing/widgets/processing_error_view.dart';
@@ -124,6 +126,23 @@ class _ShareSheetContentState extends ConsumerState<ShareSheetContent>
     if (!_finishing && _submitted) super.discardProcessing();
   }
 
+  Future<void> _confirmDiscard() async {
+    if (_saving || _finishing || ModalRoute.isCurrentOf(context) != true) {
+      return;
+    }
+    final strings = ref.read(stringsProvider);
+    final discard = await showDecision(
+      context,
+      AppDialog(
+        title: strings.discardSharedTranscript,
+        symbol: const Icon(Icons.delete_outline_rounded),
+        labels: (cancel: strings.cancel, confirm: strings.recCancel),
+        destructive: true,
+      ),
+    );
+    if (discard && mounted) await _finish();
+  }
+
   Future<void> _openSettings() async {
     if (_saving || _finishing || _openingSettings) return;
     _openingSettings = true;
@@ -144,14 +163,21 @@ class _ShareSheetContentState extends ConsumerState<ShareSheetContent>
         : const ProcessingState();
     final media = MediaQuery.of(context);
 
-    return Padding(
-      padding: EdgeInsets.only(bottom: media.viewInsets.bottom),
-      child: AppBottomSheetFrame(
-        expand: true,
-        child: MotionSwap(
-          crossFade: true,
-          value: (state.hasError, state.preview != null || state.isDone),
-          child: _selectBody(state),
+    final hasTranscript = state.preview != null || state.isDone;
+    return PopScope<void>(
+      canPop: !hasTranscript && !_saving && !_finishing,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped && hasTranscript) _confirmDiscard();
+      },
+      child: Padding(
+        padding: EdgeInsets.only(bottom: media.viewInsets.bottom),
+        child: AppBottomSheetFrame(
+          expand: true,
+          child: MotionSwap(
+            crossFade: true,
+            value: (state.hasError, hasTranscript),
+            child: _selectBody(state),
+          ),
         ),
       ),
     );
@@ -163,7 +189,7 @@ class _ShareSheetContentState extends ConsumerState<ShareSheetContent>
       return Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: AppTheme.readingWidth),
-          child: SingleChildScrollView(
+          child: FadingScrollView(
             padding: const EdgeInsets.fromLTRB(28, 12, 28, 24),
             child: ProcessingErrorContent(
               presentation: ProcessingErrorPresentation.resolve(
@@ -217,7 +243,7 @@ class _ShareProcessingBody extends ConsumerWidget {
     final inset = MediaQuery.textScalerOf(context).scale(17) > 22 ? 16.0 : 34.0;
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: AppTheme.readingWidth),
-      child: SingleChildScrollView(
+      child: FadingScrollView(
         padding: EdgeInsets.fromLTRB(
           inset,
           MediaQuery.heightOf(context) * .09,

@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../core/fade_edges.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../core/theme/app_theme.dart';
 import 'motion_transition.dart';
@@ -130,7 +131,7 @@ class _PrivacyPolicySheetState extends State<PrivacyPolicySheet> {
   ) {
     final chapters = snapshot.data;
     if (chapters == null && !snapshot.hasError) {
-      return SingleChildScrollView(
+      return FadingScrollView(
         padding: const EdgeInsets.all(AppTheme.gutter),
         child: ContentLoading(
           label: strings.loading,
@@ -141,42 +142,44 @@ class _PrivacyPolicySheetState extends State<PrivacyPolicySheet> {
     final chapter = _history.lastOrNull;
     return MotionPane(
       value: (chapter, snapshot.hasError),
-      child: ListView(
-        key: PageStorageKey(chapter?.title ?? strings.privacyPolicy),
-        padding: const EdgeInsets.fromLTRB(
-          AppTheme.gutter,
-          0,
-          AppTheme.gutter,
-          20,
-        ),
-        children: [
-          if (chapters != null && chapters.isNotEmpty) ...[
-            PolicyContent(
-              chapter: chapter ?? chapters.first,
-              onLink: _openLink,
-            ),
-            if (chapter == null) _contents(chapters.skip(1)),
-          ] else ...[
-            LoadFailure(
-              message: strings.openPrivacyPolicyFailed,
-              strings: strings,
-              icon: Icons.shield_outlined,
-              retry: () => setState(() => _document = _load(retry: true)),
-            ),
-          ],
-          if (chapter == null)
-            Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: PolicyLinkButton(
-                uri: Uri.https(
-                  'github.com',
-                  '/boommasterxd/transcriber/blob/main/$_path',
-                ),
-                title: strings.openOnGithub,
+      child: FadeEdges(
+        child: ListView(
+          key: PageStorageKey(chapter?.title ?? strings.privacyPolicy),
+          padding: const EdgeInsets.fromLTRB(
+            AppTheme.gutter,
+            0,
+            AppTheme.gutter,
+            20,
+          ),
+          children: [
+            if (chapters != null && chapters.isNotEmpty) ...[
+              PolicyContent(
+                chapter: chapter ?? chapters.first,
                 onLink: _openLink,
               ),
-            ),
-        ],
+              if (chapter == null) _contents(chapters.skip(1)),
+            ] else ...[
+              LoadFailure(
+                message: strings.openPrivacyPolicyFailed,
+                strings: strings,
+                icon: Icons.shield_outlined,
+                retry: () => setState(() => _document = _load(retry: true)),
+              ),
+            ],
+            if (chapter == null)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: PolicyLinkButton(
+                  uri: Uri.https(
+                    'github.com',
+                    '/boommasterxd/transcriber/blob/main/$_path',
+                  ),
+                  title: strings.openOnGithub,
+                  onLink: _openLink,
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

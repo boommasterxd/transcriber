@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/fade_edges.dart';
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../widgets/app_bottom_sheet.dart';
@@ -40,7 +41,7 @@ class SharePreparation extends StatelessWidget {
 
   Widget _panel(BuildContext context) => ConstrainedBox(
     constraints: const BoxConstraints(maxWidth: 420),
-    child: SingleChildScrollView(
+    child: FadingScrollView(
       child: GlassSurface(
         radius: AppTheme.radiusSheet,
         padding: const EdgeInsets.fromLTRB(17, 7, 7, 7),
@@ -76,7 +77,7 @@ Future<void> showAudioImportFailure(BuildContext context, AppStrings strings) =>
     showAppBottomSheet<void>(
       context,
       builder: (context) => AppBottomSheetFrame(
-        child: SingleChildScrollView(
+        child: FadingScrollView(
           padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
           child: StateMessage(
             icon: Icons.audio_file_outlined,

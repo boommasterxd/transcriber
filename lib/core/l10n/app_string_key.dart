@@ -179,6 +179,7 @@ enum _StringKey {
   shTranscript,
   shCopied,
   shSave,
+  discardSharedTranscript,
   shareSaveFailed,
   transcribeAction,
   shareAudioRecipient,
