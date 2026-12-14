@@ -11,7 +11,7 @@ const policy = JSON.parse(fs.readFileSync(path.join(root, 'tool/ci/cache-lifecyc
 const covered = (file) =>
   policy.producerInputs.some((input) => (input.endsWith('/') ? file.startsWith(input) : file === input));
 
-test('every blocking workflow completion can resume deferred cache cleanup', () => {
+test('every blocking completion resumes cleanup directly or through the unconditional CI follow-up', () => {
   const directory = path.join(root, '.github/workflows');
   const source = fs.readFileSync(path.join(directory, 'cache-lifecycle.yml'), 'utf8');
   const [trigger] = source.split('    workflows:\n')[1].split('    types:');
@@ -22,9 +22,13 @@ test('every blocking workflow completion can resume deferred cache cleanup', () 
     .map((file) => {
       return fs.readFileSync(path.join(directory, file), 'utf8').match(/^name: (?<value>.+)$/m).groups.value;
     });
+  const followup = fs.readFileSync(path.join(directory, 'dependabot-auto-merge.yml'), 'utf8');
+  assert.ok(followup.includes('workflow_run:\n    workflows: [CI]\n    types: [completed]'));
+  assert.ok(subscriptions.includes('Dependabot auto-merge'));
+  assert.doesNotMatch(source.split('    runs-on:')[0], /conclusion/);
   assert.deepEqual(
     subscriptions.toSorted((left, right) => left.localeCompare(right)),
-    workflows.toSorted((left, right) => left.localeCompare(right)),
+    workflows.filter((name) => name !== 'CI').toSorted((left, right) => left.localeCompare(right)),
   );
 });
 
@@ -68,6 +72,8 @@ test('every protected producer input refreshes the trusted warmup', () => {
   const workflow = fs.readFileSync(path.join(root, '.github/workflows/dependency-cache.yml'), 'utf8');
   const [trigger] = workflow.split('    paths:\n')[1].split('  workflow_dispatch:');
   const patterns = [...trigger.matchAll(/^ {6}- (?<value>.+)$/gm)].map((match) => match.groups.value);
+  const bot = JSON.parse(fs.readFileSync(path.join(root, '.github/dependabot-policy.json'), 'utf8'));
+  assert.deepEqual(bot.files.github_actions, ['.github/workflows/commit-style-check.yml']);
   for (const input of policy.producerInputs) {
     const candidate = input.endsWith('/') ? `${input}file` : input;
     const matched = patterns.some((pattern) => {
@@ -95,6 +101,11 @@ test('cleanup alone can delete caches and read private pull-request state', () =
   for (const file of ['cache-lifecycle.yml', 'dependency-cache.yml']) {
     const source = fs.readFileSync(path.join(root, '.github/workflows', file), 'utf8');
     const [, cleanup] = source.split('\n  cleanup:\n');
+    assert.ok(cleanup.includes('ref: ${{ github.sha }}'));
+    assert.ok(cleanup.includes('persist-credentials: false'));
+    assert.ok(cleanup.includes('uses: ./tool/ci/cache-lifecycle'));
+    assert.ok(cleanup.includes('CACHE_POLICY: tool/ci/cache-lifecycle/policy.json'));
+    assert.doesNotMatch(cleanup, /actions\/setup-node/);
     const [permissions] = cleanup.split('    permissions:\n')[1].split('    steps:');
     const entries = [...permissions.matchAll(/^ {6}(?<name>[a-z-]+): (?<access>read|write)$/gm)].map(
       (match) => [match.groups.name, match.groups.access],

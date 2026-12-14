@@ -30,10 +30,6 @@ on:
       - tool/quality/node/.npmrc
       - .github/actions/**
       - .github/workflows/dependency-cache.yml
-      - .github/workflows/ci.yml
-      - .github/workflows/build-apk.yml
-      - .github/workflows/release.yml
-      - .github/workflows/codeql.yml
   workflow_dispatch:
 
 permissions:
@@ -144,15 +140,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: main
+          ref: ${{ github.sha }}
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '26.x'
-          check-latest: true
-          package-manager-cache: false
       - name: Verify replacements and prune superseded caches
+        uses: ./tool/ci/cache-lifecycle
         env:
+          CACHE_POLICY: tool/ci/cache-lifecycle/policy.json
           GH_TOKEN: ${{ github.token }}
           CACHE_REPLACEMENTS: ${{ needs.warm.outputs.replacements }}
-        run: node tool/ci/cache-lifecycle/run.cjs tool/ci/cache-lifecycle/policy.json

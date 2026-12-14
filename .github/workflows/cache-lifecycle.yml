@@ -3,7 +3,7 @@ name: Cache lifecycle
 on:
   workflow_run:
     workflows:
-      - CI
+      # Dependabot auto-merge completes after every CI result, including skipped jobs.
       - Pull request closed
       - CodeQL
       - Dependency cache warmup
@@ -19,13 +19,12 @@ on:
 
 permissions: {}
 
-concurrency:
-  group: cache-lifecycle
-  cancel-in-progress: false
-
 jobs:
   cleanup:
     name: Retire inactive caches
+    concurrency:
+      group: cache-lifecycle
+      cancel-in-progress: false
     runs-on: ubuntu-slim
     timeout-minutes: 10
     permissions:
@@ -35,14 +34,10 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: main
+          ref: ${{ github.sha }}
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '26.x'
-          check-latest: true
-          package-manager-cache: false
       - name: Revalidate metadata and prune eligible cache IDs
+        uses: ./tool/ci/cache-lifecycle
         env:
+          CACHE_POLICY: tool/ci/cache-lifecycle/policy.json
           GH_TOKEN: ${{ github.token }}
-        run: node tool/ci/cache-lifecycle/run.cjs tool/ci/cache-lifecycle/policy.json
