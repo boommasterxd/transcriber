@@ -149,7 +149,7 @@ All Flutter jobs, including manual APK validation and releases, use `.github/act
 - `Dart quality, tests and bundle` shares one Flutter installation and locked dependency resolution across formatting, analysis, critical tests, size and complexity, unused code and files, duplication, and applicable bundle builds. Independent checks still run after a failure, and the job fails.
 - `JVM quality and tests` runs the manifest-listed pure Kotlin tests without Flutter or an Android SDK, plus Detekt and the native file-length gate, only when the plan excludes Android. CI-tool changes additionally exercise the JVM defect and skip fixtures.
 - `Android quality and unit tests` checks file lengths, then runs Detekt alongside the single Gradle invocation for audited dependency resolution and native unit tests. The final gate requires the combined step to succeed whenever this job is selected.
-- `Android edition APKs` runs alongside native tests for edition changes and full plans. The final gate requires the job and its combined Full and Standard build and manifest verification step to succeed.
+- Full plans and edition changes require successful update selection for both editions and Flutter bundle verification. Application APK builds and manifest verification run only in dedicated build and release workflows.
 - Duplication still rejects every Dart clone of at least 50 tokens; static Dart checks retain their full source scope.
 - Bundle verification runs for Dart production changes, assets, dependencies, packaging and global configuration, and unknown impact. When Gradle assembles the debug bundle, the native job verifies its kernel and asset manifest.
 
