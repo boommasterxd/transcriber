@@ -76,16 +76,16 @@ class _ReleaseNotes extends ConsumerWidget {
   }
 }
 
-/// GitHub generates a heading, PR attribution and a comparison link. Render
-/// release text as inert native text. Only the repository's fixed URL can open.
+/// Keep GitHub's sections and titles without generated PR attribution.
+/// Only the repository's fixed release URL can open.
 Iterable<Widget> _entries(String notes) sync* {
   final heading = RegExp(r'^#{1,6}\s+');
   final list = RegExp(r'^(?:[-*+]|\d+[.)])\s+');
+  final repository = RegExp.escape(AppRelease.repository);
   final attribution = RegExp(
-    r'\s+by @[\w-]+ in https://github\.com/boommasterxd/transcriber/pull/\d+\s*$',
-  );
-  final prefix = RegExp(
-    r'^(fix|feat|chore|refactor|docs|test|perf|ci|build|style)(\([^)]{1,60}\))?!?:\s+',
+    r'\s+by @[\w-]+(?:\[bot\])? in (?:'
+    '$repository/pull/'
+    r'|#)\d+$',
   );
   final markdownLink = RegExp(r'\[([^\]\n]{1,256})\]\(https?://[^)\s]+\)');
   final visibleNotes = notes.replaceAll(
@@ -96,24 +96,17 @@ Iterable<Widget> _entries(String notes) sync* {
     final raw = line.trim();
     final title = heading.hasMatch(raw);
     final bullet = list.hasMatch(raw);
-    var text = raw
+    final text = raw
         .replaceFirst(heading, '')
         .replaceFirst(list, '')
-        .replaceFirst(attribution, '')
         .replaceAllMapped(markdownLink, (m) => m[1]!)
         .replaceAll('**', '')
         .replaceAll('\x60', '')
+        .replaceFirst(attribution, '')
         .trim();
     if (text.isEmpty || text.startsWith('Full Changelog:')) continue;
-    if (title &&
-        {"What's Changed", 'What’s Changed', 'Other Changes'}.contains(text)) {
-      continue;
-    }
-    if (prefix.hasMatch(text)) {
-      text = text.replaceFirst(prefix, '');
-      if (text.isEmpty) continue;
-      text = text[0].toUpperCase() + text.substring(1);
-    }
+    // The localized sheet title already introduces the release.
+    if (title && {"What's Changed", 'What’s Changed'}.contains(text)) continue;
     yield title
         ? SectionLabel(
             text,
