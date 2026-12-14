@@ -10,7 +10,7 @@ const policy = require('../../../.github/dependabot-policy.json');
 const patch = 'dependency-name: lib\n  dependency-version: 1.2.3\n  update-type: version-update:semver-patch';
 const minor = patch.replace('patch', 'minor');
 
-/** @param {string} block @param {string} [path] */
+/** @param {string} block @param {string|string[]} [path] */
 function allowed(block, path = 'tool/quality/node/package.json', ecosystem = 'npm_and_yarn', rules = policy) {
   const message =
     'bump\n---\nupdated-dependencies:\n- ' +
@@ -20,7 +20,7 @@ function allowed(block, path = 'tool/quality/node/package.json', ecosystem = 'np
     rules,
     `dependabot/${ecosystem}/lib`,
     message,
-    [{ filename: path, status: 'modified' }],
+    [path].flat().map((filename) => ({ filename, status: 'modified' })),
     () => '',
   );
 }
@@ -38,8 +38,7 @@ void test('all group members and files must be eligible', () => {
     assert.equal(allowed(patch + '\n- ' + bad), false);
   }
   assert.equal(allowed(patch, 'ci.yml'), false);
-  assert.ok(allowed(minor, 'pubspec.lock', 'pub'));
-  assert.ok(allowed(patch, 'android/app/build.gradle.kts', 'gradle'));
+  assert.ok(allowed(minor.replace('lib', 'junit:junit'), 'tool/ci/jvm/build.gradle.kts', 'gradle'));
   for (const name of [
     'jvm',
     'org.jetbrains.kotlin.android',
@@ -51,6 +50,21 @@ void test('all group members and files must be eligible', () => {
     assert.equal(allowed(patch.replace('lib', name), 'tool/ci/jvm/build.gradle.kts', 'gradle'), false);
   }
   assert.equal(allowed(patch, '.fvmrc', 'pub'), false);
+});
+
+test('app manifests and locks require review even for signed patch and mixed-root updates', () => {
+  for (const path of ['pubspec.yaml', 'pubspec.lock']) {
+    for (const name of ['http', 'flutter_secure_storage', 'future_package']) {
+      assert.equal(allowed(patch.replace('lib', name), path, 'pub'), false);
+    }
+  }
+  for (const path of ['android/app/build.gradle.kts', 'android/app/gradle.lockfile']) {
+    assert.equal(allowed(minor, path, 'gradle'), false);
+    assert.equal(
+      allowed(patch.replace('lib', 'junit:junit'), ['tool/ci/jvm/gradle.lockfile', path], 'gradle'),
+      false,
+    );
+  }
 });
 
 test('literal exclusions preserve exact package and Android namespace boundaries', () => {
@@ -178,7 +192,7 @@ void test('a stale run, fork or added commit cannot authorize a merge', () => {
 
 function candidate() {
   const repo = { full_name: policy.repository, fork: false };
-  const head = { repo, ref: 'dependabot/pub/routine', sha: 'a'.repeat(40) };
+  const head = { repo, ref: 'dependabot/npm_and_yarn/routine', sha: 'a'.repeat(40) };
   const base = { repo, ref: 'main', sha: 'b'.repeat(40) };
   const user = { type: 'Bot', login: 'dependabot[bot]', id: 49699333 };
   const run = {
@@ -239,7 +253,7 @@ test('only an untouched, protected and passing head can be squashed and signal w
   const routes = {
     'pulls/8': pr,
     'pulls/8/commits': [commit],
-    'pulls/8/files': [{ filename: 'pubspec.lock', status: 'modified' }],
+    'pulls/8/files': [{ filename: 'tool/quality/node/package-lock.json', status: 'modified' }],
     'rules/branches/main': [{ type: 'pull_request' }, { type: 'required_status_checks', parameters }],
     [`commits/${run.head_sha}/check-runs`]: { total_count: checks.length, check_runs: checks },
     'git/ref/heads/main': { object: { sha: pr.base.sha } },

@@ -51,7 +51,7 @@ updates:
       reviewed-majors:
         patterns: ["*"]
         update-types: [major]
-      routine:
+      reviewed-libraries:
         patterns: ["*"]
         update-types: [minor, patch]
 
@@ -68,14 +68,14 @@ updates:
     groups:
       reviewed-tools:
         patterns: ["jvm", "*kotlin*", "com.android.*", "*gradle*", "*flutter*", "com.google.guava:guava"]
-      shared-junit:
+      reviewed-shared-junit:
         patterns: ["junit:junit"]
         group-by: dependency-name
         update-types: [minor, patch]
       reviewed-majors:
         patterns: ["*"]
         update-types: [major]
-      routine:
+      reviewed-libraries:
         patterns: ["*"]
         update-types: [minor, patch]
 

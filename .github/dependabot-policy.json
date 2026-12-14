@@ -5,11 +5,7 @@
   "skipTitle": true,
   "files": {
     "npm_and_yarn": ["tool/quality/node/package.json", "tool/quality/node/package-lock.json"],
-    "pub": ["pubspec.yaml", "pubspec.lock"],
-    "gradle": [
-      "android/app/build.gradle.kts", "android/app/gradle.lockfile",
-      "tool/ci/jvm/build.gradle.kts", "tool/ci/jvm/gradle.lockfile"
-    ],
+    "gradle": ["tool/ci/jvm/build.gradle.kts", "tool/ci/jvm/gradle.lockfile"],
     "github_actions": [
       ".github/workflows/build-apk.yml",
       ".github/workflows/cache-lifecycle.yml",
