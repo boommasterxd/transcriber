@@ -70,7 +70,9 @@ Android instrumentation and picker recovery run [locally](operations.md#validati
 
 ## Runner work and caches
 
-Change classification, final `CI`, title validation, Gitleaks, Dependabot metadata and merge, version updaters, and release publication use `ubuntu-slim` with explicit five- or ten-minute timeouts. The narrow Gitleaks updater test plan also uses `ubuntu-slim` for workflow lint. Broader workflow lint, Dart and native checks, APK builds, and the direct OSV scan use regular runners.
+Change classification, title validation, Gitleaks, Dependabot metadata and merge, version updaters, and release publication use `ubuntu-slim` with explicit five- or ten-minute timeouts. The narrow Gitleaks updater test plan also uses `ubuntu-slim` for workflow lint. Broader workflow lint, Dart and native checks, APK builds, and the direct OSV scan use regular runners.
+
+Final `CI` uses `ubuntu-latest` after successful non-documentation classification to reduce Node setup time on the critical path. Documentation-only plans and failed or missing classification stay on `ubuntu-slim`. Runner selection only controls allocation. Both paths use the same Node 26.x setup, complete diff, independent plan verification and failure rules.
 
 Formatting, analysis, size and complexity checks, dead-code detection, duplication, critical tests, and applicable asset-bundle builds share a runner and one locked dependency resolution. Dart static checks keep their complete source scope. A production Dart change builds the bundle even when no critical test is affected. When native checks assemble the Flutter debug bundle, CI verifies its nonempty kernel and asset manifest on the native runner.
 

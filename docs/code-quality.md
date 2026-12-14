@@ -165,7 +165,7 @@ PR CI runs the npm preflight in its change-classification job. After that job su
 
 The only historical exceptions are three commit/path/rule/line fingerprints in [`.gitleaksignore`](../.gitleaksignore), covering Google keys the project owner confirmed are no longer usable. Their rationale and limits are recorded in [security](security.md#historical-scanner-exceptions). Scanner regressions also prove that the same synthetic credential in a later commit remains blocked.
 
-Lightweight classification, final gates, Gitleaks, metadata and publication jobs use `ubuntu-slim` with five- or ten-minute timeouts. The dedicated Gitleaks updater test-only plan also uses `ubuntu-slim` for workflow lint. Broader workflow lint, Dart and native quality/build jobs, and the direct OSV scan use regular runners.
+Lightweight classification, Gitleaks, metadata and publication jobs use `ubuntu-slim` with five- or ten-minute timeouts. The dedicated Gitleaks updater test-only plan also uses `ubuntu-slim` for workflow lint. Broader workflow lint, Dart and native quality/build jobs, and the direct OSV scan use regular runners. The [final verification job](ci-test-selection.md) uses a regular runner for successfully classified non-documentation plans and Slim otherwise.
 
 ### Local Node Dependency Review
 
