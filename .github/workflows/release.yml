@@ -90,7 +90,7 @@ jobs:
           BUILD_NUMBER: ${{ steps.ver.outputs.build-number }}
         run: |
           flutter pub get --enforce-lockfile
-          flutter build apk --release --dart-define=STANDARD_EDITION=${{ matrix.edition == 'standard' }} \
+          bash tool/ci/retry-gradle-download.sh flutter build apk --release --dart-define=STANDARD_EDITION=${{ matrix.edition == 'standard' }} \
             --no-pub \
             --build-name="$BUILD_VERSION" \
             --build-number="$BUILD_NUMBER"
