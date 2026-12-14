@@ -135,6 +135,8 @@ test('shared foundations, unknown paths and incomplete inputs require every chec
   const full = scope('workflow', 'dart', 'jvm', 'native', 'build', 'editions');
   for (const name of [
     'tool/ci/unknown.cjs',
+    'tool/ci/action.cjs',
+    'tool/ci/action.yml',
     'tool/ci/cache-lifecycle/unknown.cjs',
     '.github/actions/dependency-cache/action.yml',
     '.github/workflows/dependency-cache.yml',

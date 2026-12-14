@@ -36,28 +36,17 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-          sparse-checkout: |
-            tool/ci
-            tool/quality/node
+          sparse-checkout: tool/ci
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: "26.x"
-          check-latest: true
-          package-manager-cache: false
       - name: Classify the complete pull request
         id: scope
         env:
           CHANGE_EVENT: ${{ github.event_name }}
           CHANGE_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           CHANGE_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: node tool/ci/detect-change-scope.cjs >> "$GITHUB_OUTPUT"
-      - name: Reject ambiguous npm production groups
-        if: steps.scope.outputs.dependency_audit == 'true'
-        run: node tool/ci/check-osv-npm-scope.cjs
-      - name: Audit locked npm production dependencies
-        if: steps.scope.outputs.dependency_audit == 'true'
-        run: npm --prefix tool/quality/node run audit -- --package-lock-only
+        uses: ./tool/ci
+        with:
+          operation: scope
 
   workflow-lint:
     name: Workflow lint
@@ -314,8 +303,6 @@ jobs:
     permissions:
       contents: read
     uses: ./.github/workflows/dependency-audit.yml
-    with:
-      npm-preflight-passed: true
 
   CI:
     name: CI
@@ -332,11 +319,6 @@ jobs:
           fetch-depth: 0
           sparse-checkout: tool/ci
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: "26.x"
-          check-latest: true
-          package-manager-cache: false
       - name: Require every applicable CI job to succeed
         env:
           CI_NEEDS: ${{ toJSON(needs) }}
@@ -344,9 +326,13 @@ jobs:
           CI_BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
           CI_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           CI_MERGE_SHA: ${{ github.sha }}
-        run: node tool/ci/require-ci-success.cjs
+        uses: ./tool/ci
+        with:
+          operation: gate
       - name: Report prerequisite job queue and execution times
         if: ${{ !cancelled() }}
         env:
           GH_TOKEN: ${{ github.token }}
-        run: node tool/ci/report-runner-timing.cjs >> "$GITHUB_STEP_SUMMARY"
+        uses: ./tool/ci
+        with:
+          operation: timing

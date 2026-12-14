@@ -1,0 +1,22 @@
+name: CI plan and verification
+description: Classify changes, verify the merge plan or report runner timing.
+inputs:
+  operation:
+    description: Run scope, gate or timing.
+    required: true
+outputs:
+  docs_only: { description: Documentation-only change }
+  workflow: { description: Workflow checks required }
+  dart: { description: Dart checks required }
+  jvm: { description: JVM checks required }
+  native: { description: Android checks required }
+  build: { description: Bundle required }
+  editions: { description: Edition checks required }
+  dependency_audit: { description: Dependency audit required }
+  gitleaks_updater_only: { description: Only the Gitleaks updater test changed }
+  base_sha: { description: Base revision }
+  head_sha: { description: Head revision }
+  merge_sha: { description: Checkout revision }
+runs:
+  using: node24
+  main: action.cjs
