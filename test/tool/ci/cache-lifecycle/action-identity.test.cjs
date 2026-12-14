@@ -101,11 +101,7 @@ test('warmup publishes native outputs without recomputing cache identities', (co
     { cwd: setup.directory, env, encoding: 'utf8', timeout: 5000 },
   );
   assert.equal(result.status, 0, result.stderr);
-  const replacements = JSON.parse(fs.readFileSync(setup.output, 'utf8').trim().slice(5));
-  assert.deepEqual(
-    JSON.parse(fs.readFileSync(path.join(setup.directory, 'replacements.json'), 'utf8')),
-    replacements,
-  );
+  const replacements = JSON.parse(fs.readFileSync(path.join(setup.directory, 'replacements.json'), 'utf8'));
   assert.deepEqual(
     replacements.map(({ family }) => family),
     ['npm', 'pub', 'gradle', 'flutter-sdk', 'ndk'],
@@ -115,6 +111,54 @@ test('warmup publishes native outputs without recomputing cache identities', (co
     assert.equal(key, env[`${name}_KEY`]);
     assert.equal(prefix, env[`${name}_PREFIX`]);
   }
+});
+
+test('only fresh main entries with a successful save schedule producer cleanup', (context) => {
+  const setup = fixture(context);
+  const receipt = {
+    family: 'npm',
+    key: 'deps-v1-Linux-X64-npm-node26-new',
+    prefix: 'deps-v1-Linux-X64-npm-node26-',
+  };
+  fs.writeFileSync(path.join(setup.directory, 'replacements.json'), JSON.stringify([receipt]));
+  fs.writeFileSync(path.join(setup.directory, 'gh'), '#!/bin/sh\necho "$INVENTORY"\n', { mode: 0o755 });
+  const entry = {
+    id: 1,
+    ref: 'refs/heads/main',
+    key: receipt.key,
+    version: 'v1',
+    size_in_bytes: 10,
+    created_at: '2026-11-16T10:00:00Z',
+    last_accessed_at: '2026-11-16T10:00:00Z',
+  };
+  const script = runBlock('.github/workflows/dependency-cache.yml', 'Confirm newly saved stores');
+  function confirm(outcome, rows) {
+    const env = {
+      PATH: `${setup.directory}:${process.env.PATH}`,
+      GITHUB_OUTPUT: setup.output,
+      RUNNER_TEMP: setup.directory,
+      SAVE_START: '2026-11-16T09:59:00Z',
+      NPM: outcome,
+      INVENTORY: JSON.stringify([{ actions_caches: rows }]),
+    };
+    childProcess.execFileSync('bash', ['-euo', 'pipefail', '-c', script], { cwd: root, env, timeout: 5000 });
+    const output = fs.readFileSync(setup.output, 'utf8').trim();
+    fs.unlinkSync(setup.output);
+    return output;
+  }
+  for (const outcome of ['skipped', 'failure', '']) {
+    assert.equal(confirm(outcome, [entry]), '');
+  }
+  for (const rows of [
+    [],
+    [entry, entry],
+    [{ ...entry, ref: 'refs/pull/7/merge' }],
+    [{ ...entry, size_in_bytes: 0 }],
+    [{ ...entry, created_at: '2026-11-16T09:58:00Z' }],
+  ]) {
+    assert.equal(confirm('success', rows), '');
+  }
+  assert.equal(confirm('success', [entry]), `json=${JSON.stringify([receipt])}`);
 });
 
 test('NDK identity exposes its exact replacement without installing SDK packages', (context) => {

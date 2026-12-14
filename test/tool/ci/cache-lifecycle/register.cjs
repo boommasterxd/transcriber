@@ -37,12 +37,20 @@ function run(id, patch = {}) {
   };
 }
 
-function fixture() {
-  const state = {
+function initialState() {
+  return {
     caches: [cache(1, "npm-v1-Linux-X64-node26-old"), cache(2, "npm-v1-Linux-X64-node26-current")],
     active: /** @type {ReturnType<typeof run>[]} */ ([]),
     runs: /** @type {Record<number, ReturnType<typeof run>>} */ ({ 99: run(99) }),
-    jobs: [{ name: "warm", status: "completed", conclusion: "success" }],
+    jobs: [
+      {
+        started_at: "2026-11-16T09:59:00Z",
+        completed_at: "2026-11-16T10:00:00Z",
+        name: "warm",
+        status: "completed",
+        conclusion: "success",
+      },
+    ],
     prs: /** @type {Record<number, {state:string,head:{sha:string,ref:string}}>} */ ({}),
     removed: /** @type {number[]} */ ([]),
     main: HEAD,
@@ -51,6 +59,10 @@ function fixture() {
     beforeRefresh: /** @type {undefined | (() => void)} */ (undefined),
     removeWorks: true,
   };
+}
+
+function fixture(closed = false) {
+  const state = initialState();
   const api = {
     /** @returns {unknown[]} */
     readReceipts() {
@@ -128,12 +140,26 @@ function fixture() {
     api,
     dryRun: false,
   };
-  return { state, options };
+  function closePullRequest() {
+    state.runs[11] = run(11, {
+      name: "Pull request closed",
+      path: ".github/workflows/pr-closed.yml",
+      event: "pull_request",
+      status: "completed",
+      conclusion: "success",
+    });
+    options.eventName = "workflow_run";
+    options.event = { action: "completed", workflow_run: { id: 11 } };
+  }
+  if (closed) {
+    closePullRequest();
+  }
+  return { state, options, closePullRequest };
 }
 
 /** @param {Record<string, unknown>} patch */
 function codeqlFixture(patch) {
-  const result = fixture();
+  const result = fixture(true);
   const prefix = "codeql-overlay-base-database-1-config-javascript-2.27.4";
   result.state.caches = [cache(1, `${prefix}-${OLD}-9-1`), cache(2, `${prefix}-${HEAD}-10-1`)];
   result.state.runs[10] = run(10, {
@@ -157,8 +183,11 @@ function registerProducerTests(test, assert, directory) {
     assert.equal(result.remainingCount, 3);
   });
   test("missing, empty or ambiguous replacement caches preserve old entries", () => {
-    for (const mode of ["missing", "empty", "ambiguous"]) {
+    for (const mode of ["missing", "empty", "ambiguous", "old", "late"]) {
       const { state, options } = fixture();
+      if (mode === "old" || mode === "late") {
+        state.caches[1].created_at = mode === "old" ? "2026-11-16T09:58:59Z" : "2026-11-16T10:00:01Z";
+      }
       if (mode === "missing") {
         state.caches.splice(1, 1);
       }
@@ -168,7 +197,7 @@ function registerProducerTests(test, assert, directory) {
       if (mode === "ambiguous") {
         state.caches.push(cache(3, options.replacements[0].key));
       }
-      runLifecycle(options);
+      assert.equal(runLifecycle(options).activeRuns, null);
       assert.deepEqual(state.removed, []);
     }
   });
@@ -211,21 +240,8 @@ function registerProducerTests(test, assert, directory) {
 /** @param {(name:string,fn:()=>void)=>unknown} test @param {typeof import('node:assert/strict')} assert @param {string} directory */
 function registerPrTests(test, assert, directory) {
   const { runLifecycle } = require(path.join(directory, "core.cjs"));
-  test("an unrelated completed workflow retries metadata cleanup without trusting its receipts", () => {
-    const { state, options } = fixture();
-    state.runs[10] = run(10, {
-      name: "Release",
-      path: ".github/workflows/release.yml",
-      status: "completed",
-      conclusion: "success",
-    });
-    options.eventName = "workflow_run";
-    options.event = { action: "completed", workflow_run: { id: 10 } };
-    runLifecycle(options);
-    assert.deepEqual(state.removed, []);
-  });
   test("open PR refs and active closed PR refs are protected", () => {
-    const { state, options } = fixture();
+    const { state, options } = fixture(true);
     state.caches = [
       cache(3, "anything", { ref: "refs/pull/7/merge" }),
       cache(4, "anything", { ref: "refs/pull/8/head" }),
@@ -240,15 +256,7 @@ function registerPrTests(test, assert, directory) {
     assert.deepEqual(state.removed, [4]);
   });
   test("closed PR metadata cleanup never promotes main replacement receipts", () => {
-    const { state, options } = fixture();
-    state.runs[10] = run(10, {
-      name: "Pull request closed",
-      event: "pull_request",
-      status: "completed",
-      conclusion: "success",
-    });
-    options.eventName = "workflow_run";
-    options.event = { action: "completed", workflow_run: { id: 10 } };
+    const { state, options } = fixture(true);
     state.caches.push(cache(3, "pr-only", { ref: "refs/pull/7/merge" }));
     state.prs[7] = { state: "closed", head: { sha: OLD, ref: "feature" } };
     runLifecycle(options);
@@ -256,7 +264,7 @@ function registerPrTests(test, assert, directory) {
   });
   test("PR reopen and newly started runs during planning preserve candidate caches", () => {
     for (const mode of ["reopen", "active"]) {
-      const { state, options } = fixture();
+      const { state, options } = fixture(true);
       state.caches = [cache(3, "pr", { ref: "refs/pull/7/merge" })];
       state.prs[7] = { state: "closed", head: { sha: OLD, ref: "feature" } };
       state.beforeRefresh = () => {
@@ -285,15 +293,14 @@ function registerRotationTests(test, assert, directory) {
     runLifecycle(busy.options);
     assert.deepEqual(busy.state.removed, []);
   });
-  test("completion events recover a main rotation deferred while other runs were active", () => {
-    const { state, options } = fixture();
+  test("a later PR closure recovers a main rotation deferred while other runs were active", () => {
+    const { state, options, closePullRequest } = fixture();
     state.active = [run(101)];
     assert.equal(runLifecycle(options).deferred, 1);
     assert.deepEqual(state.removed, []);
     state.active = [];
     state.runs[10] = run(10, { status: "completed", conclusion: "success" });
-    options.eventName = "workflow_run";
-    options.event = { action: "completed", workflow_run: { id: 10 } };
+    closePullRequest();
     options.api.readReceipts = () => options.replacements;
     const read = options.api.read.bind(options.api);
     options.api.read = (route) =>
@@ -336,21 +343,8 @@ function registerRotationTests(test, assert, directory) {
 function registerCodeqlTests(test, assert, directory) {
   const { runLifecycle } = require(path.join(directory, "core.cjs"));
   test("CodeQL keeps the latest verified snapshot and protects different configurations", () => {
-    const { state, options } = fixture();
-    options.eventName = "workflow_run";
-    options.event = { action: "completed", workflow_run: { id: 10 } };
-    state.runs[10] = run(10, {
-      name: "CodeQL",
-      path: ".github/workflows/codeql.yml",
-      status: "completed",
-      conclusion: "success",
-    });
-    const prefix = "codeql-overlay-base-database-1-config-javascript-2.27.4";
-    state.caches = [
-      cache(1, `${prefix}-${OLD}-9-1`),
-      cache(2, `${prefix}-${HEAD}-10-1`),
-      cache(3, `codeql-overlay-base-database-1-other-javascript-2.27.4-${OLD}-8-1`),
-    ];
+    const { state, options } = codeqlFixture({});
+    state.caches.push(cache(3, `codeql-overlay-base-database-1-other-javascript-2.27.4-${OLD}-8-1`));
     runLifecycle(options);
     assert.deepEqual(state.removed, [1]);
   });
@@ -458,7 +452,7 @@ function registerTransportTests(test, assert, directory) {
 function registerCodeqlIsolationTests(test, assert, directory) {
   const { runLifecycle } = require(path.join(directory, "core.cjs"));
   test("untrusted PR keys cannot request CodeQL proofs or exhaust their budget", () => {
-    const { state, options } = fixture();
+    const { state, options } = fixture(true);
     state.caches = [...Array(26).keys()].map((i) =>
       cache(100 + i, `codeql-overlay-base-database-1-fake-${HEAD}-${1000 + i}-1`, {
         ref: "refs/pull/7/merge",

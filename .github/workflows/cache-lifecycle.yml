@@ -2,19 +2,7 @@ name: Cache lifecycle
 
 on:
   workflow_run:
-    workflows:
-      # Dependabot auto-merge completes after every CI result, including skipped jobs.
-      - Pull request closed
-      - CodeQL
-      - Dependency cache warmup
-      - Build APK
-      - Commit Style Check
-      - Dependabot auto-merge
-      - Dependency audit
-      - Secret scan
-      - Release
-      - Update Flutter version
-      - Update gitleaks version
+    workflows: [Pull request closed]
     types: [completed]
 
 permissions: {}
@@ -32,7 +20,7 @@ jobs:
       actions: write
       pull-requests: read
     steps:
-      - name: Defer superseded events to the newer main push's CodeQL completion
+      - name: Defer superseded events to the next regular cleanup
         id: revision
         env:
           GH_TOKEN: ${{ github.token }}

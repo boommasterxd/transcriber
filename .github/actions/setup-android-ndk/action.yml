@@ -5,6 +5,9 @@ inputs:
     description: Allow a trusted main warmup to save complete NDK installations.
     default: "false"
 outputs:
+  save-outcome:
+    description: Native save step outcome, pending independent inventory verification.
+    value: ${{ steps.save.outcome }}
   cache-key:
     description: Compatible dependency identity requested from the cache service.
     value: ${{ steps.identity.outputs.key }}
@@ -80,6 +83,7 @@ runs:
         } >> "$GITHUB_STEP_SUMMARY"
     - name: Save trusted complete NDK dependencies
       if: inputs.save-cache == 'true' && steps.restore.outputs.cache-hit != 'true'
+      id: save
       continue-on-error: true
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
