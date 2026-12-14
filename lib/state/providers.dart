@@ -41,7 +41,10 @@ final audioImportPickerProvider = Provider<AudioImportPickerService>(
 );
 
 final settingsRepositoryProvider = Provider<SettingsRepository>(
-  (ref) => SettingsRepository(ref.watch(databaseProvider)),
+  (ref) => SettingsRepository(
+    ref.watch(databaseProvider),
+    defaultLanguage: ref.watch(initialSettingsProvider).language,
+  ),
 );
 
 final notesRepositoryProvider = Provider<NotesRepository>(

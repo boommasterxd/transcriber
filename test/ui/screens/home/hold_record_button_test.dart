@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:transcriber/core/l10n/app_strings.dart';
 import 'package:transcriber/core/theme/app_theme.dart';
 import 'package:transcriber/data/models/app_accent.dart';
+import 'package:transcriber/data/models/app_settings.dart';
 import 'package:transcriber/data/models/transcript_note.dart';
 import 'package:transcriber/services/processing/processing_request.dart';
 import 'package:transcriber/services/storage/audio_cache_manager.dart';
@@ -214,7 +215,11 @@ Future<_Recorder> _pumpRecorder(
         processingControllerProvider.overrideWith(_Capture.new),
         audioRecorderProvider.overrideWithValue(recorder),
         audioCacheManagerProvider.overrideWithValue(cache),
-        settingsControllerProvider.overrideWith(TestSettingsController.new),
+        settingsControllerProvider.overrideWith(
+          () => TestSettingsController(
+            AppSettings.initial(language: AppLanguage.de),
+          ),
+        ),
       ],
       child: MaterialApp(
         theme: AppTheme.build(Brightness.light, AppAccent.blue),

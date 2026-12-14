@@ -7,6 +7,7 @@ import 'package:flutter_localizations/flutter_localizations.dart'
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/l10n/app_strings.dart';
+import '../../../core/l10n/device_language.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../data/models/app_accent.dart';
 import '../../widgets/app_scaffold.dart';
@@ -29,9 +30,7 @@ class BootstrapStatus extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final language = AppLanguage.fromCode(
-      WidgetsBinding.instance.platformDispatcher.locale.languageCode,
-    );
+    final language = deviceLanguage;
     final strings = AppStrings.of(language);
     final dismiss = close;
     return MaterialApp(

@@ -8,7 +8,7 @@ class AppearanceSettings {
   const AppearanceSettings({
     this.themeMode = AppThemeMode.system,
     this.accent = AppAccent.blue,
-    this.language = AppLanguage.de,
+    this.language = AppLanguage.en,
   });
 
   final AppThemeMode themeMode;
