@@ -2,11 +2,14 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:transcriber/app_bootstrap.dart';
 import 'package:transcriber/core/l10n/app_strings.dart';
 import 'package:transcriber/data/models/app_settings.dart';
+import 'package:transcriber/data/models/transcription_language.dart';
 import 'package:transcriber/services/storage/audio_cache_manager.dart';
 import 'package:transcriber/services/storage/storage_paths.dart';
 import 'package:transcriber/share_entrypoint.dart';
@@ -82,7 +85,41 @@ void main() {
     expect(attempts, 2);
   });
 
+  _testInitialLanguage();
   _testShareEntrypoint();
+}
+
+void _testInitialLanguage() {
+  for (final (locale, expected) in [
+    (const Locale('de', 'CH'), AppLanguage.de),
+    (const Locale('fr', 'FR'), AppLanguage.en),
+  ]) {
+    testWidgets('only first launch uses the device language ($locale)', (
+      tester,
+    ) async {
+      final dispatcher = tester.platformDispatcher;
+      dispatcher.localeTestValue = locale;
+      addTearDown(dispatcher.clearLocaleTestValue);
+      SharedPreferences.setMockInitialValues({});
+      FlutterSecureStorage.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final seed = _readyData();
+      Future<AppBootstrapData> start() => loadAppBootstrap(
+        database: seed.database,
+        preferences: prefs,
+        cacheManager: seed.cacheManager,
+      );
+
+      final first = await start();
+      expect(first.settings.language, expected);
+      expect(first.settings.transcriptionLanguage, TranscriptionLanguage.auto);
+
+      dispatcher.localeTestValue = Locale(
+        expected == AppLanguage.de ? 'en' : 'de',
+      );
+      expect((await start()).settings.language, expected);
+    });
+  }
 }
 
 void _testShareEntrypoint() {

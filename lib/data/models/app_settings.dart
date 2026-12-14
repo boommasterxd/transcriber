@@ -50,7 +50,8 @@ class AppSettings {
   String asrModelId(RemoteProviderId p) =>
       asrModelByProvider[p] ?? RemoteCatalog.asrDefault(p);
 
-  factory AppSettings.initial() => const AppSettings();
+  factory AppSettings.initial({AppLanguage language = AppLanguage.en}) =>
+      AppSettings(appearance: AppearanceSettings(language: language));
 
   AppSettings copyWith({
     AppearanceSettings? appearance,

@@ -19,11 +19,13 @@ class LegacyPreferencesMigrator {
   LegacyPreferencesMigrator({
     required this.database,
     required this.preferences,
+    this.defaultLanguage = AppLanguage.en,
     FlutterSecureStorage? secureStorage,
   }) : secureStorage = secureStorage ?? const FlutterSecureStorage();
 
   final AppDatabase database;
   final SharedPreferences preferences;
+  final AppLanguage defaultLanguage;
   final FlutterSecureStorage secureStorage;
 
   static const marker = 'shared_preferences_v1';
@@ -177,7 +179,9 @@ class LegacyPreferencesMigrator {
   _LegacyValue<AppSettings> _readSettings() {
     try {
       final raw = preferences.getString(_settingsKey);
-      if (raw == null) return _LegacyValue(AppSettings.initial());
+      if (raw == null) {
+        return _LegacyValue(AppSettings.initial(language: defaultLanguage));
+      }
       final decoded = jsonDecode(raw);
       if (decoded is! Map) throw const FormatException('settings object');
       final json = decoded.cast<String, dynamic>();
@@ -193,7 +197,10 @@ class LegacyPreferencesMigrator {
         appearance: AppearanceSettings(
           themeMode: _themeMode(json),
           accent: AppAccent.fromId(json['accent'] as String?),
-          language: AppLanguage.fromCode(json['language'] as String?),
+          language: AppLanguage.fromCode(
+            json['language'] as String?,
+            fallback: defaultLanguage,
+          ),
         ),
         transcription: TranscriptionSettings(
           language: TranscriptionLanguage.fromCode(
@@ -212,7 +219,7 @@ class LegacyPreferencesMigrator {
       );
       return _LegacyValue(settings, canRemove: true);
     } catch (_) {
-      return _LegacyValue(AppSettings.initial());
+      return _LegacyValue(AppSettings.initial(language: defaultLanguage));
     }
   }
 

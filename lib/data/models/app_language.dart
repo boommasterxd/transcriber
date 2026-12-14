@@ -7,8 +7,11 @@ enum AppLanguage {
 
   final String code;
 
-  static AppLanguage fromCode(String? code) => AppLanguage.values.firstWhere(
+  static AppLanguage fromCode(
+    String? code, {
+    AppLanguage fallback = AppLanguage.en,
+  }) => AppLanguage.values.firstWhere(
     (language) => language.code == code,
-    orElse: () => AppLanguage.de,
+    orElse: () => fallback,
   );
 }

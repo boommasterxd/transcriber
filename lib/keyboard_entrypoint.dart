@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import 'core/l10n/device_language.dart';
 import 'data/database/app_database.dart';
 import 'data/models/app_settings.dart';
 import 'data/repositories/settings_repository.dart';
@@ -11,8 +12,9 @@ import 'ui/keyboard/keyboard_app.dart';
 Future<void> runKeyboardEntrypoint({bool pill = false}) async {
   WidgetsFlutterBinding.ensureInitialized();
   final database = AppDatabase.defaults();
-  final repository = SettingsRepository(database);
-  var settings = AppSettings.initial();
+  final language = deviceLanguage;
+  final repository = SettingsRepository(database, defaultLanguage: language);
+  var settings = AppSettings.initial(language: language);
   try {
     settings = await repository.load();
   } catch (_) {

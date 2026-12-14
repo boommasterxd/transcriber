@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:transcriber/data/database/app_database.dart';
 import 'package:transcriber/data/database/legacy_preferences_migrator.dart';
+import 'package:transcriber/data/models/app_language.dart';
 import 'package:transcriber/data/models/app_settings.dart';
 import 'package:transcriber/data/models/transcript_note.dart';
 import 'package:transcriber/data/repositories/notes_repository.dart';
@@ -221,7 +222,9 @@ Future<void> _seedLegacyStorage(
   await context.preferences.setString(
     'app_settings',
     jsonEncode(
-      AppSettings.initial().copyWith(onboarded: true).toJson()
+      AppSettings.initial(language: AppLanguage.de)
+          .copyWith(onboarded: true)
+          .toJson()
         ..['summaryProvider'] = 'anthropic'
         ..['asrMode'] = 'local',
     ),
@@ -254,6 +257,7 @@ Future<void> _expectAtomicMigration(
       .get();
 
   expect(settings.single.onboarded, isTrue);
+  expect(settings.single.language, 'de');
   expect(settings.single.summaryProvider, 'google');
   expect(notes.single.id, note.id);
   expect(context.preferences.containsKey('app_settings'), isFalse);

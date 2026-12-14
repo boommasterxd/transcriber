@@ -12,10 +12,14 @@ import 'dictation_cache.dart';
 
 /// Persists non-secret settings in Drift and provider keys in secure storage.
 class SettingsRepository {
-  SettingsRepository(this._database, {FlutterSecureStorage? secureStorage})
-    : _secure = secureStorage ?? const FlutterSecureStorage();
+  SettingsRepository(
+    this._database, {
+    FlutterSecureStorage? secureStorage,
+    this._defaultLanguage = AppLanguage.en,
+  }) : _secure = secureStorage ?? const FlutterSecureStorage();
 
   final AppDatabase _database;
+  final AppLanguage _defaultLanguage;
   final FlutterSecureStorage _secure;
   late final dictationCache = DictationCache(_secure);
 
@@ -41,7 +45,9 @@ class SettingsRepository {
     final row = await (_database.select(
       _database.appSettingsTable,
     )..where((table) => table.id.equals(_settingsId))).getSingleOrNull();
-    return row == null ? AppSettings.initial() : _fromRow(row);
+    return row == null
+        ? AppSettings.initial(language: _defaultLanguage)
+        : _fromRow(row);
   }
 
   Future<void> save(AppSettings settings) => _database
@@ -104,7 +110,10 @@ class SettingsRepository {
       appearance: AppearanceSettings(
         themeMode: _themeMode(row.themeMode),
         accent: AppAccent.fromId(row.accent),
-        language: AppLanguage.fromCode(row.language),
+        language: AppLanguage.fromCode(
+          row.language,
+          fallback: _defaultLanguage,
+        ),
       ),
       transcription: TranscriptionSettings(
         language: TranscriptionLanguage.fromCode(row.transcriptionLanguage),

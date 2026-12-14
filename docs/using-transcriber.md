@@ -160,7 +160,7 @@ Under **Settings** on phones or **Settings → General** on tablets, choose **Sy
   <img src="../assets/images/launcher/magenta.png" width="48" alt="Magenta">
 </p>
 
-Under **Language & region**, choose English or German for **App language**. **Audio language** is a separate setting for the speech you want to transcribe. Leave it on **Auto** for automatic detection.
+On first use, Transcriber starts in German if German is the primary language on your device. Otherwise it starts in English. You can switch languages during setup or under **Language & region → App language**. The app remembers your choice. **Audio language** is a separate setting for the speech you want to transcribe. Leave it on **Auto** for automatic detection.
 
 ## Update Transcriber
 

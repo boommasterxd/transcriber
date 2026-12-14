@@ -16,6 +16,8 @@ import 'package:transcriber/services/storage/audio_cache_manager.dart';
 import 'package:transcriber/services/storage/storage_paths.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   test(
     'bootstrap repairs imported recordings and preserves external audio',
     () async {
