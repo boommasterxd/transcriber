@@ -14,7 +14,6 @@ import '../../../widgets/motion.dart';
 import '../../../widgets/motion_transition.dart';
 import '../../../widgets/model_label.dart';
 import '../../../widgets/provider_logo.dart';
-import '../../../widgets/reserved_space.dart';
 import '../../../widgets/voice_ribbon.dart';
 import '../../settings/api_keys_screen.dart';
 
@@ -25,31 +24,19 @@ class ReaderSectionControl extends StatelessWidget {
     super.key,
     required this.tabs,
     required this.action,
-    required this.progressLabel,
   });
 
   final Widget? tabs;
   final Widget? action;
-  final String? progressLabel;
 
   @override
   Widget build(BuildContext context) {
     final choices = tabs;
     if (choices == null) return action ?? const SizedBox.shrink();
-    final ready = action == null;
-    final label = progressLabel;
-    if (label == null) {
-      return MotionSwap(value: ready, child: action ?? choices);
-    }
     return MotionSwap(
-      crossFade: true,
-      value: ready,
-      child: ready
-          ? ReservedSpace(
-              sample: SummaryAction.progressSize(context, label),
-              child: choices,
-            )
-          : ReservedSpace(sample: motionContent(true, choices), child: action!),
+      alignment: Alignment.topCenter,
+      value: action == null,
+      child: action ?? choices,
     );
   }
 }
@@ -140,25 +127,6 @@ class SummaryAction extends ConsumerWidget {
             ),
           ),
         ),
-      ),
-    );
-  }
-
-  // Only measure the two text lines. No hidden animation or subscription.
-  static Widget progressSize(BuildContext context, String label) {
-    final type = Theme.of(context).textTheme;
-    return _row(
-      const SizedBox(width: 42, height: 40),
-      Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(right: 23),
-            child: Text(label, style: type.titleSmall),
-          ),
-          const SizedBox(height: 4),
-          Text(' ', style: type.bodySmall),
-        ],
       ),
     );
   }

@@ -55,7 +55,7 @@ class SetupRail extends StatelessWidget {
           const SizedBox(height: 10),
           TweenAnimationBuilder<double>(
             duration: AppTheme.motion(context, 400),
-            curve: Curves.easeInOutCubic,
+            curve: AppMotion.travel,
             tween: Tween(end: step.index * 0.1),
             builder: (_, phase, _) => VoiceRibbon(height: 104, phase: phase),
           ),

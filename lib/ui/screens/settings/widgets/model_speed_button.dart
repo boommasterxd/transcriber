@@ -145,7 +145,7 @@ class _Badge extends StatelessWidget {
         child: Center(
           child: AnimatedContainer(
             duration: AppTheme.motion(context, 180),
-            curve: Curves.easeOut,
+            curve: AppMotion.fade,
             width: compact ? 42 : 100,
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 7),
             decoration: BoxDecoration(

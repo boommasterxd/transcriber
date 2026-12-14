@@ -50,14 +50,14 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         return;
       }
       final target = previous?.index ?? _step.index + (forward ? 1 : -1);
-      final duration = AppTheme.motion(context, 335);
+      final duration = AppTheme.motion(context, 375);
       if (duration == Duration.zero) {
         _controller.jumpToPage(target);
       } else {
         await _controller.animateToPage(
           target,
           duration: duration,
-          curve: Curves.easeInOutCubic,
+          curve: AppMotion.travel,
         );
       }
     } finally {

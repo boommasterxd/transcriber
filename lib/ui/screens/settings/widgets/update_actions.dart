@@ -221,7 +221,7 @@ class _DownloadProgress extends ConsumerWidget {
         ),
         TweenAnimationBuilder<double>(
           duration: AppTheme.motion(context, 380),
-          curve: Curves.easeOutCubic,
+          curve: AppMotion.enter,
           tween: Tween(end: percent / 100),
           builder: (_, progress, _) => LinearProgressIndicator(
             value: progress,

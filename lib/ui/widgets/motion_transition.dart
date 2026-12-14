@@ -31,9 +31,8 @@ class _MotionSizeState extends State<MotionSize> {
     return AnimatedSize(
       alignment: widget.alignment,
       clipBehavior: widget.clipBehavior,
-      duration: const Duration(milliseconds: 260),
-      reverseDuration: const Duration(milliseconds: 210),
-      curve: Curves.easeOutCubic,
+      duration: AppMotion.expand,
+      curve: AppMotion.travel,
       child: content,
     );
   }
@@ -67,8 +66,8 @@ class _MotionRevealState extends State<MotionReveal>
     _controller = AnimationController(
       vsync: this,
       value: widget.child == null ? 0 : 1,
-      duration: const Duration(milliseconds: 260),
-      reverseDuration: const Duration(milliseconds: 210),
+      duration: AppMotion.expand,
+      reverseDuration: AppMotion.collapse,
     )..addStatusListener(_release);
   }
 
@@ -123,7 +122,7 @@ class _MotionRevealState extends State<MotionReveal>
     return AnimatedBuilder(
       animation: _controller,
       builder: (_, child) {
-        final size = Curves.easeInOutCubic.transform(_controller.value);
+        final size = AppMotion.travel.transform(_controller.value);
         return ClipRect(
           clipBehavior: _controller.isCompleted ? Clip.none : Clip.hardEdge,
           child: Align(
@@ -136,7 +135,7 @@ class _MotionRevealState extends State<MotionReveal>
       },
       child: FadeTransition(
         opacity: _controller.drive(
-          CurveTween(curve: const Interval(.52, 1, curve: Curves.easeInOut)),
+          CurveTween(curve: const Interval(.28, 1, curve: AppMotion.fade)),
         ),
         child: motionContent(current == null, content),
       ),
@@ -162,19 +161,18 @@ class MotionSwap extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Overlap large surfaces briefly, without the near-empty frame used
-    // between short labels. Match both directions to the same clock.
-    final duration = AppTheme.motion(context, crossFade ? 260 : 200);
-    const paneCurve = Interval(.20, 1, curve: Curves.easeInOut);
+    // Keep pane opacities complementary. Short labels overlap less so the
+    // outgoing glyphs do not obscure the new text.
+    final duration = AppTheme.motion(context, crossFade ? 280 : 210);
     return AnimatedSwitcher(
       duration: duration,
-      reverseDuration: crossFade ? duration : AppTheme.motion(context, 155),
+      reverseDuration: crossFade ? duration : AppTheme.motion(context, 180),
       switchInCurve: crossFade
-          ? paneCurve
-          : const Interval(.28, 1, curve: Curves.easeOutCubic),
+          ? AppMotion.fade
+          : const Interval(.10, 1, curve: AppMotion.fade),
       switchOutCurve: crossFade
-          ? paneCurve
-          : const Interval(.52, 1, curve: Curves.easeInOut),
+          ? AppMotion.fade
+          : const Interval(.12, 1, curve: AppMotion.fade),
       // A quick A-B-A change can leave two instances of A in flight. Scope
       // the transition key to its animation, independent of the content key.
       transitionBuilder: _fade,
@@ -242,7 +240,7 @@ class MotionPane extends StatefulWidget {
 class _MotionPaneState extends State<MotionPane>
     with SingleTickerProviderStateMixin {
   late final _clock = AnimationController(vsync: this, value: 1);
-  late final _entry = _clock.drive(CurveTween(curve: Curves.easeOutCubic));
+  late final _entry = _clock.drive(CurveTween(curve: AppMotion.enter));
   bool _started = false;
   bool _reduced = false;
 
@@ -265,7 +263,7 @@ class _MotionPaneState extends State<MotionPane>
   }
 
   void _play() {
-    _clock.duration = Duration(milliseconds: widget._sliver ? 205 : 230);
+    _clock.duration = Duration(milliseconds: widget._sliver ? 210 : 250);
     _clock.forward(from: 0);
   }
 
@@ -290,7 +288,7 @@ class _MotionPaneState extends State<MotionPane>
       child: AnimatedBuilder(
         animation: _entry,
         builder: (_, child) => Transform.translate(
-          offset: Offset(0, 9 * (1 - _entry.value)),
+          offset: Offset(0, 5 * (1 - _entry.value)),
           child: child,
         ),
         child: FadeTransition(key: key, opacity: _entry, child: widget.child),

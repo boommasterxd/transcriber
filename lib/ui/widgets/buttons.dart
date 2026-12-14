@@ -53,7 +53,7 @@ class PillButton extends StatelessWidget {
       ),
       child: AnimatedContainer(
         duration: AppTheme.motion(context, 180),
-        curve: Curves.easeOutCubic,
+        curve: AppMotion.fade,
         constraints: BoxConstraints(
           minHeight: compact ? kMinInteractiveDimension : AppTheme.actionHeight,
         ),
@@ -143,7 +143,7 @@ class IconCircleButton extends StatelessWidget {
           selected: null,
           inMutuallyExclusiveGroup: false,
         ),
-        pressedScale: 0.9,
+        pressedScale: 0.95,
         child: SizedBox.square(
           dimension: kMinInteractiveDimension,
           child: GlassSurface(
@@ -227,7 +227,7 @@ class _IconSwatch extends StatelessWidget {
             child: AnimatedScale(
               scale: selected ? 1 : 0,
               duration: AppTheme.motion(context, 195),
-              curve: Curves.easeOutCubic,
+              curve: AppMotion.fade,
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   color: palette.action,

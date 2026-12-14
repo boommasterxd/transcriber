@@ -3,6 +3,16 @@ import 'package:material_ui/material_ui.dart';
 import 'app_accent.dart';
 import 'app_palette.dart';
 
+/// Travel starts and ends at rest. Use the gentler arrival for short reveals
+/// and symmetric opacity for two surfaces sharing the same transition.
+abstract final class AppMotion {
+  static const travel = Cubic(.34, 0, .46, 1);
+  static const enter = Cubic(.24, .12, .32, 1);
+  static const fade = Cubic(.30, 0, .70, 1);
+  static const expand = Duration(milliseconds: 300);
+  static const collapse = Duration(milliseconds: 245);
+}
+
 /// Shared geometry and type scale for the phone, split view and keyboard.
 class AppTheme {
   const AppTheme._();
@@ -33,10 +43,10 @@ class AppTheme {
       MediaQuery.disableAnimationsOf(context)
       ? AnimationStyle.noAnimation
       : const AnimationStyle(
-          duration: Duration(milliseconds: 260),
-          reverseDuration: Duration(milliseconds: 210),
-          curve: Curves.easeInOutCubic,
-          reverseCurve: Curves.easeInOutCubic,
+          duration: AppMotion.expand,
+          reverseDuration: AppMotion.collapse,
+          curve: AppMotion.travel,
+          reverseCurve: AppMotion.travel,
         );
 
   static AnimationStyle overlayMotion(
@@ -45,8 +55,10 @@ class AppTheme {
   }) => MediaQuery.disableAnimationsOf(context)
       ? AnimationStyle.noAnimation
       : AnimationStyle(
-          duration: Duration(milliseconds: sheet ? 320 : 220),
-          reverseDuration: Duration(milliseconds: sheet ? 235 : 165),
+          duration: Duration(milliseconds: sheet ? 360 : 230),
+          reverseDuration: Duration(milliseconds: sheet ? 300 : 185),
+          curve: sheet ? AppMotion.travel : AppMotion.fade,
+          reverseCurve: sheet ? AppMotion.travel : AppMotion.fade,
         );
 
   static ThemeData build(Brightness brightness, AppAccent accent) {

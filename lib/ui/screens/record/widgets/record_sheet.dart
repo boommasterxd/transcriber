@@ -3,6 +3,7 @@ import 'dart:ui' show lerpDouble;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_palette.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../widgets/app_scaffold.dart';
 
 /// The button stays under the finger. The sheet and its contents share a
@@ -23,11 +24,9 @@ class RecordSheet extends StatelessWidget {
   final Widget body;
   final Widget dock;
 
-  static const _lift = Cubic(.28, .26, .36, 1);
-
   @override
   Widget build(BuildContext context) {
-    final lift = progress.drive(CurveTween(curve: _lift));
+    final lift = progress.drive(CurveTween(curve: AppMotion.travel));
     final surface = _SheetSurface(
       start,
       lift,
@@ -65,7 +64,9 @@ class RecordSheet extends StatelessWidget {
   Widget _sheetContent() {
     // Let the waveform clear the dock before it becomes visible.
     Widget reveal(Widget child, double from) => FadeTransition(
-      opacity: progress.drive(CurveTween(curve: Interval(from, from + .25))),
+      opacity: progress.drive(
+        CurveTween(curve: Interval(from, from + .35, curve: AppMotion.fade)),
+      ),
       child: RepaintBoundary(child: child),
     );
     return Column(
@@ -91,11 +92,7 @@ class _SheetSurface extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final t = lift.value;
-    final spread = const Interval(
-      0,
-      .56,
-      curve: Curves.easeOutCubic,
-    ).transform(t);
+    final spread = const Interval(0, .56, curve: AppMotion.enter).transform(t);
     final top = start.top * (1 - t);
     final bounds = Rect.fromLTRB(
       start.left * (1 - spread),
@@ -105,7 +102,7 @@ class _SheetSurface extends CustomPainter {
     );
     final corner =
         (start.height / 2 + 7 * spread) *
-        (1 - const Interval(.88, 1, curve: Curves.easeInOut).transform(t));
+        (1 - const Interval(.88, 1, curve: AppMotion.fade).transform(t));
     final sheet = RRect.fromRectAndRadius(bounds, Radius.circular(corner));
     final paint = Paint();
     if (t > 0 && t < 1) {

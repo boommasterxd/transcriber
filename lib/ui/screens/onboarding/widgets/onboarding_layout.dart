@@ -255,7 +255,7 @@ class _ProgressBar extends StatelessWidget {
           for (final item in SetupStep.values)
             AnimatedContainer(
               duration: AppTheme.motion(context),
-              curve: Curves.easeOutCubic,
+              curve: AppMotion.travel,
               width: item == step ? 26 : 8,
               height: 8,
               decoration: BoxDecoration(

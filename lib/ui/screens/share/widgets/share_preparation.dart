@@ -26,11 +26,11 @@ class SharePreparation extends StatelessWidget {
       child: TweenAnimationBuilder<double>(
         tween: Tween(begin: 0, end: 1),
         duration: AppTheme.motion(context, 390),
-        curve: const Interval(.48, 1, curve: Curves.easeOutCubic),
+        curve: const Interval(.38, 1, curve: AppMotion.enter),
         builder: (_, value, child) => value == 0
             ? const SizedBox.shrink()
             : Transform.translate(
-                offset: Offset(0, 10 * (1 - value)),
+                offset: Offset(0, 6 * (1 - value)),
                 child: Opacity(opacity: value, child: child),
               ),
         child: _panel(context),

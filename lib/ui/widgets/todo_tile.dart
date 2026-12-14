@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/app_palette.dart';
+import '../../core/theme/app_theme.dart';
 
 /// A whole-row target that exposes its checked state to screen readers.
 class TodoTile extends StatefulWidget {
@@ -47,6 +48,7 @@ class _TodoTileState extends State<TodoTile>
         duration: reduceMotion
             ? Duration.zero
             : const Duration(milliseconds: 200),
+        curve: AppMotion.fade,
         decoration: BoxDecoration(
           color: widget.done ? palette.accentSoft : palette.surface,
           borderRadius: radius,
@@ -79,8 +81,15 @@ class _TodoTileState extends State<TodoTile>
             duration: reduceMotion
                 ? Duration.zero
                 : const Duration(milliseconds: 220),
-            transitionBuilder: (child, anim) =>
-                ScaleTransition(scale: anim, child: child),
+            switchInCurve: AppMotion.fade,
+            switchOutCurve: AppMotion.fade,
+            transitionBuilder: (child, anim) => FadeTransition(
+              opacity: anim,
+              child: ScaleTransition(
+                scale: anim.drive(Tween(begin: .84, end: 1.0)),
+                child: child,
+              ),
+            ),
             child: _TodoMark(done: widget.done),
           ),
           const SizedBox(width: 12),

@@ -103,7 +103,8 @@ class _DotsPainter extends CustomPainter {
     final brush = Paint();
     for (var index = 0; index < 3; index++) {
       final phase = (time.value - index * .135) % 1;
-      final lift = math.sin(math.min(phase * 1.8, 1) * math.pi);
+      final pulse = math.sin(math.min(phase * 1.55, 1) * math.pi);
+      final lift = pulse * pulse;
       brush.color = color.withValues(alpha: .48 + .52 * lift);
       canvas.drawCircle(
         Offset(size.width * (index + .5) / 3, size.height * (.63 - lift * .3)),

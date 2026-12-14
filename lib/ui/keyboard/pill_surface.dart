@@ -99,7 +99,9 @@ class _PillSurfaceState extends State<PillSurface> {
           error: error,
           labels: labels,
           builder: (expansion, contentHeight) => AnimatedSwitcher(
-            duration: AppTheme.motion(context, 150),
+            duration: AppTheme.motion(context, 180),
+            switchInCurve: AppMotion.fade,
+            switchOutCurve: AppMotion.fade,
             layoutBuilder: _layers,
             child: content(expansion, contentHeight),
           ),
@@ -314,8 +316,8 @@ class _PillSurfaceState extends State<PillSurface> {
           disabledColor: color,
           icon: AnimatedSwitcher(
             duration: AppTheme.motion(context, 160),
-            switchInCurve: const Interval(.3, 1, curve: Curves.easeOut),
-            switchOutCurve: const Interval(.42, 1, curve: Curves.easeInOut),
+            switchInCurve: AppMotion.fade,
+            switchOutCurve: AppMotion.fade,
             transitionBuilder: _swapSymbol,
             child: ready
                 ? const Icon(Icons.mic_rounded, size: 23, key: ValueKey('mic'))
@@ -336,7 +338,7 @@ class _PillSurfaceState extends State<PillSurface> {
       FadeTransition(
         opacity: fade,
         child: ScaleTransition(
-          scale: fade.drive(Tween(begin: .68, end: 1.0)),
+          scale: fade.drive(Tween(begin: .84, end: 1.0)),
           child: child,
         ),
       );

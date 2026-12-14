@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../widgets/app_switch.dart';
 import '../../../widgets/motion.dart';
 import '../../../widgets/reserved_space.dart';
 
@@ -32,12 +33,12 @@ class PreferenceSwitch extends StatelessWidget {
         subtitle: subtitle,
         contentPadding: contentPadding,
         trailing: ReservedSpace(
-          sample: const Switch.adaptive(value: false, onChanged: null),
+          sample: const AppSwitch(value: false, onChanged: null, inTile: true),
           child: BusyDots(label: loadingLabel),
         ),
       );
     }
-    return SwitchListTile.adaptive(
+    return AppSwitchTile(
       title: title,
       subtitle: subtitle,
       contentPadding: contentPadding,

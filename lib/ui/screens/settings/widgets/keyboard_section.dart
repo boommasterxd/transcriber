@@ -15,7 +15,6 @@ import '../../../keyboard/keyboard_status_loader.dart';
 import '../../../widgets/content_loading.dart';
 import '../../../widgets/load_failure.dart';
 import '../../../widgets/model_label.dart';
-import '../../../widgets/reserved_space.dart';
 import '../../../widgets/state_message.dart';
 import '../../../widgets/motion_transition.dart';
 import '../../../widgets/provider_logo.dart';
@@ -214,24 +213,24 @@ class _DefaultModel extends ConsumerWidget {
               ),
               const SizedBox(width: 14),
               Expanded(
-                child: MotionSwap(
-                  value: (provider, dictationId),
-                  alignment: AlignmentDirectional.centerStart,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(strings.dictationDefault, style: type.bodySmall),
-                      const SizedBox(height: 2),
-                      ModelLabel(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(strings.dictationDefault, style: type.bodySmall),
+                    const SizedBox(height: 2),
+                    MotionSwap(
+                      value: (provider, dictationId),
+                      alignment: AlignmentDirectional.centerStart,
+                      child: ModelLabel(
                         dictationId == modelId
                             ? ref.watch(transcriptionNameProvider)
                             : modelName(dictationId),
                         style: type.titleMedium,
                       ),
-                      const SizedBox(height: 3),
-                      _DeliveryLabel(strings, provider, target.mode, pill),
-                    ],
-                  ),
+                    ),
+                    const SizedBox(height: 3),
+                    _DeliveryLabel(strings, provider, target.mode, pill),
+                  ],
                 ),
               ),
               if (providers.isNotEmpty)
@@ -255,14 +254,14 @@ class _DeliveryLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     final name = RemoteCatalog.provider(provider).name;
     final style = Theme.of(context).textTheme.bodySmall?.copyWith(height: 1.35);
-    Widget label(DictationMode value) =>
-        Text(strings.dictationTransfer(value, name, pill: pill), style: style);
-    return ReservedSpace(
+    final text = strings.dictationTransfer(mode, name, pill: pill);
+    return MotionSize(
       alignment: AlignmentDirectional.topStart,
-      sample: Stack(
-        children: [for (final value in DictationMode.values) label(value)],
+      child: MotionSwap(
+        value: text,
+        alignment: AlignmentDirectional.topStart,
+        child: Text(text, style: style),
       ),
-      child: label(mode),
     );
   }
 }

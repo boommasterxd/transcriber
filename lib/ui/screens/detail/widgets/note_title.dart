@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/app_palette.dart';
-import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/formatting.dart';
 import '../../../../data/models/transcript_note.dart';
 import '../../../widgets/note_source_mark.dart';
@@ -15,14 +14,12 @@ class NoteTitle extends StatelessWidget {
     required this.note,
     required this.strings,
     required this.preview,
-    this.reserveTitleLabel = false,
     this.awaitingAudio = false,
   });
 
   final TranscriptNote note;
   final AppStrings strings;
   final bool preview;
-  final bool reserveTitleLabel;
   final bool awaitingAudio;
 
   @override
@@ -52,7 +49,12 @@ class NoteTitle extends StatelessWidget {
       children: [
         NoteSourceMark(source: note.source, size: 33),
         const SizedBox(width: 10),
-        Expanded(child: _metadata(context)),
+        Expanded(
+          child: MotionSize(
+            alignment: AlignmentDirectional.topStart,
+            child: _metadata(context),
+          ),
+        ),
         if (withoutAudio && !stacked) ...[
           const SizedBox(width: 10),
           _audioStatus(context),
@@ -94,15 +96,11 @@ class NoteTitle extends StatelessWidget {
           ),
         ),
         Text(metadata.join('  ·  '), style: type.bodySmall),
-        if (reserveTitleLabel || note.titleIsAiGenerated == true)
-          AnimatedOpacity(
-            opacity: note.titleIsAiGenerated == true ? 1 : 0,
-            duration: AppTheme.motion(context),
-            child: _detail(
-              context,
-              Icons.auto_awesome_outlined,
-              strings.aiGeneratedTitle,
-            ),
+        if (note.titleIsAiGenerated == true)
+          _detail(
+            context,
+            Icons.auto_awesome_outlined,
+            strings.aiGeneratedTitle,
           ),
       ],
     );

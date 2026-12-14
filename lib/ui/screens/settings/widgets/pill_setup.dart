@@ -5,6 +5,7 @@ import '../../../../core/theme/app_palette.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/toast.dart';
 import '../../../../services/dictation/dictation_platform.dart';
+import '../../../widgets/app_switch.dart';
 import '../../../widgets/motion_transition.dart';
 import '../../../widgets/state_message.dart';
 import 'keyboard_setup_action.dart';
@@ -95,7 +96,7 @@ class _PillSetupState extends State<PillSetup> {
           trailing: enabled
               ? Semantics(
                   label: strings.pillSection,
-                  child: Switch.adaptive(
+                  child: AppSwitch(
                     value: true,
                     onChanged: _pending ? null : _toggle,
                   ),
