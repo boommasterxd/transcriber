@@ -82,11 +82,86 @@ void main() {
       );
     },
   );
+  _openingTests();
   _transferTests();
 }
 
 Future<bool> _unexpectedNotice() async {
   fail('No startup disclosure should be shown for this launch');
+}
+
+void _openingTests() {
+  test(
+    'opening after setup loads notes once even with concurrent visits',
+    () async {
+      final flow = _Flow();
+      await flow.enable();
+      final update = flow.controller;
+      await Future.wait([update.onOpen(), update.onOpen()]);
+      expect(flow.calls, ['list']);
+      expect(
+        flow.container.read(updateProvider).history.first.notes,
+        'Details',
+      );
+      await update.check();
+      expect(flow.calls, ['list', 'list']);
+    },
+  );
+
+  test(
+    'launch history is shared until exactly five minutes after success',
+    () async {
+      final flow = _Flow();
+      await flow.enable();
+      final update = flow.controller;
+      await update.onLaunch(notice: _unexpectedNotice);
+      expect(
+        flow.container.read(updateProvider).history.first.notes,
+        'Details',
+      );
+      flow.now = flow.now.add(const Duration(minutes: 4, seconds: 59));
+      await update.onOpen();
+      expect(flow.calls, ['list']);
+      flow.now = flow.now.add(const Duration(seconds: 1));
+      await update.onOpen();
+      expect(flow.calls, ['list', 'list']);
+      await update.onOpen();
+      expect(flow.calls, ['list', 'list']);
+    },
+  );
+
+  test(
+    'opening never bypasses the initial notice or a disabled preference',
+    () async {
+      final flow = _Flow();
+      await flow.controller.onOpen();
+      await flow.container.read(updatePreferenceProvider.notifier).save(false);
+      await flow.controller.onOpen();
+      expect(flow.calls, isEmpty);
+    },
+  );
+
+  test(
+    'offline history stays readable but cannot authorize a download',
+    () async {
+      final flow = _Flow();
+      await flow.enable();
+      final update = flow.controller;
+      await update.onOpen();
+      flow.now = flow.now.add(const Duration(minutes: 5));
+      flow.offline = true;
+      await update.onOpen();
+      final failed = flow.container.read(updateProvider);
+      expect(failed.failure, UpdateFailure.network);
+      expect(failed.history.first.notes, 'Details');
+      expect(failed.releases, isEmpty);
+      await update.download();
+      flow.offline = false;
+      await update.onOpen();
+      expect(flow.calls, ['list', 'list', 'list']);
+      expect(flow.stage, UpdateStage.listed);
+    },
+  );
 }
 
 void _transferTests() {
@@ -198,7 +273,7 @@ UpdateTransfer _transfer(TransferPhase phase) => UpdateTransfer(
 );
 
 class _Flow extends AndroidUpdates {
-  _Flow({this.main = true, bool offline = false}) {
+  _Flow({this.main = true, this.offline = false}) {
     SharedPreferences.setMockInitialValues({});
     container = ProviderContainer(
       overrides: [
@@ -206,6 +281,7 @@ class _Flow extends AndroidUpdates {
         updateProvider.overrideWith(
           () => UpdateController(
             platform: this,
+            now: () => now,
             client: () => _Client(calls, offline),
           ),
         ),
@@ -215,6 +291,13 @@ class _Flow extends AndroidUpdates {
     addTearDown(container.dispose);
   }
 
+  Future<void> enable() async {
+    await container.read(updatePreferenceProvider.future);
+    await container.read(updatePreferenceProvider.notifier).save(true);
+  }
+
+  DateTime now = DateTime.utc(2026);
+  bool offline;
   final bool main;
   final calls = <String>[];
   late final ProviderContainer container;

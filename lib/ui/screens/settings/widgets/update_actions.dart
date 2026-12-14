@@ -8,14 +8,16 @@ import '../../../../data/models/app_release.dart';
 import '../../../../services/updates/github_releases.dart';
 import '../../../../state/settings_controller.dart';
 import '../../../../state/update_controller.dart';
-import '../../../widgets/state_message.dart';
 import '../../../widgets/buttons.dart';
+import '../../../widgets/motion.dart';
 import '../../../widgets/motion_transition.dart';
-import '../../../widgets/reserved_space.dart';
+import '../../../widgets/state_message.dart';
 import 'release_notes.dart';
 
 class UpdateActions extends ConsumerWidget {
-  const UpdateActions({super.key});
+  const UpdateActions({super.key, required this.loading});
+
+  final bool loading;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -23,15 +25,13 @@ class UpdateActions extends ConsumerWidget {
     final current = ref.watch(updateProvider);
     final state = current.displayed;
     final failure = state.failure;
-    // Make room for a release heading and its action on the first frame.
-    // Longer notices and large type remain free to grow.
-    return ReservedSpace(
-      sample: _footprint(s),
+    return MotionSize(
+      alignment: Alignment.topCenter,
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const SizedBox(height: 6),
+          SizedBox(height: state.available ? 6 : 14),
           if (failure != null)
             Padding(
               padding: const EdgeInsets.only(bottom: 6),
@@ -39,8 +39,21 @@ class UpdateActions extends ConsumerWidget {
             ),
           if (state.available || state.transferring != null)
             _ReleaseHeading(s, state.transferring ?? state.latest),
+          if (loading)
+            Row(
+              children: [
+                const BusyDots(width: 20),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    s.updateChecking,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                ),
+              ],
+            )
           // A failed check can be retried from the fixed header control.
-          if (failure == null || state.stage != UpdateStage.idle)
+          else if (failure == null || state.stage != UpdateStage.idle)
             ExcludeFocus(
               excluding: current.refreshing,
               child: IgnorePointer(
@@ -52,18 +65,6 @@ class UpdateActions extends ConsumerWidget {
       ),
     );
   }
-
-  Widget _footprint(AppStrings strings) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      const SizedBox(height: 6),
-      _ReleaseHeading(strings, null),
-      ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: AppTheme.actionHeight),
-        child: InlineNotice(strings.updateMissing, info: true),
-      ),
-    ],
-  );
 
   Widget _action(
     UpdateView state,
@@ -111,13 +112,12 @@ class UpdateActions extends ConsumerWidget {
 class _ReleaseHeading extends StatelessWidget {
   const _ReleaseHeading(this.strings, this.release);
   final AppStrings strings;
-  final AppRelease? release;
+  final AppRelease release;
 
   @override
   Widget build(BuildContext context) {
     final s = strings;
-    final item = release;
-    final version = item?.version ?? '0.0.0';
+    final version = release.version;
     final type = Theme.of(context).textTheme;
     final color = context.palette.accentDeep;
     return Padding(
@@ -133,9 +133,7 @@ class _ReleaseHeading extends StatelessWidget {
             style: type.titleMedium,
           ),
           TextButton.icon(
-            onPressed: item == null
-                ? null
-                : () => showReleaseNotes(context, item),
+            onPressed: () => showReleaseNotes(context, release),
             iconAlignment: IconAlignment.end,
             style: TextButton.styleFrom(
               foregroundColor: color,

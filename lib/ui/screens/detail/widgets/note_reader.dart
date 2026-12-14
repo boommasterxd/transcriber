@@ -23,32 +23,30 @@ import 'transcript_selection.dart';
 /// Saved notes and unsaved shared audio use the same lazy reading surface.
 /// A preview has no write actions until the user chooses to save it.
 class NoteReader extends ConsumerStatefulWidget {
-  NoteReader({
+  const NoteReader({
     super.key,
     required this.note,
     required this.strings,
     required this.onToggle,
-    ({StageInfo summary, bool awaitingAudio})? pending,
+    this.pending,
     this.split = false,
-  }) : saving = false,
-       automaticSummary = pending?.summary,
-       awaitingAudio = pending?.awaitingAudio ?? false;
+  }) : saving = false;
 
   const NoteReader.preview({
     super.key,
     required this.note,
     required this.strings,
     required this.saving,
-    this.automaticSummary,
+    this.pending,
     this.split = false,
-  }) : onToggle = null,
-       awaitingAudio = false;
+  }) : onToggle = null;
 
   final TranscriptNote note;
   final bool saving;
   final bool split;
-  final StageInfo? automaticSummary;
-  final bool awaitingAudio;
+  final ({StageInfo summary, bool awaitingAudio})? pending;
+  StageInfo? get automaticSummary => pending?.summary;
+  bool get awaitingAudio => pending?.awaitingAudio ?? false;
   final AppStrings strings;
   final ValueChanged<int>? onToggle;
 
@@ -182,9 +180,9 @@ class NoteReaderState extends ConsumerState<NoteReader>
     try {
       await _reveal
           .animateBack(
-            .08,
-            duration: const Duration(milliseconds: 95),
-            curve: Curves.easeInOut,
+            0,
+            duration: const Duration(milliseconds: 130),
+            curve: Curves.easeInQuad,
           )
           .orCancel;
     } on TickerCanceled {
@@ -195,7 +193,11 @@ class NoteReaderState extends ConsumerState<NoteReader>
       _outgoingStatus = null;
       _openingOverview = _transcript = false;
     });
-    _reveal.animateTo(1, curve: Curves.easeOutCubic);
+    _reveal.animateTo(
+      1,
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOutQuad,
+    );
   }
 
   @override

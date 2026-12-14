@@ -144,7 +144,7 @@ class _MotionRevealState extends State<MotionReveal>
   }
 }
 
-/// Crossfade compact, mutually exclusive views. Identity must describe a state,
+/// Replace mutually exclusive views. Identity must describe a state,
 /// never a timer tick, audio sample, or individual keystroke.
 class MotionSwap extends StatelessWidget {
   const MotionSwap({
@@ -152,20 +152,29 @@ class MotionSwap extends StatelessWidget {
     required this.value,
     required this.child,
     this.alignment = Alignment.center,
+    this.crossFade = false,
   });
 
   final Object? value;
   final Widget child;
   final AlignmentGeometry alignment;
+  final bool crossFade;
 
   @override
   Widget build(BuildContext context) {
+    // Overlap large surfaces briefly, without the near-empty frame used
+    // between short labels. Match both directions to the same clock.
+    final duration = AppTheme.motion(context, crossFade ? 260 : 200);
+    const paneCurve = Interval(.20, 1, curve: Curves.easeInOut);
     return AnimatedSwitcher(
-      duration: AppTheme.motion(context),
-      reverseDuration: AppTheme.motion(context, 155),
-      // Fade the old label first so two strings never compete for the same space.
-      switchInCurve: const Interval(.28, 1, curve: Curves.easeOutCubic),
-      switchOutCurve: const Interval(.52, 1, curve: Curves.easeInOut),
+      duration: duration,
+      reverseDuration: crossFade ? duration : AppTheme.motion(context, 155),
+      switchInCurve: crossFade
+          ? paneCurve
+          : const Interval(.28, 1, curve: Curves.easeOutCubic),
+      switchOutCurve: crossFade
+          ? paneCurve
+          : const Interval(.52, 1, curve: Curves.easeInOut),
       // A quick A-B-A change can leave two instances of A in flight. Scope
       // the transition key to its animation, independent of the content key.
       transitionBuilder: _fade,

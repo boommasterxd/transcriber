@@ -210,6 +210,7 @@ class _ProcessingScreenState extends ConsumerState<ProcessingScreen>
         if (didPop) discardProcessing();
       },
       child: MotionSwap(
+        crossFade: true,
         value: (state.hasError, saved != null || preview != null),
         child: content,
       ),

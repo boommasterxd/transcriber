@@ -3,10 +3,10 @@ part of 'app_strings.dart';
 const Map<_StringKey, Object> _deStrings = {
   _StringKey.updates: 'Updates',
   _StringKey.updateDisable: 'Ausschalten',
-  _StringKey.updateIntro:
-      'Transcriber prüft beim Start auf GitHub, ob Updates verfügbar sind.',
+  _StringKey.updateIntro: 'Transcriber prüft beim App-Start und unter „Updates“ auf GitHub, ob Updates verfügbar sind.',
   _StringKey.updateOnLaunch: 'Nach Updates suchen',
-  _StringKey.updateOnLaunchHint: 'Beim Start der Haupt-App auf GitHub prüfen.',
+  _StringKey.updateOnLaunchHint:
+      'Beim App-Start und beim Öffnen von „Updates“ auf GitHub prüfen.',
   _StringKey.updateCheck: 'Auf GitHub prüfen',
   _StringKey.updateChecking: 'Suche nach Updates',
   _StringKey.updateCurrent: 'Auf dem neuesten Stand',
@@ -57,8 +57,8 @@ const Map<_StringKey, Object> _deStrings = {
   _StringKey.dictionaryTitle: 'Wörterbuch',
   _StringKey.cleanupRecordings: 'Aufnahmen und Audiodateien',
   _StringKey.cleanupDictation: 'Diktate in Textfeldern',
-  _StringKey.cleanupOff: 'Original',
-  _StringKey.cleanupAuto: 'Geglättet',
+  _StringKey.cleanupOff: 'Aus',
+  _StringKey.cleanupAuto: 'Auto',
   _StringKey.cleanupAdvanced: 'KI-Korrektur',
   _StringKey.cleanupOffBody:
       'Du erhältst den erkannten Text ohne nachträgliche Änderungen.',
