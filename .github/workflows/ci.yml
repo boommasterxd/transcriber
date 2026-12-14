@@ -178,6 +178,7 @@ jobs:
           trap 'rm -rf -- "$reports"' EXIT
           dart run tool/ci/run_edition_update_test.dart .dart_tool/ci/test-plan.json "$reports/tests.json"
       - name: Collect Dart metrics
+        id: metrics
         if: ${{ !cancelled() && needs.changes.outputs.dart == 'true' }}
         run: |
           mkdir -p "$RUNNER_TEMP/code-quality"
@@ -185,19 +186,11 @@ jobs:
             --reporter=json \
             --json-path="$RUNNER_TEMP/code-quality/metrics.json" \
             --no-fatal-warnings >/dev/null
-      - name: Enforce size and complexity thresholds
+      - name: Enforce Dart thresholds and check unused code and files
         if: ${{ !cancelled() && needs.changes.outputs.dart == 'true' }}
-        run: >-
-          dart run tool/quality/check_code_quality.dart
-          --metrics "$RUNNER_TEMP/code-quality/metrics.json"
-      - name: Check unused code
-        if: ${{ !cancelled() && needs.changes.outputs.dart == 'true' }}
-        run: >-
-          dart run dart_code_linter:metrics check-unused-code
-          lib test tool --analyze-private-members
-      - name: Check unused files
-        if: ${{ !cancelled() && needs.changes.outputs.dart == 'true' }}
-        run: dart run dart_code_linter:metrics check-unused-files lib test tool
+        env:
+          METRICS_OUTCOME: ${{ steps.metrics.outcome }}
+        run: bash tool/ci/run_parallel_checks.sh dart
       - name: Set up Node.js
         if: ${{ !cancelled() && needs.changes.outputs.dart == 'true' }}
         uses: ./.github/actions/setup-node-tools
@@ -293,16 +286,13 @@ jobs:
         run: flutter pub get --enforce-lockfile
       - name: Reuse or install pinned Android NDKs
         uses: ./.github/actions/setup-android-ndk
-      - name: Check Kotlin quality
-        run: bash tool/quality/check_kotlin_quality.sh
       - name: Enforce native and shell file length
         if: ${{ !cancelled() }}
         run: node tool/ci/check-native-file-length.cjs
-      - name: Verify Android dependencies and run native unit tests
+      - name: Check Kotlin quality, verify Android dependencies and run native unit tests
         id: native-tests
         if: ${{ !cancelled() }}
-        working-directory: android
-        run: ./gradlew :app:verifyAuditedAndroidDependencies :app:testDebugUnitTest
+        run: bash tool/ci/run_parallel_checks.sh android
       - name: Verify Flutter bundle assembled by native tests
         id: bundle
         if: ${{ !cancelled() && needs.changes.outputs.build == 'true' }}
