@@ -2,7 +2,6 @@
 
 const { createChangePlan } = require('./detect-change-scope.cjs');
 
-const REQUIRED_JOBS = ['workflow-lint', 'dart-quality', 'jvm-quality', 'kotlin-quality', 'dependency-audit'];
 const FLAGS = [
   'docs_only',
   'workflow',
@@ -62,6 +61,7 @@ function jobPlan(outputs) {
     'dart-quality': flags.dart || (flags.build && !flags.native),
     'jvm-quality': flags.jvm && (!flags.native || flags.workflow),
     'kotlin-quality': flags.native,
+    'edition-apks': flags.editions,
     'dependency-audit': flags.dependency_audit,
   };
 }
@@ -71,12 +71,12 @@ function requireCiSuccess(needs, revisions, recompute) {
   if (needs?.changes?.result !== 'success') {
     throw new Error('Change classification must succeed.');
   }
-  if (Object.keys(needs).length !== REQUIRED_JOBS.length + 1) {
-    throw new Error('CI prerequisites must match the complete expected job set.');
-  }
   const { outputs } = needs.changes;
   validateRevisionBinding(outputs, revisions);
   const plan = jobPlan(outputs);
+  if (Object.keys(needs).length !== Object.keys(plan).length + 1) {
+    throw new Error('CI prerequisites must match the complete expected job set.');
+  }
   const recomputed = recompute();
   validateRevisionBinding(recomputed, revisions);
   for (const flag of FLAGS) {
@@ -84,7 +84,7 @@ function requireCiSuccess(needs, revisions, recompute) {
       throw new Error(`CI plan flag ${flag} differs from the recomputed change scope.`);
     }
   }
-  for (const job of REQUIRED_JOBS) {
+  for (const job of Object.keys(plan)) {
     const expected = plan[job] ? 'success' : 'skipped';
     if (needs[job]?.result !== expected) {
       throw new Error(`Required job ${job} must be ${expected}.`);
@@ -118,7 +118,7 @@ function requireBuildAndEditionChecks(needs, outputs) {
     }
   }
   if (outputs.editions === 'true') {
-    if (needs['kotlin-quality'].outputs?.edition_apks !== 'success') {
+    if (needs['edition-apks'].outputs?.edition_apks !== 'success') {
       throw new Error('Both Android edition APK and manifest checks must succeed.');
     }
     if (needs['dart-quality'].outputs?.edition_updates !== 'success') {

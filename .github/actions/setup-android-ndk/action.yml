@@ -43,7 +43,15 @@ runs:
         fi
         printf 'sdk-root=%s\nkey=%s\n' "$sdk_root" "$CACHE_KEY" >> "$GITHUB_OUTPUT"
         printf 'prefix=%s\n' "$CACHE_PREFIX" >> "$GITHUB_OUTPUT"
+    - name: Check preinstalled NDKs before downloading the archive
+      id: local
+      shell: bash
+      run: |
+        if bash "$GITHUB_ACTION_PATH/../../../tool/ci/setup_android_ndk.sh" --check-only; then
+          echo 'complete=true' >> "$GITHUB_OUTPUT"
+        fi
     - name: Restore shared NDK dependencies
+      if: steps.local.outputs.complete != 'true' || inputs.save-cache == 'true'
       id: restore
       continue-on-error: true
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

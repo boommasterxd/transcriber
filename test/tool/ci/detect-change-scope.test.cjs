@@ -366,10 +366,14 @@ test('final CI independently proves docs-only from every commit in the PR', (con
   const { cwd, base } = fixture(context);
   const script = path.join(__dirname, '../../../tool/ci/require-ci-success.cjs');
   const skippedJobs = Object.fromEntries(
-    ['workflow-lint', 'dart-quality', 'jvm-quality', 'kotlin-quality', 'dependency-audit'].map((name) => [
-      name,
-      { result: 'skipped' },
-    ]),
+    [
+      'workflow-lint',
+      'dart-quality',
+      'jvm-quality',
+      'kotlin-quality',
+      'edition-apks',
+      'dependency-audit',
+    ].map((name) => [name, { result: 'skipped' }]),
   );
   function run(head) {
     const outputs = Object.fromEntries(Object.entries(scope()).map(([key, value]) => [key, String(value)]));

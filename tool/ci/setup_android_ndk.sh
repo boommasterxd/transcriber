@@ -57,6 +57,9 @@ for version in 28.0.13004108 28.2.13676358; do
     printf 'NDK %s already installed and validated.\n' "$version"
     continue
   fi
+  if [[ ${1:-} == --check-only ]]; then
+    exit 1
+  fi
   if [[ -z "$SDKMANAGER" ]]; then
     SDKMANAGER=$(find_sdkmanager)
     if [[ -z "$SDKMANAGER" ]]; then
