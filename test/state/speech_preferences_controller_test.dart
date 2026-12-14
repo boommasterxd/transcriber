@@ -44,6 +44,11 @@ void main() {
   );
 
   test(
+    'AI editing offers the summary default until a model is chosen',
+    () => _checkEditorDefaults(defaults),
+  );
+
+  test(
     'enables a separate cleanup model only after advanced confirmation',
     () async {
       final connections = scope.read(connectionsControllerProvider.notifier);
@@ -99,6 +104,24 @@ void main() {
   );
 }
 
+void _checkEditorDefaults(SpeechPreferences defaults) {
+  final settings = AppSettings.initial();
+  for (final provider in RemoteProviderId.values) {
+    expect(defaults.selection(provider), (
+      provider: provider,
+      modelId: settings.summaryModelId(provider),
+    ));
+  }
+  const saved = (
+    provider: RemoteProviderId.google,
+    modelId: 'gemini-3.8-flash',
+  );
+  final restored = SpeechPreferences.decode(
+    defaults.copyWith(editor: saved).encode(),
+  );
+  expect(restored.selection(RemoteProviderId.google), saved);
+}
+
 void _checkLegacyApproval() {
   final legacy = SpeechPreferences.decode(
     '{"words":[],"recordings":"advanced","recordingEditor":"gpt-5.6-luna"}',
@@ -110,6 +133,17 @@ void _checkLegacyApproval() {
   expect(
     legacy.forProvider(RemoteProviderId.google).recordings,
     CleanupMode.off,
+  );
+  final dictation = SpeechPreferences.decode(
+    '{"words":[],"dictation":"advanced","dictationEditor":"gemini-3.8-flash"}',
+  );
+  expect(
+    dictation.forProvider(RemoteProviderId.google).dictation,
+    CleanupMode.advanced,
+  );
+  expect(
+    dictation.forProvider(RemoteProviderId.openai).dictation,
+    CleanupMode.automatic,
   );
 }
 
