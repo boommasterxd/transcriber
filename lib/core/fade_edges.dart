@@ -76,8 +76,10 @@ class _FadeEdgesState extends State<FadeEdges> {
   }
 
   bool _onScroll(Notification notification) {
+    // Resizing can start a ballistic scroll during layout. Only consume
+    // position updates and the final dimensions reported after layout.
     final metrics = switch (notification) {
-      ScrollNotification(depth: 0, :final metrics) ||
+      ScrollUpdateNotification(depth: 0, :final metrics) ||
       ScrollMetricsNotification(depth: 0, :final metrics) => metrics,
       _ => null,
     };
