@@ -29,7 +29,7 @@ A paid speed applies only to the selected task, provider and model. Switching mo
 | --- | --- | --- |
 | Microphone | Tap **Record**. On first use, read the microphone explanation and tap **Allow microphone**. Recording starts once permission is granted. Tap **Pause** to take a break or **Transcribe** to finish and send the recording. | The app saves the note and opens it. |
 | File on your device | Tap **Import** and select one audio file. Processing starts immediately. | The app saves the note and opens it. |
-| Voice message or external file | In the other app, share one audio file to **Transcriber** or choose Transcriber in Android’s **Open with** menu. Processing starts immediately. | Tap **Save** to keep the result. Swipe the panel down or use Android Back to leave without saving. |
+| Voice message or external file | In the other app, share one audio file to **Transcriber** or choose Transcriber in Android’s **Open with** menu. Processing starts immediately. | Tap **Save** to keep the result. At the top, swipe down or use Android Back and confirm **Discard** to leave without saving. |
 
 With microphone access enabled, you can also hold **Record** while speaking. Slide to the pause icon to take a break, or lift your finger to start transcription immediately. After any pause, tap **Resume** to record hands-free or hold it and release to transcribe. The pause icon appears opposite your finger so you can slide to it again.
 

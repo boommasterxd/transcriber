@@ -16,6 +16,11 @@ import '../../../support/app_test_fakes.dart';
 import 'share_test_support.dart';
 
 void main() {
+  testWidgets(
+    'dismissing a shared transcript requires explicit discard',
+    _confirmSharedDiscard,
+  );
+
   for (final retainAudio in [false, true]) {
     testWidgets(
       'touch during summary keeps the transcript anchored (retain audio: $retainAudio)',
@@ -102,6 +107,51 @@ void main() {
       expect(finished, isTrue);
     },
   );
+}
+
+Future<void> _confirmSharedDiscard(WidgetTester tester) async {
+  final controller = _FakeProcessingController([
+    Future.value(shareTestNote(gist: 'Summary')),
+  ], preview: shareTestNote(gist: '', points: [], todos: []));
+  tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+  await tester.pumpWidget(
+    _shareApp(
+      createProcessing: () => controller,
+      child: Builder(
+        builder: (context) => TextButton(
+          onPressed: () => presentShareSheet(
+            context: context,
+            audio: const ManagedAudioFile(
+              path: '/audio/preview.m4a',
+              ownership: AudioOwnership.temporary,
+            ),
+          ),
+          child: const Text('Preview'),
+        ),
+      ),
+    ),
+  );
+  await tester.tap(find.text('Preview'));
+  await tester.pumpAndSettle();
+  await tester.fling(
+    find.byType(CustomScrollView).first,
+    const Offset(0, 170),
+    1500,
+  );
+  await tester.pumpAndSettle();
+  expect(find.text(shareTestStrings.discardSharedTranscript), findsOneWidget);
+  await tester.tap(find.text(shareTestStrings.cancel));
+  await tester.pumpAndSettle();
+  expect(find.text(shareTestStrings.shSave), findsOneWidget);
+  expect(controller.discardCalls, 0);
+
+  await tester.binding.handlePopRoute();
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(shareTestStrings.recCancel));
+  await tester.pumpAndSettle();
+  expect(find.byType(ShareSheetContent), findsNothing);
+  expect(controller.discardCalls, 1);
+  expect(controller.commitCalls, 0);
 }
 
 Future<void> _touchDuringFade(WidgetTester tester, bool retainAudio) async {

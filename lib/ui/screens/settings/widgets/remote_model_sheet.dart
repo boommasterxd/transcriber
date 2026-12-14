@@ -84,7 +84,6 @@ class RemoteModelSheet extends ConsumerStatefulWidget {
 class _RemoteModelSheetState extends ConsumerState<RemoteModelSheet> {
   late RemoteProviderId _provider;
   bool _completed = false;
-  bool _pullArmed = false;
 
   ProviderContainer get _container =>
       ProviderScope.containerOf(context, listen: false);
@@ -159,20 +158,9 @@ class _RemoteModelSheetState extends ConsumerState<RemoteModelSheet> {
           if (catalog != null)
             CustomSemanticsAction(label: strings.refreshModels): _refreshModels,
         },
-        child: RefreshIndicator.noSpinner(
-          onRefresh: _refreshModels,
-          onStatusChange: _onPullStatus,
-          child: _catalogScrollView(strings, providers, catalog, query),
-        ),
+        child: _catalogScrollView(strings, providers, catalog, query),
       ),
     );
-  }
-
-  void _onPullStatus(RefreshIndicatorStatus? status) {
-    final armed =
-        status == RefreshIndicatorStatus.armed ||
-        status == RefreshIndicatorStatus.snap;
-    if (mounted && armed != _pullArmed) setState(() => _pullArmed = armed);
   }
 
   Widget _refreshButton(
@@ -186,11 +174,9 @@ class _RemoteModelSheetState extends ConsumerState<RemoteModelSheet> {
           ? GlassSurface(
               child: Center(child: BusyDots(label: strings.modelsLoading)),
             )
-          : _pullArmed || (visible && !catalog!.hasError)
+          : visible && !catalog!.hasError
           ? IconCircleButton(
-              icon: _pullArmed
-                  ? Icons.arrow_upward_rounded
-                  : Icons.refresh_rounded,
+              icon: Icons.refresh_rounded,
               semanticLabel: strings.refreshModels,
               onTap: _refreshModels,
             )
@@ -205,11 +191,6 @@ class _RemoteModelSheetState extends ConsumerState<RemoteModelSheet> {
     RemoteModelsQuery query,
   ) => CustomScrollView(
     key: ValueKey(query),
-    // Keep pull-to-refresh without Android stretching the header and rows.
-    scrollBehavior: ScrollConfiguration.of(context).copyWith(overscroll: false),
-    physics: const AlwaysScrollableScrollPhysics(
-      parent: ClampingScrollPhysics(),
-    ),
     slivers: [
       SliverToBoxAdapter(
         child: Padding(

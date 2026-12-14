@@ -227,6 +227,8 @@ class AppStrings {
   String get shTranscript => _string(_StringKey.shTranscript);
   String get shCopied => _string(_StringKey.shCopied);
   String get shSave => _string(_StringKey.shSave);
+  String get discardSharedTranscript =>
+      _string(_StringKey.discardSharedTranscript);
   String get shareSaveFailed => _string(_StringKey.shareSaveFailed);
   String get transcribeAction => _string(_StringKey.transcribeAction);
   String shareAudioRecipient(String provider) =>
