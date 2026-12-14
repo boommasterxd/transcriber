@@ -376,7 +376,7 @@ jobs:
     name: CI
     if: always()
     needs: [changes, workflow-lint, dart-quality, jvm-quality, kotlin-quality, edition-apks, dependency-audit]
-    runs-on: ubuntu-slim
+    runs-on: ${{ needs.changes.result == 'success' && needs.changes.outputs.docs_only == 'false' && 'ubuntu-latest' || 'ubuntu-slim' }}
     timeout-minutes: 5
     permissions:
       contents: read
