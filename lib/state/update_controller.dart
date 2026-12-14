@@ -67,42 +67,40 @@ class UpdateController extends Notifier<UpdateView> {
     return const UpdateView();
   }
 
-  Future<AppRelease?> onLaunch({
-    required Future<bool> Function() notice,
-  }) async {
+  Future<AppRelease?> onLaunch() async {
     if (_entered) return null;
     _entered = true;
     try {
       if (!await _platform.startupAllowed() || !ref.mounted) return null;
-      if (!await _automatic(notice: notice) ||
+      if (!await _automatic() ||
           !ref.mounted ||
           state.stage != UpdateStage.idle) {
         return null;
       }
       await check();
-      if (!ref.mounted ||
-          !state.available ||
-          (state.stage != UpdateStage.listed && !state.downloaded) ||
-          ref.read(updatePreferenceProvider).asData?.value != true) {
-        return null;
-      }
+      if (!ref.mounted || !_canNotify) return null;
+      final release = state.latest;
       if (!await ref.read(updateSupportProvider.future) || !ref.mounted) {
         return null;
       }
+      if (!_canNotify || !identical(release, state.latest)) return null;
       return state.latest;
     } on Object {
       return null;
     }
   }
 
-  Future<bool> _automatic({Future<bool> Function()? notice}) async {
+  bool get _canNotify =>
+      state.available &&
+      (state.stage == UpdateStage.listed || state.downloaded) &&
+      state.failure == null &&
+      state.latest.bytes > 0 &&
+      ref.read(updatePreferenceProvider).asData?.value == true;
+
+  Future<bool> _automatic() async {
     try {
       if (!await ref.read(updatePreferenceProvider.future) || !ref.mounted) {
         return false;
-      }
-      // Only a launcher start can present the first-check notice.
-      if (await UpdatePreferences().firstCheck()) {
-        if (notice == null || !ref.mounted || !await notice()) return false;
       }
       return ref.mounted &&
           ref.read(updatePreferenceProvider).asData?.value == true;

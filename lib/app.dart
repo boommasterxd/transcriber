@@ -67,39 +67,8 @@ class _RootGateState extends ConsumerState<_RootGate>
       ModalRoute.of(context)?.isCurrent == true &&
       WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
 
-  Future<bool> _firstUpdateCheck() async {
-    if (!_inForeground) return false;
-    final strings = ref.read(stringsProvider);
-    final prompt = ScaffoldMessenger.of(context).showNotice(
-      SnackBar(
-        content: Text(strings.updateIntro),
-        duration: const Duration(seconds: 9),
-        persist: false,
-        action: SnackBarAction(label: strings.updateDisable, onPressed: () {}),
-      ),
-    );
-    final reason = await prompt.closed;
-    if (!mounted) return false;
-    final enabled = reason != SnackBarClosedReason.action;
-    if (enabled &&
-        (reason != SnackBarClosedReason.timeout ||
-            !_inForeground ||
-            ref.read(updatePreferenceProvider).asData?.value != true)) {
-      return false;
-    }
-    final saved = await ref
-        .read(updatePreferenceProvider.notifier)
-        .save(enabled);
-    if (!saved && mounted) {
-      showAppToast(strings.updateSaveFailed, isError: true);
-    }
-    return saved && enabled;
-  }
-
   Future<void> _checkForUpdate() async {
-    final release = await ref
-        .read(updateProvider.notifier)
-        .onLaunch(notice: _firstUpdateCheck);
+    final release = await ref.read(updateProvider.notifier).onLaunch();
     if (!mounted || release == null || !_inForeground) return;
     final strings = ref.read(stringsProvider);
     ScaffoldMessenger.of(context).showNotice(
@@ -123,6 +92,7 @@ class _RootGateState extends ConsumerState<_RootGate>
           },
         ),
       ),
+      kind: NoticeKind.update,
     );
   }
 

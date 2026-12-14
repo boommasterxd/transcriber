@@ -281,6 +281,7 @@ class _WordRow extends ConsumerWidget {
           onPressed: () => writer.changeWord(next: word),
         ),
       ),
+      kind: NoticeKind.removed,
     );
   }
 }

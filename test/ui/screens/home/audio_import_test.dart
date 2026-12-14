@@ -12,6 +12,7 @@ import 'package:transcriber/services/storage/audio_cache_manager.dart';
 import 'package:transcriber/services/storage/storage_paths.dart';
 import 'package:transcriber/ui/processing_navigation.dart';
 import 'package:transcriber/ui/screens/home/audio_import.dart';
+import 'package:transcriber/ui/widgets/app_dialog.dart';
 
 void main() {
   _registerSelectedFileTest();
@@ -25,7 +26,7 @@ void _registerSelectedFileTest() {
     await _pumpImportAction(tester, fixture);
     await _tapImport(tester, fixture);
 
-    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(AppDialog), findsNothing);
     final request = fixture.started.single;
     expect(request.settings, same(fixture.settings));
     expect(request.fileName, 'meeting.m4a');

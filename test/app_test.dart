@@ -65,7 +65,8 @@ void _registerUndoAcrossRoutesTest() {
     await delete(find.text(other.title));
     expect(await repository.findById(other.id), isNull);
     expect(find.text(strings.notesDeleted(2)), findsOneWidget);
-    await tester.tap(find.widgetWithText(SnackBarAction, strings.undo));
+    expect(find.byIcon(Icons.undo_rounded), findsOneWidget);
+    await tester.tap(find.byTooltip(strings.undo));
     await tester.pumpAndSettle();
 
     expect(title, findsOneWidget);

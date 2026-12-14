@@ -53,6 +53,9 @@ class UpdateDownloadService : Service() {
 
     private fun notification(job: UpdateJob): Notification = Notification.Builder(this, channel)
         .setContentTitle(getString(R.string.update_downloading, job.target.version))
+        .setContentText(if (job.percent == 0) null else getString(R.string.update_progress, job.percent))
+        .setCategory(Notification.CATEGORY_PROGRESS)
+        .setShowWhen(false)
         .setSmallIcon(android.R.drawable.stat_sys_download)
         .setOnlyAlertOnce(true)
         .setOngoing(true)

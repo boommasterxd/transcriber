@@ -1,4 +1,5 @@
 <resources>
     <string name="update_channel">App-Updates</string>
-    <string name="update_downloading">Transcriber %1$s wird heruntergeladen</string>
+    <string name="update_downloading">Update %1$s wird geladen</string>
+    <string name="update_progress">%1$d %%</string>
 </resources>

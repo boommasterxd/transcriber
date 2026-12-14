@@ -132,17 +132,22 @@ class AppTheme {
       ),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: p.ink,
+        backgroundColor: p.isDark ? p.chip : p.bg,
         contentTextStyle: TextStyle(
-          fontFamily: base.textTheme.bodyMedium?.fontFamily,
-          color: p.bg,
+          fontFamily: fontFamily,
+          color: p.ink,
+          height: 1.32,
           fontSize: 15,
           fontWeight: FontWeight.w500,
         ),
-        actionTextColor: p.bg,
-        elevation: 4,
+        actionTextColor: p.accentDeep,
+        actionBackgroundColor: p.accentSoft,
+        elevation: 0,
         insetPadding: const EdgeInsets.all(16),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(21),
+          side: BorderSide(color: p.isDark ? p.line2 : p.line),
+        ),
       ),
       extensions: [p],
     );

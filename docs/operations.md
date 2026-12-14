@@ -115,7 +115,7 @@ Use the existing local native validation commands above. Adopt AGP 10 after the 
 
 On an isolated Android 13+ device with a synthetic editor and an offline provider fixture, enable both dictation options. Open a normal field with Gboard or Samsung Keyboard. Check tap and hold, pause, resume, discard, final insertion, movement over the keyboard and position restoration. Check reduced motion and both themes. Switch to the Transcriber keyboard and verify the floating controls disappear. Switch fields or hide the keyboard during capture and confirm no late text reaches another field. Disable the accessibility service and confirm the keyboard remains available.
 
-Check that unavailable or enabled features are never suggested. Hide a tip permanently, reopen settings and verify the individual and global tip switches independently.
+Check that unavailable or enabled features are never suggested. Swipe through the tips in both directions and check the same navigation with the arrows. Check that one or two thin edges appear above the front card. Drag the front card partway across the stack and release it. It should settle back over the next card without opening settings. Confirm that the capture dock stays in place, each card opens its own settings and the Standard edition omits the pill. Hide one tip permanently and verify that the others remain available. Check the single remaining card and the individual and global switches independently.
 
 ## Keyboard Dictation Verification
 

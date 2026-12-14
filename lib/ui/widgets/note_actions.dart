@@ -4,10 +4,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/l10n/app_strings.dart';
-import '../../core/theme/app_theme.dart';
 import '../../core/toast.dart';
 import '../../data/models/transcript_note.dart';
 import '../../state/notes_controller.dart';
+import 'app_dialog.dart';
 
 const _maxUndoNotes = 20;
 List<TranscriptNote> _pendingUndo = const [];
@@ -83,6 +83,7 @@ void _offerUndo(
         onPressed: () => unawaited(resolveUndo(restore: true)),
       ),
     ),
+    kind: NoticeKind.noteDeleted,
   );
   unawaited(
     snackbar.closed.then((reason) {
@@ -114,27 +115,16 @@ Future<void> _restoreOrRetry(
   }
 }
 
-Future<bool> _retryRestore(BuildContext context, AppStrings strings) async {
-  return await showDialog<bool>(
-        context: context,
-        animationStyle: AppTheme.overlayMotion(context),
-        barrierDismissible: false,
-        builder: (dialogContext) => AlertDialog(
-          title: Text(strings.errorTitle),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: Text(strings.dismiss),
-            ),
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: Text(strings.retry),
-            ),
-          ],
-        ),
-      ) ??
-      false;
-}
+Future<bool> _retryRestore(BuildContext context, AppStrings strings) =>
+    showDecision(
+      context,
+      AppDialog(
+        title: strings.restoreFailed,
+        symbol: const Icon(Icons.restore_rounded),
+        labels: (cancel: strings.dismiss, confirm: strings.retry),
+      ),
+      barrierDismissible: false,
+    );
 
 Future<void> _finalizeDeletion(
   NotesController controller,
@@ -148,28 +138,14 @@ Future<void> _finalizeDeletion(
 }
 
 /// Confirms deletion in a dialog. Returns true if the user chose to delete.
-Future<bool> confirmDeleteNote(BuildContext context, AppStrings strings) async {
-  final result = await showDialog<bool>(
-    context: context,
-    animationStyle: AppTheme.overlayMotion(context),
-    builder: (ctx) => AlertDialog(
-      scrollable: true,
-      title: Text(strings.deleteNoteTitle),
-      content: Text(strings.deleteNoteBody),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(ctx).pop(false),
-          child: Text(strings.cancel),
-        ),
-        TextButton(
-          style: TextButton.styleFrom(
-            foregroundColor: Theme.of(ctx).colorScheme.error,
-          ),
-          onPressed: () => Navigator.of(ctx).pop(true),
-          child: Text(strings.delete),
-        ),
-      ],
-    ),
-  );
-  return result ?? false;
-}
+Future<bool> confirmDeleteNote(BuildContext context, AppStrings strings) =>
+    showDecision(
+      context,
+      AppDialog(
+        title: strings.deleteNoteTitle,
+        symbol: const Icon(Icons.delete_outline_rounded),
+        content: Text(strings.deleteNoteBody),
+        labels: (cancel: strings.cancel, confirm: strings.delete),
+        destructive: true,
+      ),
+    );

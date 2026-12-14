@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../widgets/app_dialog.dart';
 import '../../../widgets/motion_transition.dart';
 import '../../../widgets/reserved_space.dart';
 
@@ -90,27 +91,12 @@ class RecordHeader extends StatelessWidget {
 Future<bool> confirmDiscardRecording(
   BuildContext context,
   AppStrings strings,
-) async {
-  final decision = await showDialog<bool>(
-    context: context,
-    animationStyle: AppTheme.overlayMotion(context),
-    builder: (context) => AlertDialog(
-      scrollable: true,
-      title: Text(strings.discardRecording),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context, false),
-          child: Text(strings.cancel),
-        ),
-        TextButton(
-          style: TextButton.styleFrom(
-            foregroundColor: context.palette.coralInk,
-          ),
-          onPressed: () => Navigator.pop(context, true),
-          child: Text(strings.recCancel),
-        ),
-      ],
-    ),
-  );
-  return decision ?? false;
-}
+) => showDecision(
+  context,
+  AppDialog(
+    title: strings.discardRecording,
+    symbol: const Icon(Icons.mic_off_outlined),
+    labels: (cancel: strings.cancel, confirm: strings.recCancel),
+    destructive: true,
+  ),
+);

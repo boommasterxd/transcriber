@@ -51,7 +51,7 @@ You can read the message while the summary is in progress. If you scroll or sele
 
 ## Read, replay and share
 
-**Undo** restores up to 20 consecutive transcript deletions together. Closing the notice finalizes the deletions. If you delete more than 20 transcripts in a row, the oldest deletion becomes permanent.
+The **Undo** arrow in the notification restores up to 20 consecutive transcript deletions together. Closing the notice finalizes the deletions. If you delete more than 20 transcripts in a row, the oldest deletion becomes permanent.
 
 Tap the magnifying glass in **Transcripts** to search by title. Use **Clear search** to restore the full list and keep the search field open. Tap **×** to close the field. On a wide tablet, select a note on the left to read it alongside the list.
 
@@ -119,7 +119,7 @@ With TalkBack and a hardware keyboard, focus the dictation pill and use the Acti
 
 ## Add names and technical terms
 
-Open **Settings → Cleanup & dictionary → Dictionary**. Type the spelling you want and tap **+** or confirm on the keyboard. To add several terms, paste a list with one entry per line. The dictionary accepts up to 200 entries, each up to 48 characters long. Avoid the angle brackets `<` and `>`. Use the magnifying glass to search, tap a term to edit it or tap the minus icon to remove it. **Undo** restores a removed entry.
+Open **Settings → Cleanup & dictionary → Dictionary**. Type the spelling you want and tap **+** or confirm on the keyboard. To add several terms, paste a list with one entry per line. The dictionary accepts up to 200 entries, each up to 48 characters long. Avoid the angle brackets `<` and `>`. Use the magnifying glass to search, tap a term to edit it or tap the minus icon to remove it. Tap the **Undo** arrow in the notification to restore a removed entry.
 
 The app saves your list on the device. Supported models receive it as a spelling hint for new recordings, imports, shares and dictation. Suggestions can improve recognition, but a model can still mishear a word. Whisper accepts a shorter list. OpenAI diarization models skip hints during recognition.
 
@@ -144,7 +144,9 @@ If an edit fails, Transcriber keeps the original text for that request. Check na
 
 ## Choose which tips appear
 
-The library can suggest one feature per week, including the dictionary when it is empty and cleanup when either mode is off. Tap the tip to open the corresponding setting. Use the three dots to choose **Later** or **Never show again**. Under **Settings → Feature tips** (on tablets, **Settings → General**), turn all suggestions off or change them individually. These switches only control tips.
+Once a week the library can show tips for features you have yet to set up. Swipe left or right or use the arrows to switch tips. The left and right arrow keys also work when the stack has focus. Tap the front card to open its settings. A single tip has no page controls.
+
+Open the three-dot menu and choose **Later** to hide the tips for this visit or **Never show again** to hide just that tip. Under **Settings → Feature tips** (on tablets, **Settings → General**), turn all tips off or change them individually. These switches only control tips.
 
 ## Change the look and language
 
@@ -164,7 +166,7 @@ Under **Language & region**, choose English or German for **App language**. **Au
 
 Updates keep your installed edition. To switch editions, see [Choose your APK](../README.md#choose-your-apk).
 
-After setup, the main app checks GitHub for stable releases and release notes on launch by default. Opening **Settings → Updates** also checks if there is no result or the last successful check was at least five minutes ago. An ongoing download or installation takes priority. You can also tap **View update** on the startup notice. Your installed version appears below the app name. Tap **What’s new?** or a version in the list to read its release notes in Transcriber before downloading. **View on GitHub** opens the full release in your browser.
+After setup, the main app checks GitHub for stable releases and release notes on launch by default. Opening **Settings → Updates** also checks if there is no result or the last successful check was at least five minutes ago. An ongoing download or installation takes priority. The check runs silently. When an update is available, tap **View update** in the notification. Your installed version appears below the app name. Tap **What’s new?** or a version in the list to read its release notes in Transcriber before downloading. **View on GitHub** opens the full release in your browser.
 
 1. Tap **Download**. You can switch apps while Android downloads the APK. When you return, Transcriber checks the downloaded file and offers the next step. **Cancel** discards the download.
 2. If Android asks for permission, tap **Android settings**, enable **Allow from this source** for Transcriber and return. This permission is separate from permission granted to a browser for your first install. If your device is managed and the control is blocked, ask your administrator.
