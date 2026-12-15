@@ -66,7 +66,7 @@ class ReleaseHistory extends ConsumerWidget {
               title: Text(
                 s.updateMore,
                 style: type.titleMedium?.copyWith(
-                  color: context.palette.action,
+                  color: context.palette.accentDeep,
                 ),
               ),
               trailing: Icon(

@@ -4,7 +4,8 @@ enum AppAccent {
   blue('blue'),
   emerald('emerald'),
   amber('amber'),
-  magenta('magenta');
+  magenta('magenta'),
+  wine('wine');
 
   const AppAccent(this.id);
 

@@ -49,7 +49,7 @@ The conservative mappings intentionally include broader suites when a reliable n
 | Input | Required treatment |
 |---|---|
 | Three provider-logo assets | Explicit runtime edges from `assets/images/providers/openai.png`, `openai_dark.png`, and `gemini.png` to `lib/ui/widgets/provider_logo.dart` select its transitive widget consumers. The asset bundle still builds. |
-| Five launcher previews | Each accent PNG under `assets/images/launcher/` maps to the icon selector in `lib/ui/widgets/buttons.dart` and its transitive consumers. The asset bundle still builds. |
+| Launcher previews | Each accent PNG under `assets/images/launcher/` maps to the icon selector in `lib/ui/widgets/buttons.dart` and its transitive consumers. The asset bundle still builds. |
 | Bundled privacy policies | `docs/privacy-policy.md` and `docs/privacy-policy-en.md` are runtime assets of `lib/ui/widgets/privacy_policy_sheet.dart`. Changes select its transitive tests and the Flutter asset build. |
 | Other Flutter assets and asset declarations | Full Flutter tests and asset-bundle build; unknown runtime paths cannot safely narrow the scope. |
 | Package dependencies, SDK selectors, global analysis/test configuration | Full affected language checks and tests. |

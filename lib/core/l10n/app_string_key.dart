@@ -132,6 +132,7 @@ enum _StringKey {
   accentEmerald,
   accentAmber,
   accentMagenta,
+  accentWine,
   actionClose,
   actionBack,
   actionDelete,

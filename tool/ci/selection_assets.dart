@@ -8,6 +8,7 @@ const knownAssetOwners = <String, String>{
   'assets/images/launcher/emerald.png': 'lib/ui/widgets/buttons.dart',
   'assets/images/launcher/amber.png': 'lib/ui/widgets/buttons.dart',
   'assets/images/launcher/magenta.png': 'lib/ui/widgets/buttons.dart',
+  'assets/images/launcher/wine.png': 'lib/ui/widgets/buttons.dart',
   'assets/images/providers/openai.png': 'lib/ui/widgets/provider_logo.dart',
   'assets/images/providers/openai_dark.png':
       'lib/ui/widgets/provider_logo.dart',

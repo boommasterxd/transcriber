@@ -188,6 +188,7 @@ const Map<_StringKey, Object> _enStrings = {
   _StringKey.accentEmerald: 'Emerald',
   _StringKey.accentAmber: 'Amber',
   _StringKey.accentMagenta: 'Magenta',
+  _StringKey.accentWine: 'Wine red',
   _StringKey.actionClose: 'Close',
   _StringKey.actionBack: 'Back',
   _StringKey.actionDelete: 'Delete note',

@@ -12,5 +12,6 @@ extension AppAccentPresentation on AppAccent {
     AppAccent.emerald => const Color(0xFF12A36B),
     AppAccent.amber => const Color(0xFFE8883A),
     AppAccent.magenta => const Color(0xFFC13D9E),
+    AppAccent.wine => const Color(0xFF790C1C),
   };
 }

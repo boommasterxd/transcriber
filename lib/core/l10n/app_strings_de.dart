@@ -189,6 +189,7 @@ const Map<_StringKey, Object> _deStrings = {
   _StringKey.accentEmerald: 'Smaragdgrün',
   _StringKey.accentAmber: 'Bernstein',
   _StringKey.accentMagenta: 'Magenta',
+  _StringKey.accentWine: 'Weinrot',
   _StringKey.actionClose: 'Schließen',
   _StringKey.actionBack: 'Zurück',
   _StringKey.actionDelete: 'Notiz löschen',

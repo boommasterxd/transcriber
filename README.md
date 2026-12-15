@@ -98,10 +98,10 @@ On a wide tablet, keep your library open and read the full transcript alongside 
 
 ## Make it yours
 
-Choose a light or dark theme, or follow Android. Pick one of five accent colors for the controls, waveform and launcher icon. [Set the app and audio languages independently](docs/using-transcriber.md#change-the-look-and-language).
+Choose a light or dark theme, or follow Android. Pick one of six accent colors, including wine red, for the controls, waveform and launcher icon. [Set the app and audio languages independently](docs/using-transcriber.md#change-the-look-and-language).
 
 <p align="center">
-  <img src="docs/assets/customize.png" width="31%" alt="Light theme with Magenta selected and all five app icons">
+  <img src="docs/assets/customize.png" width="31%" alt="Light theme with Magenta selected">
   <img src="docs/assets/customize-dark.png" width="31%" alt="Dark theme with Violet selected">
   <img src="docs/assets/custom-detail.png" width="31%" alt="Violet accents on a saved note in dark mode">
 </p>
