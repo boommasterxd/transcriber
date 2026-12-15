@@ -26,15 +26,20 @@ function checkNativeFileLengths(cwd = process.cwd()) {
   }
   const files = output ? output.slice(0, -1).split('\0') : [];
   const violations = [];
+  let checkedFiles = 0;
   for (const file of new Set(files)) {
     const absolute = path.join(cwd, file);
     if (!fs.existsSync(absolute)) {
       continue;
     }
     const lines = countLines(fs.readFileSync(absolute, 'utf8'));
+    checkedFiles += 1;
     if (lines > FILE_LENGTH_LIMIT) {
       violations.push(`${file} has ${lines} lines (limit ${FILE_LENGTH_LIMIT}).`);
     }
+  }
+  if (checkedFiles === 0) {
+    throw new Error('No native or shell source files were checked.');
   }
   return violations;
 }

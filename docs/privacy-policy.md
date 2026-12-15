@@ -44,11 +44,15 @@ Ein eigener API-Schlüssel und die jeweilige Audioaufnahme oder der Transkriptte
 
 ### Zwischenablage und Teilen
 
-Beim Kopieren legt die App das Transkript oder den markierten Ausschnitt in der Android-Zwischenablage ab. Beim Teilen einer Notiz erhält die von Ihnen gewählte Ziel-App den Titel, das Transkript und, soweit vorhanden, die Zusammenfassung, Kernpunkte und Aufgaben einschließlich ihres Erledigungsstands. Bekannte KI-Inhalte sind im Markdown-Text gekennzeichnet.
+Beim Kopieren legt die App das Transkript oder den markierten Ausschnitt in der Android-Zwischenablage ab.
+
+Beim Teilen einer Notiz erhält die von Ihnen gewählte Ziel-App den Titel, das Transkript und, soweit vorhanden, die Zusammenfassung, Kernpunkte und Aufgaben einschließlich ihres Erledigungsstands. Bekannte KI-Inhalte sind im Markdown-Text gekennzeichnet.
 
 ### Diktieren
 
-Die Diktier-Tastatur und die Diktier-Pille verwenden das ausgewählte Modell oder eine passende Live-Variante desselben Anbieters. Wenn Sie ein Diktat starten, kann die App vor der Aufnahme die Live-Unterstützung beim Anbieter prüfen. Dabei sendet sie weder Audio noch persönliche Texte oder Wörterbucheinträge. Um wiederholte Prüfungen zu vermeiden, speichert die App technische Angaben zum Modell und seinen Funktionen auf dem Gerät. Bestätigte Funktionen merkt sich die App ohne feste Frist. Sie aktualisiert die Einträge bei erkannten Änderungen und ersetzt ältere Einträge, wenn der Speicherplatz dafür ausgeschöpft ist. Unbestätigte Modellangaben verwendet sie bis zu 24 Stunden, ausdrückliche Ablehnungen einer Funktion bis zu einer Stunde. Wenn Sie den API-Schlüssel wechseln oder entfernen, setzt die App diese Angaben für den jeweiligen Anbieter zurück.
+Die Diktier-Tastatur und die Diktier-Pille verwenden das ausgewählte Modell oder eine passende Live-Variante desselben Anbieters. Wenn Sie ein Diktat starten, kann die App vor der Aufnahme die Live-Unterstützung beim Anbieter prüfen.
+
+Dabei sendet sie weder Audio noch persönliche Texte oder Wörterbucheinträge. Um wiederholte Prüfungen zu vermeiden, speichert die App technische Angaben zum Modell und seinen Funktionen auf dem Gerät. Bestätigte Funktionen merkt sich die App ohne feste Frist. Unbestätigte Modellangaben verwendet sie bis zu 24 Stunden, ausdrückliche Ablehnungen einer Funktion bis zu einer Stunde. Wenn Sie den API-Schlüssel wechseln oder entfernen, setzt die App diese Angaben für den jeweiligen Anbieter zurück.
 
 Beim Live-Diktat überträgt die App das Mikrofonsignal während des Diktats an den gewählten Anbieter. Bei anderen Modellen hält die App das Audio vorübergehend im Arbeitsspeicher und sendet es erst am Ende der Aufnahme, auch beim Erreichen des Zeitlimits. Verwerfen Sie die Aufnahme vorher, wird in diesem Fall kein Audio gesendet. Die App legt für Diktate keine lokale Audiodatei an. Der erkannte Text erscheint im aktiven Textfeld.
 
@@ -62,13 +66,17 @@ Die weitere Verarbeitung durch die empfangende App richtet sich nach deren Einst
 
 ### Transkription und Zusammenfassung
 
-Die App übermittelt Audio und Sprach- oder Modelleinstellungen an Ihren Transkriptionsanbieter. Automatische Zusammenfassungen sind standardmäßig eingeschaltet. Die App sendet dafür nach der Transkription den Text und die ausgewählten Einstellungen an Ihren Zusammenfassungsanbieter. Sie können automatische Zusammenfassungen in den Einstellungen ausschalten.
+Die App übermittelt Audio und Sprach- oder Modelleinstellungen an Ihren Transkriptionsanbieter.
+
+Automatische Zusammenfassungen sind standardmäßig eingeschaltet. Die App sendet dafür nach der Transkription den Text und die ausgewählten Einstellungen an Ihren Zusammenfassungsanbieter. Sie können automatische Zusammenfassungen in den Einstellungen ausschalten.
 
 Sind automatische Zusammenfassungen ausgeschaltet, sendet die App den Text und die ausgewählten Einstellungen nur dann an den angezeigten Zusammenfassungsanbieter, wenn Sie für das einzelne Transkript eine Zusammenfassung anfordern.
 
 ### Wörterbuch und Textbereinigung
 
-Die App speichert Ihr persönliches Wörterbuch auf dem Gerät. Wenn das gewählte Modell es unterstützt, übermittelt sie die Einträge bei der Transkription an Ihren Transkriptionsanbieter. Bei der erweiterten Textbereinigung erhält der von Ihnen für die Bereinigung ausgewählte Anbieter den erkannten Text und die Wörterbucheinträge. Sie können dafür einen anderen Anbieter als für die Transkription oder Zusammenfassung wählen. Beim Live-Diktat kann dies abschnittsweise geschehen. Für die Textbereinigung können zusätzliche Kosten entstehen.
+Die App speichert Ihr persönliches Wörterbuch auf dem Gerät. Wenn das gewählte Modell es unterstützt, übermittelt sie die Einträge bei der Transkription an Ihren Transkriptionsanbieter.
+
+Bei der erweiterten Textbereinigung erhält der von Ihnen für die Bereinigung ausgewählte Anbieter den erkannten Text und die Wörterbucheinträge. Sie können dafür einen anderen Anbieter als für die Transkription oder Zusammenfassung wählen. Beim Live-Diktat kann dies abschnittsweise geschehen. Für die Textbereinigung können zusätzliche Kosten entstehen.
 
 ### Beginn der Verarbeitung
 
@@ -84,11 +92,15 @@ Ihre jeweilige Vertragsbeziehung bestimmt die Rollen und Bedingungen der Verarbe
 
 Für API-Kunden mit Sitz im Europäischen Wirtschaftsraum oder in der Schweiz ist nach den regulären API-Bedingungen OpenAI Ireland Ltd., 1st Floor, The Liffey Trust Centre, 117–126 Sheriff Street Upper, Dublin 1, D01 YC43, Irland, Vertragspartner. Für Kundendaten, die OpenAI im Auftrag des API-Kunden verarbeitet, gelten die [Auftragsverarbeitungsbedingungen](https://openai.com/policies/data-processing-addendum/).
 
-OpenAI verwendet API-Daten standardmäßig nicht zum Training seiner Modelle. Abweichungen sind möglich, wenn Sie die Freigabe im Anbieterkonto aktivieren. OpenAI beschreibt bei der gewöhnlichen Dateitranskription keine Speicherung in Missbrauchsprotokollen. Beim Live-Diktat und bei Anfragen an die Chat- und Responses-Schnittstellen kann OpenAI Missbrauchsprotokolle standardmäßig bis zu 30 Tage speichern. Bei bestimmten Audiomodellen übermittelt die App auch Audiodateien zur Transkription über die Chat-Schnittstelle. Für diese Anfragen gilt ebenfalls die genannte Protokollierung. Für Zusammenfassungen und die erweiterte Textbereinigung nutzt die App je nach gewähltem Tempo die Chat- oder die Responses-Schnittstelle. Kontoeinstellungen, gesetzliche Anforderungen und konkrete Schutzfälle können diese Aufbewahrung beeinflussen.
+OpenAI verwendet API-Daten standardmäßig nicht zum Training seiner Modelle. Abweichungen sind möglich, wenn Sie die Freigabe im Anbieterkonto aktivieren.
+
+OpenAI beschreibt bei der gewöhnlichen Dateitranskription keine Speicherung in Missbrauchsprotokollen. Beim Live-Diktat und bei Anfragen an die Chat- und Responses-Schnittstellen kann OpenAI Missbrauchsprotokolle standardmäßig bis zu 30 Tage speichern. Bei bestimmten Audiomodellen übermittelt die App auch Audiodateien zur Transkription über die Chat-Schnittstelle. Für diese Anfragen gilt ebenfalls die genannte Protokollierung. Für Zusammenfassungen und die erweiterte Textbereinigung nutzt die App die Chat- oder die Responses-Schnittstelle. Kontoeinstellungen, gesetzliche Anforderungen und konkrete Schutzfälle können diese Aufbewahrung beeinflussen.
 
 Die App verwendet die reguläre API-Adresse. Damit ist eine Verarbeitung außerhalb des Europäischen Wirtschaftsraums, insbesondere in den USA, möglich. Die [OpenAI-Datenschutzinformationen](https://openai.com/policies/eu-privacy-policy/) und die [OpenAI-API-Datenkontrollen](https://developers.openai.com/api/docs/guides/your-data) erläutern Kontodaten, Verarbeitung und Speicherregeln. Die im API-Vertrag vorgesehenen internationalen Garantien ergeben sich unter anderem aus den dort eingebundenen Standardvertragsklauseln.
 
 Bei Chat- und Responses-Anfragen deaktiviert die App die zusätzliche Speicherung der Antworten bei OpenAI. Die Regeln für Missbrauchsprotokolle gelten weiterhin.
+
+Je nach Modell und Kontoeinstellungen kann OpenAI aus dem Anfang Ihrer Eingabe berechnete Zwischenzustände [bis zu 24 Stunden zwischenspeichern](https://developers.openai.com/api/docs/guides/prompt-caching#data-retention), um wiederkehrende Anfragen schneller zu bearbeiten.
 
 ### Google Gemini
 
@@ -142,7 +154,7 @@ Die App überträgt Verbindungsdaten bei der Nutzung der Cloud-Funktionen direkt
 
 ### Updates über GitHub
 
-Transcriber fragt standardmäßig beim Start der Haupt-App bei GitHub nach neuen Versionen und den zugehörigen Änderungen. Wenn Sie die Seite „Updates“ öffnen, prüft die App bei eingeschalteter automatischer Prüfung erneut, falls noch kein Ergebnis vorliegt oder die letzte erfolgreiche Prüfung mindestens fünf Minuten zurückliegt. Vor der ersten automatischen Prüfung können Sie diese in der Einrichtung ausschalten. Sie können die automatische Prüfung unter „Einstellungen → Updates“ ausschalten und jederzeit manuell prüfen. GitHub erhält dabei technische Verbindungsdaten wie Ihre IP-Adresse und den Zeitpunkt der Anfrage. Der Versionsvergleich erfolgt auf Ihrem Gerät. Aufnahmen, Transkripte und API-Schlüssel werden dabei nicht übertragen. Rechtsgrundlage ist unser berechtigtes Interesse, Sie über verfügbare Aktualisierungen und Sicherheitskorrekturen zu informieren (Art. 6 Abs. 1 Buchst. f DSGVO).
+Transcriber fragt standardmäßig beim Start der Haupt-App bei GitHub nach neuen Versionen und den zugehörigen Änderungen. Bei aktivierter automatischer Prüfung kann die App auch beim Öffnen der Seite „Updates“ nach neuen Versionen suchen. Vor der ersten automatischen Prüfung können Sie diese in der Einrichtung ausschalten. Sie können die automatische Prüfung unter „Einstellungen → Updates“ ausschalten und jederzeit manuell prüfen. GitHub erhält dabei technische Verbindungsdaten wie Ihre IP-Adresse und den Zeitpunkt der Anfrage. Der Versionsvergleich erfolgt auf Ihrem Gerät. Aufnahmen, Transkripte und API-Schlüssel werden dabei nicht übertragen. Rechtsgrundlage ist unser berechtigtes Interesse, Sie über verfügbare Aktualisierungen und Sicherheitskorrekturen zu informieren (Art. 6 Abs. 1 Buchst. f DSGVO).
 
 Erst auf Ihre Anforderung lädt die App die Installationsdatei von GitHub in den lokalen Zwischenspeicher. Die Installation bestätigen Sie in Android. Beim angeforderten Download dient die Übermittlung der Verbindungsdaten der Bereitstellung des Updates. Sie beruht auf unserem berechtigten Interesse, Ihnen die ausgewählte Aktualisierung sicher bereitzustellen (Art. 6 Abs. 1 Buchst. f DSGVO).
 
@@ -155,6 +167,8 @@ Beim Aufruf des öffentlichen Repositorys, beim Download oder beim Öffnen diese
 ## Öffentliche Fehlerberichte
 
 Wenn Sie auf GitHub einen öffentlichen Fehlerbericht einstellen, können Inhalte und der verwendete Kontoname öffentlich sichtbar sein. BoomApps verwendet die freiwillig eingereichten Angaben, um Fehler einzugrenzen, zu beheben und Rückfragen zu klären. Rechtsgrundlage ist unser berechtigtes Interesse an der Fehlerbearbeitung nach Art. 6 Abs. 1 Buchst. f DSGVO. Öffentliche Berichte können im Projektverlauf bestehen bleiben, solange sie für die Nachvollziehbarkeit der Fehlerbehebung erforderlich sind. Nutzen Sie für vertrauliche Anfragen [unsere E-Mail-Adresse](mailto:yannickschaefer@boomapps.de).
+
+GitHub verarbeitet Plattformdaten in eigener Verantwortung. Die [Angaben zu GitHubs internationalen Datenübermittlungen](#technische-protokolldaten-und-download) gelten auch für öffentliche Fehlerberichte.
 
 ## Sicherheit der Übertragung
 

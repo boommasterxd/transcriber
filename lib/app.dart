@@ -112,6 +112,9 @@ class _RootGateState extends ConsumerState<_RootGate>
   Future<void> _refreshOnResume() async {
     try {
       await Future.wait<void>([
+        ref
+            .read(notesControllerProvider.notifier)
+            .recoverPendingAudioDeletions(),
         ref.read(settingsControllerProvider.notifier).refresh(),
         ref.read(notesControllerProvider.notifier).refresh(),
       ]);

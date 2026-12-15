@@ -1,14 +1,52 @@
 import 'dart:convert';
 import 'dart:isolate';
 
+import 'package:crypto/crypto.dart';
+
 import '../models/transcript_note.dart';
+import 'legacy_array.dart';
 
-/// A null rejection list means the source preference must be preserved.
-typedef LegacyNotes = ({List<TranscriptNote> values, List<Object?>? rejected});
+typedef _Span = (int, int);
 
-const LegacyNotes _preserveSource = (values: [], rejected: null);
+/// Keep only source ranges until the transaction requests the next batch.
+final class LegacyNotes {
+  const LegacyNotes(this._raw, this._ranges, this.rejected, this.fingerprint);
 
-/// Partitions and sorts the legacy notes using only the local JSON snapshot.
+  final String fingerprint;
+  int get count => _ranges.length;
+  final String _raw;
+  final List<_Span> _ranges;
+  final List<Object?>? rejected;
+
+  Stream<List<TranscriptNote>> batches(int offset) async* {
+    var batch = <_Span>[];
+    var size = 0;
+    for (final span in _ranges.skip(offset)) {
+      final length = span.$2 - span.$1;
+      if (batch.isNotEmpty && (batch.length >= 32 || size + length > 524288)) {
+        yield await _readBatch(_raw, batch);
+        batch = [];
+        size = 0;
+      }
+      batch.add(span);
+      size += length;
+    }
+    if (batch.isNotEmpty) yield await _readBatch(_raw, batch);
+  }
+}
+
+Future<List<TranscriptNote>> _readBatch(String raw, List<_Span> spans) =>
+    Isolate.run(
+      () => [
+        for (final (start, end) in spans)
+          TranscriptNote.fromJson(
+            _validatedNoteJson(jsonDecode(raw.substring(start, end))),
+          ),
+      ],
+    );
+
+const _preserveSource = LegacyNotes('', [], null, '');
+
 Future<LegacyNotes> decodeLegacyNotes(
   String? raw, {
   required bool includeValues,
@@ -18,27 +56,43 @@ Future<LegacyNotes> decodeLegacyNotes(
 }
 
 LegacyNotes _decodeNotes(String raw, bool includeValues) {
+  final ranges = <_Span>[];
+  final ids = <String>{};
+  List<Object?>? rejected = [];
+  var rejectedSize = 0;
   try {
-    final decoded = jsonDecode(raw);
-    if (decoded is! List) return _preserveSource;
-
-    final values = <TranscriptNote>[];
-    final rejected = <Object?>[];
-    final ids = <String>{};
-    for (final value in decoded) {
-      final note = _tryReadNote(value, ids);
-      if (note == null) {
-        rejected.add(value);
-      } else if (includeValues) {
-        values.add(note);
+    for (final (start, end) in legacyItems(raw)) {
+      final value = jsonDecode(raw.substring(start, end));
+      if (_tryReadNote(value, ids) != null) {
+        if (includeValues) ranges.add((start, end));
+      } else {
+        rejectedSize += end - start;
+        // Keep the original preference instead of duplicating a large recovery.
+        if (rejectedSize > 524288 || rejected?.length == 512) rejected = null;
+        rejected?.add(value);
       }
     }
-    if (ids.isEmpty && rejected.isNotEmpty) return _preserveSource;
-    values.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-    return (values: values, rejected: rejected);
-  } catch (_) {
+  } on FormatException {
     return _preserveSource;
   }
+  if (ids.isEmpty && rejectedSize > 0) return _preserveSource;
+  return LegacyNotes(
+    raw,
+    ranges,
+    rejected,
+    includeValues ? _fingerprint(raw) : '',
+  );
+}
+
+String _fingerprint(String raw) {
+  final sink = _DigestSink();
+  final bytes = sha256.startChunkedConversion(sink);
+  final input = utf8.encoder.startChunkedConversion(bytes);
+  for (var start = 0; start < raw.length; start += 65536) {
+    input.addSlice(raw, start, (start + 65536).clamp(0, raw.length), false);
+  }
+  input.close();
+  return sink.value.toString();
 }
 
 TranscriptNote? _tryReadNote(Object? value, Set<String> ids) {
@@ -88,4 +142,12 @@ List<Object?> _readRecoveryRecords(Object? value) {
   return [
     {'unparsedRecoveryValue': value.toString()},
   ];
+}
+
+final class _DigestSink implements Sink<Digest> {
+  late final Digest value;
+  @override
+  void add(Digest data) => value = data;
+  @override
+  void close() {}
 }

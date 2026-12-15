@@ -183,6 +183,7 @@ test('NDK identity exposes its exact replacement without installing SDK packages
       env: {
         ...process.env,
         BASH_ENV: '',
+        MODE: 'prepare',
         SAVE_CACHE: 'true',
         CURRENT_REF: 'refs/heads/main',
         CURRENT_EVENT: 'push',

@@ -55,6 +55,7 @@ class _SplitLibraryState extends State<_SplitLibrary> {
     );
     final reader = MotionPane(
       value: _selectedId,
+      gateInput: true,
       child: _selectedId == null
           ? const TabletEmptyPane()
           : TranscriptDetailScreen(
@@ -63,6 +64,15 @@ class _SplitLibraryState extends State<_SplitLibrary> {
               initialTitle: _selection?.title,
               emptyPane: const TabletEmptyPane(),
             ),
+    );
+    final readerOpacity = ReverseAnimation(
+      recording.drive(
+        CurveTween(
+          curve: MediaQuery.disableAnimationsOf(context)
+              ? const Threshold(.001)
+              : const Interval(0, .70, curve: AppMotion.fade),
+        ),
+      ),
     );
     return AppScaffold(
       body: SafeArea(
@@ -87,17 +97,12 @@ class _SplitLibraryState extends State<_SplitLibrary> {
                           ? AppTheme.readingWidth
                           : AppTheme.readingWidth * 2,
                     ),
-                    child: FadeTransition(
-                      opacity: ReverseAnimation(
-                        recording.drive(
-                          CurveTween(
-                            curve: MediaQuery.disableAnimationsOf(context)
-                                ? const Threshold(.001)
-                                : const Interval(0, .70, curve: AppMotion.fade),
-                          ),
-                        ),
+                    child: MotionInteractionGate(
+                      opacity: readerOpacity,
+                      child: FadeTransition(
+                        opacity: readerOpacity,
+                        child: reader,
                       ),
-                      child: reader,
                     ),
                   ),
                 ),

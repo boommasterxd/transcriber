@@ -5,6 +5,7 @@ import '../../../../core/theme/app_palette.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/formatting.dart';
 import '../../../../data/models/note_history.dart';
+import '../../../widgets/keyboard_action_target.dart';
 import '../../../widgets/note_source_mark.dart';
 import '../note_presentation.dart';
 
@@ -28,7 +29,6 @@ class NoteListItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = context.palette;
     final radius = BorderRadius.circular(20);
     final compact = MediaQuery.textScalerOf(context).scale(17) > 22;
     return MergeSemantics(
@@ -36,53 +36,52 @@ class NoteListItem extends StatelessWidget {
         selected: selected,
         child: Tooltip(
           message: note.modelShort,
-          child: Material(
-            color: selected ? p.accentSoft : Colors.transparent,
-            borderRadius: radius,
-            animationDuration: AppTheme.motion(context, 160),
-            child: InkWell(
-              onTap: onTap,
-              borderRadius: radius,
-              child: Column(
+          child: RowFocusOutline(
+            radius: radius,
+            child: _row(context, radius, compact),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _row(BuildContext context, BorderRadius radius, bool compact) {
+    final p = context.palette;
+    return Material(
+      color: selected ? p.accentSoft : Colors.transparent,
+      borderRadius: radius,
+      animationDuration: AppTheme.motion(context, 160),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: radius,
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
+              child: Row(
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 13,
-                    ),
-                    child: Row(
-                      children: [
-                        if (!compact) ...[
-                          NoteSourceMark(
-                            source: note.source,
-                            selected: selected,
-                          ),
-                          const SizedBox(width: 14),
-                        ],
-                        Expanded(
-                          child: _NoteText(note: note, strings: strings),
-                        ),
-                        const SizedBox(width: 10),
-                        _NoteStats(note: note, strings: strings),
-                      ],
-                    ),
+                  if (!compact) ...[
+                    NoteSourceMark(source: note.source, selected: selected),
+                    const SizedBox(width: 14),
+                  ],
+                  Expanded(
+                    child: _NoteText(note: note, strings: strings),
                   ),
-                  Padding(
-                    padding: EdgeInsets.only(
-                      left: compact ? 12 : 70,
-                      right: 12,
-                    ),
-                    child: AnimatedOpacity(
-                      curve: AppMotion.fade,
-                      opacity: isLast || selected ? 0 : 1,
-                      duration: AppTheme.motion(context, 160),
-                      child: Divider(height: 1, thickness: 0.7, color: p.line),
-                    ),
-                  ),
+                  const SizedBox(width: 10),
+                  _NoteStats(note: note, strings: strings),
                 ],
               ),
             ),
-          ),
+            Padding(
+              padding: EdgeInsets.only(left: compact ? 12 : 70, right: 12),
+              child: AnimatedOpacity(
+                curve: AppMotion.fade,
+                opacity: isLast || selected ? 0 : 1,
+                duration: AppTheme.motion(context, 160),
+                child: Divider(height: 1, thickness: 0.7, color: p.line),
+              ),
+            ),
+          ],
         ),
       ),
     );

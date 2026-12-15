@@ -44,11 +44,15 @@ The cloud feature you choose requires your own API key and the relevant audio re
 
 ### Clipboard and sharing
 
-When you copy, the app puts the transcript or the selected passage on the Android clipboard. When you share a note, the app you choose receives the title, transcript and, if available, the summary, key points and tasks, including their completion status. Known AI-generated content is labelled in the Markdown text.
+When you copy, the app puts the transcript or the selected passage on the Android clipboard.
+
+When you share a note, the app you choose receives the title, transcript and, if available, the summary, key points and tasks, including their completion status. Known AI-generated content is labelled in the Markdown text.
 
 ### Dictation
 
-The dictation keyboard and dictation pill use the selected model or a matching live variant from the same provider. When you start dictation, the app may check live support with the provider before recording. This check sends no audio, personal text or dictionary entries. To avoid repeated checks, the app stores technical information about the model and its capabilities on your device. The app remembers confirmed capabilities without a fixed expiry date. It updates entries when it detects changes and replaces older entries when the space reserved for them is full. It uses unconfirmed model information for up to 24 hours and explicit rejections of a capability for up to one hour. When you change or remove the API key, the app resets this information for that provider.
+The dictation keyboard and dictation pill use the selected model or a matching live variant from the same provider. When you start dictation, the app may check live support with the provider before recording.
+
+This check sends no audio, personal text or dictionary entries. To avoid repeated checks, the app stores technical information about the model and its capabilities on your device. The app remembers confirmed capabilities without a fixed expiry date. It uses unconfirmed model information for up to 24 hours and explicit rejections of a capability for up to one hour. When you change or remove the API key, the app resets this information for that provider.
 
 For live dictation, the app streams microphone audio to the selected provider during dictation. For other models, the app temporarily holds the audio in memory and sends it only when recording ends, including when the time limit is reached. If you discard the recording beforehand, no audio is sent in this case. The app does not create a local audio file for dictation. The recognized text appears in the active text field.
 
@@ -62,13 +66,17 @@ What the receiving app does with this data is governed by its settings and priva
 
 ### Transcription and summaries
 
-The app sends audio and language or model settings to your transcription provider. Automatic summaries are on by default. After transcription, the app sends the text and selected settings to your summary provider for this purpose. You can turn off automatic summaries in Settings.
+The app sends audio and language or model settings to your transcription provider.
+
+Automatic summaries are on by default. After transcription, the app sends the text and selected settings to your summary provider for this purpose. You can turn off automatic summaries in Settings.
 
 When automatic summaries are off, the app sends the text and selected settings to the displayed summary provider only if you request a summary for that individual transcript.
 
 ### Dictionary and text cleanup
 
-The app stores your personal dictionary on your device. If the selected model supports it, the app sends the entries to your transcription provider during transcription. With advanced text cleanup, the provider you select for cleanup receives the recognized text and dictionary entries. You can choose a different provider for cleanup than for transcription or summarization. During live dictation, this may happen in segments. Text cleanup may incur additional charges.
+The app stores your personal dictionary on your device. If the selected model supports it, the app sends the entries to your transcription provider during transcription.
+
+With advanced text cleanup, the provider you select for cleanup receives the recognized text and dictionary entries. You can choose a different provider for cleanup than for transcription or summarization. During live dictation, this may happen in segments. Text cleanup may incur additional charges.
 
 ### When processing starts
 
@@ -84,11 +92,15 @@ Your agreement with your provider determines the roles and conditions for its pr
 
 Under its standard API terms, the contracting party for API customers based in the European Economic Area or Switzerland is OpenAI Ireland Ltd., 1st Floor, The Liffey Trust Centre, 117–126 Sheriff Street Upper, Dublin 1, D01 YC43, Ireland. The [Data Processing Addendum](https://openai.com/policies/data-processing-addendum/) applies to customer data that OpenAI processes on behalf of the API customer.
 
-By default, OpenAI does not use API data to train its models. This may change if you opt in to sharing in your provider account. OpenAI says that its standard audio file transcription endpoint does not retain data in abuse monitoring logs. For live dictation and requests to the Chat Completions and Responses endpoints, OpenAI may keep abuse monitoring logs for up to 30 days by default. For certain audio models, the app also sends audio files for transcription through the Chat Completions endpoint. The same logging policy applies to these requests. For summaries and advanced text cleanup, the app uses the Chat Completions or Responses endpoint depending on the selected speed. Account settings, legal requirements and specific safety cases can affect retention.
+By default, OpenAI does not use API data to train its models. This may change if you opt in to sharing in your provider account.
+
+OpenAI says that its standard audio file transcription endpoint does not retain data in abuse monitoring logs. For live dictation and requests to the Chat Completions and Responses endpoints, OpenAI may keep abuse monitoring logs for up to 30 days by default. For certain audio models, the app also sends audio files for transcription through the Chat Completions endpoint. The same logging policy applies to these requests. For summaries and advanced text cleanup, the app uses the Chat Completions or Responses endpoint. Account settings, legal requirements and specific safety cases can affect retention.
 
 The app connects to the global API address. This means that processing may take place outside the European Economic Area, particularly in the United States. [OpenAI's privacy policy](https://openai.com/policies/eu-privacy-policy/) and [OpenAI's API data controls](https://developers.openai.com/api/docs/guides/your-data) explain account data, processing and retention. The international safeguards under the API agreement include the standard contractual clauses incorporated in that agreement.
 
 For Chat and Responses requests, the app disables additional storage of responses by OpenAI. The rules for abuse monitoring logs still apply.
+
+Depending on the model and account settings, OpenAI may cache intermediate states computed from the start of your input [for up to 24 hours](https://developers.openai.com/api/docs/guides/prompt-caching#data-retention) to speed up repeated requests.
 
 ### Google Gemini
 
@@ -142,7 +154,7 @@ When you use cloud features, the app sends connection data directly to the API p
 
 ### Updates via GitHub
 
-By default, Transcriber checks GitHub for new versions and release notes when the main app starts. When you open the Updates screen with automatic checks enabled, the app checks again if no result is available or the last successful check was at least five minutes ago. You can turn off automatic checks during setup before the first check. You can turn off automatic checks under ‘Settings → Updates’ and check manually at any time. GitHub receives technical connection data such as your IP address and the time of the request. Versions are compared on your device. No recordings, transcripts or API keys are sent during this check. The legal basis is our legitimate interest in informing you about available updates and security fixes (Article 6(1)(f) GDPR).
+By default, Transcriber checks GitHub for new versions and release notes when the main app starts. With automatic checks enabled, the app may also check for new versions when you open Updates. You can turn off automatic checks during setup before the first check. You can turn off automatic checks under ‘Settings → Updates’ and check manually at any time. GitHub receives technical connection data such as your IP address and the time of the request. Versions are compared on your device. No recordings, transcripts or API keys are sent during this check. The legal basis is our legitimate interest in informing you about available updates and security fixes (Article 6(1)(f) GDPR).
 
 The app downloads the installation file from GitHub to its local cache only at your request. You confirm installation in Android. When you request a download, connection data is transmitted to deliver the update. This is based on our legitimate interest in providing the update you selected securely (Article 6(1)(f) GDPR).
 
@@ -155,6 +167,8 @@ When you visit the public repository, download the app or open this policy on Gi
 ## Public bug reports
 
 If you post a public bug report on GitHub, its contents and your account name may be publicly visible. BoomApps uses the information you voluntarily submit to investigate and resolve issues and handle follow-up questions. The legal basis is our legitimate interest in handling bug reports under Article 6(1)(f) GDPR. Public reports can remain in the project history for as long as they are needed to understand how issues were resolved. For confidential inquiries, use [our email address](mailto:yannickschaefer@boomapps.de).
+
+GitHub processes platform data as an independent controller. The [information about GitHub’s international data transfers](#technical-logs-and-downloads) also applies to public issue reports.
 
 ## Security in transit
 

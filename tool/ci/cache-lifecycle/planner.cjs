@@ -207,81 +207,6 @@ function replacements(caches, receipts, rules) {
   return result;
 }
 
-/** @param {Cache} entry */
-function codeqlIdentity(entry) {
-  const match =
-    /^(?<family>codeql-overlay-base-database-\d+-.+)-(?<sha>[a-f0-9]{40})-(?<runId>\d+)-(?<attempt>\d+)$/.exec(
-      entry.key,
-    );
-  return match
-    ? {
-        family: match.groups.family,
-        sha: match.groups.sha,
-        runId: Number(match.groups.runId),
-        attempt: Number(match.groups.attempt),
-      }
-    : null;
-}
-
-/** @param {Run} record @param {{name:string,path:string}[]} workflows */
-function trustedRun(record, workflows) {
-  return (
-    record.status === "completed" &&
-    record.conclusion === "success" &&
-    workflows.some((workflow) => workflow.name === record.name && workflow.path === record.path.split("@")[0])
-  );
-}
-
-/** @param {Cache[]} caches @param {Run[]} runs @param {Policy} rules @param {string} head @returns {Candidate[]} */
-function codeql(caches, runs, rules, head) {
-  /** @type {Candidate[]} */
-  const result = [];
-  /** @type {Map<string, Cache>} */
-  const latest = new Map();
-  for (const replacement of caches) {
-    const current = codeqlIdentity(replacement);
-    if (
-      !current ||
-      current.sha !== head ||
-      replacement.ref !== `refs/heads/${rules.defaultBranch}` ||
-      !replacement.size_in_bytes
-    ) {
-      continue;
-    }
-    const proof = runs.find(
-      (record) =>
-        record.id === current.runId &&
-        record.run_attempt === current.attempt &&
-        record.head_sha === head &&
-        record.head_branch === rules.defaultBranch,
-    );
-    if (!proof || !trustedRun(proof, rules.codeqlWorkflows)) {
-      continue;
-    }
-    const identity = JSON.stringify([current.family, replacement.version]);
-    const previous = latest.get(identity);
-    if (!previous || Date.parse(previous.created_at) < Date.parse(replacement.created_at)) {
-      latest.set(identity, replacement);
-    }
-  }
-  for (const replacement of latest.values()) {
-    const family = codeqlIdentity(replacement)?.family;
-    for (const entry of caches) {
-      const previous = codeqlIdentity(entry);
-      if (
-        previous?.family === family &&
-        entry.ref === replacement.ref &&
-        entry.version === replacement.version &&
-        Date.parse(entry.created_at) < Date.parse(replacement.created_at) &&
-        entry.id !== replacement.id
-      ) {
-        result.push({ cache: entry, replacement, reason: "superseded CodeQL snapshot" });
-      }
-    }
-  }
-  return result;
-}
-
 module.exports = {
   object,
   text,
@@ -290,6 +215,4 @@ module.exports = {
   cache,
   run,
   replacements,
-  codeqlIdentity,
-  codeql,
 };

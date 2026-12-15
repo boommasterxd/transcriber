@@ -142,7 +142,7 @@ class PillOverlay(private val service: DictationPillService) {
         engine?.lifecycleChannel?.appIsDetached()
         if (engine != null) methodHandler.dispose()
         placement.unbind()
-        engine?.destroy()
+        engine?.closeKeyboardStorage()
         engine = null
         window.removeAllViews()
         content = null

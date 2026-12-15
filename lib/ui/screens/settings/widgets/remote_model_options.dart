@@ -15,7 +15,7 @@ class RemoteModelOptions extends ConsumerWidget {
     required this.catalog,
     required this.query,
     required this.selection,
-    required this.actions,
+    required this.onSelect,
     required this.strings,
     super.key,
   });
@@ -23,13 +23,13 @@ class RemoteModelOptions extends ConsumerWidget {
   final RemoteModelsQuery query;
   final AsyncValue<List<RemoteModelInfo>> catalog;
   final ({String? id, bool pill}) selection;
-  final ({ValueChanged<String> select, VoidCallback refresh}) actions;
+  final ValueChanged<String> onSelect;
   final AppStrings strings;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final models = catalog.value;
-    if (catalog.isLoading && (catalog.hasError || models == null)) {
+    if (catalog.isLoading && (models == null || models.isEmpty)) {
       return SliverToBoxAdapter(
         child: SizedBox(
           height: 216,
@@ -42,7 +42,7 @@ class RemoteModelOptions extends ConsumerWidget {
         ),
       );
     }
-    if (catalog.hasError || models == null || models.isEmpty) {
+    if (models == null || models.isEmpty) {
       return SliverToBoxAdapter(child: _recovery());
     }
     final resolve = query.forTranscription
@@ -53,8 +53,12 @@ class RemoteModelOptions extends ConsumerWidget {
             )),
           )
         : null;
+    final indices = {
+      for (final (index, model) in models.indexed) model.id: index,
+    };
     return SliverList.builder(
       itemCount: models.length,
+      findChildIndexCallback: (key) => indices[(key as ValueKey<String>).value],
       itemBuilder: (context, index) {
         final model = models[index];
         return RemoteModelOption(
@@ -64,7 +68,7 @@ class RemoteModelOptions extends ConsumerWidget {
               ? null
               : strings.dictationTiming(resolve(model.id).mode),
           selected: model.id == selection.id,
-          onActivate: catalog.isLoading ? null : () => actions.select(model.id),
+          onActivate: () => onSelect(model.id),
         );
       },
     );
@@ -78,10 +82,6 @@ class RemoteModelOptions extends ConsumerWidget {
         icon: failed ? Icons.cloud_off_rounded : Icons.search_off_rounded,
         title: failed ? strings.modelLoadFailed : strings.noModels,
         detail: failed ? strings.modelLoadHelp : null,
-        action: StateAction(
-          onPressed: actions.refresh,
-          label: failed ? strings.retry : strings.refreshModels,
-        ),
       ),
     );
   }

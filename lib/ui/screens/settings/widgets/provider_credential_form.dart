@@ -33,6 +33,10 @@ class ProviderCredentialForm extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (provider == RemoteProviderId.google) ...[
+          Text(strings.geminiTerms, style: hintStyle),
+          const SizedBox(height: 8),
+        ],
         _ProviderApiKeyInput(
           provider: provider,
           controller: controller,

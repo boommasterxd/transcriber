@@ -9,7 +9,7 @@ import '../models/app_language.dart';
 import '../models/app_settings.dart';
 import '../models/remote_provider.dart';
 import '../models/transcription_language.dart';
-import '../repositories/notes_repository.dart';
+import 'legacy_import_stage.dart';
 import '../repositories/settings_repository.dart';
 import 'app_database.dart';
 import 'legacy_notes_decoder.dart';
@@ -76,6 +76,9 @@ class LegacyPreferencesMigrator {
             includeValues: !markers.contains(marker),
           )
         : null;
+    if (notes != null && !markers.contains(marker)) {
+      await LegacyImportStage(database, marker).prepare(notes);
+    }
     return database.transaction(
       () => _classifyLegacyPreferences(settings, notes),
     );
@@ -97,7 +100,7 @@ class LegacyPreferencesMigrator {
     final needsImport = !markers.contains(marker);
     if (needsImport) {
       await SettingsRepository(database).save(settings!.value);
-      await NotesRepository(database).replaceAllInTransaction(notes!.values);
+      await LegacyImportStage(database, marker).publish(notes!);
     }
 
     final rejected = notes?.rejected;
@@ -237,6 +240,8 @@ class LegacyPreferencesMigrator {
       // Another engine may already have written the recovery preference.
       await preferences.reload();
       final current = preferences.get(rejectedNotesRecoveryKey);
+      // Keep both original preferences intact if a prior recovery is large.
+      if (current is String && current.length > 524288) return false;
       // Commit a readable recovery copy before marking the original removable.
       return await preferences.setString(
         rejectedNotesRecoveryKey,

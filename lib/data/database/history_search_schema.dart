@@ -60,3 +60,65 @@ Future<void> _createHistoryTriggers(
     );
   }
 }
+
+/// Exact one- and two-code-point postings in keyset order, independent of FTS5.
+Future<void> createShortTitleIndex(GeneratedDatabase db) async {
+  await db.customStatement('''
+    CREATE TABLE title_terms (
+      term TEXT NOT NULL, created_at INTEGER NOT NULL, id TEXT NOT NULL,
+      PRIMARY KEY (term, created_at DESC, id DESC)
+    ) WITHOUT ROWID
+  ''');
+  await db.customStatement('CREATE INDEX title_terms_note ON title_terms(id)');
+  const remove = 'DELETE FROM title_terms WHERE id = old.id;';
+  for (final (name, event, body) in [
+    ('insert', 'INSERT', _postings('new')),
+    ('delete', 'DELETE', remove),
+    (
+      'update',
+      'UPDATE OF title_search, created_at, id',
+      '$remove ${_postings("new")}',
+    ),
+  ]) {
+    await db.customStatement(
+      'CREATE TRIGGER title_terms_$name AFTER $event ON notes BEGIN $body END',
+    );
+  }
+  await _backfillTerms(db);
+}
+
+Future<void> _backfillTerms(GeneratedDatabase db) async {
+  int? after;
+  while (true) {
+    final rows = await db
+        .customSelect(
+          'SELECT rowid AS key FROM notes ${after == null ? "" : "WHERE rowid > ?"} '
+          'ORDER BY rowid LIMIT 128',
+          variables: [if (after != null) Variable(after)],
+        )
+        .get();
+    if (rows.isEmpty) return;
+    after = rows.last.read<int>('key');
+    await db.customStatement(
+      _postings(
+        'n',
+        from: 'FROM (SELECT id, created_at, title_search FROM notes WHERE rowid BETWEEN ? AND ?) n',
+      ),
+      [rows.first.read<int>('key'), after],
+    );
+  }
+}
+
+String _postings(String row, {String from = ''}) =>
+    '''
+  INSERT INTO title_terms(term, created_at, id)
+  WITH RECURSIVE chars(id, stamp, title, pos, len) AS (
+    SELECT $row.id, $row.created_at, $row.title_search, 1, length($row.title_search)
+    $from WHERE length($row.title_search) > 0
+    UNION ALL
+    SELECT id, stamp, title, pos + 1, len FROM chars WHERE pos < len
+  )
+  SELECT DISTINCT substr(title, pos, width), stamp, id
+  FROM chars CROSS JOIN (SELECT 1 AS width UNION ALL SELECT 2)
+  WHERE pos + width - 1 <= len;
+''';

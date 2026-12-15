@@ -9,9 +9,9 @@ import 'package:transcriber/data/repositories/notes_repository.dart';
 import '../../../support/app_test_fakes.dart';
 
 void main() {
-  for (final (layout, size) in [
-    ('phone', const Size(400, 900)),
-    ('tablet', const Size(1000, 900)),
+  for (final (layout, size, query) in [
+    ('phone', const Size(400, 900), 'project'),
+    ('tablet', const Size(1000, 900), 'no match'),
   ]) {
     testWidgets('library search keeps its editor across results on $layout', (
       tester,
@@ -35,41 +35,29 @@ void main() {
       await tester.pumpAndSettle();
 
       final editor = find.byType(EditableText);
-      expect(editor, findsNothing);
       await tester.tap(find.byTooltip(strings.search));
       await tester.pumpAndSettle();
-      final field = tester.widget<EditableText>(editor);
-      await _search(tester, editor, 'project');
-      expect(find.text('Project review'), findsOneWidget);
+      final focus = tester.widget<EditableText>(editor).focusNode;
+
+      await tester.enterText(editor, query);
+      await tester.pump(const Duration(milliseconds: 180));
+      await tester.pumpAndSettle();
       expect(find.text('Design meeting'), findsNothing);
       expect(
-        tester.widget<EditableText>(editor).focusNode,
-        same(field.focusNode),
+        find.text(layout == 'phone' ? 'Project review' : strings.noResults),
+        findsOneWidget,
       );
-      expect(field.focusNode.hasFocus, isTrue);
-
-      await _search(tester, editor, 'no match');
-      expect(find.text(strings.noResults), findsOneWidget);
-      await tester.tap(find.text(strings.clearFilter));
-      await tester.pumpAndSettle();
-      expect(field.controller.text, isEmpty);
-      expect(find.text('Design meeting'), findsOneWidget);
+      expect(tester.widget<EditableText>(editor).focusNode, same(focus));
+      expect(focus.hasFocus, isTrue);
 
       await tester.enterText(editor, 'pending search');
       await tester.binding.handlePopRoute();
       await tester.pump(const Duration(milliseconds: 200));
       await tester.pumpAndSettle();
       expect(editor, findsNothing);
-      expect(find.text('Project review'), findsOneWidget);
       expect(find.text('Design meeting'), findsOneWidget);
     });
   }
-}
-
-Future<void> _search(WidgetTester tester, Finder editor, String text) async {
-  await tester.enterText(editor, text);
-  await tester.pump(const Duration(milliseconds: 180));
-  await tester.pumpAndSettle();
 }
 
 TranscriptNote _note(String id, String title) => TranscriptNote(

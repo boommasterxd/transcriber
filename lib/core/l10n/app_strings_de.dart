@@ -207,6 +207,7 @@ const Map<_StringKey, Object> _deStrings = {
   _StringKey.replaceKey: 'Ersetzen',
   _StringKey.keyVerified: 'Schlüssel geprüft',
   _StringKey.keyCheckFailed: 'Schlüsselprüfung fehlgeschlagen. Prüfe deine Internetverbindung, den Schlüssel und die Abrechnung.',
+  _StringKey.geminiTerms: 'Gemini ist ab 18 Jahren für berufliche oder geschäftliche Zwecke verfügbar. Im EWR, in der Schweiz und im Vereinigten Königreich ist aktive Abrechnung erforderlich. Sende bei kostenlosen Diensten keine persönlichen, sensiblen oder vertraulichen Daten. Die Schlüsselprüfung bestätigt keine Abrechnung.',
   _StringKey.keyHint: 'Transcriber speichert deinen Schlüssel sicher auf diesem Gerät und sendet ihn mit jeder Anfrage an deinen Anbieter.',
   _StringKey.connectFirst:
       'Verbinde zuerst einen Anbieter. Danach kannst du ein Modell wählen.',

@@ -14,8 +14,6 @@ import '../../../../state/settings_controller.dart';
 import '../../../widgets/state_message.dart';
 import '../../../widgets/app_bottom_sheet.dart';
 import '../../../widgets/buttons.dart';
-import '../../../widgets/glass.dart';
-import '../../../widgets/motion.dart';
 import '../../../widgets/provider_logo.dart';
 import '../../../widgets/segmented_control.dart';
 import 'remote_model_options.dart';
@@ -159,32 +157,65 @@ class _RemoteModelSheetState extends ConsumerState<RemoteModelSheet> {
           if (catalog != null)
             CustomSemanticsAction(label: strings.refreshModels): _refreshModels,
         },
-        child: FadeEdges(
-          key: ValueKey(query),
-          child: _catalogScrollView(strings, providers, catalog, query),
+        child: FocusScope(
+          autofocus: true,
+          child: Column(
+            children: [
+              _catalogHeader(strings, catalog),
+              Expanded(
+                child: FadeEdges(
+                  key: ValueKey(query),
+                  child: _catalogScrollView(strings, providers, catalog, query),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 
+  Widget _catalogHeader(
+    AppStrings strings,
+    AsyncValue<List<RemoteModelInfo>>? catalog,
+  ) => Padding(
+    padding: const EdgeInsetsDirectional.only(start: 6, bottom: 14),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Semantics(
+                header: true,
+                child: Text(switch (widget.stage) {
+                  RemoteStage.transcription => strings.transcriptionTaskTitle,
+                  RemoteStage.summary => strings.setLlm,
+                  RemoteStage.cleanup => strings.cleanupModel,
+                }, style: Theme.of(context).textTheme.titleLarge),
+              ),
+            ),
+            _refreshButton(strings, catalog),
+          ],
+        ),
+        if (catalog?.hasError == true && catalog!.value?.isNotEmpty == true)
+          InlineNotice(strings.modelLoadFailed),
+      ],
+    ),
+  );
+
   Widget _refreshButton(
     AppStrings strings,
     AsyncValue<List<RemoteModelInfo>>? catalog,
   ) {
-    final visible = catalog?.value?.isNotEmpty ?? false;
-    return SizedBox.square(
-      dimension: kMinInteractiveDimension,
-      child: catalog?.isLoading == true
-          ? GlassSurface(
-              child: Center(child: BusyDots(label: strings.modelsLoading)),
-            )
-          : visible && !catalog!.hasError
-          ? IconCircleButton(
-              icon: Icons.refresh_rounded,
-              semanticLabel: strings.refreshModels,
-              onTap: _refreshModels,
-            )
+    if (catalog == null) return const SizedBox.shrink();
+    return IconCircleButton(
+      icon: Icons.refresh_rounded,
+      semanticLabel: strings.refreshModels,
+      busyLabel: catalog.isLoading && catalog.value?.isNotEmpty == true
+          ? strings.modelsLoading
           : null,
+      onTap: _refreshModels,
     );
   }
 
@@ -195,26 +226,6 @@ class _RemoteModelSheetState extends ConsumerState<RemoteModelSheet> {
     RemoteModelsQuery query,
   ) => CustomScrollView(
     slivers: [
-      SliverToBoxAdapter(
-        child: Padding(
-          padding: const EdgeInsetsDirectional.only(start: 6, bottom: 14),
-          child: Row(
-            children: [
-              Expanded(
-                child: Semantics(
-                  header: true,
-                  child: Text(switch (widget.stage) {
-                    RemoteStage.transcription => strings.transcriptionTaskTitle,
-                    RemoteStage.summary => strings.setLlm,
-                    RemoteStage.cleanup => strings.cleanupModel,
-                  }, style: Theme.of(context).textTheme.titleLarge),
-                ),
-              ),
-              _refreshButton(strings, catalog),
-            ],
-          ),
-        ),
-      ),
       if (providers.isNotEmpty)
         SliverPadding(
           padding: const EdgeInsets.only(bottom: 14),
@@ -243,10 +254,7 @@ class _RemoteModelSheetState extends ConsumerState<RemoteModelSheet> {
                 ? widget.selection.modelId
                 : null,
           ),
-          actions: (
-            select: (modelId) => _selectModel(query, catalog, modelId),
-            refresh: _refreshModels,
-          ),
+          onSelect: (modelId) => _selectModel(query, catalog, modelId),
           strings: strings,
         ),
     ],

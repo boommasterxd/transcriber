@@ -195,6 +195,7 @@ class AppStrings {
   String get replaceKey => _string(_StringKey.replaceKey);
   String get keyVerified => _string(_StringKey.keyVerified);
   String get keyCheckFailed => _string(_StringKey.keyCheckFailed);
+  String get geminiTerms => _string(_StringKey.geminiTerms);
   String get keyHint => _string(_StringKey.keyHint);
   String get connectFirst => _string(_StringKey.connectFirst);
   String get noModels => _string(_StringKey.noModels);

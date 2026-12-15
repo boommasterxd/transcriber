@@ -18,14 +18,14 @@ class RemoteModelOption extends StatelessWidget {
   final RemoteModelInfo model;
   final String? timing;
   final bool selected;
-  final VoidCallback? onActivate;
+  final VoidCallback onActivate;
 
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
     final radius = BorderRadius.circular(18);
     return MouseRegion(
-      cursor: onActivate == null ? MouseCursor.defer : SystemMouseCursors.click,
+      cursor: SystemMouseCursors.click,
       child: PressableScale(
         pressedScale: 0.98,
         action: (
@@ -72,12 +72,7 @@ class RemoteModelOption extends StatelessWidget {
       ),
       if (timing != null) ...[
         const SizedBox(height: 3),
-        Text(
-          timing!,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
+        Text(timing!, style: Theme.of(context).textTheme.bodySmall),
       ],
     ],
   );

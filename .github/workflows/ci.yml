@@ -121,7 +121,7 @@ jobs:
       - name: Check shell scripts
         if: needs.changes.outputs.gitleaks_updater_only != 'true'
         run: |
-          "$SHELLCHECK_PATH" tool/package/*.sh tool/quality/*.sh tool/ci/*.sh
+          "$SHELLCHECK_PATH" .github/scripts/*.sh tool/package/*.sh tool/quality/*.sh tool/ci/*.sh
 
   dart-quality:
     name: Dart quality, tests and bundle
@@ -269,14 +269,12 @@ jobs:
           java-version: |
             21
             17
-      - name: Set up Flutter and restore Gradle dependencies
+      - name: Set up Flutter, Gradle dependencies and the pinned NDK
         uses: ./.github/actions/setup-flutter
         with:
-          restore-gradle: 'true'
+          prepare-android: 'true'
       - name: Resolve locked dependencies
         run: flutter pub get --enforce-lockfile
-      - name: Reuse or install the pinned Android NDK
-        uses: ./.github/actions/setup-android-ndk
       - name: Restore verified Detekt tools
         uses: ./.github/actions/dependency-cache
         with:

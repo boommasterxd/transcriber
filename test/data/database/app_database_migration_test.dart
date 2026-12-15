@@ -24,6 +24,9 @@ void _registerLeaseUpgradeTest() {
             db.execute(
               "INSERT INTO pending_audio_deletions VALUES ('/fixture/old.wav')",
             );
+            db.execute(
+              "CREATE TABLE notes (id TEXT PRIMARY KEY, created_at INTEGER, title_search TEXT)",
+            );
             db.execute('PRAGMA user_version = 7');
           },
         ),
@@ -33,7 +36,7 @@ void _registerLeaseUpgradeTest() {
       expect(await repository.pendingAudioDeletionPaths(), [
         '/fixture/old.wav',
       ]);
-      await database.migration.onUpgrade(database.createMigrator(), 7, 8);
+      await database.migration.onUpgrade(database.createMigrator(), 7, 9);
       expect(await repository.pendingAudioDeletionPaths(), [
         '/fixture/old.wav',
       ]);
@@ -74,7 +77,7 @@ void _registerVersionTests() {
   });
 
   test(
-    'v1 to v8 preserves note content and leaves title provenance unknown',
+    'v1 to v9 preserves note content and leaves title provenance unknown',
     () async {
       final database = AppDatabase(
         NativeDatabase.memory(
@@ -96,7 +99,10 @@ void _registerVersionTests() {
           .customSelect('PRAGMA table_info(transcript_segments)')
           .get();
 
-      expect(database.schemaVersion, 8);
+      expect(database.schemaVersion, 9);
+      final match = await NotesRepository(database)
+          .loadHistoryPage(query: 'es');
+      expect(match.entries.single.id, 'note-1');
       expect(note.read<String>('id'), 'note-1');
       expect(note.read<String>('title'), 'Preserved note');
       expect(note.readNullable<bool>('title_is_ai_generated'), isNull);
@@ -203,7 +209,7 @@ void _registerBackfillRollbackTest() {
     expect(note?.points, ['Original point']);
     expect(note?.todos.single.text, 'Original todo');
     expect(note?.fullTranscriptText, 'Original transcript');
-    expect(restarted.schemaVersion, 8);
+    expect(restarted.schemaVersion, 9);
     expect(
       (await restarted.customSelect('PRAGMA foreign_keys').getSingle())
           .read<int>('foreign_keys'),
@@ -212,7 +218,7 @@ void _registerBackfillRollbackTest() {
     expect(
       (await restarted.customSelect('PRAGMA user_version').getSingle())
           .read<int>('user_version'),
-      8,
+      9,
     );
   });
 }
@@ -240,7 +246,7 @@ void _registerPartialMigrationTests() {
     final note = await NotesRepository(database)
         .loadHistoryPage(query: 'preserved');
     expect(note.entries.single.id, 'note-1');
-    expect(database.schemaVersion, 8);
+    expect(database.schemaVersion, 9);
     expect(
       await database
           .customSelect('SELECT path FROM pending_audio_deletions')

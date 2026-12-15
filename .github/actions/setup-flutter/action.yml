@@ -1,8 +1,8 @@
 name: Set up project Flutter
 description: Install the FVM-pinned SDK using shared restore-only SDK and Pub stores.
 inputs:
-  restore-gradle:
-    description: Restore Gradle alongside Flutter on the Android CI runner.
+  prepare-android:
+    description: Prepare Gradle and the pinned NDK alongside Flutter on the Android CI runner.
     default: 'false'
 outputs:
   flutter-sdk-hit:
@@ -24,15 +24,20 @@ runs:
       id: flutter-sdk
       with:
         store: flutter-sdk
-        mode: ${{ inputs.restore-gradle == 'true' && 'identity' || 'restore' }}
+        mode: ${{ inputs.prepare-android == 'true' && 'identity' || 'restore' }}
     - uses: ./.github/actions/dependency-cache
-      if: inputs.restore-gradle == 'true'
+      if: inputs.prepare-android == 'true'
       id: gradle
       with:
         store: gradle
         mode: identity
-    - name: Restore Flutter and Gradle concurrently
-      if: inputs.restore-gradle == 'true'
+    - uses: ./.github/actions/setup-android-ndk
+      if: inputs.prepare-android == 'true'
+      id: ndk
+      with:
+        mode: identity
+    - name: Prepare Flutter, Gradle and the pinned NDK concurrently
+      if: inputs.prepare-android == 'true'
       uses: ./tool/ci/restore
       env:
         FLUTTER_KEY: ${{ steps.flutter-sdk.outputs.cache-key }}
@@ -41,6 +46,8 @@ runs:
         GRADLE_KEY: ${{ steps.gradle.outputs.cache-key }}
         GRADLE_PREFIX: ${{ steps.gradle.outputs.cache-prefix }}
         GRADLE_PATHS: ${{ steps.gradle.outputs.cache-paths }}
+        NDK_KEY: ${{ steps.ndk.outputs.preinstalled != 'true' && steps.ndk.outputs.cache-key || '' }}
+        NDK_PATHS: ${{ steps.ndk.outputs.cache-path }}
     - uses: ./.github/actions/dependency-cache
       id: pub
       with:

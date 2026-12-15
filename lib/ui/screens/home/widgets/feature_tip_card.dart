@@ -57,46 +57,58 @@ class _FeatureTipCardState extends ConsumerState<FeatureTipCard> {
     final summary = ref.watch(
       settingsControllerProvider.select((s) => s.summarizeEnabled),
     );
+    Widget deck(KeyboardStatus? status) {
+      if (speech.isLoading) return const SizedBox.shrink();
+      final available = _availableTips(summary, status, preferences)
+        ..removeAll(tips.hidden);
+      final first = _first ?? tips.next(available);
+      if (first == null || available.isEmpty) return const SizedBox.shrink();
+      if (_first == null) _rememberTip(first);
+      final ordered = [
+        ...FeatureTip.values.skip(first.index).where(available.contains),
+        ...FeatureTip.values.take(first.index).where(available.contains),
+      ];
+      return Padding(
+        // The dock clearance includes a fade for scrolling transcript rows.
+        // A stationary card needs only the space above the dock itself.
+        padding: EdgeInsets.only(
+          bottom: (widget.bottom - 28).clamp(0, double.infinity),
+        ),
+        child: FeatureTipDeck(
+          key: ValueKey(ordered.join(',')),
+          strings: strings,
+          tips: ordered,
+          initial: _selected,
+          actions: (
+            select: (tip) => _selected = tip,
+            open: _open,
+            hide: (tip, permanent) => _hide(ordered, tip, permanent),
+          ),
+        ),
+      );
+    }
+
+    final needsKeyboardStatus =
+        !tips.hidden.contains(FeatureTip.keyboard) ||
+        (!standardEdition && !tips.hidden.contains(FeatureTip.pill));
+    if (!needsKeyboardStatus) return deck(null);
     return KeyboardStatusLoader(
       platform: const KeyboardSettingsPlatform(),
-      builder: (context, status, actions) {
-        if ((status == null && !actions.failed) || speech.isLoading) {
-          return const SizedBox.shrink();
-        }
-        final available = _availableTips(summary, status, preferences)
-          ..removeAll(tips.hidden);
-        final first = _first ?? tips.next(available);
-        if (first == null || available.isEmpty) return const SizedBox.shrink();
-        if (_first == null) _rememberTip(first);
-        final ordered = [
-          ...FeatureTip.values.skip(first.index).where(available.contains),
-          ...FeatureTip.values.take(first.index).where(available.contains),
-        ];
-        return Padding(
-          // The dock clearance includes a fade for scrolling transcript rows.
-          // A stationary card needs only the space above the dock itself.
-          padding: EdgeInsets.only(
-            bottom: (widget.bottom - 28).clamp(0, double.infinity),
-          ),
-          child: FeatureTipDeck(
-            key: ValueKey(ordered.join(',')),
-            strings: strings,
-            tips: ordered,
-            initial: _selected,
-            actions: (
-              select: (tip) => _selected = tip,
-              open: _open,
-              hide: (tip, permanent) => _hide(ordered, tip, permanent),
-            ),
-          ),
-        );
-      },
+      builder: (_, status, actions) => status == null && !actions.failed
+          ? const SizedBox.shrink()
+          : deck(status),
     );
   }
 
   void _rememberTip(FeatureTip tip) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !widget.visible || _closed || _first != null) return;
+      if (!mounted ||
+          !widget.visible ||
+          _closed ||
+          _first != null ||
+          ModalRoute.isCurrentOf(context) == false) {
+        return;
+      }
       _first = tip;
       ref.read(featureTipsProvider.notifier).markShown(tip);
     });

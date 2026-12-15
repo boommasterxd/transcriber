@@ -8,8 +8,7 @@ import '../models/transcript_note.dart';
 final class NotesHistoryQuery {
   NotesHistoryQuery(this.database);
 
-  // Keep index-backed sorts bounded. For common terms the history index can
-  // usually provide the first full page directly in chronological order.
+  // Common terms use ordered postings instead of sorting a large FTS result.
   static const _indexedCandidateLimit = 512;
   static const _titleMatches =
       'SELECT rowid FROM notes_title_search WHERE notes_title_search MATCH ?';
@@ -30,11 +29,12 @@ final class NotesHistoryQuery {
       throw ArgumentError('Previous pages require a cursor');
     }
     final filter = await _prepareFilter(query.toLowerCase());
+    final order = filter.indexedTerms ? 'p' : 'n';
     final clauses = [...filter.clauses];
     final variables = [...filter.variables];
     if (cursor != null) {
       final comparison = previous ? '>' : '<';
-      clauses.add('(n.created_at, n.id) $comparison (?, ?)');
+      clauses.add('($order.created_at, $order.id) $comparison (?, ?)');
       variables.addAll([
         Variable(cursor.createdAt.millisecondsSinceEpoch),
         Variable(cursor.id),
@@ -48,7 +48,7 @@ final class NotesHistoryQuery {
           'n.created_at, n.asr_is_local, n.summary_is_local, n.asr_name, '
           'n.asr_sub, n.llm_name, n.llm_sub, n.title_is_ai_generated, '
           '(SELECT COUNT(*) FROM note_todos t WHERE t.note_id = n.id) AS todo_count '
-          'FROM notes n $where ORDER BY n.created_at $direction, n.id $direction '
+          'FROM ${filter.source} $where ORDER BY $order.created_at $direction, $order.id $direction '
           'LIMIT ?',
           variables: [...variables, Variable(limit + 1)],
         )
@@ -81,7 +81,13 @@ final class NotesHistoryQuery {
     final phrase = _indexPhrase(text, current.read<bool>('title_index'));
     final useIndex = await _shouldSearchIndex(phrase);
     final (clauses, variables) = _titleFilter(text, useIndex ? phrase : null);
-    return _lastFilter = _HistoryFilter(text, revision, clauses, variables);
+    return _lastFilter = _HistoryFilter(
+      text,
+      revision,
+      clauses,
+      variables,
+      indexedTerms: text.isNotEmpty && !useIndex,
+    );
   }
 
   Future<QueryRow> _readSnapshot() => database
@@ -96,7 +102,7 @@ final class NotesHistoryQuery {
     if (cached != null) return cached;
     final row = await database
         .customSelect(
-          'SELECT revision, (SELECT COUNT(*) FROM notes n ${_where(filter.clauses)}) AS total FROM notes_history_state',
+          'SELECT revision, (SELECT COUNT(*) FROM ${filter.countSource} ${_where(filter.clauses)}) AS total FROM notes_history_state',
           variables: filter.variables,
         )
         .getSingle();
@@ -130,7 +136,13 @@ final class NotesHistoryQuery {
       (match) => '\\${match[0]}',
     );
     const literal = "n.title_search LIKE ? ESCAPE '\\'";
-    if (phrase == null) return ([literal], [Variable('%$escaped%')]);
+    if (phrase == null) {
+      final term = String.fromCharCodes(filter.runes.take(2));
+      return (
+        ['p.term = ?', if (term != filter) literal],
+        [Variable(term), if (term != filter) Variable('%$escaped%')],
+      );
+    }
     return (
       ['n.rowid IN ($_titleMatches)', literal],
       [Variable(phrase), Variable('%$escaped%')],
@@ -165,11 +177,23 @@ final class NotesHistoryQuery {
 }
 
 final class _HistoryFilter {
-  _HistoryFilter(this.text, this.revision, this.clauses, this.variables);
+  _HistoryFilter(
+    this.text,
+    this.revision,
+    this.clauses,
+    this.variables, {
+    required this.indexedTerms,
+  });
 
   final String text;
   final int revision;
   final List<String> clauses;
   final List<Variable> variables;
+  final bool indexedTerms;
+  String get source => indexedTerms
+      ? 'title_terms p CROSS JOIN notes n ON n.id = p.id'
+      : 'notes n';
+  String get countSource =>
+      indexedTerms && clauses.length == 1 ? 'title_terms p' : source;
   int? total;
 }

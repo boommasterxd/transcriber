@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_palette.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../widgets/motion_transition.dart';
 import 'widgets/record_sheet.dart';
 
 /// One reversible timeline for the reader, the held preview and its route.
@@ -109,20 +110,23 @@ class RecordTransition extends StatelessWidget {
           children: [
             Positioned.fill(
               left: safe.left + width + 1,
-              child: FadeTransition(
+              child: MotionInteractionGate(
                 opacity: enter,
-                child: SlideTransition(
-                  position: enter.drive(
-                    Tween(begin: const Offset(0, .01), end: Offset.zero),
-                  ),
-                  child: RepaintBoundary(
-                    child: SafeArea(
-                      left: false,
-                      child: Column(
-                        children: [
-                          header,
-                          Expanded(child: body),
-                        ],
+                child: FadeTransition(
+                  opacity: enter,
+                  child: SlideTransition(
+                    position: enter.drive(
+                      Tween(begin: const Offset(0, .01), end: Offset.zero),
+                    ),
+                    child: RepaintBoundary(
+                      child: SafeArea(
+                        left: false,
+                        child: Column(
+                          children: [
+                            header,
+                            Expanded(child: body),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -160,14 +164,15 @@ class _DockTransition extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
+    final opacity = progress.drive(
+      CurveTween(curve: const Interval(.04, .70, curve: AppMotion.fade)),
+    );
     return RepaintBoundary(
       child: CustomPaint(
         painter: _DockPaint(progress, origin, palette),
-        child: FadeTransition(
-          opacity: progress.drive(
-            CurveTween(curve: const Interval(.04, .70, curve: AppMotion.fade)),
-          ),
-          child: child,
+        child: MotionInteractionGate(
+          opacity: opacity,
+          child: FadeTransition(opacity: opacity, child: child),
         ),
       ),
     );

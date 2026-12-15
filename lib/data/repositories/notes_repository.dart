@@ -63,6 +63,17 @@ class NotesRepository {
         DateTime.now().millisecondsSinceEpoch,
       );
 
+  static const reservationLifetime = Duration(minutes: 2);
+
+  Future<bool> hasReservedAudio() async {
+    final table = _database.pendingAudioDeletionsTable;
+    final query = _database.selectOnly(table)
+      ..addColumns([table.reservedUntil])
+      ..where(table.reservedUntil.isNotNull())
+      ..limit(1);
+    return await query.getSingleOrNull() != null;
+  }
+
   /// Returns the oldest queued retained audio deletion candidates first.
   Future<List<String>> pendingAudioDeletionPaths({int limit = 128}) async {
     if (limit <= 0 || limit > maxPendingAudioDeletionBatchSize) {
@@ -147,7 +158,7 @@ class NotesRepository {
     // recoverable candidate, never an untracked retained file.
     final table = _database.pendingAudioDeletionsTable;
     final until = DateTime.now()
-        .add(const Duration(minutes: 2))
+        .add(reservationLifetime)
         .millisecondsSinceEpoch;
     final reserved = await _database
         .into(table)
@@ -310,29 +321,53 @@ class NotesRepository {
     await _database.delete(_database.noteTodosTable).go();
     await _database.delete(_database.transcriptSegmentsTable).go();
     await _database.delete(_database.notesTable).go();
+    await _insertNotes(notes);
+  }
+
+  Future<void> stageLegacyBatch(List<TranscriptNote> notes) =>
+      _insertNotes(notes, staging: true);
+
+  Future<void> _insertNotes(
+    List<TranscriptNote> notes, {
+    bool staging = false,
+  }) async {
     await _insertSnapshotBatches(
       _database.notesTable,
       notes.map(_toNoteCompanion),
+      staging: staging,
     );
-    await _insertSnapshotBatches(_database.notePointsTable, _pointRows(notes));
-    await _insertSnapshotBatches(_database.noteTodosTable, _todoRows(notes));
+    await _insertSnapshotBatches(
+      _database.notePointsTable,
+      _pointRows(notes),
+      staging: staging,
+    );
+    await _insertSnapshotBatches(
+      _database.noteTodosTable,
+      _todoRows(notes),
+      staging: staging,
+    );
     await _insertSnapshotBatches(
       _database.transcriptSegmentsTable,
       _segmentRows(notes),
+      staging: staging,
     );
   }
 
   Future<void> _insertSnapshotBatches<T extends Table, D>(
     TableInfo<T, D> table,
-    Iterable<Insertable<D>> rows,
-  ) async {
+    Iterable<Insertable<D>> rows, {
+    bool staging = false,
+  }) async {
+    final target = staging
+        ? table.createAlias('legacy_stage_${table.actualTableName}')
+        : table;
     final iterator = rows.iterator;
     while (iterator.moveNext()) {
       final chunk = [iterator.current];
       while (chunk.length < _snapshotBatchSize && iterator.moveNext()) {
         chunk.add(iterator.current);
       }
-      await _database.batch((batch) => batch.insertAll(table, chunk));
+      await _database.batch((batch) => batch.insertAll(target, chunk));
     }
   }
 

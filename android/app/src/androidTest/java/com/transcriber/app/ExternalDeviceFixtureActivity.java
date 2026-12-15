@@ -12,6 +12,7 @@ import android.view.WindowInsets;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import java.util.ArrayList;
 
 /** Runs as the separate test APK, using only its own Android framework libraries. */
 public final class ExternalDeviceFixtureActivity extends Activity {
@@ -40,6 +41,7 @@ public final class ExternalDeviceFixtureActivity extends Activity {
         } else {
             controls.addView(action("Send fixture audio", () -> share(target, Intent.ACTION_SEND)));
             controls.addView(action("Open fixture audio", () -> share(target, Intent.ACTION_VIEW)));
+            controls.addView(action("Send two fixture files", () -> share(target, Intent.ACTION_SEND_MULTIPLE)));
         }
         setContentView(controls);
     }
@@ -62,13 +64,22 @@ public final class ExternalDeviceFixtureActivity extends Activity {
     private void share(String target, String action) {
         Uri audio = FixtureAudioProvider.uri(getPackageName(), action);
         Intent intent = new Intent(action).setPackage(target);
-        if (Intent.ACTION_SEND.equals(action)) {
+        ClipData clips = ClipData.newRawUri("Fixture audio", audio);
+        if (Intent.ACTION_SEND_MULTIPLE.equals(action)) {
+            Uri second = FixtureAudioProvider.secondUri(getPackageName());
+            ArrayList<Uri> streams = new ArrayList<>();
+            streams.add(audio);
+            streams.add(second);
+            clips.addItem(new ClipData.Item(second));
+            intent.setType(FixtureAudioProvider.MIME_TYPE);
+            intent.putParcelableArrayListExtra(Intent.EXTRA_STREAM, streams);
+        } else if (Intent.ACTION_SEND.equals(action)) {
             intent.setType(FixtureAudioProvider.MIME_TYPE);
             intent.putExtra(Intent.EXTRA_STREAM, audio);
         } else {
             intent.setDataAndType(audio, FixtureAudioProvider.MIME_TYPE);
         }
-        intent.setClipData(ClipData.newRawUri("Fixture audio", audio));
+        intent.setClipData(clips);
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         startActivity(intent);
     }
