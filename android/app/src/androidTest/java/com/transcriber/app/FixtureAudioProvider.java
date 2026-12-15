@@ -22,14 +22,27 @@ public final class FixtureAudioProvider extends ContentProvider {
     static final String MIME_TYPE = "audio/wav";
     private static final String SEND_FILE_NAME = "device-send-fixture.wav";
     private static final String VIEW_FILE_NAME = "device-view-fixture.wav";
+    private static final String FIRST_FILE_NAME = "device-first-fixture.wav";
+    private static final String SECOND_FILE_NAME = "device-second-fixture.wav";
+    private static final int WAVE_HEADER_BYTES = 44;
     private static final int SAMPLE_BYTES = 32_000;
+    static final int WAVE_BYTES = WAVE_HEADER_BYTES + SAMPLE_BYTES;
 
     public static Uri uri(String packageName, String action) {
         String fileName = switch (action) {
             case Intent.ACTION_SEND -> SEND_FILE_NAME;
             case Intent.ACTION_VIEW -> VIEW_FILE_NAME;
+            case Intent.ACTION_SEND_MULTIPLE -> FIRST_FILE_NAME;
             default -> throw new IllegalArgumentException("Unsupported fixture intent");
         };
+        return audioUri(packageName, fileName);
+    }
+
+    static Uri secondUri(String packageName) {
+        return audioUri(packageName, SECOND_FILE_NAME);
+    }
+
+    private static Uri audioUri(String packageName, String fileName) {
         return Uri.parse("content://" + packageName + ".audio/" + fileName);
     }
 
@@ -46,12 +59,12 @@ public final class FixtureAudioProvider extends ContentProvider {
     @Override
     public ParcelFileDescriptor openFile(Uri uri, String mode) throws FileNotFoundException {
         String fileName = uri.getLastPathSegment();
-        if (!"r".equals(mode) || (!SEND_FILE_NAME.equals(fileName) && !VIEW_FILE_NAME.equals(fileName))) {
+        if (!"r".equals(mode) || !isFixtureFile(fileName)) {
             throw new FileNotFoundException("Fixture audio is only available for reading");
         }
         File fixture = new File(Objects.requireNonNull(getContext()).getCacheDir(), fileName);
         try (FileOutputStream output = new FileOutputStream(fixture)) {
-            output.write(silentWave());
+            output.write(silentWave(sampleBytes(fileName)));
         } catch (IOException cause) {
             FileNotFoundException failure = new FileNotFoundException("Could not create fixture audio");
             failure.initCause(cause);
@@ -70,7 +83,7 @@ public final class FixtureAudioProvider extends ContentProvider {
         for (String column : columns) {
             Object value = switch (column) {
                 case OpenableColumns.DISPLAY_NAME -> uri.getLastPathSegment();
-                case OpenableColumns.SIZE -> 44 + SAMPLE_BYTES;
+                case OpenableColumns.SIZE -> WAVE_HEADER_BYTES + sampleBytes(uri.getLastPathSegment());
                 default -> null;
             };
             row.add(value);
@@ -93,11 +106,20 @@ public final class FixtureAudioProvider extends ContentProvider {
         return 0;
     }
 
-    private static byte[] silentWave() {
-        return ByteBuffer.allocate(44 + SAMPLE_BYTES)
+    private static boolean isFixtureFile(String name) {
+        return SEND_FILE_NAME.equals(name) || VIEW_FILE_NAME.equals(name)
+            || FIRST_FILE_NAME.equals(name) || SECOND_FILE_NAME.equals(name);
+    }
+
+    private static int sampleBytes(String fileName) {
+        return SECOND_FILE_NAME.equals(fileName) ? 2 * SAMPLE_BYTES : SAMPLE_BYTES;
+    }
+
+    private static byte[] silentWave(int sampleBytes) {
+        return ByteBuffer.allocate(WAVE_HEADER_BYTES + sampleBytes)
             .order(ByteOrder.LITTLE_ENDIAN)
             .put("RIFF".getBytes(StandardCharsets.US_ASCII))
-            .putInt(36 + SAMPLE_BYTES)
+            .putInt(36 + sampleBytes)
             .put("WAVEfmt ".getBytes(StandardCharsets.US_ASCII))
             .putInt(16)
             .putShort((short) 1)
@@ -107,7 +129,7 @@ public final class FixtureAudioProvider extends ContentProvider {
             .putShort((short) 2)
             .putShort((short) 16)
             .put("data".getBytes(StandardCharsets.US_ASCII))
-            .putInt(SAMPLE_BYTES)
+            .putInt(sampleBytes)
             .array();
     }
 }

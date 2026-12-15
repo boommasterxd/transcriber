@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/theme/app_palette.dart';
 import '../core/theme/app_theme.dart';
+import 'widgets/motion_transition.dart';
 
 /// A shared fade and slide-up transition for in-app navigation.
 Route<T> fadeSlideRoute<T>(BuildContext context, Widget page) {
@@ -31,21 +32,14 @@ class _FadeSlideTransition extends StatelessWidget {
   final Animation<double> _backdrop;
   final Animation<double> _opacity;
   final Animation<Offset> _position;
-  late final _interactive = _opacity.drive(
-    CurveTween(curve: const Threshold(.5)),
-  );
 
   @override
   Widget build(BuildContext context) {
     final reduced = MediaQuery.disableAnimationsOf(context);
     // Dim outgoing text ahead of the incoming page. The two fades overlap
     // without a hard cut or two fully legible titles in the same position.
-    return ValueListenableBuilder<double>(
-      valueListenable: reduced ? kAlwaysCompleteAnimation : _interactive,
-      builder: (_, interactive, child) => ExcludeSemantics(
-        excluding: interactive == 0,
-        child: IgnorePointer(ignoring: interactive == 0, child: child),
-      ),
+    return MotionInteractionGate(
+      opacity: reduced ? kAlwaysCompleteAnimation : _opacity,
       child: Stack(
         fit: StackFit.expand,
         children: [

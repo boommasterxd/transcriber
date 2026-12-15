@@ -178,16 +178,15 @@ checks. The blocking npm production audit and the OSV npm scan exclude dev-only 
 
 Repository secret scanning and push protection are enabled, independently of required Gitleaks. Fork workflow approval is configured as `all_external_contributors`.
 
-`.github/workflows/codeql.yml` defines one advanced configuration for Actions, JavaScript and manually compiled Kotlin, using the pinned Flutter SDK and JDK 17. It replaces default setup, whose automatic Kotlin build failed and excluded that language. Its substantive analysis jobs use regular runners with bounded timeouts. Kotlin compilation disables build-cache and up-to-date reuse so the extractor sees maintained sources. Local YAML validation and compilation do not establish hosted Kotlin extraction; inspect matching PR analysis results. CodeQL scans are distinct from application `CI` and do not add another required check or repeat its tests.
+`.github/workflows/codeql.yml` defines one advanced configuration for Actions, JavaScript and manually compiled Kotlin, using the pinned Flutter SDK and JDK 17. A Slim job classifies the complete PR or push diff before scheduling the analysis matrix. Only a proven docs-only change skips the matrix. Bundled privacy policies, uncertain diffs and scheduled analyses retain the matrix. Kotlin compilation disables build-cache and up-to-date reuse so the extractor sees maintained sources. CodeQL runs independently of the required application `CI` check.
 
 The Kotlin CodeQL job restores the shared Gradle dependency store through the same native
 interface as CI and releases; overlapping CodeQL dependency caching is disabled. Fresh
-traced compilation remains mandatory. CodeQL analysis database snapshots have their own
-lifecycle: only a successful current-main snapshot from the exact run attempt can retire
-older matching configuration/language/tool/cache-version snapshots. See
+traced compilation remains mandatory. Overlay and TRAP caches require verified replacements
+from a successful current-main run attempt in the same cache family. See
 [cache lifecycle](ci-test-selection.md#runner-work-and-caches) for metadata trust and recovery.
 
-The pinned CodeQL Action defaults to CLI 2.27.4. Its [version-specific language support table](https://github.com/github/codeql/blob/codeql-cli/v2.27.4/docs/codeql/reusables/supported-versions-compilers.rst) lists Kotlin support through 2.4.20. The project uses Kotlin 2.4.21. When upgrading Kotlin or CodeQL, verify from the hosted run that the selected bundle extracts and analyzes the maintained Kotlin sources with the application toolchain.
+GitHub-hosted analyses use CodeQL CLI 2.27.7. Its [version-specific language support table](https://github.com/github/codeql/blob/codeql-cli/v2.27.7/docs/codeql/reusables/supported-versions-compilers.rst) covers Kotlin 2.4.21. The pinned action resolves the hosted bundle automatically. When upgrading Kotlin or CodeQL, verify from the hosted run that the selected bundle extracts and analyzes the maintained Kotlin sources with the application toolchain.
 
 APK-build workflows default to `contents: read`. Release compilation produces an unsigned artifact. Signing uses the established key in the protected `release-signing` environment and verifies the package and exact certificate. The separate protected publication job receives write permissions to publish verified assets and remove the intermediate artifacts. The preview uses its own package ID and the runner's debug key. See [release operations](operations.md#release).
 
@@ -198,6 +197,8 @@ Automatic quality checks and secret scanning run on pull requests targeting `mai
 Only a nonempty, complete change set entirely below the root `docs/` directory and excluding the two bundled privacy policies takes the documentation short path. `tool/ci/detect-change-scope.cjs` compares the merge base with the PR head, includes both sides of renames, and defaults to full CI on uncertainty. Other recognized changes select relevant jobs, and Flutter tests use the analyzer dependency graph. Documentation-only changes intentionally skip all expensive jobs and still receive a real successful `CI` result. Root Markdown and other unknown inputs run full CI. Secret scanning and PR-title validation remain required. [CI test selection](ci-test-selection.md) documents mappings, local selection commands, and cache policy.
 
 The active GitHub ruleset requires exactly `CI`, `gitleaks` and `Validate PR Title`, with an up-to-date branch. The owner retains the [repository admin bypass](decisions/repository-admin-bypass.md). Actions must be pinned to complete commit SHAs. Dependabot proposes weekly updates for the isolated npm tooling package, Pub, GitHub Actions, and the Gradle projects in `/android` and `/tool/ci/jvm`. Version updates run on Mondays at 02:00 Europe/Berlin. Ordered groups separate routine changes from tooling, known pre-1.0 minors and major upgrades. The two Gradle roots share JUnit updates by dependency name. A shared update requires review when it touches Android. Security updates keep their independent schedule.
+
+The Flutter and Gitleaks updaters recover an existing version branch if it has no pull request and its single manifest-only commit contains the exact expected update. They preserve existing pull requests, including closed ones. A conflicting branch fails explicitly and stays available for inspection.
 
 ### Dependabot merge policy
 

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/models/audio_ownership.dart';
@@ -13,8 +15,13 @@ class NotesController extends Notifier<List<TranscriptNote>> {
   final _undoableNotes = <String, TranscriptNote>{};
 
   @override
-  List<TranscriptNote> build() =>
-      ref.watch(initialNotesProvider).take(8).toList();
+  List<TranscriptNote> build() {
+    ref.onDispose(() {
+      _reservationRetry?.cancel();
+      _reservationRetry = null;
+    });
+    return ref.watch(initialNotesProvider).take(8).toList();
+  }
 
   /// Checks for changes made while this engine was paused.
   Future<void> refresh() => _enqueue(() async {
@@ -111,12 +118,37 @@ class NotesController extends Notifier<List<TranscriptNote>> {
     await _finalizeAudio(_retainedPath(note));
   });
 
+  Timer? _reservationRetry;
+
   Future<void> recoverPendingAudioDeletions() => _enqueue(() async {
+    if (!ref.mounted) return;
+    if (_reservationRetry == null &&
+        await ref.read(notesRepositoryProvider).hasReservedAudio() &&
+        ref.mounted) {
+      _reservationRetry = Timer(
+        NotesRepository.reservationLifetime,
+        _retryAudio,
+      );
+    }
+    await _recoverAudio();
+  });
+
+  Future<void> _retryAudio() async {
+    _reservationRetry = null;
+    if (!ref.mounted) return;
+    try {
+      await _enqueue(_recoverAudio);
+    } catch (_) {
+      // Foreground recovery will retry transient storage failures.
+    }
+  }
+
+  Future<void> _recoverAudio() async {
     if (!ref.mounted) return;
     await ref
         .read(pendingAudioDeletionRecoveryProvider)
         .recover(protectedPaths: _undoableAudioPaths.toSet());
-  });
+  }
 
   Iterable<String> get _undoableAudioPaths =>
       _undoableNotes.values.map(_retainedPath).whereType<String>();

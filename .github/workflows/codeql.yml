@@ -8,16 +8,40 @@ on:
   schedule:
     - cron: "23 7 * * 1"
 
-concurrency:
-  group: codeql-${{ github.ref }}
-  cancel-in-progress: true
-
 permissions:
   contents: read
 
 jobs:
+  changes:
+    name: Change scope
+    if: github.event_name == 'pull_request' || github.event_name == 'push'
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    outputs:
+      docs_only: ${{ steps.scope.outputs.docs_only }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          sparse-checkout: tool/ci
+          persist-credentials: false
+      - name: Classify the complete change
+        id: scope
+        env:
+          CHANGE_EVENT: ${{ github.event_name }}
+          CHANGE_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          CHANGE_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        uses: ./tool/ci
+        with:
+          operation: scope
+
   analyze:
     name: Analyze (${{ matrix.language }})
+    needs: changes
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.docs_only != 'true') }}
+    concurrency:
+      group: codeql-${{ github.ref }}-${{ matrix.language }}
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:

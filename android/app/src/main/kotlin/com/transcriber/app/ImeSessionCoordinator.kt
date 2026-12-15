@@ -98,7 +98,7 @@ class ImeSessionCoordinator(
         editor.invalidate()
         engine.lifecycleChannel.appIsDetached()
         flutterView.detachFromFlutterEngine()
-        engine.destroy()
+        engine.closeKeyboardStorage()
     }
 
     private fun startDartEntrypoint() {

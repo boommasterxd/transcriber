@@ -1,20 +1,12 @@
 "use strict";
 
-const {
-  cache: parseCache,
-  codeql,
-  codeqlIdentity,
-  identifier,
-  object,
-  policy,
-  replacements,
-  run,
-  text,
-} = require("./planner.cjs");
+const { cache: parseCache, identifier, object, policy, replacements, run, text } = require("./planner.cjs");
+const { codeqlCandidates } = require("./codeql.cjs");
 const { recoverReceipts } = require("./recovery.cjs");
 const MAX_PULL_REQUESTS = 100;
-const MAX_CODEQL_RUNS = 25;
 const MAX_DELETIONS = 100;
+const QUIET_RUN_MS = 60 * 60 * 1000;
+const MAX_QUIET_RUN_IDS = 20;
 
 /** @typedef {import('./types').Options} Options */
 /** @typedef {import('./types').Api} Api */
@@ -34,6 +26,15 @@ function activeRuns(api, base, self) {
       api.list(`${base}/actions/runs?status=${status}&per_page=100`, "workflow_runs").map(run),
     )
     .filter((record) => record.id !== self);
+}
+
+/** @param {import('./types').Run[]} running */
+function quietRunIds(running) {
+  const cutoff = Date.now() - QUIET_RUN_MS;
+  return running
+    .filter(({ updated_at: updated }) => typeof updated === "string" && Date.parse(updated) <= cutoff)
+    .map((record) => record.id)
+    .slice(0, MAX_QUIET_RUN_IDS);
 }
 
 /** @param {Options} options @param {Policy} rules @param {string} base */
@@ -159,23 +160,6 @@ function closedPullRequests(caches, api, base, active) {
   return result;
 }
 
-/** @param {Cache[]} caches @param {Options} options @param {string} head @param {string} base */
-function codeqlProofs(caches, options, head, base) {
-  const ids = new Set(
-    caches
-      .filter(
-        (entry) => entry.ref === `refs/heads/${options.policy.defaultBranch}` && entry.size_in_bytes > 0,
-      )
-      .map(codeqlIdentity)
-      .filter((entry) => entry?.sha === head)
-      .map((entry) => entry?.runId),
-  );
-  if (ids.size > MAX_CODEQL_RUNS) {
-    throw new Error("Too many CodeQL proofs");
-  }
-  return [...ids].map((id) => run(options.api.read(`${base}/actions/runs/${identifier(id)}`)));
-}
-
 /** @param {Candidate} candidate @param {Cache[]} fresh @param {Options} options @param {string} base @param {import('./types').Run[]} running */
 function stillValid(candidate, fresh, options, base, running) {
   const current = fresh.find((entry) => entry.id === candidate.cache.id);
@@ -193,7 +177,9 @@ function stillValid(candidate, fresh, options, base, running) {
     return Boolean(
       replacement &&
       replacement.key === candidate.replacement.key &&
+      replacement.ref === candidate.replacement.ref &&
       replacement.version === candidate.replacement.version &&
+      replacement.created_at === candidate.replacement.created_at &&
       replacement.size_in_bytes > 0,
     );
   }
@@ -253,7 +239,7 @@ function runLifecycle(options) {
   const candidates = closedPullRequests(caches, options.api, base, active);
   const receipts = producer ? options.replacements : recoverReceipts(options, rules, base, head);
   candidates.push(...replacements(caches, receipts, rules));
-  candidates.push(...codeql(caches, codeqlProofs(caches, options, head, base), rules, head));
+  candidates.push(...codeqlCandidates(caches, options.api, base, rules, head));
   const unique = [...new Map(candidates.map((entry) => [entry.cache.id, entry])).values()];
   if (unique.length > MAX_DELETIONS) {
     throw new Error("Cleanup deletion budget exceeded; no caches deleted");
@@ -287,6 +273,7 @@ function runLifecycle(options) {
     deleted,
     deferred: unique.length - eligible.length,
     activeRuns: running.length,
+    quietRunIds: quietRunIds(running),
     remainingCount: remaining.length,
     remainingBytes: remaining.reduce((sum, entry) => sum + entry.size_in_bytes, 0),
   };

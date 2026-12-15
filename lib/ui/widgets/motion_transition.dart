@@ -175,7 +175,7 @@ class MotionSwap extends StatelessWidget {
           : const Interval(.12, 1, curve: AppMotion.fade),
       // A quick A-B-A change can leave two instances of A in flight. Scope
       // the transition key to its animation, independent of the content key.
-      transitionBuilder: _fade,
+      transitionBuilder: crossFade ? _paneFade : _fade,
       layoutBuilder: (current, previous) => Stack(
         alignment: alignment,
         fit: StackFit.passthrough,
@@ -194,19 +194,48 @@ class MotionSwap extends StatelessWidget {
         opacity: animation,
         child: child,
       );
+
+  static Widget _paneFade(Widget child, Animation<double> animation) =>
+      MotionInteractionGate(
+        key: ObjectKey(animation),
+        opacity: animation,
+        child: FadeTransition(opacity: animation, child: child),
+      );
+}
+
+/// An entering or leaving pane accepts input only while it is legible.
+class MotionInteractionGate extends StatelessWidget {
+  const MotionInteractionGate({
+    super.key,
+    required this.opacity,
+    required this.child,
+  });
+
+  final Animation<double> opacity;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: opacity,
+    builder: (_, child) => _gateInput(opacity.value < .5, child!),
+    child: child,
+  );
 }
 
 /// Temporarily retain outgoing visuals without leaving a second interactive
 /// or focusable copy of a control in the screen.
-Widget motionContent(bool inactive, Widget child) => IgnorePointer(
-  key: child.key is LocalKey ? child.key : null,
+Widget motionContent(bool inactive, Widget child) => _gateInput(
+  inactive,
+  TickerMode(enabled: !inactive, child: child),
+  key: child.key,
+);
+
+Widget _gateInput(bool inactive, Widget child, {Key? key}) => IgnorePointer(
+  key: key is LocalKey ? key : null,
   ignoring: inactive,
   child: ExcludeSemantics(
     excluding: inactive,
-    child: ExcludeFocus(
-      excluding: inactive,
-      child: TickerMode(enabled: !inactive, child: child),
-    ),
+    child: ExcludeFocus(excluding: inactive, child: child),
   ),
 );
 
@@ -217,6 +246,7 @@ class MotionPane extends StatefulWidget {
     required this.value,
     required this.child,
     this.enter = false,
+    this.gateInput = false,
   }) : _sliver = false;
 
   /// Lazily display new search results as a unit, never on a scroll tick.
@@ -226,11 +256,13 @@ class MotionPane extends StatefulWidget {
     required Widget sliver,
   }) : _sliver = true,
        enter = true,
+       gateInput = false,
        child = sliver;
 
   final Object? value;
   final Widget child;
   final bool enter;
+  final bool gateInput;
   final bool _sliver;
 
   @override
@@ -284,6 +316,7 @@ class _MotionPaneState extends State<MotionPane>
       );
     }
     // Move the opacity layer. The page itself keeps its display list.
+    final fade = FadeTransition(key: key, opacity: _entry, child: widget.child);
     return RepaintBoundary(
       child: AnimatedBuilder(
         animation: _entry,
@@ -291,7 +324,9 @@ class _MotionPaneState extends State<MotionPane>
           offset: Offset(0, 5 * (1 - _entry.value)),
           child: child,
         ),
-        child: FadeTransition(key: key, opacity: _entry, child: widget.child),
+        child: widget.gateInput
+            ? MotionInteractionGate(opacity: _entry, child: fade)
+            : fade,
       ),
     );
   }

@@ -29,7 +29,7 @@ class SwipeDeleteBackground extends StatelessWidget {
   }
 }
 
-class DismissibleHistoryNote extends ConsumerWidget {
+class DismissibleHistoryNote extends ConsumerStatefulWidget {
   const DismissibleHistoryNote({
     super.key,
     required this.note,
@@ -42,17 +42,37 @@ class DismissibleHistoryNote extends ConsumerWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<DismissibleHistoryNote> createState() =>
+      _DismissibleHistoryNoteState();
+}
+
+class _DismissibleHistoryNoteState
+    extends ConsumerState<DismissibleHistoryNote> {
+  final _contentKey = GlobalKey();
+  bool _deleting = false;
+
+  Future<bool> _delete(DismissDirection _) async {
+    if (_deleting) return false;
+    _deleting = true;
+    try {
+      await deleteNoteWithUndo(context, ref, widget.note.id, widget.strings);
+      return false;
+    } finally {
+      _deleting = false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final duration = AppTheme.motion(context, 180);
+    // Dismissible samples the duration when it creates its move controller.
     return Dismissible(
-      key: ValueKey(note.id),
+      key: ValueKey((widget.note.id, duration)),
       direction: DismissDirection.endToStart,
-      movementDuration: AppTheme.motion(context, 180),
-      confirmDismiss: (_) async {
-        await deleteNoteWithUndo(context, ref, note.id, strings);
-        return false;
-      },
+      movementDuration: duration,
+      confirmDismiss: _delete,
       background: const SwipeDeleteBackground(),
-      child: child,
+      child: KeyedSubtree(key: _contentKey, child: widget.child),
     );
   }
 }

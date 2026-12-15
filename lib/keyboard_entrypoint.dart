@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import 'core/l10n/device_language.dart';
@@ -12,6 +13,13 @@ import 'ui/keyboard/keyboard_app.dart';
 Future<void> runKeyboardEntrypoint({bool pill = false}) async {
   WidgetsFlutterBinding.ensureInitialized();
   final database = AppDatabase.defaults();
+  Future<void>? closing;
+  Future<void> close() => closing ??= database.close();
+  const MethodChannel('transcriber/keyboard_shutdown')
+      .setMethodCallHandler((call) async {
+        if (call.method != 'close') throw MissingPluginException();
+        await close();
+      });
   final language = deviceLanguage;
   final repository = SettingsRepository(database, defaultLanguage: language);
   var settings = AppSettings.initial(language: language);
@@ -20,6 +28,7 @@ Future<void> runKeyboardEntrypoint({bool pill = false}) async {
   } catch (_) {
     // Keep the input surface available if persisted settings cannot be loaded.
   }
+  if (closing != null) return;
   runApp(
     KeyboardApp(
       pill: pill,
@@ -28,7 +37,7 @@ Future<void> runKeyboardEntrypoint({bool pill = false}) async {
         appendConfirmed: pill,
         platform: MethodChannelDictationPlatform(),
       ),
-      storage: (load: repository.load, close: database.close),
+      storage: (load: repository.load, close: close),
       settingsPlatform: const KeyboardSettingsPlatform(),
       initialSettings: settings,
     ),

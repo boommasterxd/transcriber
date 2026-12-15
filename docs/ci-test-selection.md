@@ -73,7 +73,7 @@ Android instrumentation and picker recovery run [locally](operations.md#validati
 
 Change classification, title validation, Gitleaks, Dependabot metadata and merge, version updaters, and release publication use `ubuntu-slim` with explicit five- or ten-minute timeouts. The narrow Gitleaks updater test plan also uses `ubuntu-slim` for workflow lint. Broader workflow lint, Dart and native checks, and the direct OSV scan use regular runners.
 
-Final `CI` uses `ubuntu-latest` after successful non-documentation classification to reduce Node setup time on the critical path. Documentation-only plans and failed or missing classification stay on `ubuntu-slim`. Runner selection only controls allocation. Both paths use the same Node 26.x setup, complete diff, independent plan verification and failure rules.
+Final `CI` uses `ubuntu-latest` after successful non-documentation classification. Documentation-only plans and failed or missing classification use `ubuntu-slim`. Both runners execute the same dependency-free local action with GitHub's built-in Node 24 runtime. It recomputes the complete diff, verifies the plan independently and enforces the required job outcomes.
 
 Formatting, analysis, size and complexity checks, dead-code detection, duplication, critical tests, and applicable asset-bundle builds share a runner and one locked dependency resolution. Dart static checks keep their complete source scope. A production Dart change builds the bundle even when no critical test is affected. When native checks assemble the Flutter debug bundle, CI verifies its nonempty kernel and asset manifest on the native runner.
 
@@ -97,7 +97,7 @@ CI, manual APK builds, releases and Java/Kotlin CodeQL analysis use the same res
 
 Gradle consumers validate the committed Wrapper JAR and share `~/.gradle/caches/modules-2` and `~/.gradle/wrapper`. Android and standalone JVM checks use the same identity containing both dependency roots. The Gradle Wrapper verifies the pinned distribution checksum. Cache contents exclude build outputs, transforms, compiler caches, test results, credentials and signing files. Flutter SDK and Pub stores are separate. The SDK includes Android artifacts prepared by `flutter precache --android`. Both Node quality and Dart duplication use the locked Node tools and shared npm content store. Overlapping setup-action and CodeQL dependency caches are disabled. CodeQL analysis database caches remain independent.
 
-Android CI restores the Gradle and Flutter SDK archives concurrently on one runner. The [restore action](../tool/ci/restore/restore.cjs) checks the pinned SHA-256 of the upstream `actions/cache/restore` entrypoint before starting two isolated processes. Update the revision and checksum together with the serial cache action. Both restores finish before Pub, NDK, Detekt and build steps. This bounds concurrent extraction to two disjoint stores and keeps the wrapper check ahead of Gradle execution.
+Android CI restores the Gradle and Flutter SDK archives while preparing the pinned NDK on the same runner. The [restore action](../tool/ci/restore/restore.cjs) checks the pinned SHA-256 of the upstream `actions/cache/restore` entrypoint before restoring these disjoint stores. Update the revision and checksum together with the serial cache action. The existing NDK validation and installation fallback run alongside the other restores. Android setup fails if the pinned NDK cannot be prepared. All three paths finish before Pub and Gradle execute, with wrapper validation ahead of Gradle setup.
 
 Detekt CLI and formatting JARs have a separate exact cache keyed by the verification script. Each invocation verifies private copies against the pinned SHA-256 values before use. Missing or corrupt files trigger bounded Maven Central downloads with retries for transient errors including HTTP 429. Only verified downloads enter the local store. Only the trusted warmup publishes it.
 
@@ -127,11 +127,12 @@ That job checks the creation time against the completed warm job's GitHub timest
 Missing or ambiguous evidence defers cleanup.
 It retires only older compatible main generations with a uniquely identified nonempty
 replacement. The metadata-only `cache-lifecycle.yml` also removes closed-PR caches once
-associated runs finish, and retires replaced CodeQL snapshots per configuration and tool version. Current keys, open PRs, active consumers,
+associated runs finish, and retires replaced CodeQL snapshots per configuration and tool version. Overlay keys identify the successful current-main run and exact attempt. TRAP keys identify the revision, extractor language and tool version. An eligible TRAP replacement also has a matching cache format and was created within the successful language-specific Analyze step of an allowlisted current-main run attempt. Current keys, open PRs, active consumers,
 unknown families and unproven replacements remain protected. The project-owned policy
 and portable GitHub plugin runtime in `tool/ci/cache-lifecycle` recheck main, cache versions,
 PR state and active runs before deleting numeric cache IDs, cap each run at 100 deletions
 and verify the remaining inventory. API failures preserve uncertain caches.
+The cleanup summary reports active run IDs without updates for at least one hour for inspection. These runs continue to block applicable deletions.
 
 Deferred main rotation can resume at the next PR closure using only a verified successful
 main producer and its exact run attempt. An earlier main revision is accepted only

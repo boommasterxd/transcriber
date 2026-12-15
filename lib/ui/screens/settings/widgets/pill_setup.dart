@@ -67,7 +67,7 @@ class _PillSetupState extends State<PillSetup> {
     });
     try {
       await widget.platform.configurePill(enable: enable);
-      if (mounted) widget.refresh();
+      if (mounted && !enable) widget.refresh();
     } on Exception {
       _opened = false;
       if (mounted) {

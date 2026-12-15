@@ -122,17 +122,32 @@ class RecordingController extends Notifier<RecordingState> {
   }
 
   void _onProgress(RecordingProgress progress) {
-    state = state.copyWith(
-      active: !progress.stopped,
-      paused: progress.stopped || state.paused,
-      elapsedSec: progress.elapsedSec.clamp(0, state.boundary.maxDurationSec),
-      boundary: RecordingBoundary(
-        maxDurationSec: state.boundary.maxDurationSec,
-        reached: progress.limited,
-        failed: progress.failed,
-      ),
-    );
+    final boundary = state.boundary;
+    final elapsed = progress.elapsedSec.clamp(0, boundary.maxDurationSec);
+    final active = !progress.stopped;
+    final paused = progress.stopped || state.paused;
+    final sameBoundary =
+        boundary.reached == progress.limited &&
+        boundary.failed == progress.failed;
     if (progress.stopped) _ticker?.cancel();
+    if (sameBoundary &&
+        state.active == active &&
+        state.paused == paused &&
+        state.elapsedSec == elapsed) {
+      return;
+    }
+    state = state.copyWith(
+      active: active,
+      paused: paused,
+      elapsedSec: elapsed,
+      boundary: sameBoundary
+          ? boundary
+          : RecordingBoundary(
+              maxDurationSec: boundary.maxDurationSec,
+              reached: progress.limited,
+              failed: progress.failed,
+            ),
+    );
   }
 
   void _onAmplitude(Amplitude amp) {

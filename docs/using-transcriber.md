@@ -102,6 +102,8 @@ This option requires **Full** on Android 13 or later. If Google Play Protect blo
 3. Focus an ordinary text field. Drag immediately to move the pill, or use **Settings → Dictation pill → Position** to choose a position or reset it. The pill remembers its position. Tap the microphone and start speaking when the square appears. Tap pause to take a break or the square to finish. If you hold the microphone, slide to the pause icon for a break or release to finish. After any pause, tap or hold the play button to continue.
 4. During live dictation, tap **×** to cancel. Edit any text already inserted in the receiving app. For other models, tap the bin before stopping to discard the audio. Switching fields or closing the keyboard cancels the session. To turn off the pill, switch it off in Transcriber or Android Accessibility.
 
+**Hardware keyboard.** Keep the on-screen keyboard visible when a physical keyboard is connected. In Android's [Switch Access settings](https://support.google.com/accessibility/android/answer/6301490), assign separate hardware keys to **Next** and **Select** and enable scanning. Keep the editor active. Start or stop with the existing accessibility shortcut. Use **Next** to highlight the pill's pause, resume or discard control and **Select** to activate it. Discarding live dictation leaves previously inserted words in the editor. Availability and menu names depend on the Android device.
+
 The service checks the keyboard and field type locally. It never reads the existing text or uses the clipboard to insert your words. Some editors do not accept Android’s direct text insertion.
 
 ### Use the Transcriber keyboard

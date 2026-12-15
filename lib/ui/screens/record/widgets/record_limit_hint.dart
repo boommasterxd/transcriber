@@ -20,38 +20,31 @@ class RecordLimitHint extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    const warningSeconds = 60;
-    final boundary =
-        closing?.boundary ??
-        ref.watch<RecordingBoundary>(
-          recordingControllerProvider.select((state) => state.boundary),
-        );
-    final elapsed =
-        closing?.elapsedSec ??
-        ref.watch<int>(
-          recordingControllerProvider.select((state) => state.elapsedSec),
-        );
-    if (boundary.maxDurationSec == 0) return const SizedBox.shrink();
-    final remaining = (boundary.maxDurationSec - elapsed).clamp(
-      0,
-      boundary.maxDurationSec,
-    );
-    final phase = boundary.failed
-        ? _LimitPhase.failed
-        : boundary.reached
-        ? _LimitPhase.reached
-        : remaining <= warningSeconds
-        ? _LimitPhase.warning
-        : _LimitPhase.normal;
+    final snapshot = closing;
+    final display = snapshot == null
+        ? ref.watch(recordingControllerProvider.select(_display))
+        : _display(snapshot);
+    if (display == null) return const SizedBox.shrink();
+    final (phase, seconds) = display;
     final text = switch (phase) {
       _LimitPhase.failed => strings.recFailure,
       _LimitPhase.reached => strings.recLimitReached,
-      _LimitPhase.warning => strings.recLimitWarning(formatDuration(remaining)),
-      _LimitPhase.normal => strings.recLimit(
-        formatDuration(boundary.maxDurationSec),
-      ),
+      _LimitPhase.warning => strings.recLimitWarning(formatDuration(seconds)),
+      _LimitPhase.normal => strings.recLimit(formatDuration(seconds)),
     };
     return _LimitStatus(phase: phase, text: text);
+  }
+
+  static (_LimitPhase, int)? _display(RecordingState state) {
+    final boundary = state.boundary;
+    final maximum = boundary.maxDurationSec;
+    if (maximum == 0) return null;
+    if (boundary.failed) return (_LimitPhase.failed, 0);
+    if (boundary.reached) return (_LimitPhase.reached, 0);
+    final remaining = (maximum - state.elapsedSec).clamp(0, maximum);
+    return remaining <= 60
+        ? (_LimitPhase.warning, remaining)
+        : (_LimitPhase.normal, maximum);
   }
 }
 

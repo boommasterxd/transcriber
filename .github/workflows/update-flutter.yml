@@ -15,10 +15,16 @@ permissions:
 
 jobs:
   update:
+    if: github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch
+    concurrency:
+      group: update-flutter
+      cancel-in-progress: false
     runs-on: ubuntu-slim
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
 
       - name: Resolve versions
         id: v
@@ -48,24 +54,10 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           LATEST: ${{ steps.v.outputs.latest }}
           CURRENT: ${{ steps.v.outputs.current }}
+          BASE: ${{ github.event.repository.default_branch }}
         run: |
-          branch="chore/flutter-${LATEST}"
-          lookup=0
-          git ls-remote --exit-code --heads origin "$branch" >/dev/null || lookup=$?
-          if [[ "$lookup" == 0 ]]; then
-            echo "Branch $branch already exists - nothing to do."
-            exit 0
-          fi
-          if [[ "$lookup" != 2 ]]; then exit "$lookup"; fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -b "$branch"
-          jq --arg v "$LATEST" '.flutter = $v' .fvmrc > .fvmrc.tmp && mv .fvmrc.tmp .fvmrc
-          git add .fvmrc
-          git commit -m "chore: bump Flutter ${CURRENT} -> ${LATEST}"
-          git push -u origin "$branch"
-          gh pr create \
-            --title "chore: bump Flutter ${CURRENT} -> ${LATEST}" \
-            --body "A new Flutter **stable** release (\`${LATEST}\`) is available. Updates \`.fvmrc\`, which both local FVM and CI read." \
-            --label dependencies \
-            --base "$(gh api "/repos/${GITHUB_REPOSITORY}" --jq .default_branch)" --head "$branch"
+          jq --arg v "$LATEST" '.flutter = $v' .fvmrc > .fvmrc.tmp
+          mv .fvmrc.tmp .fvmrc
+          bash .github/scripts/open-update-pr.sh "chore/flutter-$LATEST" .fvmrc \
+            "chore: bump Flutter ${CURRENT} -> ${LATEST}" \
+            "Bumps the stable Flutter SDK pin in \`.fvmrc\` to \`${LATEST}\` for FVM and CI." "$BASE"

@@ -109,11 +109,13 @@ class IconCircleButton extends StatelessWidget {
     super.key,
     required this.icon,
     this.semanticLabel,
+    this.busyLabel,
     required this.onTap,
   });
 
   final IconData icon;
   final String? semanticLabel;
+  final String? busyLabel;
   final VoidCallback onTap;
 
   @override
@@ -133,26 +135,32 @@ class IconCircleButton extends StatelessWidget {
           Icons.settings_outlined => strings.setTitle,
           _ => strings.actionClose,
         };
-    return Tooltip(
-      message: label,
-      child: PressableScale(
-        action: (
-          label: label,
-          onActivate: onTap,
-          focusBorderRadius: BorderRadius.circular(AppTheme.radiusPill),
-          selected: null,
-          inMutuallyExclusiveGroup: false,
-        ),
-        pressedScale: 0.95,
-        child: SizedBox.square(
-          dimension: kMinInteractiveDimension,
-          child: GlassSurface(
-            child: MotionSwap(
-              value: icon,
-              child: Icon(
-                icon,
-                size: AppTheme.toolbarIconSize,
-                color: palette.ink,
+    return Semantics(
+      liveRegion: busyLabel != null,
+      label: busyLabel,
+      child: Tooltip(
+        message: label,
+        child: PressableScale(
+          action: (
+            label: label,
+            onActivate: onTap,
+            focusBorderRadius: BorderRadius.circular(AppTheme.radiusPill),
+            selected: null,
+            inMutuallyExclusiveGroup: false,
+          ),
+          pressedScale: 0.95,
+          child: SizedBox.square(
+            dimension: kMinInteractiveDimension,
+            child: GlassSurface(
+              child: MotionSwap(
+                value: (icon, busyLabel),
+                child: busyLabel != null
+                    ? const Center(child: BusyDots())
+                    : Icon(
+                        icon,
+                        size: AppTheme.toolbarIconSize,
+                        color: palette.ink,
+                      ),
               ),
             ),
           ),

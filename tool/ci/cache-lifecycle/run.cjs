@@ -37,14 +37,25 @@ function main(env = process.env, args = process.argv.slice(2)) {
     api: createGhApi(env.GITHUB_REPOSITORY || ""),
     dryRun: args[1] === "--dry-run",
   });
+  report(result, env.GITHUB_STEP_SUMMARY);
+  return result;
+}
+
+/** @param {ReturnType<typeof runLifecycle>} result @param {string | undefined} summary */
+function report(result, summary) {
   console.log(JSON.stringify(result));
-  if (env.GITHUB_STEP_SUMMARY) {
+  const quietRuns = result.quietRunIds.length
+    ? `Active runs without updates for at least one hour: ${result.quietRunIds.join(", ")}`
+    : "";
+  if (quietRuns) {
+    console.warn(quietRuns);
+  }
+  if (summary) {
     fs.appendFileSync(
-      env.GITHUB_STEP_SUMMARY,
-      `### Cache lifecycle\n\n${result.dryRun ? "Planned" : "Deleted"}: ${result.deleted.length}; deferred: ${result.deferred}; remaining: ${result.remainingCount} (${result.remainingBytes} bytes).\n`,
+      summary,
+      `### Cache lifecycle\n\n${result.dryRun ? "Planned" : "Deleted"}: ${result.deleted.length}; deferred: ${result.deferred}; remaining: ${result.remainingCount} (${result.remainingBytes} bytes).\n${quietRuns ? `\n${quietRuns}\n` : ""}`,
     );
   }
-  return result;
 }
 
 module.exports = { main };

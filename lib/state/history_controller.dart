@@ -157,6 +157,8 @@ class HistoryController extends AsyncNotifier<HistoryFeed> {
     final feed = value.asData?.value;
     if (value.isLoading ||
         feed == null ||
+        // Search replaces the count label. Keep exact totals on demand only.
+        feed._page.filter.isNotEmpty ||
         feed.totalCount != null ||
         _countingGeneration == _generation) {
       return;

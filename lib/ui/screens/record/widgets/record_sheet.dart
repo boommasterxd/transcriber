@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../widgets/app_scaffold.dart';
+import '../../../widgets/motion_transition.dart';
 
 /// The button stays under the finger. The sheet and its contents share a
 /// vertical track, so the top edge never wipes through the timer or title.
@@ -63,12 +64,19 @@ class RecordSheet extends StatelessWidget {
 
   Widget _sheetContent() {
     // Let the waveform clear the dock before it becomes visible.
-    Widget reveal(Widget child, double from) => FadeTransition(
-      opacity: progress.drive(
+    Widget reveal(Widget child, double from) {
+      final opacity = progress.drive(
         CurveTween(curve: Interval(from, from + .35, curve: AppMotion.fade)),
-      ),
-      child: RepaintBoundary(child: child),
-    );
+      );
+      return MotionInteractionGate(
+        opacity: opacity,
+        child: FadeTransition(
+          opacity: opacity,
+          child: RepaintBoundary(child: child),
+        ),
+      );
+    }
+
     return Column(
       children: [
         reveal(header, .25),

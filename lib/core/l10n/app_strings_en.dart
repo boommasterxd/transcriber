@@ -206,6 +206,7 @@ const Map<_StringKey, Object> _enStrings = {
   _StringKey.replaceKey: 'Replace',
   _StringKey.keyVerified: 'Key verified',
   _StringKey.keyCheckFailed: 'Couldn’t verify this key. Check your internet connection, then check the key and billing with your provider.',
+  _StringKey.geminiTerms: 'Gemini is for professional or business use by adults aged 18 or older. Active billing is required in the EEA, Switzerland and the UK. Do not send personal, sensitive or confidential data to unpaid services. The key check does not verify billing.',
   _StringKey.keyHint: 'Transcriber keeps your key in secure storage on this device and sends it with each request to the provider.',
   _StringKey.connectFirst: 'Connect a provider to choose a model.',
   _StringKey.noModels: 'No compatible models',

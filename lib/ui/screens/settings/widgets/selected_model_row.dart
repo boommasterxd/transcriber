@@ -125,8 +125,6 @@ class SelectedModelRow extends ConsumerWidget {
         const SizedBox(height: 4),
         Text(
           [provider, ?timing].join(' · '),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
           style: TextStyle(
             fontSize: 13,
             height: 1.4,

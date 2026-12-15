@@ -489,4 +489,4 @@ function registerTests(test, assert, directory) {
   }
 }
 
-module.exports = { registerTests, registerTransportTests };
+module.exports = { cache, fixture, run, registerTests, registerTransportTests };

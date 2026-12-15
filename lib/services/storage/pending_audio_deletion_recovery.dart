@@ -9,9 +9,9 @@ final class PendingAudioDeletionRecovery {
   final AudioCacheManager _cacheManager;
 
   /// Retries at most one bounded batch of explicit deletion candidates.
-  /// Failed attempts move behind other queued paths for the next startup.
+  /// Failed attempts move behind other queued paths for the next pass.
   /// Unrelated retained files stay untouched because they may belong to an
-  /// unsaved share preview; remaining candidates wait for the next startup.
+  /// unsaved share preview; remaining candidates wait for the next pass.
   Future<void> recover({Set<String> protectedPaths = const {}}) async {
     final paths = await _notesRepository.pendingAudioDeletionPaths(
       limit: NotesRepository.maxPendingAudioDeletionBatchSize,

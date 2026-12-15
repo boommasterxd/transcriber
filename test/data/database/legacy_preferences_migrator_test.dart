@@ -1,5 +1,8 @@
 import 'dart:convert';
+import 'dart:io';
 
+import 'package:drift/drift.dart'
+    show ApplyInterceptor, QueryExecutor, QueryInterceptor;
 import 'package:drift/native.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,6 +15,11 @@ import 'package:transcriber/data/models/transcript_note.dart';
 import 'package:transcriber/data/repositories/notes_repository.dart';
 
 void main() {
+  group('preference import', _inMemoryTests);
+  _registerResumeTest();
+}
+
+void _inMemoryTests() {
   late _MigrationContext context;
 
   setUp(() async {
@@ -50,6 +58,28 @@ class _MigrationContext {
 }
 
 void _registerMigrationTests(_MigrationContext Function() contextFactory) {
+  test('note identities survive batch boundaries and escaped JSON', () async {
+    final context = contextFactory();
+    final rows = List.generate(65, (i) => _note('id-$i,"]\\').toJson());
+    await context.preferences.setString(
+      'notes',
+      jsonEncode([...rows, rows.first]),
+    );
+    await context.migrator().migrate();
+    expect(await NotesRepository(context.database).load(), hasLength(65));
+    expect(_recoveredNotes(context), [rows.first]);
+  });
+
+  test('a malformed last record never commits earlier batches', () async {
+    final context = contextFactory();
+    final rows = List.generate(40, (i) => jsonEncode(_note('id-$i').toJson()));
+    final raw = '[${rows.join(',')},]';
+    await context.preferences.setString('notes', raw);
+    await context.migrator().migrate();
+    expect(context.preferences.getString('notes'), raw);
+    expect(await NotesRepository(context.database).load(), isEmpty);
+  });
+
   _registerPartialMigrationTest(contextFactory);
   _registerFailedMigrationTest(contextFactory);
   _registerConcurrentMigrationTest(contextFactory);
@@ -147,6 +177,11 @@ void _registerFailedMigrationTest(_MigrationContext Function() contextFactory) {
       expect(context.preferences.containsKey('app_settings'), isTrue);
       expect(await context.secureStorage.read(key: 'hf_token'), 'legacy-token');
 
+      // A retry must reuse the durable rows even after final publication fails.
+      await context.database.customStatement('''
+        CREATE TRIGGER forbid_replay BEFORE INSERT ON legacy_stage_notes
+        BEGIN SELECT RAISE(ABORT, 'replayed completed batch'); END
+      ''');
       await context.database.customStatement('DROP TRIGGER reject_legacy_note');
       await _migrate(context);
       await _expectAtomicMigration(context, note);
@@ -295,3 +330,83 @@ TranscriptNote _note(String id) => TranscriptNote(
   ),
   audioPath: '/external/legacy.m4a',
 );
+
+final class _InterruptSecondBatch extends QueryInterceptor {
+  @override
+  Future<void> runCustom(
+    QueryExecutor executor,
+    String statement,
+    List<Object?> args,
+  ) {
+    if (statement.startsWith('UPDATE legacy_progress') && args.single == 64) {
+      throw StateError('Interrupted second batch');
+    }
+    return executor.runCustom(statement, args);
+  }
+}
+
+void _registerResumeTest() {
+  test(
+    'reopening resumes after the last committed batch without replay',
+    () async {
+      final root = await Directory.systemTemp.createTemp('legacy-resume-');
+      addTearDown(() => root.delete(recursive: true));
+      final file = File('${root.path}/notes.db');
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final raw = jsonEncode(
+        List.generate(65, (i) => _note('item-$i').toJson()),
+      );
+      await prefs.setString('notes', raw);
+      await _interruptImport(file, prefs, raw);
+      final db = AppDatabase(NativeDatabase(file));
+      addTearDown(db.close);
+      await db.customStatement('''
+      CREATE TRIGGER reject_replayed_rows BEFORE INSERT ON legacy_stage_notes
+      WHEN EXISTS (SELECT 1 FROM legacy_stage_notes WHERE id = new.id)
+      BEGIN SELECT RAISE(ABORT, 'replayed row'); END
+    ''');
+      final progress = await db
+          .customSelect('SELECT completed FROM legacy_progress')
+          .getSingle();
+      expect(progress.read<int>('completed'), 32);
+      await LegacyPreferencesMigrator(
+        database: db,
+        preferences: prefs,
+      ).migrate();
+      final notes = await NotesRepository(db).load();
+      expect(notes.map((note) => note.id).toSet(), {
+        for (var i = 0; i < 65; i++) 'item-$i',
+      });
+      expect(prefs.containsKey('notes'), isFalse);
+      expect(
+        await db
+            .customSelect(
+              "SELECT name FROM sqlite_master WHERE name LIKE 'legacy_%'",
+            )
+            .get(),
+        isEmpty,
+      );
+    },
+  );
+}
+
+Future<void> _interruptImport(
+  File file,
+  SharedPreferences prefs,
+  String raw,
+) async {
+  final first = AppDatabase(
+    NativeDatabase(file).interceptWith(_InterruptSecondBatch()),
+  );
+  try {
+    await expectLater(
+      LegacyPreferencesMigrator(database: first, preferences: prefs).migrate(),
+      throwsStateError,
+    );
+    expect(await NotesRepository(first).load(), isEmpty);
+    expect(prefs.getString('notes'), raw);
+  } finally {
+    await first.close();
+  }
+}

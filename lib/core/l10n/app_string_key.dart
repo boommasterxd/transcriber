@@ -150,6 +150,7 @@ enum _StringKey {
   replaceKey,
   keyVerified,
   keyCheckFailed,
+  geminiTerms,
   keyHint,
   connectFirst,
   noModels,

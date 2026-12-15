@@ -38,6 +38,56 @@ class KeyboardActionTarget extends StatefulWidget {
   State<KeyboardActionTarget> createState() => _KeyboardActionTargetState();
 }
 
+/// Draws the shared keyboard focus ring around a native row control.
+class RowFocusOutline extends StatefulWidget {
+  const RowFocusOutline({super.key, required this.radius, required this.child});
+
+  final BorderRadius radius;
+  final Widget child;
+
+  @override
+  State<RowFocusOutline> createState() => _RowFocusOutlineState();
+}
+
+class _RowFocusOutlineState extends State<RowFocusOutline> {
+  bool _focused = false;
+
+  @override
+  void initState() {
+    super.initState();
+    FocusManager.instance.addHighlightModeListener(_highlightModeChanged);
+  }
+
+  @override
+  void dispose() {
+    FocusManager.instance.removeHighlightModeListener(_highlightModeChanged);
+    super.dispose();
+  }
+
+  void _highlightModeChanged(FocusHighlightMode _) {
+    if (_focused) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) => Focus(
+    canRequestFocus: false,
+    includeSemantics: false,
+    onFocusChange: (focused) => setState(() => _focused = focused),
+    child: CustomPaint(
+      foregroundPainter:
+          _focused &&
+              FocusManager.instance.highlightMode ==
+                  FocusHighlightMode.traditional
+          ? _FocusOutline(
+              radius: widget.radius,
+              colors: context.palette.focusIndicatorColors,
+            )
+          : null,
+      child: widget.child,
+    ),
+  );
+}
+
 class _KeyboardActionTargetState extends State<KeyboardActionTarget> {
   bool _showFocusHighlight = false;
   bool get _enabled => widget.action.onActivate != null;

@@ -26,3 +26,12 @@ Remove local models, downloads, FFmpeg, Hugging Face settings, background downlo
 - typed migrations and transactions replace untyped JSON persistence;
 - SharedPreferences remains temporarily as a migration-only dependency;
 - historical local provider/model provenance remains readable even though no new local processing can occur.
+
+## Automatic import and sharing (PRIV-01)
+
+The owner accepts the current timing of recipient information for ordinary file
+selection, external opening and sharing. These flows preserve automatic processing.
+Users entering from another app may miss which provider receives audio or optional
+summary text before processing begins. Recovered picker results still require
+confirmation of all applicable recipients. This decision does not establish legal
+compliance or extend to other data flows.

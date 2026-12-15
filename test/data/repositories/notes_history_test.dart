@@ -58,6 +58,29 @@ void _registerPageTests(_HistoryFixture fixture) {
 }
 
 void _registerQueryTests(_HistoryFixture fixture) {
+  test('short Unicode terms preserve literal pages and exact totals', () async {
+    final repo = fixture.repository;
+    await repo.saveAll([
+      for (final id in ['a', 'b', 'c']) _note(id, title: 'Ä🎙Ä🎙%_'),
+    ]);
+    final first = await repo.loadHistoryPage(query: 'ä🎙', limit: 1);
+    expect(first.entries.single.id, 'c');
+    expect(await repo.loadHistoryTotal(first), 3);
+    final next = await repo.loadHistoryPage(
+      query: 'ä🎙',
+      cursor: HistoryCursor.fromEntry(first.entries.last),
+    );
+    expect(next.entries.map((e) => e.id), ['b', 'a']);
+    await repo.remove('b');
+    expect(await repo.loadHistoryTotal(first), isNull);
+    for (final term in ['🎙', '%_', '_']) {
+      expect(
+        (await repo.loadHistoryPage(query: term)).entries.map((e) => e.id),
+        ['c', 'a'],
+      );
+    }
+  });
+
   test('title filtering treats SQL wildcards and escapes literally', () async {
     final repository = fixture.repository;
     final note = _note(
