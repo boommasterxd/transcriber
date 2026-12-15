@@ -16,10 +16,12 @@ import '../../../support/app_test_fakes.dart';
 import 'share_test_support.dart';
 
 void main() {
-  testWidgets(
-    'dismissing a shared transcript requires explicit discard',
-    _confirmSharedDiscard,
-  );
+  for (final action in ['back', 'swipe', 'outside']) {
+    testWidgets(
+      'closing a shared transcript via $action discards it without saving',
+      (tester) => _dismissSharedTranscript(tester, action),
+    );
+  }
 
   for (final retainAudio in [false, true]) {
     testWidgets(
@@ -109,7 +111,10 @@ void main() {
   );
 }
 
-Future<void> _confirmSharedDiscard(WidgetTester tester) async {
+Future<void> _dismissSharedTranscript(
+  WidgetTester tester,
+  String action,
+) async {
   final controller = _FakeProcessingController([
     Future.value(shareTestNote(gist: 'Summary')),
   ], preview: shareTestNote(gist: '', points: [], todos: []));
@@ -133,21 +138,19 @@ Future<void> _confirmSharedDiscard(WidgetTester tester) async {
   );
   await tester.tap(find.text('Preview'));
   await tester.pumpAndSettle();
-  await tester.fling(
-    find.byType(CustomScrollView).first,
-    const Offset(0, 170),
-    1500,
-  );
-  await tester.pumpAndSettle();
-  expect(find.text(shareTestStrings.discardSharedTranscript), findsOneWidget);
-  await tester.tap(find.text(shareTestStrings.cancel));
-  await tester.pumpAndSettle();
   expect(find.text(shareTestStrings.shSave), findsOneWidget);
-  expect(controller.discardCalls, 0);
-
-  await tester.binding.handlePopRoute();
-  await tester.pumpAndSettle();
-  await tester.tap(find.text(shareTestStrings.recCancel));
+  switch (action) {
+    case 'swipe':
+      await tester.fling(
+        find.byType(CustomScrollView).first,
+        const Offset(0, 170),
+        1500,
+      );
+    case 'back':
+      await tester.binding.handlePopRoute();
+    case 'outside':
+      await tester.tapAt(const Offset(8, 8));
+  }
   await tester.pumpAndSettle();
   expect(find.byType(ShareSheetContent), findsNothing);
   expect(controller.discardCalls, 1);

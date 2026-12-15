@@ -240,7 +240,6 @@ const Map<_StringKey, Object> _deStrings = {
   _StringKey.shTranscript: 'Transkript',
   _StringKey.shCopied: 'Kopiert',
   _StringKey.shSave: 'Speichern',
-  _StringKey.discardSharedTranscript: 'Ungespeichertes Transkript verwerfen?',
   _StringKey.shareSaveFailed:
       'Speichern fehlgeschlagen. Versuche es noch einmal.',
   _StringKey.transcribeAction: 'Transkribieren',
