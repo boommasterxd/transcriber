@@ -237,7 +237,6 @@ const Map<_StringKey, Object> _enStrings = {
   _StringKey.shTranscript: 'Transcript',
   _StringKey.shCopied: 'Copied',
   _StringKey.shSave: 'Save',
-  _StringKey.discardSharedTranscript: 'Discard unsaved transcript?',
   _StringKey.shareSaveFailed: 'Couldn’t save your changes. Try again.',
   _StringKey.transcribeAction: 'Transcribe',
   _StringKey.shareAudioRecipient:

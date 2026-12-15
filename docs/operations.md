@@ -56,7 +56,7 @@ On a test installation, change the color after opening the app from the launcher
 
 For dictation, open **Settings > Dictation keyboard**. Check the default model, then follow **Allow microphone**, **Open keyboard list** and **Choose keyboard**. Test **Settings > Dictation pill** separately and confirm that **Open Accessibility** appears only after granting microphone access. Android owns the input-method picker. The same page displays the current status and offers a collapsible dictation guide.
 
-Check the audio and transcript recipients under **Model selection**. Selecting a file, opening it with Transcriber or sharing it from another app starts processing automatically. Verify that each stage shows its provider and model. Save the finished share result to keep it. Use Android Back or drag down from the start of the list. Cancel the discard prompt to keep reading, or confirm to discard the transcript. If saving fails, tap **Save** again to retry without resending the audio.
+Check the audio and transcript recipients under **Model selection**. Selecting a file, opening it with Transcriber or sharing it from another app starts processing automatically. Verify that each stage shows its provider and model. Save the finished share result to keep it. With another unsaved result, use Android Back, tap outside the sheet or drag down from the start of the list. Verify that the sheet closes without a prompt and no note is saved. If saving fails, tap **Save** again to retry without resending the audio.
 
 ## Validation
 

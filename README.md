@@ -54,7 +54,7 @@ Full keeps the original APK filename so earlier installations keep the floating 
 
 ## Share a voice message
 
-Can’t play a voice message right now? Share it to **Transcriber**. Start reading as soon as the transcript arrives, while the summary is still being written. Tap **Save** to keep the note or swipe down and confirm **Discard** to return to the chat without saving.
+Can’t play a voice message right now? Share it to **Transcriber**. Start reading as soon as the transcript arrives, while the summary is still being written. Tap **Save** to keep the note or swipe down to return to the chat without saving.
 
 <p align="center">
   <img src="docs/assets/share-start.png" width="31%" alt="Transcription starts automatically in a panel over the chat">
