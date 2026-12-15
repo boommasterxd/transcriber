@@ -40,7 +40,7 @@ internal class LauncherIconChannel(context: Context, messenger: BinaryMessenger)
 
 /** The main activity and audio target stay enabled, only launcher aliases change. */
 internal object LauncherIcons {
-    private val accents = listOf("blue", "violet", "emerald", "amber", "magenta")
+    private val accents = listOf("blue", "violet", "emerald", "amber", "magenta", "wine")
 
     // A settings screen can also be opened from the separate share engine.
     @Synchronized

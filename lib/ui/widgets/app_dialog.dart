@@ -108,7 +108,7 @@ class AppDialog extends StatelessWidget {
       context,
       confirm,
       destructive ? p.coralInk : p.action,
-      p.onAction,
+      destructive ? p.onCoralInk : p.onAction,
       true,
     );
     return LayoutBuilder(

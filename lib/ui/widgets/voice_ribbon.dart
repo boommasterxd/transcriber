@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/app_palette.dart';
-import '../../core/theme/color_utils.dart';
 import 'motion.dart';
 
 /// The contours are illustrative. Live input controls their amplitude, while
@@ -121,7 +120,7 @@ class _RibbonPainter extends CustomPainter {
         stops: [0, progress, progress, 1],
       );
     }
-    final light = mixSrgb(colors.accent, Colors.white, .6);
+    final light = colors.waveHighlight;
     final clear = accent.withValues(alpha: 0);
     if (ribbon.paused) {
       return LinearGradient(colors: [clear, colors.muted, colors.line2, clear]);

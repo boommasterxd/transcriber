@@ -41,7 +41,7 @@ class PillButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = context.palette;
     final enabled = onTap != null;
-    final fg = enabled ? palette.onAction : palette.muted;
+    final fg = enabled ? palette.onButtonFill : palette.muted;
     return PressableScale(
       liveRegion: liveRegion,
       action: (
@@ -59,7 +59,10 @@ class PillButton extends StatelessWidget {
         ),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         decoration: BoxDecoration(
-          color: enabled ? palette.action : palette.chip,
+          color: enabled ? palette.buttonFill : palette.chip,
+          border: enabled && palette.buttonFill != palette.action
+              ? Border.all(color: palette.action)
+              : null,
           borderRadius: BorderRadius.circular(AppTheme.radiusPill),
         ),
         child: MotionSwap(
@@ -182,15 +185,32 @@ class AccentSwatches extends StatelessWidget {
   final AppAccent selected;
   final ValueChanged<AppAccent> onSelected;
   final AppStrings strings;
+
   @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      label: strings.accentC,
-      container: true,
+  Widget build(BuildContext context) => Semantics(
+    label: strings.accentC,
+    container: true,
+    child: LayoutBuilder(builder: _swatches),
+  );
+
+  Widget _swatches(BuildContext context, BoxConstraints bounds) {
+    const gap = 8.0;
+    final count = AppAccent.values.length;
+    final spare = bounds.maxWidth - count * kMinInteractiveDimension;
+    // Keep full touch targets and balance two rows on compact phones.
+    final columns = (count / 2).ceil();
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxWidth: spare < 0
+            ? columns * kMinInteractiveDimension + (columns - 1) * gap
+            : bounds.maxWidth,
+      ),
       child: Wrap(
         alignment: WrapAlignment.center,
-        spacing: 8,
-        runSpacing: 8,
+        spacing: spare < 0
+            ? gap
+            : (spare / (count - 1)).floorToDouble().clamp(0, gap),
+        runSpacing: gap,
         children: [
           for (final accent in AppAccent.values)
             PressableScale(

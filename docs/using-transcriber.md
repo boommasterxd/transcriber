@@ -154,14 +154,15 @@ Open the three-dot menu and choose **Later** to hide the tips for this visit or 
 
 ## Change the look and language
 
-Under **Settings** on phones or **Settings → General** on tablets, choose **System**, **Light** or **Dark** under **Appearance**. Pick one of five colors under **Accent color & app icon**. Android controls the launcher icon shape and may take a moment to refresh it.
+Under **Settings** on phones or **Settings → General** on tablets, choose **System**, **Light** or **Dark** under **Appearance**. Under **Accent color & app icon**, choose Violet, Blue, Emerald, Amber, Magenta or Wine red. Android controls the launcher icon shape and may take a moment to refresh it.
 
 <p>
-  <img src="../assets/images/launcher/blue.png" width="48" alt="Blue">
   <img src="../assets/images/launcher/violet.png" width="48" alt="Violet">
+  <img src="../assets/images/launcher/blue.png" width="48" alt="Blue">
   <img src="../assets/images/launcher/emerald.png" width="48" alt="Emerald">
   <img src="../assets/images/launcher/amber.png" width="48" alt="Amber">
   <img src="../assets/images/launcher/magenta.png" width="48" alt="Magenta">
+  <img src="../assets/images/launcher/wine.png" width="48" alt="Wine red">
 </p>
 
 On first use, Transcriber starts in German if German is the primary language on your device. Otherwise it starts in English. You can switch languages during setup or under **Language & region → App language**. The app remembers your choice. **Audio language** is a separate setting for the speech you want to transcribe. Leave it on **Auto** for automatic detection.

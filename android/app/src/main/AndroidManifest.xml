@@ -106,6 +106,18 @@
             </intent-filter>
         </activity-alias>
 
+        <activity-alias
+            android:name=".launcher.wine"
+            android:targetActivity=".LauncherActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_wine">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
         <!-- One stable audio target, independent of the selected launcher entry. -->
         <activity
             android:name=".ShareActivity"

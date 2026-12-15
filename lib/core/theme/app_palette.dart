@@ -3,18 +3,22 @@ import 'package:material_ui/material_ui.dart';
 import 'app_accent.dart';
 import 'color_utils.dart';
 
+typedef _AccentTones = ({
+  Color action,
+  Color buttonFill,
+  Color deep,
+  Color soft,
+  Color waveHighlight,
+});
+
 /// Neutral surfaces keep the selected accent independent of the canvas.
 @immutable
 class AppPalette extends ThemeExtension<AppPalette> {
-  const AppPalette._(
-    this.brightness,
-    this.accent, {
-    double? shade,
-    this._action,
-  }) : _shade = shade ?? (brightness == Brightness.dark ? 1 : 0);
+  const AppPalette._(this.brightness, this.accent, {double? shade, this._tones})
+    : _shade = shade ?? (brightness == Brightness.dark ? 1 : 0);
 
   final double _shade;
-  final Color? _action;
+  final _AccentTones? _tones;
 
   Color _tone(Color light, Color dark) {
     if (_shade == 0) return light;
@@ -44,16 +48,27 @@ class AppPalette extends ThemeExtension<AppPalette> {
       ? BorderSide(color: action, width: 2)
       : BorderSide(color: action.withValues(alpha: isDark ? 0.40 : 0.30));
 
-  /// Adjust the swatch only where text needs a contrasting background.
   Color get action =>
-      _action ??
+      _tones?.action ??
       (isDark ? mixSrgb(accent, Colors.white, 0.79) : _darkenForWhite(accent));
-  Color get onAction => _tone(Colors.white, Colors.black);
-  Color get accentDeep => mixSrgb(action, ink, 0.85 - 0.03 * _shade);
-  Color get accentSoft => mixSrgb(accent, bg, 0.12 + 0.13 * _shade);
+
+  // Large buttons can keep a deeper fill behind the contrasting action edge.
+  Color get buttonFill => _tones?.buttonFill ?? action;
+
+  // Keep the label legible even while animating to a darker accent.
+  static Color _foreground(Color fill) =>
+      fill.computeLuminance() > 0.179 ? Colors.black : Colors.white;
+
+  Color get onAction => _foreground(action);
+  Color get onButtonFill => _foreground(buttonFill);
+  Color get accentDeep =>
+      _tones?.deep ?? mixSrgb(action, ink, 0.85 - 0.03 * _shade);
+  Color get accentSoft =>
+      _tones?.soft ?? mixSrgb(accent, bg, 0.12 + 0.13 * _shade);
+  Color get waveHighlight =>
+      _tones?.waveHighlight ?? mixSrgb(accent, Colors.white, 0.6);
 
   static Color _darkenForWhite(Color color) {
-    // All five persisted swatches stay recognizable on the light canvas.
     final luminance = color.computeLuminance();
     if (luminance <= 0.18) return color;
     return mixSrgb(color, Colors.black, luminance < 0.23 ? 0.88 : 0.72);
@@ -61,6 +76,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
 
   Color get coral => const Color(0xFFFF5349);
   Color get coralInk => _tone(const Color(0xFFB82924), const Color(0xFFFF918A));
+  Color get onCoralInk => _foreground(coralInk);
   Color get coralSoft =>
       _tone(const Color(0xFFFFEFED), const Color(0xFF371A1A));
   Color get mint => const Color(0xFF2AC281);
@@ -72,13 +88,29 @@ class AppPalette extends ThemeExtension<AppPalette> {
   Color get shadowLg => _tone(const Color(0x22111217), const Color(0x99000000));
 
   factory AppPalette.light(AppAccent accent) =>
-      AppPalette._(Brightness.light, accent.color);
+      AppPalette.from(Brightness.light, accent);
 
   factory AppPalette.dark(AppAccent accent) =>
-      AppPalette._(Brightness.dark, accent.color);
+      AppPalette.from(Brightness.dark, accent);
 
-  factory AppPalette.from(Brightness brightness, AppAccent accent) =>
-      AppPalette._(brightness, accent.color);
+  factory AppPalette.from(Brightness brightness, AppAccent accent) {
+    final color = accent.color;
+    if (accent != AppAccent.wine) return AppPalette._(brightness, color);
+
+    // Keep the fill and waveform saturated instead of tinting wine with white.
+    final dark = brightness == Brightness.dark;
+    return AppPalette._(
+      brightness,
+      color,
+      tones: (
+        action: dark ? const Color(0xFFC51E2B) : color,
+        buttonFill: dark ? const Color(0xFF8C1020) : color,
+        deep: dark ? const Color(0xFFFFF1E8) : color,
+        soft: dark ? const Color(0xFF39070E) : const Color(0xFFF2EBE8),
+        waveHighlight: const Color(0xFFC72B25),
+      ),
+    );
+  }
 
   @override
   AppPalette copyWith() => this;
@@ -92,7 +124,13 @@ class AppPalette extends ThemeExtension<AppPalette> {
       t < 0.5 ? brightness : other.brightness,
       Color.lerp(accent, other.accent, t)!,
       shade: _shade + (other._shade - _shade) * t,
-      action: Color.lerp(action, other.action, t),
+      tones: (
+        action: Color.lerp(action, other.action, t)!,
+        buttonFill: Color.lerp(buttonFill, other.buttonFill, t)!,
+        deep: Color.lerp(accentDeep, other.accentDeep, t)!,
+        soft: Color.lerp(accentSoft, other.accentSoft, t)!,
+        waveHighlight: Color.lerp(waveHighlight, other.waveHighlight, t)!,
+      ),
     );
   }
 }

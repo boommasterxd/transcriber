@@ -174,6 +174,7 @@ class AppStrings {
     AppAccent.emerald => _StringKey.accentEmerald,
     AppAccent.amber => _StringKey.accentAmber,
     AppAccent.magenta => _StringKey.accentMagenta,
+    AppAccent.wine => _StringKey.accentWine,
   });
   String get actionClose => _string(_StringKey.actionClose);
   String get actionBack => _string(_StringKey.actionBack);
