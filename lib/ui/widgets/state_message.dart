@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/theme/app_icons.dart';
 import '../../core/theme/app_palette.dart';
 
 /// One short status and, when there is a way forward, one action.
@@ -151,7 +152,7 @@ class StateAction extends StatelessWidget {
     super.key,
     required this.label,
     required this.onPressed,
-    this.icon = Icons.refresh_rounded,
+    this.icon = AppIcons.refreshCw,
   });
 
   final String label;
@@ -190,10 +191,7 @@ class InlineNotice extends StatelessWidget {
             radius: 16,
             backgroundColor: info ? p.accentSoft : p.coralSoft,
             child: Icon(
-              icon ??
-                  (info
-                      ? Icons.info_outline_rounded
-                      : Icons.error_outline_rounded),
+              icon ?? (info ? AppIcons.info : AppIcons.circleAlert),
               color: info ? p.accentDeep : p.coralInk,
               size: 19,
             ),

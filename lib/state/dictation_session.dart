@@ -53,11 +53,43 @@ extension _DictationSession on DictationController {
   }
 
   Future<void> _commitRemaining(String sessionId, int generation) async {
-    // All confirmed live pill segments have already gone through the writer.
-    if (_insertsLive || !_hasStagedText) return;
-    final committed = await _platform.commitText(sessionId, _sessionTranscript);
+    if (!_hasStagedText) return;
+    final committed = _insertsLive
+        ? await _insertConfirmed(sessionId, _finalized)
+        : await DictationTiming.insertion.measure(
+            () => _platform.commitText(sessionId, _sessionTranscript),
+          );
     if (!committed && _ownsSession(sessionId, generation)) {
       await _abortWithError('finalization_failed');
+    }
+  }
+
+  Future<void> _finishCapture(String sessionId, int generation) async {
+    // The stopping phase already rejects further PCM. An established stream
+    // can signal its end while the native recorder releases the microphone.
+    // A buffered upload or reconnect still requires a successful native stop.
+    final streaming = _connected && _config?.mode.streamsAudio == true;
+    final stopping = _stopRecording(sessionId).then((stopped) async {
+      if (!stopped && _ownsSession(sessionId, generation)) await cancel();
+    });
+    final opening = _startingAudio;
+    if (opening != null) {
+      await stopping;
+      await opening.ready.future;
+      if (!opening.accepted) return;
+      if (_ownsSession(sessionId, generation)) {
+        await _finishClient(sessionId, generation);
+      }
+    } else if (streaming) {
+      await Future.wait([
+        stopping,
+        _finishClient(sessionId, generation),
+      ], eagerError: true);
+    } else {
+      await stopping;
+      if (_ownsSession(sessionId, generation)) {
+        await _finishClient(sessionId, generation);
+      }
     }
   }
 
@@ -90,14 +122,18 @@ extension _DictationSession on DictationController {
     if (!_ownsSession(sessionId, generation)) return null;
     // Refresh both stores for this editor. An idle keyboard's seed must never
     // determine the destination of a new recording.
-    final (settings, stored) = await (
-      _settingsRepository.load(),
+    final current = _settingsRepository.load();
+    final (settings, stored, credential) = await (
+      current,
       _settingsRepository.speechPreferences(),
+      current.then(
+        (settings) => _ownsSession(sessionId, generation)
+            ? _settingsRepository.apiKey(settings.asrProvider)
+            : null,
+      ),
     ).wait;
     if (!_ownsSession(sessionId, generation)) return null;
-    final key = (await _settingsRepository.apiKey(settings.asrProvider))
-        ?.trim();
-    if (!_ownsSession(sessionId, generation)) return null;
+    final key = credential?.trim();
     if (key == null || key.isEmpty) {
       throw const LiveConnectionException('api_key_missing');
     }
@@ -160,6 +196,9 @@ extension _DictationSession on DictationController {
     _config = null;
     _catalogClient?.close();
     _catalogClient = null;
+    _startingAudio?.release();
+    _startingAudio = null;
+    _converter = null;
     _pendingAudio.clear();
     _remainingPcmBytes = 0;
     _capturePaused = false;
@@ -169,39 +208,46 @@ extension _DictationSession on DictationController {
     _stopSessionTimers();
     _captureElapsed.reset();
     final sessionId = discard ? _editor?.sessionId : null;
-    unawaited(_cleanupSession(sessionId, completed, draft));
+    unawaited(_cleanupSession(sessionId, completed, draft, discard: discard));
     return completed.future;
   }
 
   Future<void> _cleanupSession(
     String? discardedSessionId,
     Completer<void> completed,
-    String draft,
-  ) async {
+    String draft, {
+    required bool discard,
+  }) async {
     try {
-      await Future.wait([
-        _disconnectClient(),
-        if (discardedSessionId != null)
-          _discardRecording(discardedSessionId, draft),
-      ]);
+      if (!discard) {
+        await _releaseCompletedClient();
+      } else {
+        await Future.wait([
+          _disconnectClient(),
+          if (discardedSessionId != null)
+            _discardRecording(discardedSessionId, draft),
+        ]);
+      }
     } catch (_) {
       // Cleanup failures must not keep the keyboard in a transient state.
     } finally {
+      _recordingStop = null;
       _sessionCleanup = null;
       completed.complete();
     }
   }
 
   Future<void> _discardRecording(String sessionId, String draft) async {
+    var stopped = false;
     try {
-      await _stopRecording(sessionId);
+      stopped = await _stopRecording(sessionId);
     } catch (_) {
       // The platform may have already revoked the editor session.
     }
     await _editorWrites;
     if (_appendConfirmed) return;
     try {
-      if (draft.isNotEmpty && _isCurrent(sessionId)) {
+      if (stopped && draft.isNotEmpty && _isCurrent(sessionId)) {
         await _platform.commitText(sessionId, draft);
         return;
       }
@@ -211,17 +257,9 @@ extension _DictationSession on DictationController {
     }
   }
 
-  Future<bool> _stopRecording(String sessionId) async {
-    final inFlight = _recordingStop;
-    if (inFlight != null) return inFlight;
-    final stopping = _stopAfterRecordingChange(sessionId);
-    _recordingStop = stopping;
-    try {
-      return await stopping;
-    } finally {
-      _recordingStop = null;
-    }
-  }
+  // A concurrent provider failure must respect the same native stop verdict.
+  Future<bool> _stopRecording(String sessionId) =>
+      _recordingStop ??= _stopAfterRecordingChange(sessionId);
 
   Future<bool> _stopAfterRecordingChange(String sessionId) async {
     try {

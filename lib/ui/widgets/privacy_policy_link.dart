@@ -1,9 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/theme/app_icons.dart';
 import '../../core/theme/app_palette.dart';
 import '../../state/settings_controller.dart';
 import 'app_bottom_sheet.dart';
+import 'preference_layout.dart';
 import 'privacy_policy_content.dart';
 import 'privacy_policy_sheet.dart';
 
@@ -18,24 +20,16 @@ class PrivacyPolicyLink extends ConsumerWidget {
     final strings = ref.watch(stringsProvider);
     final palette = context.palette;
     final type = Theme.of(context).textTheme;
-    return Material(
-      type: MaterialType.transparency,
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-        minLeadingWidth: 20,
-        horizontalTitleGap: 12,
+    return PreferenceLayout.focus(
+      ListTile(
         titleAlignment: ListTileTitleAlignment.top,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        leading: Icon(Icons.shield_outlined, size: 20, color: palette.muted),
+        leading: Icon(AppIcons.shield, size: 20, color: palette.muted),
         title: PolicyTitle(
           strings: strings,
           style: type.titleSmall!.copyWith(color: palette.body),
         ),
-        subtitle: Padding(
-          padding: const EdgeInsets.only(top: 4),
-          child: Text(notice, style: type.bodySmall),
-        ),
-        trailing: Icon(Icons.chevron_right_rounded, color: palette.muted),
+        subtitle: PreferenceLayout.caption(Text(notice, style: type.bodySmall)),
+        trailing: const PreferenceIcon(AppIcons.chevronRight),
         onTap: () {
           FocusScope.of(context).unfocus();
           showAppBottomSheet<void>(

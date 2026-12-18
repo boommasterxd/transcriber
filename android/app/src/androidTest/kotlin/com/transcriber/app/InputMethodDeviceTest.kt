@@ -128,6 +128,18 @@ class InputMethodDeviceTest {
         }
         ui.requireEditorText(fixturePackage, committed)
 
+        val second = " second"
+        awaitOnMain("Could not start a second pill dictation") {
+            assertTrue(service.editor.write(second, composing = false))
+        }
+        ui.requireEditorText(fixturePackage, committed + second)
+        val middle = " inserted"
+        awaitOnMain("Could not insert a pill dictation between existing words") {
+            checkNotNull(service.inputMethod?.currentInputConnection).setSelection(prefix.length, prefix.length)
+            assertTrue(service.editor.write(middle, composing = false))
+        }
+        val preserved = prefix + middle + transcript + second
+        ui.requireEditorText(fixturePackage, preserved)
         val passwordHint = ExternalDeviceFixtureActivity.PROTECTED_EDITOR_HINT
         ui.tap(passwordHint)
         awaitOnMain("The accessibility input method did not receive the fixture password field") {
@@ -150,7 +162,7 @@ class InputMethodDeviceTest {
         assertEquals(fixturePackage, password.packageName?.toString())
         assertTrue("The password field must have focus", password.isFocused && password.isPassword)
         assertTrue("The password field must stay empty", password.isShowingHintText)
-        ui.requireLabel(committed)
+        ui.requireLabel(preserved)
     }
 
     private fun pillWindow(): PillDragLayout? =
@@ -215,17 +227,32 @@ class InputMethodDeviceTest {
             assertTrue(editor.commitComposition(activeConnection(), transcript))
         }
         ui.requireEditorText(fixturePackage, committed)
-        awaitOnMain("Could not compose the discarded draft") {
-            assertTrue(editor.setComposition(activeConnection(), discarded))
+        val second = " second"
+        awaitOnMain("Could not start another dictation at the caret") {
+            assertTrue(editor.write(second, composing = true))
         }
-        ui.requireEditorText(fixturePackage, committed + discarded)
+        ui.requireEditorText(fixturePackage, committed + second)
+        awaitOnMain("Could not finish the second dictation") {
+            assertTrue(editor.write(second, composing = false))
+        }
+        val middle = " inserted"
+        awaitOnMain("Could not insert between previous dictations") {
+            assertTrue(activeConnection().setSelection(prefix.length, prefix.length))
+            assertTrue(editor.write(middle, composing = false))
+        }
+        val preserved = prefix + middle + transcript + second
+        ui.requireEditorText(fixturePackage, preserved)
+        awaitOnMain("Could not compose the discarded draft") {
+            assertTrue(editor.write(discarded, composing = true))
+        }
+        ui.requireEditorText(fixturePackage, prefix + middle + discarded + transcript + second)
         val confirmation = ImeEditorContext::class.java.fixtureField("compositionConfirmed")
         awaitOnMain("The external editor did not acknowledge the composing span") {
             activeConnection()
             if (!confirmation.getBoolean(editor)) return@awaitOnMain null
             assertTrue(editor.clearComposition())
         }
-        ui.requireEditorText(fixturePackage, committed)
+        ui.requireEditorText(fixturePackage, preserved)
     }
 
     private fun DeviceUi.requireEditorText(fixturePackage: String, expected: String) {

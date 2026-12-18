@@ -5,7 +5,7 @@ import '../../../../core/toast.dart';
 import '../../../../state/settings_controller.dart';
 import '../../../../state/update_controller.dart';
 import '../../../widgets/load_failure.dart';
-import '../../../widgets/surfaces.dart';
+import '../../../widgets/preference_layout.dart';
 import 'preference_switch.dart';
 
 class UpdateLaunchPreference extends ConsumerWidget {
@@ -14,13 +14,7 @@ class UpdateLaunchPreference extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final preference = ref.watch(updatePreferenceProvider);
-    return SurfaceCard(
-      clip: true,
-      child: Material(
-        type: MaterialType.transparency,
-        child: _control(context, ref, preference),
-      ),
-    );
+    return PreferenceLayout(child: _control(context, ref, preference));
   }
 
   Widget _control(

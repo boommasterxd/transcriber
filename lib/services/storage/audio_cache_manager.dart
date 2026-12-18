@@ -3,7 +3,11 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
 
+import '../../core/platform.dart';
+import '../remote/remote_audio_limits.dart';
 import 'audio_cache_quota.dart';
+import 'bounded_audio_copy.dart';
+import 'desktop_audio_file.dart';
 import 'managed_audio_file.dart';
 import 'staged_audio_retention.dart';
 import 'storage_paths.dart';
@@ -20,7 +24,7 @@ final class AudioCacheManager {
     this.cacheQuotaBytes = 512 * 1024 * 1024,
     this.temporaryTtl = const Duration(hours: 24),
   }) : _paths = paths ?? StoragePaths.create(),
-       _quota = paths == null ? const AudioCacheQuota() : null,
+       _quota = paths == null && !isDesktop ? const AudioCacheQuota() : null,
        _now = now ?? DateTime.now,
        _uuid = uuid ?? const Uuid();
 
@@ -46,7 +50,7 @@ final class AudioCacheManager {
     '.webm',
   };
 
-  Future<ManagedAudioFile> registerShared(String path) async {
+  Future<ManagedAudioFile> registerShared(String path, {String? name}) async {
     final file = File(path);
     await _validateSource(file);
     final sharedDirectory = await (await _paths).sharedCacheDir();
@@ -54,7 +58,46 @@ final class AudioCacheManager {
       throw const FileSystemException('Shared audio is outside app cache');
     }
     await _requireOwnedTemporaryFile(path);
-    return ManagedAudioFile(path: path, ownership: AudioOwnership.temporary);
+    return ManagedAudioFile(
+      path: path,
+      ownership: AudioOwnership.temporary,
+      displayName: name,
+    );
+  }
+
+  /// Only the generated copy may enter the temporary-file cleanup boundary.
+  Future<String> importDesktopFile(String path) async {
+    if (!localAudioPath(path)) {
+      throw const FormatException('Expected a local audio file');
+    }
+    final source = File(path);
+    await _validateSource(source);
+    final directory = await (await _paths).sharedCacheDir();
+    final name = '${_uuid.v4()}${_validatedExtension(path)}';
+    final target = File(p.join(directory.path, name));
+    final audio = ManagedAudioFile(
+      path: target.path,
+      ownership: AudioOwnership.temporary,
+    );
+    markActive(audio);
+    try {
+      await target.create(exclusive: true);
+      try {
+        await copyAudioWithinLimit(
+          source,
+          target,
+          maximumFileBytes.clamp(1, maxRemoteAudioBytes),
+        );
+        await checkDesktopAudio(target);
+        await cleanup();
+        return target.path;
+      } on Object {
+        await _tryDeleteQuietly(target);
+        rethrow;
+      }
+    } finally {
+      markInactive(audio);
+    }
   }
 
   Future<String> recordingDestination() async {
@@ -165,7 +208,7 @@ final class AudioCacheManager {
       if (quota != null) {
         await quota.cleanup(enforceQuota: enforceQuota);
       } else {
-        await _cleanupFixtureCache(paths, now, enforceQuota: enforceQuota);
+        await _cleanupLocalCache(paths, now, enforceQuota: enforceQuota);
       }
     } finally {
       await for (final file in _cacheFiles([
@@ -176,7 +219,7 @@ final class AudioCacheManager {
     }
   }
 
-  Future<void> _cleanupFixtureCache(
+  Future<void> _cleanupLocalCache(
     StoragePaths paths,
     DateTime now, {
     required bool enforceQuota,

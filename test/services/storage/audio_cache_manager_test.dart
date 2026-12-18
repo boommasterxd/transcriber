@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
+import 'package:transcriber/services/audio/wave_header.dart';
 import 'package:transcriber/services/storage/audio_cache_manager.dart';
 import 'package:transcriber/services/storage/bounded_audio_copy.dart';
 import 'package:transcriber/services/storage/managed_audio_file.dart';
@@ -24,6 +25,38 @@ void main() {
   _registerExternalPathSafetyTest(() => harness);
   _registerOwnershipTests(() => harness);
   _registerCleanupTests(() => harness);
+
+  test('desktop opens process only a bounded private audio copy', () async {
+    final manager = AudioCacheManager(
+      paths: Future.value(harness.paths),
+      maximumFileBytes: 48,
+    );
+    final original = File(p.join(harness.externalRoot.path, 'VOICE.WAV'));
+    final samples = [...waveHeader(4, 16000), 0, 0, 1, 0];
+    await original.writeAsBytes(samples);
+    final path = await manager.importDesktopFile(original.path);
+    final audio = await manager.registerShared(path, name: 'VOICE.WAV');
+    expect(audio.displayName, 'VOICE.WAV');
+    expect(p.basename(audio.path), isNot(contains('VOICE')));
+    expect(await File(path).readAsBytes(), samples);
+    await manager.discard(audio);
+    expect(await File(path).exists(), isFalse);
+    expect(await original.readAsBytes(), samples);
+
+    await original.writeAsString('A note renamed to audio');
+    await expectLater(
+      manager.importDesktopFile(original.path),
+      throwsFormatException,
+    );
+    await original.writeAsBytes([...samples, 2]);
+    await expectLater(
+      manager.importDesktopFile(original.path),
+      throwsA(isA<FileSystemException>()),
+    );
+    expect(await original.length(), 49);
+    final cache = await harness.paths.sharedCacheDir();
+    expect(await cache.list().isEmpty, isTrue);
+  });
 
   test(
     'retention never writes more than the limit or alters the source',

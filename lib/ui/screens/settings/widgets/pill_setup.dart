@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/toast.dart';
@@ -8,7 +9,9 @@ import '../../../../services/dictation/dictation_platform.dart';
 import '../../../widgets/app_switch.dart';
 import '../../../widgets/motion_transition.dart';
 import '../../../widgets/state_message.dart';
+import '../../../widgets/preference_layout.dart';
 import 'keyboard_setup_action.dart';
+import 'settings_rows.dart';
 
 /// Accessibility is a separate, explicit grant exclusive to the floating pill.
 class PillSetup extends StatefulWidget {
@@ -86,8 +89,7 @@ class _PillSetupState extends State<PillSetup> {
   Widget build(BuildContext context) {
     final strings = widget.strings;
     final enabled = widget.status.pill == true;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    return SettingsRows(
       children: [
         KeyboardSetupAction(
           number: 2,
@@ -106,7 +108,7 @@ class _PillSetupState extends State<PillSetup> {
               ? null
               : (
                   title: strings.pillServiceOpen,
-                  icon: Icons.open_in_new_rounded,
+                  icon: AppIcons.externalLink,
                   invoke: _pending ? null : () => _toggle(true),
                   instructions: _instructions(context, strings),
                 ),
@@ -119,13 +121,13 @@ class _PillSetupState extends State<PillSetup> {
 
   Widget _positions(AppStrings strings) {
     final presets = [
-      (strings.pillLeft, Icons.align_horizontal_left_rounded),
-      (strings.pillMiddle, Icons.align_horizontal_center_rounded),
-      (strings.pillRight, Icons.align_horizontal_right_rounded),
-      (strings.pillReset, Icons.restart_alt_rounded),
+      (strings.pillLeft, AppIcons.alignHorizontalJustifyStart),
+      (strings.pillMiddle, AppIcons.alignHorizontalJustifyCenter),
+      (strings.pillRight, AppIcons.alignHorizontalJustifyEnd),
+      (strings.pillReset, AppIcons.rotateCcw),
     ];
     return Padding(
-      padding: const EdgeInsets.fromLTRB(18, 0, 12, 6),
+      padding: PreferenceLayout.actionPadding.copyWith(top: 8, bottom: 8),
       child: Wrap(
         alignment: WrapAlignment.spaceBetween,
         crossAxisAlignment: WrapCrossAlignment.center,
@@ -176,11 +178,11 @@ class _PillSetupState extends State<PillSetup> {
       const SizedBox(height: 12),
       _direction(
         context,
-        Icons.accessibility_new_rounded,
+        AppIcons.accessibility,
         strings.pillLocation(widget.status.pillLabel),
       ),
       const SizedBox(height: 10),
-      _direction(context, Icons.toggle_on_outlined, strings.pillConfirm),
+      _direction(context, AppIcons.toggleRight, strings.pillConfirm),
     ],
   );
 
@@ -199,8 +201,11 @@ class _PillSetupState extends State<PillSetup> {
       strings.pillBlocked,
       style: Theme.of(context).textTheme.titleSmall,
     ),
-    shape: const Border(),
-    collapsedShape: const Border(),
+    tilePadding: EdgeInsets.symmetric(horizontal: PreferenceLayout.inset),
+    shape: RoundedRectangleBorder(borderRadius: PreferenceLayout.radius),
+    collapsedShape: RoundedRectangleBorder(
+      borderRadius: PreferenceLayout.radius,
+    ),
     childrenPadding: const EdgeInsets.fromLTRB(18, 0, 18, 6),
     children: [
       Text(

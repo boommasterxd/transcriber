@@ -40,22 +40,7 @@ void main() {
         () => rootBundle.loadString('docs/$file'),
       );
       await tester.pumpAndSettle();
-      final chapter = strings.isDe ? 'KI-Anbieter' : 'AI providers';
-      await tester.scrollUntilVisible(
-        find.text(chapter),
-        300,
-        scrollable: find
-            .descendant(
-              of: find.byType(ListView).last,
-              matching: find.byType(Scrollable),
-            )
-            .first,
-      );
-      await _tap(tester, chapter);
-      await _expectPolicyContents(tester, strings, source!, chapter);
-      await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
-      expect(find.text(chapter), findsOneWidget);
+      await _expectPolicyContents(tester, strings, source!);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(find.text(strings.cloudNotice), findsOneWidget);
@@ -70,6 +55,7 @@ void main() {
     addTearDown(database.close);
     FlutterSecureStorage.setMockInitialValues({});
     SharedPreferences.setMockInitialValues({});
+    final requests = _trackKeyboardRequests(tester);
     final repository = SettingsRepository(database);
     const settings = AppSettings(
       appearance: AppearanceSettings(language: AppLanguage.en),
@@ -106,6 +92,9 @@ void main() {
 
     await _tap(tester, strings.setLlm);
     await _tap(tester, strings.obNext);
+    expect(find.text(strings.setupDictation(desktop: false)), findsOneWidget);
+    await _tap(tester, strings.obNext);
+    expect(requests.toSet(), {'getStatus', 'checkPermissionStatus'});
     expect((await repository.load()).onboarded, isFalse);
     await _tap(tester, strings.updateOnLaunch);
     await _tap(tester, strings.obStart);
@@ -122,22 +111,23 @@ Future<void> _expectPolicyContents(
   WidgetTester tester,
   AppStrings strings,
   String source,
-  String chapter,
 ) async {
-  final chapterSource = source.split('## $chapter\n\n').last;
-  final paragraph = chapterSource
+  final providers = strings.isDe ? 'KI-Anbieter' : 'AI providers';
+  final paragraph = source
+      .split('## $providers\n\n')
+      .last
       .split('\n')
       .firstWhere((line) => line.isNotEmpty && !line.startsWith('### '));
-  expect(find.text(paragraph), findsOneWidget);
   final dictionary = strings.isDe
       ? 'Wörterbuch und Textbereinigung'
       : 'Dictionary and text cleanup';
-  await tester.scrollUntilVisible(
-    find.text(dictionary),
-    200,
-    scrollable: find.byType(Scrollable).last,
-  );
-  expect(find.text(dictionary), findsOneWidget);
+  final lastHeading = source.split('\n### ').last.split('\n').first;
+  for (final label in [providers, paragraph, dictionary, lastHeading]) {
+    final block = find.text(label);
+    await tester.ensureVisible(block);
+    await tester.pumpAndSettle();
+    expect(block.hitTestable(), findsOneWidget);
+  }
 }
 
 Future<void> _openSetup(
@@ -175,4 +165,22 @@ Future<void> _tap(WidgetTester tester, String label) async {
   await tester.pumpAndSettle();
   await tester.tap(target);
   await tester.pumpAndSettle();
+}
+
+List<String> _trackKeyboardRequests(WidgetTester tester) {
+  final messenger = tester.binding.defaultBinaryMessenger;
+  const channel = MethodChannel('app/keyboard/settings');
+  const permissions = MethodChannel('flutter.baseflow.com/permissions/methods');
+  final requests = <String>[];
+  messenger.setMockMethodCallHandler(channel, (call) async {
+    requests.add(call.method);
+    return {'enabled': false, 'selected': false};
+  });
+  addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+  messenger.setMockMethodCallHandler(permissions, (call) async {
+    requests.add(call.method);
+    return 0;
+  });
+  addTearDown(() => messenger.setMockMethodCallHandler(permissions, null));
+  return requests;
 }

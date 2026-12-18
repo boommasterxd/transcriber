@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/l10n/app_strings.dart';
+import '../../core/theme/app_icons.dart';
 import '../../core/toast.dart';
 import '../../data/models/transcript_note.dart';
 import '../../state/notes_controller.dart';
@@ -76,7 +77,6 @@ void _offerUndo(
             : strings.notesDeleted(batch.length),
       ),
       behavior: SnackBarBehavior.floating,
-      persist: true,
       showCloseIcon: true,
       action: SnackBarAction(
         label: strings.undo,
@@ -120,7 +120,7 @@ Future<bool> _retryRestore(BuildContext context, AppStrings strings) =>
       context,
       AppDialog(
         title: strings.restoreFailed,
-        symbol: const Icon(Icons.restore_rounded),
+        symbol: const Icon(AppIcons.history),
         labels: (cancel: strings.dismiss, confirm: strings.retry),
       ),
       barrierDismissible: false,
@@ -138,12 +138,24 @@ Future<void> _finalizeDeletion(
 }
 
 /// Confirms deletion in a dialog. Returns true if the user chose to delete.
-Future<bool> confirmDeleteNote(BuildContext context, AppStrings strings) =>
+Future<bool> confirmAndDeleteNote(
+  BuildContext context,
+  WidgetRef ref,
+  String id,
+  AppStrings strings,
+) async {
+  if (!await _confirmDeleteNote(context, strings) || !context.mounted) {
+    return false;
+  }
+  return deleteNoteWithUndo(context, ref, id, strings);
+}
+
+Future<bool> _confirmDeleteNote(BuildContext context, AppStrings strings) =>
     showDecision(
       context,
       AppDialog(
         title: strings.deleteNoteTitle,
-        symbol: const Icon(Icons.delete_outline_rounded),
+        symbol: const Icon(AppIcons.trash2),
         content: Text(strings.deleteNoteBody),
         labels: (cancel: strings.cancel, confirm: strings.delete),
         destructive: true,

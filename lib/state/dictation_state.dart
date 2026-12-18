@@ -51,6 +51,12 @@ class DictationState {
   DictationMode get mode =>
       selection.delivery ?? DictationMode.forModel(provider, modelId);
 
+  bool get isLive =>
+      phase == DictationPhase.recording || phase == DictationPhase.correcting;
+  bool get isPaused => phase == DictationPhase.paused;
+  bool get canTogglePause => isLive || isPaused;
+  bool get isBusy => isActive && !canTogglePause;
+
   bool get isActive => switch (phase) {
     DictationPhase.connecting ||
     DictationPhase.recording ||

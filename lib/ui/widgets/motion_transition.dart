@@ -163,10 +163,13 @@ class MotionSwap extends StatelessWidget {
   Widget build(BuildContext context) {
     // Keep pane opacities complementary. Short labels overlap less so the
     // outgoing glyphs do not obscure the new text.
-    final duration = AppTheme.motion(context, crossFade ? 280 : 210);
+    final duration = AppTheme.motion(
+      context,
+      crossFade ? AppMotion.expand : AppMotion.swap,
+    );
     return AnimatedSwitcher(
       duration: duration,
-      reverseDuration: crossFade ? duration : AppTheme.motion(context, 180),
+      reverseDuration: crossFade ? duration : AppTheme.motion(context),
       switchInCurve: crossFade
           ? AppMotion.fade
           : const Interval(.10, 1, curve: AppMotion.fade),
@@ -295,7 +298,7 @@ class _MotionPaneState extends State<MotionPane>
   }
 
   void _play() {
-    _clock.duration = Duration(milliseconds: widget._sliver ? 210 : 250);
+    _clock.duration = widget._sliver ? AppMotion.swap : AppMotion.expand;
     _clock.forward(from: 0);
   }
 

@@ -1,3 +1,4 @@
+import '../audio/live_recording.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../data/models/app_settings.dart';
 import '../../data/models/speech_preferences.dart';
@@ -17,6 +18,7 @@ final class ProcessingInput {
     required this.source,
     this.knownDurationSec,
     this.settings,
+    this.live,
     this.approvedSpeech,
   });
 
@@ -29,6 +31,7 @@ final class ProcessingInput {
 
   /// A recovered upload uses the speech options shown at confirmation.
   final SpeechPreferences? approvedSpeech;
+  final RecordingTranscript? live;
 
   String get audioPath => audio.path;
 }

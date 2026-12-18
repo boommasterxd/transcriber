@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../services/service_exceptions.dart';
 import '../../../widgets/buttons.dart';
@@ -32,6 +33,15 @@ class ProcessingErrorPresentation {
         dismissLabel: strings.dismiss,
         opensSettings: false,
         saveFailed: true,
+      );
+    }
+    if (error is EmptyTranscriptException) {
+      return ProcessingErrorPresentation(
+        title: strings.noSpeech,
+        body: strings.noSpeechHint(live: error.live),
+        actionLabel: strings.retry,
+        dismissLabel: strings.dismiss,
+        opensSettings: false,
       );
     }
     final opensSettings = error is MissingApiKeyException;
@@ -114,10 +124,10 @@ class ProcessingErrorContent extends StatelessWidget {
       children: [
         StateMark(
           presentation.opensSettings
-              ? Icons.key_rounded
+              ? AppIcons.keyRound
               : presentation.saveFailed
-              ? Icons.save_outlined
-              : Icons.graphic_eq_rounded,
+              ? AppIcons.save
+              : AppIcons.audioLines,
         ),
         SizedBox(height: _isScreen ? 20 : 16),
         _ErrorMessage(presentation: presentation, layout: layout),
@@ -140,10 +150,10 @@ class ProcessingErrorContent extends StatelessWidget {
   }
 
   IconData get _actionIcon => presentation.opensSettings
-      ? Icons.settings_outlined
+      ? AppIcons.settings
       : presentation.saveFailed
-      ? Icons.save_outlined
-      : Icons.refresh_rounded;
+      ? AppIcons.save
+      : AppIcons.refreshCw;
 }
 
 class _ErrorMessage extends StatelessWidget {

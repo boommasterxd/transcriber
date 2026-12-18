@@ -26,8 +26,8 @@ class _PressableScaleState extends State<PressableScale>
     with SingleTickerProviderStateMixin {
   late final _press = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 90),
-    reverseDuration: const Duration(milliseconds: 165),
+    duration: AppMotion.press,
+    reverseDuration: AppMotion.feedback,
   )..addStatusListener(_finishTap);
   bool _held = false;
 

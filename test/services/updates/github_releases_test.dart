@@ -33,6 +33,7 @@ Map<String, Object> _tag(String version) => {
 };
 
 void main() {
+  test('desktop requires the matching asset and checksums', _desktopAssets);
   test(
     'compares stable tags numerically and refuses ambiguous release files',
     () {
@@ -111,4 +112,42 @@ void main() {
     addTearDown(client.close);
     await expectLater(client.list(), throwsA(UpdateFailure.network));
   });
+}
+
+void _desktopAssets() {
+  final tag = _tag('1.2.3');
+  final assets = tag['assets']! as List;
+  const names = {
+    ReleasePackage.deb: 'linux-x86_64.deb',
+    ReleasePackage.rpm: 'linux-x86_64.rpm',
+    ReleasePackage.appImage: 'linux-x86_64.AppImage',
+    ReleasePackage.windows: 'windows-x64.exe',
+  };
+  Uri? download(ReleasePackage format) =>
+      AppRelease.parse([tag], package: format).single.desktopDownload;
+  for (final suffix in names.values) {
+    assets.add({
+      'name': 'transcriber-1.2.3-$suffix',
+      'size': 20,
+      'state': 'uploaded',
+      'digest': 'sha256:$_hash',
+      'browser_download_url': 'https://example.invalid/',
+    });
+  }
+  for (final format in names.keys) {
+    expect(download(format), isNull);
+  }
+  for (final os in ['linux', 'windows']) {
+    assets.add({'name': 'SHA256SUMS-$os', 'state': 'uploaded'});
+  }
+  for (final entry in names.entries) {
+    expect(
+      download(entry.key).toString(),
+      'https://github.com/boommasterxd/transcriber/releases/download/v1.2.3/transcriber-1.2.3-${entry.value}',
+    );
+  }
+  expect(download(ReleasePackage.unknown), isNull);
+  assets.add(assets.last);
+  expect(download(ReleasePackage.windows), isNull);
+  expect(download(ReleasePackage.deb), isNotNull);
 }

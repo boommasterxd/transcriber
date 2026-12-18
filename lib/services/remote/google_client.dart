@@ -6,6 +6,7 @@ import '../../data/models/processing_speed.dart'
     show RemoteStage, supportsSpeed;
 import '../../data/models/remote_provider.dart';
 import '../../data/models/transcription_result.dart';
+import '../audio/lossless_wave.dart';
 import '../service_exceptions.dart';
 import 'gemini_interaction.dart';
 import 'gemini_upload_uri.dart';
@@ -140,8 +141,21 @@ class GoogleClient
     final length = await file.validate(cancellation: cancellation);
     cancellation?.throwIfCancelled();
     if (_closed) throw StateError('The Gemini client is closed.');
-    // Bound the extra Base64 traffic to 342 KiB. Large files stay binary.
-    if (length <= 1024 * 1024) {
+    // Four MiB remains below the total inline limit even after Base64.
+    const inlineLimit = 4 * 1024 * 1024;
+    final flac = file.isFile ? await losslessWave(file.path, length) : null;
+    cancellation?.throwIfCancelled();
+    if (_closed) throw StateError('The Gemini client is closed.');
+    if (flac != null && flac.length <= inlineLimit) {
+      return _interact(
+        AudioUpload.lossless(flac, file.speech),
+        flac.length,
+        modelId,
+        languageCode,
+        cancellation,
+      );
+    }
+    if (length <= inlineLimit) {
       return _interact(file, length, modelId, languageCode, cancellation);
     }
     _fileCleanup.reserve();
@@ -311,13 +325,15 @@ class GoogleClient
   ) async {
     var state = initialState ?? 'PROCESSING';
     final stopwatch = Stopwatch()..start();
-    // Probe early for near-ready uploads, then back off to the normal cadence.
+    // The upload can be ready almost immediately. Spend at most one extra
+    // status read near the start, then retain the normal two-second cadence.
     var probes = 0;
     while (state == 'PROCESSING') {
       var remaining = _remainingPollTime(stopwatch);
       final interval = switch (probes++) {
-        0 => pollInterval ~/ 4,
-        1 => pollInterval ~/ 2,
+        0 => pollInterval ~/ 16,
+        1 => pollInterval ~/ 4,
+        2 => pollInterval ~/ 2,
         _ => pollInterval,
       };
       await waitForRemotePoll(

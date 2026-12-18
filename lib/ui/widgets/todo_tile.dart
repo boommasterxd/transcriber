@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/platform.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_theme.dart';
+import 'motion_icons.dart';
 
 /// A whole-row target that exposes its checked state to screen readers.
 class TodoTile extends StatefulWidget {
@@ -36,7 +38,6 @@ class _TodoTileState extends State<TodoTile>
   Widget build(BuildContext context) {
     super.build(context);
     final palette = context.palette;
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final radius = BorderRadius.circular(16);
     return Semantics(
       container: true,
@@ -45,9 +46,7 @@ class _TodoTileState extends State<TodoTile>
       label: widget.text,
       onTap: widget.onToggle,
       child: AnimatedContainer(
-        duration: reduceMotion
-            ? Duration.zero
-            : const Duration(milliseconds: 200),
+        duration: AppTheme.motion(context),
         curve: AppMotion.fade,
         decoration: BoxDecoration(
           color: widget.done ? palette.accentSoft : palette.surface,
@@ -64,34 +63,22 @@ class _TodoTileState extends State<TodoTile>
             onFocusChange: _onFocusChange,
             borderRadius: radius,
             excludeFromSemantics: true,
-            child: ExcludeSemantics(child: _content(context, reduceMotion)),
+            child: ExcludeSemantics(child: _content(context)),
           ),
         ),
       ),
     );
   }
 
-  Widget _content(BuildContext context, bool reduceMotion) {
+  Widget _content(BuildContext context) {
     final palette = context.palette;
     return Padding(
-      padding: const EdgeInsets.all(14),
+      padding: isDesktop
+          ? const EdgeInsets.symmetric(horizontal: 12, vertical: 10)
+          : const EdgeInsets.all(14),
       child: Row(
         children: [
-          AnimatedSwitcher(
-            duration: reduceMotion
-                ? Duration.zero
-                : const Duration(milliseconds: 220),
-            switchInCurve: AppMotion.fade,
-            switchOutCurve: AppMotion.fade,
-            transitionBuilder: (child, anim) => FadeTransition(
-              opacity: anim,
-              child: ScaleTransition(
-                scale: anim.drive(Tween(begin: .84, end: 1.0)),
-                child: child,
-              ),
-            ),
-            child: _TodoMark(done: widget.done),
-          ),
+          _TodoMark(done: widget.done),
           const SizedBox(width: 12),
           Expanded(
             child: Text(
@@ -112,22 +99,33 @@ class _TodoTileState extends State<TodoTile>
 }
 
 class _TodoMark extends StatelessWidget {
-  _TodoMark({required this.done}) : super(key: ValueKey(done));
+  const _TodoMark({required this.done});
 
   final bool done;
 
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    return Container(
-      width: 24,
-      height: 24,
+    final size = AppTheme.toolbarIconSize;
+    return AnimatedContainer(
+      duration: AppTheme.motion(context),
+      curve: AppMotion.fade,
+      width: size,
+      height: size,
+      alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: done ? palette.action : null,
+        color: palette.action.withValues(alpha: done ? 1 : 0),
         shape: BoxShape.circle,
-        border: done ? null : Border.all(color: palette.muted, width: 1.5),
+        border: Border.all(
+          color: done ? palette.action : palette.muted,
+          width: AppTheme.toggleOutlineWidth(size),
+        ),
       ),
-      child: done ? Icon(Icons.check, color: palette.onAction, size: 16) : null,
+      child: CheckStroke(
+        checked: done,
+        color: palette.onAction,
+        size: isDesktop ? 13 : 16,
+      ),
     );
   }
 }

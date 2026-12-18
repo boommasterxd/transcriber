@@ -11,20 +11,26 @@ enum CleanupMode { off, automatic, advanced }
 /// Settings shared by the main, share, keyboard and accessibility engines.
 final class SpeechPreferences {
   const SpeechPreferences({
+    this.approvals = (liveRecordingFor: '', legacyProviderLock: false),
     this.speeds = const ProcessingSpeeds(),
     this.recordings = CleanupMode.off,
     this.dictation = CleanupMode.automatic,
     this.words = const [],
     this.editor,
-    this.legacyProviderLock = false,
   });
+
+  final ({String liveRecordingFor, bool legacyProviderLock}) approvals;
+  String get liveRecordingFor => approvals.liveRecordingFor;
+
+  bool streamsRecording(RemoteModelSelection model) =>
+      liveRecordingFor == '${model.provider.id}/${model.modelId}';
 
   final ProcessingSpeeds speeds;
   final CleanupMode recordings;
   final CleanupMode dictation;
   final List<String> words;
   final CleanupEditor? editor;
-  final bool legacyProviderLock;
+  bool get legacyProviderLock => approvals.legacyProviderLock;
 
   bool get advanced =>
       recordings == CleanupMode.advanced || dictation == CleanupMode.advanced;
@@ -40,6 +46,10 @@ final class SpeechPreferences {
       return this;
     }
     return SpeechPreferences(
+      approvals: (
+        liveRecordingFor: liveRecordingFor,
+        legacyProviderLock: false,
+      ),
       recordings: recordings == CleanupMode.advanced
           ? CleanupMode.off
           : recordings,
@@ -77,21 +87,26 @@ final class SpeechPreferences {
   }
 
   SpeechPreferences copyWith({
+    String? liveRecordingFor,
     ProcessingSpeeds? speeds,
     CleanupMode? recordings,
     CleanupMode? dictation,
     List<String>? words,
     CleanupEditor? editor,
   }) => SpeechPreferences(
+    approvals: (
+      liveRecordingFor: liveRecordingFor ?? this.liveRecordingFor,
+      legacyProviderLock: editor == null && legacyProviderLock,
+    ),
     speeds: speeds ?? this.speeds,
     recordings: recordings ?? this.recordings,
     dictation: dictation ?? this.dictation,
     words: words == null ? this.words : List.unmodifiable(words),
     editor: editor ?? this.editor,
-    legacyProviderLock: editor == null && legacyProviderLock,
   );
 
   String encode() => jsonEncode({
+    if (liveRecordingFor.isNotEmpty) 'liveRecordingFor': liveRecordingFor,
     'recordings': recordings.name,
     'dictation': dictation.name,
     'words': words,
@@ -124,12 +139,17 @@ final class SpeechPreferences {
     }
 
     return SpeechPreferences(
+      approvals: (
+        legacyProviderLock: legacy || data['legacyProviderLock'] == true,
+        liveRecordingFor: data['liveRecordingFor'] is String
+            ? data['liveRecordingFor'] as String
+            : '',
+      ),
       speeds: ProcessingSpeeds.decode(data['speeds']),
       recordings: mode('recordings', CleanupMode.off),
       dictation: mode('dictation', CleanupMode.automatic),
       words: List.unmodifiable(words.take(maxWords)),
       editor: editor,
-      legacyProviderLock: legacy || data['legacyProviderLock'] == true,
     );
   }
 

@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/platform.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../data/models/note_history.dart';
@@ -20,11 +22,7 @@ class SwipeDeleteBackground extends StatelessWidget {
         color: palette.coral,
         borderRadius: BorderRadius.circular(18),
       ),
-      child: const Icon(
-        Icons.delete_outline_rounded,
-        color: Colors.black,
-        size: 24,
-      ),
+      child: const Icon(AppIcons.trash2, color: Colors.black, size: 24),
     );
   }
 }
@@ -64,7 +62,8 @@ class _DismissibleHistoryNoteState
 
   @override
   Widget build(BuildContext context) {
-    final duration = AppTheme.motion(context, 180);
+    if (isDesktop) return widget.child;
+    final duration = AppTheme.motion(context);
     // Dismissible samples the duration when it creates its move controller.
     return Dismissible(
       key: ValueKey((widget.note.id, duration)),

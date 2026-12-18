@@ -70,7 +70,7 @@ class _RecordRoute extends PageRouteBuilder<void> {
         transitionDuration: origin.duration(context),
         reverseTransitionDuration: AppTheme.motion(
           context,
-          origin.split ? 265 : 315,
+          origin.split ? AppMotion.pageExit : AppMotion.sheetExit,
         ),
         pageBuilder: (_, animation, _) => RecordScreen(
           key: hold?.key,

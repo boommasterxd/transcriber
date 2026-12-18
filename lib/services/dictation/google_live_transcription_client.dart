@@ -1,11 +1,14 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
 import '../../data/catalog/dictation_plan.dart';
+import 'dictation_timing.dart';
 import 'live_failure_classifier.dart';
 import 'live_socket.dart';
 import 'live_transcription.dart';
 import 'setup_rejection.dart';
+import 'speech_activity.dart';
 
 /// Gemini Live transcription client with the API key in a handshake header.
 final class GoogleLiveTranscriptionClient
@@ -36,8 +39,20 @@ final class GoogleLiveTranscriptionClient
   final LiveTranscriptionConfig _config;
   String _previous = '';
   String _draft = '';
+  final _activity = SpeechActivity();
   bool _sentAudio = false;
+  bool _silentInput = true;
+  final _sinceSpeech = Stopwatch();
+  int? _responseMs;
   bool _finishing = false;
+  _AudioAfterFinal _tail = _AudioAfterFinal.unconfirmed;
+  int _quietBytes = 0;
+  int _learningBytes = 0;
+  bool _turnComplete = false;
+  bool _processing = false;
+  bool _disconnected = false;
+  Completer<void>? _response;
+  Timer? _revisionTimer;
 
   @override
   Future<void> connect() => connectWithSetup(liveUri, {
@@ -46,8 +61,9 @@ final class GoogleLiveTranscriptionClient
 
   @override
   void addAudio(Uint8List pcm) {
-    if (activeSocket == null || pcm.isEmpty || isClosed) return;
+    if (activeSocket == null || pcm.isEmpty || isClosed || _finishing) return;
     _sentAudio = true;
+    _observeTail(pcm);
     send({
       'realtimeInput': {
         'audio': {
@@ -58,12 +74,114 @@ final class GoogleLiveTranscriptionClient
     });
   }
 
+  void _observeTail(Uint8List pcm) {
+    final activity = _activity.classify(pcm, _config.sampleRate);
+    if (activity != AudioActivity.silent) _silentInput = false;
+    if (activity == AudioActivity.possibleSpeech) {
+      _sinceSpeech
+        ..reset()
+        ..start();
+    }
+    if (_tail == _AudioAfterFinal.unconfirmed) return;
+    if (_learningBytes > 0 || activity == AudioActivity.possibleSpeech) {
+      _learningBytes += pcm.length;
+      if (_learningBytes > _activity.stationarySamples * 2) {
+        _tail = _AudioAfterFinal.unconfirmed;
+        _turnComplete = false;
+        return;
+      }
+      // A new steady noise floor needs several frames to identify. Until
+      // confirmed, treat the whole run as potential speech.
+      if (activity != AudioActivity.background) return;
+      _quietBytes += _learningBytes;
+      _learningBytes = 0;
+    } else {
+      _quietBytes += pcm.length;
+    }
+    _tail = _tail.include(activity);
+  }
+
   @override
-  Future<void> finish() {
+  Future<void> finish() => DictationTiming.transcription.measure(_finish);
+
+  Future<void> _finish() async {
+    if (isClosed || activeSocket == null) return;
     _finishing = true;
-    return sendAndAwaitFinal({
+    final alreadyComplete = _turnComplete && _tail == _AudioAfterFinal.none;
+    const limit = Duration(seconds: 4);
+    final elapsed = Stopwatch()..start();
+    send({
       'realtimeInput': {'audioStreamEnd': true},
     });
+    await writesDrained.timeout(limit);
+    if (isClosed || _disconnected) return;
+    if (alreadyComplete && _turnComplete && _fullySettled) return;
+    final response = _response = Completer<void>();
+    _allowRevision();
+    try {
+      await response.future.timeout(limit - elapsed.elapsed, onTimeout: () {});
+    } finally {
+      _revisionTimer?.cancel();
+      _revisionTimer = null;
+      _response = null;
+    }
+  }
+
+  // Only count quiet time while the server is no longer processing. A slow
+  // setup exchange suggests the end marker may also take longer to round-trip.
+  void _allowRevision() {
+    if (_response == null) return;
+    if (_silentInput && !_processing) {
+      _revisionTimer ??= Timer(const Duration(milliseconds: 150), _complete);
+      return;
+    }
+    if (!_hasConfirmation) {
+      _revisionTimer?.cancel();
+      _revisionTimer = null;
+      return;
+    }
+    // Count only quiet PCM following the latest authoritative transcript.
+    // Never discount a pending draft, speech or an unfinished server turn.
+    final silence = _tail == _AudioAfterFinal.silence;
+    final minimum = _turnComplete && silence ? 250 : 550;
+    // A completed speech turn is a better latency sample than a cold
+    // handshake. Keep the setup budget while a boundary is missing.
+    final estimate = _turnComplete ? _responseMs : null;
+    final budget = ((estimate ?? setupTime.inMilliseconds) * 2 + 150).clamp(
+      minimum,
+      1200,
+    );
+    final quietMs = _quietBytes * 500 ~/ _config.sampleRate;
+    final ms = _turnComplete && quietMs >= (silence ? 250 : 400)
+        ? (budget - quietMs).clamp(silence ? 150 : 250, budget)
+        : budget;
+    _revisionTimer ??= Timer(Duration(milliseconds: ms), _complete);
+  }
+
+  /// A file replacement must never consume a timed-out partial transcript.
+  bool get recordingConfirmed =>
+      !_disconnected && (_hasConfirmation || (_silentInput && !_processing));
+
+  bool get _hasConfirmation => !_processing && !_needsFinal;
+
+  bool get _needsFinal =>
+      _learningBytes != 0 || _tail == _AudioAfterFinal.unconfirmed;
+
+  bool get _fullySettled => _hasConfirmation && _tail == _AudioAfterFinal.none;
+
+  void _complete() {
+    _response?.complete();
+    _response = null;
+  }
+
+  @override
+  void onClosing() => _complete();
+
+  @override
+  void handleTransportFailure(String? code) {
+    _disconnected = true;
+    super.handleTransportFailure(code);
+    _complete();
   }
 
   Map<String, Object> _setupMessage() {
@@ -140,20 +258,34 @@ final class GoogleLiveTranscriptionClient
       rejectMalformedResponse();
       return;
     }
+    if (content.containsKey('turnComplete') &&
+        content['turnComplete'] is! bool) {
+      rejectMalformedResponse();
+      return;
+    }
+    final complete = content['turnComplete'] == true;
+    final wasProcessing = _processing;
+    if (complete || content.containsKey('interactionStatus')) {
+      _processing = content['interactionStatus'] == 'IN_PROGRESS';
+    }
     if (!_emitTranscript(content, 'interimInputTranscription', partial: true)) {
       return;
     }
     if (!_emitTranscript(content, 'inputTranscription', partial: false)) {
       return;
     }
-    if (content.containsKey('turnComplete') &&
-        content['turnComplete'] is! bool) {
-      rejectMalformedResponse();
-      return;
+    // A turn boundary may precede the corresponding input transcript.
+    if (complete && !_processing) {
+      _turnComplete = true;
+      if (_fullySettled || !_sentAudio) _complete();
+    } else if (wasProcessing &&
+        content['interactionStatus'] == 'IDLE' &&
+        _fullySettled) {
+      // The final transcript and the end of processing can arrive separately.
+      // IDLE alone is never confirmation of a draft or of additional audio.
+      _complete();
     }
-    if (content['turnComplete'] == true) {
-      completeFinalization();
-    }
+    if (_finishing) _allowRevision();
   }
 
   bool _emitTranscript(
@@ -177,11 +309,26 @@ final class GoogleLiveTranscriptionClient
     }
     final text = rawText.trim();
     if (text.isEmpty && !snapshot) return true;
+    // An earlier final may arrive while the last spoken frame is still in
+    // the sender queue. Keep that text but don't let it confirm unsent speech.
+    final pendingSpeech = _needsFinal && hasQueuedWrites;
+    _silentInput = false;
+    if (!partial && !pendingSpeech && _sinceSpeech.isRunning) {
+      final elapsed = _sinceSpeech.elapsedMilliseconds;
+      _sinceSpeech.stop();
+      if (elapsed > 0) _responseMs = elapsed;
+    }
+    _learningBytes = 0;
+    _quietBytes = 0;
+    _tail = partial || pendingSpeech
+        ? _AudioAfterFinal.unconfirmed
+        : _AudioAfterFinal.none;
+    if (partial) _turnComplete = false;
     _observe(text, partial);
     emit(
       partial ? LiveTranscriptionPartial(text) : LiveTranscriptionFinal(text),
     );
-    if (!partial) completeFinalization();
+    if (_fullySettled) _complete();
     return true;
   }
 
@@ -208,4 +355,18 @@ final class GoogleLiveTranscriptionClient
     'wss://generativelanguage.googleapis.com/ws/'
     'google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent',
   );
+}
+
+/// Never filter or drop audio. Only classify the tail *after* a server final
+/// to decide whether another final is still expected. One non-quiet frame
+/// latches the normal deadline until the next authoritative transcript.
+enum _AudioAfterFinal {
+  none,
+  silence,
+  quiet,
+  unconfirmed;
+
+  _AudioAfterFinal include(AudioActivity activity) {
+    return activity == AudioActivity.silent && this != quiet ? silence : quiet;
+  }
 }

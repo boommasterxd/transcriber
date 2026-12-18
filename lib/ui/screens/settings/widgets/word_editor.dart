@@ -3,13 +3,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/platform.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_palette.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../../data/models/speech_preferences.dart';
 import '../../../../state/settings_controller.dart';
 import '../../../../state/speech_preferences_controller.dart';
 import '../../../widgets/motion.dart';
 import '../../../widgets/state_message.dart';
-import '../../../widgets/glass.dart';
+import '../../../widgets/preference_layout.dart';
 import '../../../widgets/motion_transition.dart';
 
 /// The keyboard action and the trailing button submit the same edit.
@@ -92,10 +95,10 @@ class _WordEditorState extends ConsumerState<WordEditor> {
           IconButton(
             tooltip: s.cancel,
             onPressed: _busy ? null : widget.onDone,
-            icon: const Icon(Icons.close_rounded, size: 20),
+            icon: const Icon(AppIcons.x, size: 20),
           )
         else
-          const SizedBox(width: 19),
+          SizedBox(width: isDesktop ? 12 : 19),
         Expanded(
           child: CallbackShortcuts(
             bindings: {
@@ -105,39 +108,41 @@ class _WordEditorState extends ConsumerState<WordEditor> {
             child: MotionSize(child: _field(s)),
           ),
         ),
-        ValueListenableBuilder(
-          valueListenable: _controller,
-          builder: (_, value, _) {
-            final filled = value.text.trim().isNotEmpty;
-            return IconButton.filled(
-              tooltip: _editing ? s.shSave : s.wordAdd,
-              onPressed: _busy ? null : _submit,
-              style: IconButton.styleFrom(
-                backgroundColor: filled ? p.action : p.accentSoft,
-                foregroundColor: filled ? p.onAction : p.accentDeep,
-              ),
-              icon: MotionSwap(
-                value: _busy,
-                child: _busy
-                    ? BusyDots(label: s.loading, width: 23)
-                    : Icon(_editing ? Icons.check_rounded : Icons.add_rounded),
-              ),
-            );
-          },
+        IconButton(
+          tooltip: _editing ? s.shSave : s.wordAdd,
+          onPressed: _busy ? null : _submit,
+          color: p.accentDeep,
+          icon: MotionSwap(
+            value: _busy,
+            child: _busy
+                ? BusyDots(label: s.loading, width: 23)
+                : Icon(_editing ? AppIcons.check : AppIcons.plus),
+          ),
         ),
       ],
     );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (_editing)
-          Padding(padding: const EdgeInsets.all(4), child: content)
-        else
-          GlassSurface(
-            radius: 30,
-            padding: const EdgeInsets.all(5),
-            child: content,
+        ListenableBuilder(
+          listenable: _focus,
+          child: content,
+          builder: (context, row) => DecoratedBox(
+            decoration: BoxDecoration(
+              color: p.surface,
+              borderRadius: PreferenceLayout.radius,
+              border: Border.fromBorderSide(
+                _focus.hasFocus
+                    ? p.fieldFocus(context)
+                    : BorderSide(color: p.line),
+              ),
+            ),
+            child: Padding(
+              padding: EdgeInsets.all(isDesktop ? 2 : 5),
+              child: row,
+            ),
           ),
+        ),
         MotionReveal(
           child: _error == null
               ? null
@@ -158,6 +163,7 @@ class _WordEditorState extends ConsumerState<WordEditor> {
     autocorrect: false,
     enableSuggestions: false,
     enableIMEPersonalizedLearning: false,
+    style: isDesktop ? TextStyle(fontSize: AppTheme.actionFontSize) : null,
     maxLines: _editing ? 1 : 4,
     minLines: 1,
     textInputAction: TextInputAction.done,
@@ -168,13 +174,15 @@ class _WordEditorState extends ConsumerState<WordEditor> {
     decoration: InputDecoration(
       isDense: true,
       filled: false,
-      contentPadding: const EdgeInsets.symmetric(vertical: 13),
+      contentPadding: EdgeInsets.symmetric(vertical: isDesktop ? 5 : 13),
       border: InputBorder.none,
       focusedBorder: InputBorder.none,
       enabledBorder: InputBorder.none,
       hintText: _editing ? s.wordEdit : s.wordHint,
-      hintStyle: Theme.of(context).textTheme.bodyLarge
-          ?.copyWith(color: context.palette.muted),
+      hintStyle: Theme.of(context).textTheme.bodyLarge?.copyWith(
+        color: context.palette.muted,
+        fontSize: isDesktop ? AppTheme.actionFontSize : null,
+      ),
     ),
   );
 }

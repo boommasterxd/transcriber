@@ -6,8 +6,9 @@ import 'package:permission_handler/permission_handler.dart';
 
 import '../../../core/fade_edges.dart';
 import '../../../core/l10n/app_strings.dart';
+import '../../../core/platform.dart';
+import '../../../core/theme/app_icons.dart';
 import '../../../core/toast.dart';
-import '../../../data/models/transcript_note.dart';
 import '../../../services/storage/managed_audio_file.dart';
 import '../../../state/providers.dart';
 import '../../../state/recording_controller.dart';
@@ -88,7 +89,10 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
     setState(() => _starting = true);
     var startFailed = false;
     try {
-      final permission = request
+      final permission = isDesktop
+          ? PermissionStatus
+                .granted // The capture backend checks host access.
+          : request
           ? await Permission.microphone.request()
           : await Permission.microphone.status;
       if (!mounted || _cancelling) return;
@@ -169,18 +173,20 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
     var handedOff = false;
     try {
       if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
-      final audio = await cacheManager.registerRecording(result.path);
-      if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
-      final settings = await ref
-          .read(settingsControllerProvider.notifier)
-          .readCurrent();
+      final settingsController = ref.read(settingsControllerProvider.notifier);
+      final (audio, settings) = await (
+        cacheManager.registerRecording(result.path),
+        result.live == null
+            ? settingsController.readCurrent()
+            : Future.value(result.live!.settings),
+      ).wait;
       if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
       final processing = startProcessingRoute(
         context,
-        ProcessingNavigationRequest(
+        ProcessingNavigationRequest.recording(
           audio: audio,
-          source: NoteSource.recording,
           settings: settings,
+          live: result.live,
           knownDurationSec: result.durationSec,
         ),
         replace: true,
@@ -404,7 +410,7 @@ class _RecordingStartFailure extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => StateMessage(
-    icon: Icons.mic_off_outlined,
+    icon: AppIcons.micOff,
     title: message,
     action: FilledButton(onPressed: onRetry, child: Text(retryLabel)),
   );
@@ -423,7 +429,7 @@ class _MicrophoneRequest extends StatelessWidget {
       padding: const EdgeInsets.all(28),
       child: Column(
         children: [
-          const StateMark(Icons.mic_none_rounded),
+          const StateMark(AppIcons.mic),
           const SizedBox(height: 16),
           Text(
             strings.recordMicHelp,

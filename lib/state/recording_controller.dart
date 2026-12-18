@@ -6,6 +6,8 @@ import 'package:record/record.dart';
 import '../services/storage/managed_audio_file.dart';
 import '../services/audio/audio_recorder_service.dart';
 import '../services/audio/recording_limits.dart';
+import '../data/models/speech_preferences.dart';
+import '../services/audio/live_recording.dart';
 import 'providers.dart';
 import 'settings_controller.dart';
 
@@ -61,6 +63,7 @@ class RecordingController extends Notifier<RecordingState> {
   Timer? _ticker;
   StreamSubscription<Amplitude>? _ampSub;
   StreamSubscription<RecordingProgress>? _progressSub;
+  LiveRecording? _live;
   bool _starting = false;
   int _generation = 0;
 
@@ -68,7 +71,10 @@ class RecordingController extends Notifier<RecordingState> {
 
   @override
   RecordingState build() {
-    ref.onDispose(_teardown);
+    ref.onDispose(() {
+      _teardown();
+      unawaited(_live?.cancel());
+    });
     return const RecordingState();
   }
 
@@ -92,6 +98,10 @@ class RecordingController extends Notifier<RecordingState> {
       return false;
     }
     if (!ref.mounted || generation != _generation) return false;
+    final preferences = ref
+        .read(settingsRepositoryProvider)
+        .speechPreferences()
+        .then<SpeechPreferences?>((v) => v, onError: (Object _) => null);
     final settings = await ref
         .read(settingsControllerProvider.notifier)
         .readCurrent();
@@ -101,6 +111,19 @@ class RecordingController extends Notifier<RecordingState> {
     if (!ref.mounted || generation != _generation) {
       await recorder.cancel();
       return false;
+    }
+    final speech = await preferences;
+    if (!ref.mounted || generation != _generation) {
+      await recorder.cancel();
+      return false;
+    }
+    if (speech != null && LiveRecording.supported(settings, speech)) {
+      _live = LiveRecording(
+        path,
+        settings,
+        speech,
+        ref.read(settingsRepositoryProvider).apiKey(settings.asrProvider),
+      );
     }
     state = RecordingState(
       active: true,
@@ -198,19 +221,33 @@ class RecordingController extends Notifier<RecordingState> {
   }
 
   /// Stops and returns (path, durationSec), or null if nothing was captured.
-  Future<({String path, int durationSec})?> stop() async {
+  Future<({String path, int durationSec, RecordingTranscript? live})?>
+  stop() async {
     final recorder = ref.read(audioRecorderProvider);
     final duration = state.elapsedSec;
     final path = _finished ?? await recorder.stop();
     _finished = null;
     _teardown();
+    final live = _live;
+    _live = null;
     state = const RecordingState();
-    if (path == null) return null;
-    return (path: path, durationSec: duration < 1 ? 1 : duration);
+    if (path == null) {
+      await live?.cancel();
+      return null;
+    }
+    final transcript = await live?.finish();
+    return (
+      path: path,
+      durationSec: duration < 1 ? 1 : duration,
+      live: transcript,
+    );
   }
 
   Future<void> cancel() async {
     _generation++;
+    final live = _live;
+    _live = null;
+    await live?.cancel();
     final finished = _finished;
     if (finished == null) {
       await ref.read(audioRecorderProvider).cancel();

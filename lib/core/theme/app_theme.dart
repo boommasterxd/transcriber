@@ -1,43 +1,84 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../platform.dart';
 import 'app_accent.dart';
 import 'app_palette.dart';
 
-/// Travel starts and ends at rest. Use the gentler arrival for short reveals
-/// and symmetric opacity for two surfaces sharing the same transition.
+/// Choose by interaction, independent of screen size and input device.
+/// Continuous gestures and audio meters follow their own input clocks.
 abstract final class AppMotion {
   static const travel = Cubic(.34, 0, .46, 1);
   static const enter = Cubic(.24, .12, .32, 1);
   static const fade = Cubic(.30, 0, .70, 1);
-  static const expand = Duration(milliseconds: 300);
-  static const collapse = Duration(milliseconds: 245);
+
+  static const press = Duration(milliseconds: 90);
+  static const hover = Duration(milliseconds: 120);
+  static const feedback = Duration(milliseconds: 160);
+  static const swap = Duration(milliseconds: 200);
+  static const selection = Duration(milliseconds: 220);
+  static const expand = Duration(milliseconds: 260);
+  static const collapse = Duration(milliseconds: 220);
+  static const page = Duration(milliseconds: 300);
+  static const pageExit = Duration(milliseconds: 240);
+  static const sheet = Duration(milliseconds: 340);
+  static const sheetExit = Duration(milliseconds: 280);
+  static const brand = Duration(milliseconds: 480);
+
+  // Match the native desktop painters in desktop/pill_motion.h.
+  static const indicators = Duration(milliseconds: 1150);
+  static const liveWave = Duration(milliseconds: 3600);
 }
 
-/// Shared geometry and type scale for the phone, split view and keyboard.
+/// Select controls by host, never by screen width or device pixel ratio.
+/// A split Android view still needs the same touch targets as a phone.
 class AppTheme {
   const AppTheme._();
 
   static const fontFamily = 'Roboto';
   static const double tabletMinWidth = 720;
-  static double libraryWidth(double width) => (width * .34).clamp(320.0, 420.0);
+  static double libraryWidth(double width) => isDesktop
+      ? (width * .3).clamp(300.0, 380.0)
+      : (width * .34).clamp(320.0, 420.0);
   static const double dockInset = 14;
-  static const double dockWidth = 384;
+  static double get dockWidth => isDesktop ? 320 : 384;
+  static double get dockPadding => isDesktop ? 4 : 6;
   static const double radiusPill = 9999;
-  static const double actionHeight = 54;
-  static const Size controlSize = Size.square(kMinInteractiveDimension);
-  static const double toolbarIconSize = 24;
-  static const double toolbarGap = 8;
-  static const double radiusCard = 24;
-  static const double radiusSheet = 32;
+  static const double desktopControl = 32;
+  static const double desktopInset = 14;
+  static const double captionHeight = desktopControl + 2 * desktopInset;
+
+  // Keep the title bar accessible without shifting the center of the window.
+  static EdgeInsets dialogInsets({double horizontal = 20}) =>
+      EdgeInsets.symmetric(
+        horizontal: horizontal,
+        vertical: isDesktop ? captionHeight : 20,
+      );
+
+  static double get controlExtent =>
+      isDesktop ? desktopControl : kMinInteractiveDimension;
+  static Size get controlSize => Size.square(controlExtent);
+  static double get actionHeight => isDesktop ? 36 : 54;
+  static EdgeInsets get actionPadding => isDesktop
+      ? const EdgeInsets.symmetric(horizontal: 12, vertical: 6)
+      : const EdgeInsets.symmetric(horizontal: 16, vertical: 10);
+  static double get actionFontSize => isDesktop ? 14 : 16;
+  static double get toolbarIconSize => isDesktop ? 18 : 24;
+  static double get toolbarGap => isDesktop ? 6 : 8;
+
+  // Match the 2/32 switch outline and 1.5/24 task ring at any control size.
+  static double toggleOutlineWidth(double height) => height / 16;
+
+  static double get radiusCard => isDesktop ? 16 : 24;
+  static double get radiusSheet => isDesktop ? 20 : 32;
   static const double gutter = 22;
   static const double readingWidth = 600;
   static const double groupGap = 24;
   static const double rowGap = 12;
 
-  static Duration motion(BuildContext context, [int milliseconds = 200]) =>
-      MediaQuery.disableAnimationsOf(context)
-      ? Duration.zero
-      : Duration(milliseconds: milliseconds);
+  static Duration motion(
+    BuildContext context, [
+    Duration duration = AppMotion.feedback,
+  ]) => MediaQuery.disableAnimationsOf(context) ? Duration.zero : duration;
 
   static AnimationStyle expansionMotion(BuildContext context) =>
       MediaQuery.disableAnimationsOf(context)
@@ -55,37 +96,44 @@ class AppTheme {
   }) => MediaQuery.disableAnimationsOf(context)
       ? AnimationStyle.noAnimation
       : AnimationStyle(
-          duration: Duration(milliseconds: sheet ? 360 : 230),
-          reverseDuration: Duration(milliseconds: sheet ? 300 : 185),
+          duration: sheet ? AppMotion.sheet : AppMotion.selection,
+          reverseDuration: sheet ? AppMotion.sheetExit : AppMotion.feedback,
           curve: sheet ? AppMotion.travel : AppMotion.fade,
           reverseCurve: sheet ? AppMotion.travel : AppMotion.fade,
         );
 
+  static ColorScheme _scheme(AppPalette p, AppAccent accent) =>
+      ColorScheme.fromSeed(
+        seedColor: accent.color,
+        brightness: p.isDark ? Brightness.dark : Brightness.light,
+      ).copyWith(
+        surface: p.bg,
+        surfaceContainerHighest: p.chip,
+        surfaceContainerHigh: p.surface,
+        surfaceContainer: p.surface,
+        onSurface: p.ink,
+        onSurfaceVariant: p.muted,
+        primary: p.action,
+        onPrimary: p.onAction,
+        primaryContainer: p.accentSoft,
+        onPrimaryContainer: p.accentDeep,
+        outline: p.muted,
+        outlineVariant: p.line,
+        error: p.coralInk,
+      );
+
   static ThemeData build(Brightness brightness, AppAccent accent) {
     final p = AppPalette.from(brightness, accent);
-    final scheme =
-        ColorScheme.fromSeed(
-          seedColor: accent.color,
-          brightness: brightness,
-        ).copyWith(
-          surface: p.bg,
-          surfaceContainerHighest: p.chip,
-          surfaceContainerHigh: p.surface,
-          surfaceContainer: p.surface,
-          onSurface: p.ink,
-          onSurfaceVariant: p.muted,
-          primary: p.action,
-          onPrimary: p.onAction,
-          primaryContainer: p.accentSoft,
-          onPrimaryContainer: p.accentDeep,
-          outline: p.muted,
-          outlineVariant: p.line,
-          error: p.coralInk,
-        );
-    final base = ThemeData(useMaterial3: true, colorScheme: scheme);
+    final base = ThemeData(useMaterial3: true, colorScheme: _scheme(p, accent));
+    final type = _textTheme(base.textTheme, p);
+    final button = _buttonStyle();
     return base.copyWith(
       scaffoldBackgroundColor: p.bg,
-      textTheme: _textTheme(base.textTheme, p),
+      textTheme: type,
+      listTileTheme: isDesktop ? _desktopTiles(type) : base.listTileTheme,
+      tooltipTheme: isDesktop
+          ? const TooltipThemeData(waitDuration: Duration(milliseconds: 600))
+          : base.tooltipTheme,
       dividerColor: p.line,
       // Use one quiet, bounded ink response on Android, including dark mode.
       splashFactory: InkRipple.splashFactory,
@@ -94,6 +142,9 @@ class AppTheme {
       hoverColor: p.action.withValues(alpha: 0.04),
       focusColor: p.action.withValues(alpha: 0.09),
       inputDecorationTheme: InputDecorationThemeData(
+        isDense: isDesktop,
+        prefixIconConstraints: isDesktop ? _fieldIcon : null,
+        suffixIconConstraints: isDesktop ? _fieldIcon : null,
         hoverColor: p.action.withValues(alpha: 0.035),
         prefixIconColor: WidgetStateColor.resolveWith(
           (states) => states.contains(WidgetState.focused) ? p.action : p.muted,
@@ -106,6 +157,7 @@ class AppTheme {
         foregroundColor: p.ink,
       ),
       dialogTheme: DialogThemeData(
+        insetPadding: dialogInsets(),
         backgroundColor: p.isDark ? p.surface : p.bg,
         surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
@@ -113,23 +165,22 @@ class AppTheme {
         ),
       ),
       iconButtonTheme: IconButtonThemeData(
-        style: IconButton.styleFrom(minimumSize: controlSize),
+        style: IconButton.styleFrom(
+          minimumSize: controlSize,
+          padding: isDesktop ? const EdgeInsets.all(6) : null,
+          iconSize: isDesktop ? toolbarIconSize : null,
+          visualDensity: isDesktop ? VisualDensity.standard : null,
+        ),
       ),
       textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(
-          foregroundColor: p.accentDeep,
-          minimumSize: controlSize,
-        ),
+        style: TextButton.styleFrom(foregroundColor: p.accentDeep)
+            .merge(button),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(
-          foregroundColor: p.accentDeep,
-          minimumSize: controlSize,
-        ),
+        style: OutlinedButton.styleFrom(foregroundColor: p.accentDeep)
+            .merge(button),
       ),
-      filledButtonTheme: FilledButtonThemeData(
-        style: FilledButton.styleFrom(minimumSize: controlSize),
-      ),
+      filledButtonTheme: FilledButtonThemeData(style: button),
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         backgroundColor: p.isDark ? p.chip : p.bg,
@@ -137,7 +188,7 @@ class AppTheme {
           fontFamily: fontFamily,
           color: p.ink,
           height: 1.32,
-          fontSize: 15,
+          fontSize: isDesktop ? 14 : 15,
           fontWeight: FontWeight.w500,
         ),
         actionTextColor: p.accentDeep,
@@ -153,32 +204,61 @@ class AppTheme {
     );
   }
 
+  static const _fieldIcon = BoxConstraints(
+    minWidth: desktopControl,
+    minHeight: desktopControl,
+  );
+
+  static ButtonStyle _buttonStyle() => ButtonStyle(
+    minimumSize: WidgetStatePropertyAll(controlSize),
+    visualDensity: isDesktop ? VisualDensity.standard : null,
+    padding: isDesktop
+        ? const WidgetStatePropertyAll(
+            EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+          )
+        : null,
+    iconSize: isDesktop ? WidgetStatePropertyAll(toolbarIconSize) : null,
+  );
+
+  static ListTileThemeData _desktopTiles(TextTheme type) => ListTileThemeData(
+    minTileHeight: 40,
+    minVerticalPadding: 7,
+    minLeadingWidth: 20,
+    horizontalTitleGap: 12,
+    contentPadding: const EdgeInsets.symmetric(horizontal: desktopInset),
+    titleTextStyle: type.bodyLarge?.copyWith(
+      fontSize: actionFontSize,
+      height: 1.35,
+    ),
+    subtitleTextStyle: type.bodySmall,
+  );
+
   static TextTheme _textTheme(TextTheme base, AppPalette p) => base
       .apply(bodyColor: p.body, displayColor: p.ink)
       .copyWith(
         headlineLarge: TextStyle(
-          fontSize: 34,
+          fontSize: isDesktop ? 24 : 34,
           height: 1.12,
-          letterSpacing: -1.15,
+          letterSpacing: isDesktop ? -0.65 : -1.15,
           fontWeight: FontWeight.w700,
           color: p.ink,
         ),
         headlineMedium: TextStyle(
-          fontSize: 28,
+          fontSize: isDesktop ? 21 : 28,
           height: 1.15,
-          letterSpacing: -0.8,
+          letterSpacing: isDesktop ? -0.45 : -0.8,
           fontWeight: FontWeight.w700,
           color: p.ink,
         ),
         titleLarge: TextStyle(
-          fontSize: 21,
+          fontSize: isDesktop ? 18 : 21,
           height: 1.24,
           letterSpacing: -0.45,
           fontWeight: FontWeight.w700,
           color: p.ink,
         ),
         titleMedium: TextStyle(
-          fontSize: 17,
+          fontSize: isDesktop ? 15 : 17,
           height: 1.28,
           letterSpacing: -0.25,
           fontWeight: FontWeight.w600,

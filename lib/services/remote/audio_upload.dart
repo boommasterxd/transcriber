@@ -18,9 +18,15 @@ final class AudioUpload {
        _wave = audio,
        _bytes = bytes;
 
+  AudioUpload.lossless(List<int> bytes, this.speech)
+    : path = 'recording.flac',
+      _wave = Stream.value(bytes),
+      _bytes = bytes.length;
+
+  bool get isFile => _wave == null;
   final SpeechPreferences speech;
   CleanupMode get cleanup =>
-      _wave == null ? speech.recordings : speech.dictation;
+      path == 'dictation.wav' && !isFile ? speech.dictation : speech.recordings;
 
   final String path;
   final Stream<List<int>>? _wave;

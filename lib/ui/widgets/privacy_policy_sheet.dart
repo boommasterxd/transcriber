@@ -4,14 +4,17 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/fade_edges.dart';
 import '../../core/l10n/app_strings.dart';
+import '../../core/platform.dart';
+import '../../core/theme/app_icons.dart';
+import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_theme.dart';
-import 'motion_transition.dart';
 import 'app_bottom_sheet.dart';
+import 'buttons.dart';
 import 'content_loading.dart';
 import 'load_failure.dart';
-import 'state_message.dart';
+import 'motion_transition.dart';
 import 'privacy_policy_content.dart';
-import 'surfaces.dart';
+import 'state_message.dart';
 
 class PrivacyPolicySheet extends StatefulWidget {
   const PrivacyPolicySheet({super.key, required this.strings});
@@ -23,183 +26,184 @@ class PrivacyPolicySheet extends StatefulWidget {
 }
 
 class _PrivacyPolicySheetState extends State<PrivacyPolicySheet> {
-  final _history = <PolicyChapter>[];
-  late Future<List<PolicyChapter>> _document;
+  late Future<PolicyDocument> _document = _load();
   bool _linkFailed = false;
 
   AppStrings get strings => widget.strings;
   String get _path =>
       strings.isDe ? 'docs/privacy-policy.md' : 'docs/privacy-policy-en.md';
 
-  @override
-  void initState() {
-    super.initState();
-    _document = _load();
+  Future<PolicyDocument> _load() async =>
+      PolicyDocument.parse(await rootBundle.loadString(_path));
+
+  void _retry() {
+    rootBundle.evict(_path);
+    setState(() {
+      _linkFailed = false;
+      _document = _load();
+    });
   }
-
-  Future<List<PolicyChapter>> _load({bool retry = false}) async {
-    if (retry) rootBundle.evict(_path);
-    return PolicyChapter.parse(await rootBundle.loadString(_path));
-  }
-
-  void _back() => setState(() {
-    _linkFailed = false;
-    _history.removeLast();
-  });
-
-  void _read(PolicyChapter chapter) => setState(() {
-    _linkFailed = false;
-    _history.add(chapter);
-  });
 
   Future<void> _openLink(Uri uri) async {
     if (_linkFailed) setState(() => _linkFailed = false);
-    if (!uri.hasScheme && uri.hasFragment) {
-      final chapters = await _document;
-      final match = chapters.where((item) => item.anchor == uri.fragment);
-      if (!mounted) return;
-      if (match.isNotEmpty) {
-        _read(match.first);
-        return;
-      }
-    } else if (uri.scheme == 'https' || uri.scheme == 'mailto') {
+    if (uri.scheme == 'https' || uri.scheme == 'mailto') {
       try {
         if (await launchUrl(uri, mode: LaunchMode.externalApplication)) return;
       } on PlatformException {
         // Keep the text and the link available for another attempt.
+      } on MissingPluginException {
+        // No platform handler is available.
       }
     }
     if (mounted) setState(() => _linkFailed = true);
   }
 
-  @override
-  Widget build(BuildContext context) => PopScope<void>(
-    canPop: _history.isEmpty,
-    onPopInvokedWithResult: (popped, _) {
-      if (!popped && _history.isNotEmpty) _back();
-    },
-    child: AppBottomSheetFrame(
-      expand: true,
-      child: Material(
-        type: MaterialType.transparency,
-        child: Column(
-          children: [
-            _header(context),
-            MotionReveal(
-              child: !_linkFailed
-                  ? null
-                  : Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 20,
-                        vertical: 8,
-                      ),
-                      child: InlineNotice(strings.openLinkFailed),
-                    ),
-            ),
-            Expanded(
-              child: FutureBuilder<List<PolicyChapter>>(
-                future: _document,
-                builder: _reader,
-              ),
-            ),
-          ],
-        ),
-      ),
-    ),
-  );
-
-  Widget _header(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(
-      AppTheme.gutter,
-      14,
-      AppTheme.gutter,
-      10,
-    ),
-    child: Semantics(
-      header: true,
-      child: PolicyTitle(
-        strings: strings,
-        style: Theme.of(context).textTheme.titleLarge!,
-        inToolbar: true,
-      ),
-    ),
-  );
-
-  Widget _reader(
-    BuildContext context,
-    AsyncSnapshot<List<PolicyChapter>> snapshot,
-  ) {
-    final chapters = snapshot.data;
-    if (chapters == null && !snapshot.hasError) {
-      return FadingScrollView(
-        padding: const EdgeInsets.all(AppTheme.gutter),
-        child: ContentLoading(
-          label: strings.loading,
-          shape: LoadingShape.reader,
-        ),
-      );
+  KeyEventResult _moveToEdge(FocusNode _, KeyEvent event) {
+    final key = event.logicalKey;
+    if (event is! KeyDownEvent ||
+        (key != LogicalKeyboardKey.home && key != LogicalKeyboardKey.end)) {
+      return KeyEventResult.ignored;
     }
-    final chapter = _history.lastOrNull;
-    return MotionPane(
-      value: (chapter, snapshot.hasError),
-      child: FadeEdges(
-        child: ListView(
-          key: PageStorageKey(chapter?.title ?? strings.privacyPolicy),
-          padding: const EdgeInsets.fromLTRB(
-            AppTheme.gutter,
-            0,
-            AppTheme.gutter,
-            20,
+    final scroll = PrimaryScrollController.of(context);
+    if (!scroll.hasClients) return KeyEventResult.ignored;
+    final position = scroll.position;
+    position.jumpTo(
+      key == LogicalKeyboardKey.home
+          ? position.minScrollExtent
+          : position.maxScrollExtent,
+    );
+    return KeyEventResult.handled;
+  }
+
+  @override
+  Widget build(BuildContext context) => AppBottomSheetFrame(
+    expand: true,
+    child: Material(
+      type: MaterialType.transparency,
+      // Scrolling can move paragraphs above the pinned close button. Keep
+      // Tab order tied to the document, independent of screen coordinates.
+      child: FocusTraversalGroup(
+        policy: WidgetOrderTraversalPolicy(),
+        child: Focus(
+          autofocus: true,
+          skipTraversal: true,
+          includeSemantics: false,
+          onKeyEvent: _moveToEdge,
+          child: FutureBuilder<PolicyDocument>(
+            future: _document,
+            builder: _layout,
           ),
-          children: [
-            if (chapters != null && chapters.isNotEmpty) ...[
-              PolicyContent(
-                chapter: chapter ?? chapters.first,
-                onLink: _openLink,
-              ),
-              if (chapter == null) _contents(chapters.skip(1)),
-            ] else ...[
-              LoadFailure(
-                message: strings.openPrivacyPolicyFailed,
-                strings: strings,
-                icon: Icons.shield_outlined,
-                retry: () => setState(() => _document = _load(retry: true)),
-              ),
-            ],
-            if (chapter == null)
-              Padding(
-                padding: const EdgeInsets.only(top: 12),
-                child: PolicyLinkButton(
-                  uri: Uri.https(
-                    'github.com',
-                    '/boommasterxd/transcriber/blob/main/$_path',
-                  ),
-                  title: strings.openOnGithub,
-                  onLink: _openLink,
+        ),
+      ),
+    ),
+  );
+
+  Widget _layout(
+    BuildContext context,
+    AsyncSnapshot<PolicyDocument> snapshot,
+  ) => Column(
+    children: [
+      _header(context, snapshot.data?.title),
+      MotionReveal(
+        child: !_linkFailed
+            ? null
+            : Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppTheme.gutter,
+                  vertical: 8,
                 ),
+                child: InlineNotice(strings.openLinkFailed),
               ),
-          ],
+      ),
+      Expanded(child: _reader(snapshot)),
+    ],
+  );
+
+  Widget _header(BuildContext context, String? title) => Padding(
+    padding: const EdgeInsets.fromLTRB(AppTheme.gutter, 6, 14, 8),
+    child: Row(
+      spacing: 10,
+      children: [
+        Expanded(
+          child: Semantics(
+            container: true,
+            header: true,
+            headingLevel: 1,
+            child: PolicyTitle(
+              strings: strings,
+              style: Theme.of(context).textTheme.headlineMedium!,
+              documentTitle: title ?? strings.privacyPolicy,
+            ),
+          ),
+        ),
+        IconCircleButton(
+          icon: AppIcons.x,
+          semanticLabel: strings.dismiss,
+          onTap: () => Navigator.pop(context),
+        ),
+      ],
+    ),
+  );
+
+  Widget _reader(AsyncSnapshot<PolicyDocument> snapshot) {
+    final document = snapshot.data;
+    const inset = AppTheme.gutter;
+    final viewport = FadingScrollView(
+      color: isDesktop ? DialogTheme.of(context).backgroundColor : null,
+      // Reaching Retry can require scrolling in a short window.
+      key: ValueKey(document),
+      primary: true,
+      padding: const EdgeInsets.fromLTRB(inset, 12, inset, 24),
+      child: snapshot.connectionState != ConnectionState.done
+          ? ContentLoading(label: strings.loading, shape: LoadingShape.reader)
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (document != null)
+                  PolicyContent(document: document, onLink: _openLink)
+                else
+                  LoadFailure(
+                    message: strings.openPrivacyPolicyFailed,
+                    strings: strings,
+                    icon: AppIcons.shield,
+                    retry: _retry,
+                  ),
+                _githubLink(),
+              ],
+            ),
+    );
+    // Desktop scroll behavior already supplies its own scrollbar.
+    return isDesktop ? viewport : Scrollbar(interactive: true, child: viewport);
+  }
+
+  Widget _githubLink() {
+    final uri = Uri.https(
+      'github.com',
+      '/boommasterxd/transcriber/blob/main/$_path',
+    );
+    return Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: MergeSemantics(
+        child: Semantics(
+          link: true,
+          linkUrl: uri,
+          child: TextButton(
+            isSemanticButton: false,
+            style: TextButton.styleFrom(
+              foregroundColor: context.palette.accentDeep,
+            ),
+            onPressed: () => _openLink(uri),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 8,
+              children: [
+                const Icon(AppIcons.externalLink, size: 18),
+                Flexible(child: Text(strings.openOnGithub)),
+              ],
+            ),
+          ),
         ),
       ),
     );
   }
-
-  Widget _contents(Iterable<PolicyChapter> chapters) => SurfaceCard(
-    clip: true,
-    child: Material(
-      type: MaterialType.transparency,
-      child: Column(
-        children: ListTile.divideTiles(
-          context: context,
-          tiles: chapters.map(
-            (chapter) => ListTile(
-              title: Text(chapter.title),
-              trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: () => _read(chapter),
-            ),
-          ),
-        ).toList(),
-      ),
-    ),
-  );
 }

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_palette.dart';
 
 /// The transcript remains readable. Keep the provider's safe reason available
@@ -35,11 +36,7 @@ class SummaryFailureNotice extends StatelessWidget {
               decoration: BoxDecoration(shape: BoxShape.circle, color: p.bg),
               child: Padding(
                 padding: const EdgeInsets.all(8),
-                child: Icon(
-                  Icons.info_outline_rounded,
-                  color: p.coralInk,
-                  size: 19,
-                ),
+                child: Icon(AppIcons.info, color: p.coralInk, size: 19),
               ),
             ),
             const SizedBox(width: 12),

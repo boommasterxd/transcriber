@@ -23,6 +23,14 @@ dependencies:
   record: ^7.2.0
   just_audio: ^0.10.5
 
+  # Register only the desktop backends. Android keeps its native picker and
+  # just_audio, including their recovery and media-session contracts.
+  audioplayers_platform_interface: ^7.2.0
+  audioplayers_linux: ^4.3.0
+  audioplayers_windows: ^4.4.1
+  file_selector_platform_interface: ^2.7.0
+  file_selector_windows: ^0.9.3+6
+
   # Platform integration
   permission_handler: ^13.1.1
   path_provider: ^2.1.5
@@ -56,7 +64,14 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  fonts:
+    - family: TranscriberIcons
+      fonts:
+        - asset: assets/fonts/lucide/icons.ttf
   assets:
+    - assets/fonts/lucide/LICENSE.txt
+    - path: assets/fonts/roboto/
+      platforms: [linux, windows]
     - docs/privacy-policy.md
     - docs/privacy-policy-en.md
     - assets/images/launcher/

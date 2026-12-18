@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/platform.dart';
 import '../../../core/theme/app_palette.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../widgets/motion_transition.dart';
@@ -44,14 +45,11 @@ class _SplitLibraryState extends State<_SplitLibrary> {
         .progress;
     // The IME changes height on each frame. Only the divider and the pane
     // bounds participate in that layout, not the list or the reader contents.
+    final split = MediaQuery.widthOf(context) >= AppTheme.tabletMinWidth;
     final library = TranscriptLibrary(
       keyboardVisible: widget.typing,
-      selectedId: _selectedId,
-      onSelect: (id, title) {
-        if (_selectedId != id) {
-          setState(() => _selection = (id: id, title: title));
-        }
-      },
+      selectedId: split ? _selectedId : null,
+      onSelect: split ? _select : null,
     );
     final reader = MotionPane(
       value: _selectedId,
@@ -80,37 +78,49 @@ class _SplitLibraryState extends State<_SplitLibrary> {
           builder: (_, constraints) => Row(
             children: [
               SizedBox(
-                width: AppTheme.libraryWidth(constraints.maxWidth),
+                width: split
+                    ? AppTheme.libraryWidth(constraints.maxWidth)
+                    : constraints.maxWidth,
                 child: RepaintBoundary(child: library),
               ),
-              VerticalDivider(
-                width: 1,
-                thickness: 1,
-                color: context.palette.line,
-              ),
-              Expanded(
-                child: Align(
-                  alignment: Alignment.topCenter,
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxWidth: _selectedId == null
-                          ? AppTheme.readingWidth
-                          : AppTheme.readingWidth * 2,
-                    ),
-                    child: MotionInteractionGate(
-                      opacity: readerOpacity,
-                      child: FadeTransition(
+              if (split)
+                VerticalDivider(
+                  width: 1,
+                  thickness: 1,
+                  color: context.palette.line,
+                ),
+              if (split)
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.topCenter,
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: isDesktop
+                            ? double.infinity
+                            : _selectedId == null
+                            ? AppTheme.readingWidth
+                            : AppTheme.readingWidth * 2,
+                      ),
+                      child: MotionInteractionGate(
                         opacity: readerOpacity,
-                        child: reader,
+                        child: FadeTransition(
+                          opacity: readerOpacity,
+                          child: reader,
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
             ],
           ),
         ),
       ),
     );
+  }
+
+  void _select(String id, String title) {
+    if (_selectedId != id) {
+      setState(() => _selection = (id: id, title: title));
+    }
   }
 }

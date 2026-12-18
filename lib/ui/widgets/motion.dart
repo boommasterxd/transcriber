@@ -2,7 +2,9 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/theme/app_icons.dart';
 import '../../core/theme/app_palette.dart';
+import '../../core/theme/app_theme.dart';
 
 /// Runs only while visible. Painters can listen directly without rebuilding UI.
 class MotionLoop extends StatefulWidget {
@@ -75,9 +77,9 @@ class BusyDots extends StatelessWidget {
   Widget build(BuildContext context) {
     final ink = color ?? context.palette.action;
     final indicator = MediaQuery.disableAnimationsOf(context)
-        ? Icon(Icons.hourglass_top_rounded, color: ink, size: width * .8)
+        ? Icon(AppIcons.hourglass, color: ink, size: width * .8)
         : MotionLoop(
-            period: const Duration(milliseconds: 1150),
+            period: AppMotion.indicators,
             builder: (time) => CustomPaint(
               size: Size(width, width * .72),
               painter: _DotsPainter(time, ink),

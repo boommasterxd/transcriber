@@ -2,7 +2,9 @@ import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/platform.dart';
 import '../../core/theme/app_theme.dart';
+import 'preference_layout.dart';
 
 /// Retain Flutter's focus, activation and gesture handling while using the
 /// same bounded travel as the selection thumb. The parent owns the value.
@@ -13,6 +15,8 @@ class AppSwitch extends StatefulWidget {
     required this.onChanged,
     this.inTile = false,
   });
+
+  static double get targetWidth => isDesktop ? 44 : 60;
 
   final bool value;
   final ValueChanged<bool>? onChanged;
@@ -26,6 +30,11 @@ class _AppSwitchState extends State<AppSwitch>
     with TickerProviderStateMixin, ToggleableStateMixin {
   bool _dragging = false;
   bool _reduced = false;
+  bool _inside = false;
+  late final _hover = AnimationController(
+    vsync: this,
+    duration: AppMotion.hover,
+  );
 
   @override
   bool get value => widget.value;
@@ -39,15 +48,36 @@ class _AppSwitchState extends State<AppSwitch>
   void didChangeDependencies() {
     super.didChangeDependencies();
     _reduced = MediaQuery.disableAnimationsOf(context);
-    if (_reduced && !_dragging) _settle();
+    if (_reduced) {
+      _updateHover(_inside);
+      if (!_dragging) _settle();
+    }
   }
 
   @override
   void didUpdateWidget(AppSwitch oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (isInteractive != (oldWidget.onChanged != null)) _updateHover(_inside);
     if (value != oldWidget.value || (_dragging && !isInteractive)) {
       _dragging = false;
       _settle();
+    }
+  }
+
+  @override
+  void dispose() {
+    _hover.dispose();
+    super.dispose();
+  }
+
+  // Keep mouse feedback independent of the last touch or keyboard event.
+  void _updateHover(bool inside) {
+    _inside = inside;
+    final target = inside && isInteractive ? 1.0 : 0.0;
+    if (_reduced || !isInteractive) {
+      _hover.value = target;
+    } else {
+      _hover.animateTo(target, curve: AppMotion.fade);
     }
   }
 
@@ -56,7 +86,7 @@ class _AppSwitchState extends State<AppSwitch>
     if (_reduced) {
       positionController.value = target;
     } else {
-      positionController.duration = const Duration(milliseconds: 245);
+      positionController.duration = AppMotion.selection;
       positionController.animateTo(target, curve: AppMotion.travel);
     }
   }
@@ -96,17 +126,27 @@ class _AppSwitchState extends State<AppSwitch>
         onHorizontalDragCancel: isInteractive
             ? () => _finish(cancelled: true)
             : null,
-        child: buildToggleable(
-          size: Size(60, widget.inTile ? 40 : kMinInteractiveDimension),
-          mouseCursor: WidgetStatePropertyAll(
-            isInteractive ? SystemMouseCursors.click : SystemMouseCursors.basic,
-          ),
-          painter: _SwitchPainter(
-            positionController,
-            Theme.of(context).colorScheme,
-            Directionality.of(context),
-            states,
-            downPosition != null,
+        child: MouseRegion(
+          onEnter: (_) => _updateHover(true),
+          onExit: (_) => _updateHover(false),
+          child: buildToggleable(
+            size: Size(
+              AppSwitch.targetWidth,
+              widget.inTile && !isDesktop ? 40 : AppTheme.controlExtent,
+            ),
+            mouseCursor: WidgetStatePropertyAll(
+              isInteractive
+                  ? SystemMouseCursors.click
+                  : SystemMouseCursors.basic,
+            ),
+            painter: _SwitchPainter(
+              positionController,
+              _hover,
+              Theme.of(context).colorScheme,
+              Directionality.of(context),
+              states,
+              downPosition != null,
+            ),
           ),
         ),
       ),
@@ -117,14 +157,16 @@ class _AppSwitchState extends State<AppSwitch>
 class _SwitchPainter extends CustomPainter {
   _SwitchPainter(
     this.progress,
+    this.hoverFade,
     this.colors,
     this.direction,
     this.states,
     this.pressed,
-  ) : super(repaint: progress);
+  ) : super(repaint: Listenable.merge([progress, hoverFade]));
 
-  static const travel = 20.0;
+  static double get travel => isDesktop ? 14 : 20;
   final Animation<double> progress;
+  final Animation<double> hoverFade;
   final ColorScheme colors;
   final TextDirection direction;
   final Set<WidgetState> states;
@@ -135,11 +177,20 @@ class _SwitchPainter extends CustomPainter {
     final t = progress.value;
     final disabled = states.contains(WidgetState.disabled);
     final center = size.center(Offset.zero);
+    final height = isDesktop ? 22.0 : 32.0;
+    final outline = AppTheme.toggleOutlineWidth(height);
     final track = RRect.fromRectAndRadius(
-      Rect.fromCenter(center: center, width: 52, height: 32),
-      const Radius.circular(16),
+      Rect.fromCenter(center: center, width: height + travel, height: height),
+      Radius.circular(height / 2),
     );
     final brush = Paint();
+    final hover = hoverFade.value;
+    if (hover > 0) {
+      canvas.drawRRect(
+        track.inflate(3),
+        brush..color = colors.primary.withValues(alpha: .16 * hover),
+      );
+    }
     final fill = Color.lerp(
       colors.surfaceContainerHighest,
       disabled ? colors.onSurface : colors.primary,
@@ -153,22 +204,27 @@ class _SwitchPainter extends CustomPainter {
       brush..color = disabled ? fill.withValues(alpha: .12) : fill,
     );
     canvas.drawRRect(
-      track.deflate(1),
+      track.deflate(outline / 2),
       brush
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 2
+        ..strokeWidth = outline
         ..color = Color.lerp(edge, edge.withValues(alpha: 0), t)!,
     );
     if (states.contains(WidgetState.focused)) {
-      canvas.drawRRect(track.inflate(3), brush..color = colors.primary);
+      canvas.drawRRect(
+        track.inflate(3),
+        brush
+          ..strokeWidth = isDesktop ? 1.5 : 2
+          ..color = colors.primary,
+      );
     }
     final x = (direction == TextDirection.ltr ? t : 1 - t) - .5;
     final thumb = center.translate(x * travel, 0);
     brush.style = PaintingStyle.fill;
-    if (pressed || states.contains(WidgetState.hovered)) {
+    if (pressed) {
       canvas.drawCircle(
         thumb,
-        20,
+        isDesktop ? 14 : 20,
         brush..color = colors.primary.withValues(alpha: .12),
       );
     }
@@ -176,7 +232,7 @@ class _SwitchPainter extends CustomPainter {
         ? colors.onSurface.withValues(alpha: .38)
         : colors.outline;
     final on = disabled ? colors.surface : colors.onPrimary;
-    final radius = 8 + 4 * t;
+    final radius = (isDesktop ? 6 + 2 * t : 8 + 4 * t) + hover;
     // Keep the thumb edge visible while its fill crosses the track color.
     if (!disabled && t > 0 && t < 1) {
       final rim = colors.onSurface;
@@ -192,6 +248,7 @@ class _SwitchPainter extends CustomPainter {
   @override
   bool shouldRepaint(_SwitchPainter old) =>
       old.progress != progress ||
+      old.hoverFade != hoverFade ||
       old.colors != colors ||
       old.direction != direction ||
       old.pressed != pressed ||
@@ -202,28 +259,30 @@ class AppSwitchTile extends StatelessWidget {
   const AppSwitchTile({
     super.key,
     required this.title,
+    this.leading,
     this.subtitle,
-    this.contentPadding,
     required this.value,
     required this.onChanged,
   });
   final Widget title;
+  final Widget? leading;
   final Widget? subtitle;
-  final EdgeInsetsGeometry? contentPadding;
   final bool value;
   final ValueChanged<bool>? onChanged;
 
   @override
   Widget build(BuildContext context) => MergeSemantics(
-    child: ListTile(
-      internalAddSemanticForOnTap: false,
-      title: title,
-      subtitle: subtitle,
-      contentPadding: contentPadding,
-      enabled: onChanged != null,
-      onTap: onChanged == null ? null : () => onChanged!(!value),
-      trailing: ExcludeFocus(
-        child: AppSwitch(value: value, onChanged: onChanged, inTile: true),
+    child: PreferenceLayout.focus(
+      ListTile(
+        leading: leading,
+        internalAddSemanticForOnTap: false,
+        title: title,
+        subtitle: PreferenceLayout.caption(subtitle),
+        enabled: onChanged != null,
+        onTap: onChanged == null ? null : () => onChanged!(!value),
+        trailing: ExcludeFocus(
+          child: AppSwitch(value: value, onChanged: onChanged, inTile: true),
+        ),
       ),
     ),
   );

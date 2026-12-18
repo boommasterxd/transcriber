@@ -1,22 +1,21 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../core/fade_edges.dart';
-import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/toast.dart';
 import '../../../../data/catalog/model_name.dart';
-import '../../../../data/catalog/remote_catalog.dart';
 import '../../../../data/models/speech_preferences.dart';
 import '../../../../state/settings_controller.dart';
 import '../../../../state/speech_preferences_controller.dart';
-import '../../../widgets/app_bottom_sheet.dart';
-import '../../../widgets/buttons.dart';
 import '../../../widgets/model_label.dart';
 import '../../../widgets/motion_transition.dart';
+import '../../../widgets/preference_layout.dart';
 import '../../../widgets/provider_logo.dart';
 import '../../../widgets/segmented_control.dart';
-import '../../../widgets/surfaces.dart';
+import 'editor_confirmation.dart';
+import 'remote_stage.dart';
+import 'remote_stage_settings.dart';
 
 class CleanupSettings extends ConsumerWidget {
   const CleanupSettings({super.key, required this.value});
@@ -32,23 +31,23 @@ class CleanupSettings extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _ModeCard(
+        _CorrectionMode(
           title: s.cleanupRecordings,
-          icon: Icons.audio_file_outlined,
+          icon: AppIcons.fileAudio,
           mode: active.recordings,
           editor: active.selection(provider),
           dictation: false,
         ),
         const SizedBox(height: 14),
-        _ModeCard(
+        _CorrectionMode(
           title: s.cleanupDictation,
-          icon: Icons.keyboard_alt_outlined,
+          icon: AppIcons.keyboard,
           mode: active.dictation,
           editor: active.selection(provider),
           dictation: true,
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(6, 18, 6, 4),
+          padding: PreferenceLayout.padding.copyWith(bottom: 4),
           child: Row(
             children: [
               Flexible(
@@ -69,13 +68,14 @@ class CleanupSettings extends ConsumerWidget {
             ],
           ),
         ),
+        const RemoteStageSettings(stage: RemoteStage.cleanup),
       ],
     );
   }
 }
 
-class _ModeCard extends ConsumerWidget {
-  const _ModeCard({
+class _CorrectionMode extends ConsumerWidget {
+  const _CorrectionMode({
     required this.title,
     required this.icon,
     required this.mode,
@@ -105,8 +105,8 @@ class _ModeCard extends ConsumerWidget {
       CleanupMode.automatic => smart ? s.cleanupSmartBody : s.cleanupAutoBody,
       CleanupMode.advanced => s.cleanupAdvancedBody,
     };
-    return SurfaceCard(
-      padding: const EdgeInsets.all(16),
+    return Padding(
+      padding: PreferenceLayout.padding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -169,113 +169,5 @@ class _ModeCard extends ConsumerWidget {
         messenger: ScaffoldMessenger.maybeOf(context),
       );
     }
-  }
-}
-
-Future<bool> confirmEditor(
-  BuildContext context,
-  AppStrings s,
-  CleanupEditor editor, {
-  required bool dictation,
-  bool changing = false,
-}) async =>
-    await showAppBottomSheet<bool>(
-      context,
-      useSafeArea: true,
-      builder: (_) => _AdvancedSheet(s, editor, dictation, changing),
-    ) ??
-    false;
-
-class _AdvancedSheet extends StatelessWidget {
-  const _AdvancedSheet(this.s, this.editor, this.dictation, this.changing);
-  final AppStrings s;
-  final CleanupEditor editor;
-  final bool dictation;
-  final bool changing;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    final t = Theme.of(context).textTheme;
-    return AppBottomSheetFrame(
-      child: FadingScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Semantics(
-              header: true,
-              child: Text(s.cleanupTitle, style: t.headlineSmall),
-            ),
-            const SizedBox(height: 18),
-            Row(
-              children: [
-                ProviderLogo(provider: editor.provider, size: 22),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: ModelLabel(
-                    '${RemoteCatalog.provider(editor.provider).name} · ${modelName(editor.modelId)}',
-                    style: t.titleSmall,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Text(dictation ? s.cleanupCostLive : s.cleanupCost),
-            const SizedBox(height: 12),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(Icons.schedule_rounded, size: 18, color: p.accentDeep),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    dictation ? s.cleanupDelayLive : s.cleanupDelay,
-                    style: t.bodyMedium,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 18),
-            if (!changing)
-              SurfaceCard(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      s.cleanupExample,
-                      style: t.labelLarge?.copyWith(color: p.accentDeep),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      s.cleanupBefore,
-                      style: t.bodyMedium?.copyWith(color: p.muted),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 6),
-                      child: Icon(
-                        Icons.south_rounded,
-                        size: 17,
-                        color: p.action,
-                      ),
-                    ),
-                    Text(s.cleanupAfter, style: t.titleMedium),
-                  ],
-                ),
-              ),
-            const SizedBox(height: 20),
-            PillButton(
-              label: changing ? s.shSave : s.cleanupConfirm,
-              onTap: () => Navigator.pop(context, true),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: Text(s.cancel),
-            ),
-          ],
-        ),
-      ),
-    );
   }
 }

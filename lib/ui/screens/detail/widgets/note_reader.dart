@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/fade_edges.dart';
 import '../../../../core/l10n/app_strings.dart';
-import '../../../../core/theme/app_palette.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../data/models/transcript_note.dart';
 import '../../../../services/processing/processing_profile.dart';
@@ -58,7 +58,7 @@ class NoteReaderState extends ConsumerState<NoteReader>
     with SingleTickerProviderStateMixin {
   late final _reveal = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 180),
+    duration: AppMotion.feedback,
     value: 1,
   );
 
@@ -182,11 +182,7 @@ class NoteReaderState extends ConsumerState<NoteReader>
     _outgoingStatus = widget.split ? previous : null;
     try {
       await _reveal
-          .animateBack(
-            0,
-            duration: const Duration(milliseconds: 130),
-            curve: AppMotion.fade,
-          )
+          .animateBack(0, duration: AppMotion.press, curve: AppMotion.fade)
           .orCancel;
     } on TickerCanceled {
       return;
@@ -196,11 +192,7 @@ class NoteReaderState extends ConsumerState<NoteReader>
       _outgoingStatus = null;
       _openingOverview = _transcript = false;
     });
-    _reveal.animateTo(
-      1,
-      duration: const Duration(milliseconds: 180),
-      curve: AppMotion.enter,
-    );
+    _reveal.animateTo(1, duration: AppMotion.feedback, curve: AppMotion.enter);
   }
 
   @override
@@ -318,7 +310,12 @@ class NoteReaderState extends ConsumerState<NoteReader>
         SliverFadeTransition(
           opacity: _reveal,
           sliver: SliverToBoxAdapter(
-            child: SelectionContainer.disabled(child: _models(context)),
+            child: SelectionContainer.disabled(
+              child: Padding(
+                padding: const EdgeInsets.only(top: AppTheme.rowGap),
+                child: ProcessedWithCard(note: _note, strings: _strings),
+              ),
+            ),
           ),
         ),
     ],
@@ -404,11 +401,11 @@ class NoteReaderState extends ConsumerState<NoteReader>
           _strings.overview,
           hasUpdate: _overviewReady,
           semanticLabel: _overviewReady ? _strings.overviewReady : null,
-          icon: const Icon(Icons.view_agenda_outlined),
+          icon: const Icon(AppIcons.panelsTopLeft),
         ),
         SegmentOption(
           _strings.shTranscript,
-          icon: const Icon(Icons.subject_rounded),
+          icon: const Icon(AppIcons.textAlignStart),
         ),
       ],
       selectedIndex: _requestedTranscript ? 1 : 0,
@@ -445,11 +442,7 @@ class NoteReaderState extends ConsumerState<NoteReader>
     if (!reduced) {
       try {
         await _reveal
-            .animateBack(
-              0,
-              duration: const Duration(milliseconds: 115),
-              curve: AppMotion.fade,
-            )
+            .animateBack(0, duration: AppMotion.press, curve: AppMotion.fade)
             .orCancel;
       } on TickerCanceled {
         return;
@@ -471,28 +464,9 @@ class NoteReaderState extends ConsumerState<NoteReader>
     } else {
       _reveal.animateTo(
         1,
-        duration: const Duration(milliseconds: 190),
+        duration: AppMotion.feedback,
         curve: AppMotion.enter,
       );
     }
   }
-
-  Widget _models(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 12),
-    child: ExpansionTile(
-      expansionAnimationStyle: AppTheme.expansionMotion(context),
-      shape: const Border(),
-      collapsedShape: const Border(),
-      tilePadding: const EdgeInsets.symmetric(horizontal: 2),
-      iconColor: context.palette.muted,
-      textColor: context.palette.muted,
-      collapsedTextColor: context.palette.muted,
-      leading: Icon(Icons.tune_rounded, size: 18, color: context.palette.muted),
-      title: Text(
-        _strings.processedWith,
-        style: Theme.of(context).textTheme.titleSmall,
-      ),
-      children: [ProcessedWithCard(note: _note, strings: _strings)],
-    ),
-  );
 }

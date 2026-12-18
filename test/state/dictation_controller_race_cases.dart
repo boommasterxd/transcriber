@@ -1,6 +1,26 @@
 part of 'dictation_controller_test.dart';
 
 void _registerSessionRaceTests() {
+  test(
+    'a rejected stop blocks recovery of a concurrent failed stream',
+    () async {
+      await controller.start();
+      final client = clients.single;
+      client.controller.add(const LiveTranscriptionPartial('Draft'));
+      await pumpEventQueue();
+      final stop = platform.stopGate = Completer<bool>();
+      client.onFinish = const LiveTranscriptionFailure('connection_failed');
+      final stopping = controller.stop();
+      await pumpEventQueue();
+      expect(platform.commits, isEmpty);
+      stop.complete(false);
+      await stopping;
+      await pumpEventQueue();
+      expect(platform.commits, isEmpty);
+      expect(platform.clears, ['editor-1']);
+    },
+  );
+
   test('stop drains only frames queued during a reconnect', () async {
     await _replaceController(repository);
     await controller.start();
@@ -44,6 +64,9 @@ void _registerSessionRaceTests() {
       final starting = controller.start();
       await pumpEventQueue();
       expect(settings.keyReads, 1);
+      expect(platform.starts.single.sessionId, 'editor-1');
+      platform.emitAudio([1, 2, 3, 4]);
+      await pumpEventQueue();
 
       platform.changeEditor(
         const KeyboardEditorState(
@@ -58,7 +81,8 @@ void _registerSessionRaceTests() {
       await starting;
 
       expect(clients, isEmpty);
-      expect(platform.starts, isEmpty);
+      expect(platform.stops, contains('editor-1'));
+      expect(platform.commits, isEmpty);
       expect(controller.state.phase, DictationPhase.ready);
     },
   );

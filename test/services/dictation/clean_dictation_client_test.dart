@@ -33,6 +33,8 @@ void main() {
       fixture.source.emit(const LiveTranscriptionPartial('draft'));
       fixture.source.emit(const LiveTranscriptionFinal('aus Lübeck'));
       final finishing = fixture.client.finish();
+      await pumpEventQueue();
+      expect(fixture.transport.requests, hasLength(2));
       expect(fixture.events, isEmpty);
 
       response.complete(

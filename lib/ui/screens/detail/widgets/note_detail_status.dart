@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/fade_edges.dart';
 import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../widgets/content_loading.dart';
 import '../../../widgets/load_failure.dart';
@@ -42,13 +43,10 @@ class NoteDetailStatus extends StatelessWidget {
       child: FadingScrollView(
         primary: false,
         child: reload == null
-            ? StateMessage(
-                icon: Icons.description_outlined,
-                title: strings.noteGone,
-              )
+            ? StateMessage(icon: AppIcons.fileText, title: strings.noteGone)
             : LoadFailure(
                 message: strings.noteLoadFailed,
-                icon: Icons.description_outlined,
+                icon: AppIcons.fileText,
                 strings: strings,
                 retry: reload,
               ),

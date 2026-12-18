@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/platform.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../data/models/remote_provider.dart';
 import '../../../state/connections_controller.dart';
@@ -44,7 +45,13 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         return;
       }
       final target = previous?.index ?? _step.index + (forward ? 1 : -1);
-      final duration = AppTheme.motion(context, 375);
+      // The desktop rail can jump over several pages. Mount only the
+      // destination, without scrolling through unrelated forms.
+      if (isDesktop) {
+        setState(() => _step = SetupStep.values[target]);
+        return;
+      }
+      final duration = AppTheme.motion(context, AppMotion.sheet);
       if (duration == Duration.zero) {
         _controller.jumpToPage(target);
       } else {

@@ -38,6 +38,7 @@ late FakeDictationPlatform platform;
 late List<FakeLiveTranscriptionClient> clients;
 late List<LiveTranscriptionConfig> configurations;
 late DictationController controller;
+Completer<void>? connectionGate;
 
 void main() {
   setUp(() async {
@@ -54,6 +55,7 @@ void main() {
     );
     platform = FakeDictationPlatform();
     clients = [];
+    connectionGate = null;
     configurations = [];
   });
 
@@ -80,6 +82,18 @@ void main() {
   group('pill', () {
     setUp(() => _initializeController(pill: true));
     _registerPillTests();
+    test(
+      'a shortcut buffers the first pill frames before settings resolve',
+      () async {
+        controller.toggleFromShortcut('editor-1');
+        expect(platform.starts.single.sampleRate, 24000);
+        expect(clients, isEmpty);
+        platform.emitAudio([1, 2, 3, 4]);
+        await pumpEventQueue(times: 60);
+        expect(clients.single.audio.single, [1, 2, 3, 4]);
+        await controller.cancel();
+      },
+    );
     _registerSpeechConfigurationTest();
   });
 }
@@ -91,7 +105,8 @@ Future<void> _initializeController({required bool pill}) async {
     appendConfirmed: pill,
     clientFactory: (config) {
       configurations.add(config);
-      final client = FakeLiveTranscriptionClient();
+      final client = FakeLiveTranscriptionClient()
+        ..connectionGate = connectionGate?.future;
       clients.add(client);
       return client;
     },
@@ -101,6 +116,51 @@ Future<void> _initializeController({required bool pill}) async {
 }
 
 void _registerStartupAndEditingTests() {
+  test(
+    'desktop captures before settings resolve and drops a cancelled start',
+    () async {
+      final opening = controller.start(
+        captureProvider: RemoteProviderId.openai,
+      );
+      expect(platform.starts.single.sampleRate, 24000);
+      platform.emitAudio([1, 2, 3, 4]);
+      await controller.cancel();
+      await opening;
+      expect(clients.expand((client) => client.audio), isEmpty);
+      expect(platform.commits, isEmpty);
+    },
+  );
+
+  for (final surface in ['keyboard', 'desktop']) {
+    test(
+      'stop during handshake sends captured speech once after approval ($surface)',
+      () async {
+        final gate = connectionGate = Completer<void>();
+        final opening = controller.start(
+          captureProvider: surface == 'desktop'
+              ? RemoteProviderId.openai
+              : null,
+        );
+        expect(platform.starts.single.sampleRate, 24000);
+        platform.emitAudio([1, 2, 3, 4], level: 0.6);
+        await pumpEventQueue(times: 60);
+        expect(platform.starts, hasLength(1));
+        final client = clients.single;
+        await pumpEventQueue();
+        expect(client.audio, isEmpty);
+        client.onFinish = const LiveTranscriptionFinal('First');
+        final stopping = controller.stop();
+        await pumpEventQueue();
+        expect(client.audio, isEmpty);
+        gate.complete();
+        await opening;
+        await stopping;
+        expect(client.audio.single, [1, 2, 3, 4]);
+        expect(platform.commits.single.text, 'First');
+      },
+    );
+  }
+
   test(
     'streams audio and composes recognized text before committing',
     () async {
@@ -175,35 +235,35 @@ void _registerPauseTests() {
 }
 
 void _registerSafetyTests() {
-  test(
-    'rejects missing permission and missing credentials before capture',
-    () async {
-      platform.changeEditor(
-        const KeyboardEditorState(
-          sessionId: 'editor-2',
-          visible: true,
-          supported: true,
-          microphoneGranted: false,
-        ),
-      );
-      await pumpEventQueue();
-      await controller.start();
-      expect(controller.state.errorCode, 'microphone_denied');
-      expect(platform.starts, isEmpty);
+  test('denied permission blocks capture and missing credentials discard local audio', () async {
+    platform.changeEditor(
+      const KeyboardEditorState(
+        sessionId: 'editor-2',
+        visible: true,
+        supported: true,
+        microphoneGranted: false,
+      ),
+    );
+    await pumpEventQueue();
+    await controller.start();
+    expect(controller.state.errorCode, 'microphone_denied');
+    expect(platform.starts, isEmpty);
 
-      platform.changeEditor(
-        const KeyboardEditorState(
-          sessionId: 'editor-3',
-          visible: true,
-          supported: true,
-          microphoneGranted: true,
-        ),
-      );
-      FlutterSecureStorage.setMockInitialValues({});
-      await pumpEventQueue();
-      await controller.start();
-      expect(controller.state.errorCode, 'api_key_missing');
-      expect(platform.starts, isEmpty);
-    },
-  );
+    platform.changeEditor(
+      const KeyboardEditorState(
+        sessionId: 'editor-3',
+        visible: true,
+        supported: true,
+        microphoneGranted: true,
+      ),
+    );
+    FlutterSecureStorage.setMockInitialValues({});
+    await pumpEventQueue();
+    await controller.start();
+    expect(controller.state.errorCode, 'api_key_missing');
+    expect(platform.starts.single.sessionId, 'editor-3');
+    expect(platform.stops, contains('editor-3'));
+    expect(clients, isEmpty);
+    expect(platform.commits, isEmpty);
+  });
 }

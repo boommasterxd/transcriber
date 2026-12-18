@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -33,6 +35,7 @@ void main() {
   tearDown(() => harness.close());
 
   _registerTranscriptionTests();
+  _registerFinalizationTests();
 }
 
 void _registerTranscriptionTests() {
@@ -73,6 +76,243 @@ void _registerTranscriptionTests() {
     ]);
     expect(events.whereType<LiveTranscriptionPartial>().single.text, 'Guten');
     expect(events.whereType<LiveTranscriptionFinal>().single.text, 'Guten Tag');
+  });
+}
+
+void _registerFinalizationTests() {
+  test(
+    'all surfaces finish an acknowledged turn without a second event',
+    () async {
+      await _connectGoogleClient();
+      client.addAudio(Uint8List(20));
+      socket.controller.add(
+        jsonEncode({
+          'serverContent': {
+            'inputTranscription': {'text': 'Ready'},
+            'turnComplete': true,
+            'interactionStatus': 'IDLE',
+          },
+        }),
+      );
+      await pumpEventQueue();
+      var done = false;
+      final finish = client.finish().then((_) => done = true);
+      await pumpEventQueue();
+      expect(done, isTrue);
+      await finish;
+      expect(
+        jsonDecode(socket.sent.last)['realtimeInput']['audioStreamEnd'],
+        true,
+      );
+    },
+  );
+
+  testWidgets('digital silence ends without an error or transcript', (
+    tester,
+  ) async {
+    await _startTimedStream(tester);
+    final finish = client.finish();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 150));
+    await finish;
+    expect(events.whereType<LiveTranscriptionFailure>(), isEmpty);
+    expect(events.whereType<LiveTranscriptionFinal>(), isEmpty);
+  });
+
+  _registerBacklogTest();
+  _registerNoiseTest();
+  _registerNewTurnTests();
+}
+
+Future<void> _startTimedStream(WidgetTester tester) async {
+  final connecting = client.connect();
+  await tester.pump();
+  socket.controller.add('{"setupComplete":{}}');
+  await tester.pump();
+  await connecting;
+  client.addAudio(Uint8List(640));
+  await tester.pump();
+}
+
+void _registerBacklogTest() {
+  testWidgets('a queued end marker and a late draft protect the last word', (
+    tester,
+  ) async {
+    await _startTimedStream(tester);
+    void content(Map<String, Object> message) =>
+        socket.controller.add(jsonEncode({'serverContent': message}));
+    content({
+      'inputTranscription': {'text': 'First'},
+      'turnComplete': true,
+    });
+    await tester.pump();
+    final gate = socket.sendGate = Completer<void>();
+    client.addAudio(Uint8List(640));
+    client.addAudio(Uint8List(640)..[1] = 50);
+    var done = false;
+    final finish = client.finish().then((_) => done = true);
+    // This final cannot cover the audible frame still awaiting transport.
+    content({
+      'inputTranscription': {'text': 'First.'},
+      'turnComplete': true,
+    });
+    await tester.pump(const Duration(seconds: 1));
+    expect(done, isFalse);
+    gate.complete();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 800));
+    expect(done, isFalse);
+    content({
+      'interimInputTranscription': {'text': 'Sec'},
+    });
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(done, isFalse);
+    content({
+      'inputTranscription': {'text': 'First. Second.'},
+    });
+    await tester.pump();
+    await finish;
+    expect(
+      events.whereType<LiveTranscriptionFinal>().last.text,
+      'First. Second.',
+    );
+  });
+}
+
+void _registerNoiseTest() {
+  testWidgets('steady noise can settle but never masks speech after a final', (
+    tester,
+  ) async {
+    await _startTimedStream(tester);
+    final random = Random(81);
+    final noise = ByteData(640);
+    for (var i = 0; i < noise.lengthInBytes; i += 2) {
+      noise.setInt16(i, random.nextInt(601) - 300, Endian.little);
+    }
+    for (var i = 0; i < 21; i++) {
+      client.addAudio(noise.buffer.asUint8List());
+    }
+    await tester.pump();
+    socket.controller.add(
+      '{"serverContent":{"inputTranscription":{"text":"First"},"turnComplete":true}}',
+    );
+    await tester.pump();
+    client.addAudio(noise.buffer.asUint8List());
+    expect(client.recordingConfirmed, isTrue);
+    client.addAudio(Uint8List(640)..[1] = 100);
+    expect(client.recordingConfirmed, isFalse);
+    socket.controller.add(
+      '{"serverContent":{"inputTranscription":{"text":"Last"},"turnComplete":true}}',
+    );
+    await tester.pump();
+    client.addAudio(noise.buffer.asUint8List());
+    expect(client.recordingConfirmed, isFalse);
+    // Re-learn the noise floor after a distinct spoken frame.
+    for (var i = 0; i < 20; i++) {
+      client.addAudio(noise.buffer.asUint8List());
+    }
+    expect(client.recordingConfirmed, isTrue);
+    client.addAudio(Uint8List(640)..[1] = 100);
+    for (var i = 0; i < 25; i++) {
+      client.addAudio(noise.buffer.asUint8List());
+    }
+    expect(client.recordingConfirmed, isFalse);
+    await tester.pump();
+    socket.controller.add(
+      '{"serverContent":{"inputTranscription":{"text":"Done"},"turnComplete":true}}',
+    );
+    await tester.pump();
+    for (var i = 0; i < 25; i++) {
+      client.addAudio(noise.buffer.asUint8List());
+    }
+    var done = false;
+    final finish = client.finish().then((_) {
+      done = true;
+    });
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 260));
+    expect(done, isTrue);
+    await finish;
+  });
+}
+
+void _registerNewTurnTests() {
+  testWidgets('a quiet tail can settle once processing ends after stop', (
+    tester,
+  ) async {
+    await _startTimedStream(tester);
+    socket.controller.add(
+      '{"serverContent":{"inputTranscription":{"text":"Done"},'
+      '"interactionStatus":"IN_PROGRESS"}}',
+    );
+    await tester.pump();
+    client.addAudio(Uint8List(640));
+    var done = false;
+    final finish = client.finish().then((_) => done = true);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(done, isFalse);
+    socket.controller.add('{"serverContent":{"turnComplete":true}}');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(done, isTrue);
+    await finish;
+    expect(events.whereType<LiveTranscriptionFinal>().single.text, 'Done');
+  });
+
+  test('idle cannot finalize a draft and unblocks a pending final', () async {
+    await _connectGoogleClient();
+    client.addAudio(Uint8List(20));
+    var done = false;
+    final finishing = client.finish().then((_) => done = true);
+    await pumpEventQueue();
+    Future<void> status(String status, {String? field}) async {
+      socket.controller.add(
+        jsonEncode({
+          'serverContent': {
+            'interactionStatus': status,
+            ?field: {'text': 'Last word'},
+          },
+        }),
+      );
+      await pumpEventQueue();
+    }
+
+    await status('IN_PROGRESS', field: 'interimInputTranscription');
+    await status('IDLE');
+    expect(done, isFalse);
+    await status('IN_PROGRESS', field: 'inputTranscription');
+    expect(done, isFalse);
+    await status('IDLE');
+    expect(done, isTrue);
+    await finishing;
+    expect(events.whereType<LiveTranscriptionFinal>().single.text, 'Last word');
+  });
+
+  test('a previous final cannot cut off audio from a new turn', () async {
+    await _connectGoogleClient();
+    void confirm(String text) => socket.controller.add(
+      jsonEncode({
+        'serverContent': {
+          'inputTranscription': {'text': text},
+        },
+      }),
+    );
+    client.addAudio(Uint8List(20));
+    confirm('One');
+    await pumpEventQueue();
+    client.addAudio(Uint8List(20));
+    var done = false;
+    final finish = client.finish().then((_) => done = true);
+    await pumpEventQueue();
+    expect(done, isFalse);
+    socket.controller.add('{"serverContent":{"turnComplete":true}}');
+    await pumpEventQueue();
+    expect(done, isFalse);
+    confirm('One two');
+    await finish;
+    expect(events.whereType<LiveTranscriptionFinal>().last.text, 'One two');
   });
 
   test('signals stream end and completes when the server finalizes', () async {

@@ -1,5 +1,23 @@
 import '../../core/edition.dart';
 
+enum ReleasePackage {
+  android(
+    'APK',
+    standardEdition ? 'standard-android.apk' : 'android.apk',
+    standardEdition ? 'SHA256SUMS-standard' : 'SHA256SUMS',
+  ),
+  deb('DEB', 'linux-x86_64.deb', 'SHA256SUMS-linux'),
+  rpm('RPM', 'linux-x86_64.rpm', 'SHA256SUMS-linux'),
+  appImage('AppImage', 'linux-x86_64.AppImage', 'SHA256SUMS-linux'),
+  windows('EXE', 'windows-x64.exe', 'SHA256SUMS-windows'),
+  unknown('', '', '');
+
+  const ReleasePackage(this.label, this.suffix, this.checksum);
+  final String label;
+  final String suffix;
+  final String checksum;
+}
+
 /// A stable GitHub tag. Version codes and signatures are checked by Android.
 class AppRelease {
   const AppRelease({
@@ -8,8 +26,20 @@ class AppRelease {
     required this.bytes,
     this.digest,
     this.notes = '',
+    this.package = ReleasePackage.android,
   });
 
+  final ReleasePackage package;
+  Uri? get desktopDownload =>
+      bytes == 0 ||
+          digest == null ||
+          package == ReleasePackage.android ||
+          package == ReleasePackage.unknown ||
+          !_version.hasMatch(version)
+      ? null
+      : Uri.parse(
+          '$repository/releases/download/v$version/transcriber-$version-${package.suffix}',
+        );
   final String version;
   final DateTime published;
   final int bytes;
@@ -73,7 +103,10 @@ class AppRelease {
     return 0;
   }
 
-  static List<AppRelease> parse(Object? response) {
+  static List<AppRelease> parse(
+    Object? response, {
+    ReleasePackage package = ReleasePackage.android,
+  }) {
     if (response is! List) throw const FormatException();
     final versions = <String, AppRelease>{};
     for (final item in response.whereType<Map<String, dynamic>>()) {
@@ -88,7 +121,7 @@ class AppRelease {
       if (!_version.hasMatch(version)) continue;
       final published = DateTime.tryParse(item['published_at'].toString());
       if (published == null) throw const FormatException();
-      versions[version] = _fromAssets(version, published, item);
+      versions[version] = _fromAssets(version, published, item, package);
     }
     if (versions.isEmpty) throw const FormatException();
     return versions.values.toList()
@@ -99,6 +132,7 @@ class AppRelease {
     String version,
     DateTime date,
     Map<String, dynamic> item,
+    ReleasePackage package,
   ) {
     final assets = item['assets'];
     final entries = assets is List
@@ -107,16 +141,16 @@ class AppRelease {
               .where((a) => a['state'] == 'uploaded')
               .toList()
         : <Map<String, dynamic>>[];
-    const suffix = standardEdition ? 'standard-android.apk' : 'android.apk';
-    const checksum = standardEdition ? 'SHA256SUMS-standard' : 'SHA256SUMS';
-    final apks = entries.where(
+    final suffix = package.suffix;
+    final packages = entries.where(
       (a) => a['name'] == 'transcriber-$version-$suffix',
     );
-    final sums = entries.where((a) => a['name'] == checksum);
-    final apk = apks.length == 1 ? apks.single : null;
-    final size = apk?['size'];
-    final hash = apk?['digest'];
+    final sums = entries.where((a) => a['name'] == package.checksum);
+    final asset = packages.length == 1 ? packages.single : null;
+    final size = asset?['size'];
+    final hash = asset?['digest'];
     final ready =
+        package != ReleasePackage.unknown &&
         sums.length == 1 &&
         size is int &&
         size > 0 &&
@@ -125,6 +159,7 @@ class AppRelease {
     return AppRelease(
       version: version,
       published: date,
+      package: package,
       bytes: ready ? size : 0,
       digest: ready && hash is String ? hash.substring(7) : null,
       notes: _notes(item['body']),

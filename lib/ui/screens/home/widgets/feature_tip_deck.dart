@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/fade_edges.dart';
 import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/platform.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../data/models/feature_tips.dart';
@@ -68,7 +70,7 @@ class _FeatureTipDeckState extends State<FeatureTipDeck> {
     } else {
       _pages.animateToPage(
         _reverse(page),
-        duration: const Duration(milliseconds: 350),
+        duration: AppMotion.sheet,
         curve: AppMotion.travel,
       );
     }
@@ -199,9 +201,11 @@ class _FeatureTipDeckState extends State<FeatureTipDeck> {
                 strings: strings,
                 multiple: multiple,
                 menu: PopupMenuButton<bool>(
+                  padding: EdgeInsets.all(isDesktop ? 6 : 8),
+                  iconSize: AppTheme.toolbarIconSize,
                   popUpAnimationStyle: AppTheme.overlayMotion(context),
                   tooltip: strings.hintMenu,
-                  icon: const Icon(Icons.more_horiz_rounded),
+                  icon: const Icon(AppIcons.ellipsis),
                   onSelected: (permanent) =>
                       widget.actions.hide(tip, permanent),
                   itemBuilder: (_) => [
@@ -241,17 +245,14 @@ class _TipContent extends StatelessWidget {
     final p = context.palette;
     final type = Theme.of(context).textTheme;
     final (icon, body) = switch (tip) {
-      FeatureTip.pill => (Icons.mic_none_rounded, strings.hintPill),
-      FeatureTip.keyboard => (Icons.keyboard_rounded, strings.hintKeyboard),
-      FeatureTip.summary => (Icons.auto_awesome_rounded, strings.hintSummary),
-      FeatureTip.dictionary => (
-        Icons.menu_book_rounded,
-        strings.hintDictionary,
-      ),
-      FeatureTip.cleanup => (Icons.spellcheck_rounded, strings.hintCleanup),
+      FeatureTip.pill => (AppIcons.mic, strings.hintPill),
+      FeatureTip.keyboard => (AppIcons.keyboard, strings.hintKeyboard),
+      FeatureTip.summary => (AppIcons.sparkles, strings.hintSummary),
+      FeatureTip.dictionary => (AppIcons.bookOpen, strings.hintDictionary),
+      FeatureTip.cleanup => (AppIcons.spellCheck, strings.hintCleanup),
     };
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 4, 5),
+      padding: EdgeInsets.fromLTRB(isDesktop ? 12 : 16, 4, 4, 5),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -263,17 +264,14 @@ class _TipContent extends StatelessWidget {
               Row(
                 spacing: 8,
                 children: [
-                  Icon(icon, color: p.accentDeep, size: 21),
+                  Icon(icon, color: p.accentDeep, size: isDesktop ? 18 : 21),
                   Expanded(
                     child: Text(
                       strings.featureTipTitle(tip),
                       style: type.titleMedium,
                     ),
                   ),
-                  menu ??
-                      const SizedBox.square(
-                        dimension: kMinInteractiveDimension,
-                      ),
+                  menu ?? SizedBox.square(dimension: AppTheme.controlExtent),
                 ],
               ),
               Padding(
@@ -305,24 +303,24 @@ class _TipContent extends StatelessWidget {
                 ?.copyWith(color: color),
           ),
         ),
-        Icon(Icons.chevron_right_rounded, color: color, size: 19),
+        Icon(AppIcons.chevronRight, color: color, size: 19),
       ],
     );
     return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: kMinInteractiveDimension),
+      constraints: BoxConstraints(minHeight: AppTheme.controlExtent),
       child: OverflowBar(
         alignment: MainAxisAlignment.spaceBetween,
         overflowAlignment: OverflowBarAlignment.end,
         children: [
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: 10),
+            padding: EdgeInsets.symmetric(vertical: isDesktop ? 5 : 10),
             child: link,
           ),
           if (multiple)
             pager ??
-                const SizedBox(
+                SizedBox(
                   width: _Controls.width,
-                  height: kMinInteractiveDimension,
+                  height: AppTheme.controlExtent,
                 ),
         ],
       ),
@@ -335,7 +333,7 @@ class _Controls extends StatelessWidget {
 
   final AppStrings strings;
 
-  static const width = 142.0;
+  static double get width => 2 * AppTheme.controlExtent + 46;
   final int index;
   final int count;
   final ValueChanged<int> move;
@@ -352,7 +350,7 @@ class _Controls extends StatelessWidget {
             tooltip: strings.hintPrevious,
             onPressed: index > 0 ? () => move(-1) : null,
             color: p.accentDeep,
-            icon: const Icon(Icons.chevron_left_rounded, size: 21),
+            icon: const Icon(AppIcons.chevronLeft, size: 21),
           ),
           Expanded(
             child: Semantics(
@@ -379,7 +377,7 @@ class _Controls extends StatelessWidget {
             tooltip: strings.hintNext,
             onPressed: index + 1 < count ? () => move(1) : null,
             color: p.accentDeep,
-            icon: const Icon(Icons.chevron_right_rounded, size: 21),
+            icon: const Icon(AppIcons.chevronRight, size: 21),
           ),
         ],
       ),

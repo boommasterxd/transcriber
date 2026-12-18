@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/platform.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../widgets/glass.dart';
@@ -25,11 +27,11 @@ class CaptureDock extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
       final compact =
-          constraints.maxWidth < 342 ||
+          constraints.maxWidth < (isDesktop ? 268 : 342) ||
           MediaQuery.textScalerOf(context).scale(16) > 18;
       return GlassSurface(
         floating: true,
-        padding: const EdgeInsets.all(6),
+        padding: EdgeInsets.all(AppTheme.dockPadding),
         child: Row(
           children: [
             _ImportButton(
@@ -47,8 +49,18 @@ class CaptureDock extends StatelessWidget {
     },
   );
 
-  static double clearance(BuildContext context) =>
-      88 + MediaQuery.textScalerOf(context).scale(18) * 2;
+  static double clearance(BuildContext context) {
+    final scaler = MediaQuery.textScalerOf(context);
+    if (!isDesktop) return 88 + scaler.scale(18) * 2;
+    final label =
+        scaler.scale(AppTheme.actionFontSize) * 1.5 +
+        AppTheme.actionPadding.vertical;
+    final button = label < AppTheme.actionHeight
+        ? AppTheme.actionHeight
+        : label;
+    // Leave room for the floating dock, a gap and the list's edge fade.
+    return AppTheme.dockInset + 2 * AppTheme.dockPadding + button + 12 + 28;
+  }
 }
 
 class _ImportButton extends StatefulWidget {
@@ -95,7 +107,7 @@ class _ImportButtonState extends State<_ImportButton> {
           inMutuallyExclusiveGroup: false,
         ),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(
+          constraints: BoxConstraints(
             minHeight: AppTheme.actionHeight,
             minWidth: AppTheme.actionHeight,
           ),
@@ -103,14 +115,14 @@ class _ImportButtonState extends State<_ImportButton> {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               SizedBox.square(
-                dimension: 23,
+                dimension: isDesktop ? 18 : 23,
                 child: MotionSwap(
                   value: _busy,
                   child: _busy
                       ? const Center(child: BusyDots(width: 23))
                       : Icon(
-                          Icons.file_upload_outlined,
-                          size: 23,
+                          AppIcons.upload,
+                          size: isDesktop ? 18 : 23,
                           color: context.palette.ink,
                         ),
                 ),
@@ -120,7 +132,7 @@ class _ImportButtonState extends State<_ImportButton> {
                 Text(
                   strings.importAudio,
                   style: Theme.of(context).textTheme.titleMedium
-                      ?.copyWith(fontSize: 16),
+                      ?.copyWith(fontSize: AppTheme.actionFontSize),
                 ),
               ],
             ],

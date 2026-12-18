@@ -7,9 +7,11 @@ import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 
 class MainActivity : FlutterActivity() {
+    private var noteExport: NoteExportChannel? = null
     private var updateChannel: UpdateChannel? = null
     private var startupAllowed = false
     private var launcherIconChannel: LauncherIconChannel? = null
+    private var resetChannel: AppResetChannel? = null
     private var recordingChannel: BoundedRecordingChannel? = null
     private var sensitiveClipboardChannel: SensitiveClipboardChannel? = null
     private var audioDocumentPickerChannel: AudioDocumentPickerChannel? = null
@@ -55,6 +57,7 @@ class MainActivity : FlutterActivity() {
 
     @Suppress("DEPRECATION") // FlutterActivity uses the platform result callback, not ComponentActivity.
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (noteExport?.handle(requestCode, resultCode, data) == true) return
         if (!audioDocumentPicker.onActivityResult(requestCode, resultCode, data)) {
             super.onActivityResult(requestCode, resultCode, data)
         }
@@ -85,6 +88,8 @@ class MainActivity : FlutterActivity() {
         val messenger = flutterEngine.dartExecutor.binaryMessenger
         updateChannel = UpdateChannel(this, messenger, startupAllowed)
         launcherIconChannel = LauncherIconChannel(applicationContext, messenger)
+        resetChannel = AppResetChannel(applicationContext, messenger)
+        noteExport = NoteExportChannel(this, messenger)
         KeyboardSettingsChannel(this, messenger).register()
         val owner = AudioCacheQuota.shared.owner(cacheDir)
         audioCacheChannel = AudioCacheChannel(messenger, owner).also { it.register() }
@@ -94,9 +99,13 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        noteExport?.dispose()
+        noteExport = null
         updateChannel?.dispose()
         updateChannel = null
         launcherIconChannel?.dispose()
+        resetChannel?.dispose()
+        resetChannel = null
         launcherIconChannel = null
         audioDocumentPickerChannel?.dispose()
         audioDocumentPickerChannel = null

@@ -1,6 +1,43 @@
 part of 'processing_controller_test.dart';
 
 void _registerSpeechPreferenceTests() {
+  for (final success in [true, false]) {
+    test('live result ($success) never starts a second audio upload', () async {
+      final harness = await _Harness.create();
+      addTearDown(harness.dispose);
+      final settings = await harness.settingsRepository.load();
+      const text = TranscriptionResult(
+        text: 'First',
+        segments: [TranscriptLine(text: 'First')],
+      );
+      final live = RecordingTranscript(
+        settings,
+        const SpeechPreferences(),
+        success ? text : null,
+      );
+      await harness.controller.run(
+        ProcessingInput(
+          source: NoteSource.recording,
+          knownDurationSec: 2,
+          audio: ManagedAudioFile(
+            path: harness.staging.path,
+            ownership: AudioOwnership.temporary,
+          ),
+          settings: settings,
+          live: live,
+        ),
+        save: false,
+      );
+      expect(harness.clientFactory.upload, isNull);
+      if (success) {
+        expect(harness.clientFactory.summaryInput, contains('First'));
+      } else {
+        expect(harness.clientFactory.calls, isEmpty);
+        expect(harness.state.error, isA<RemoteApiException>());
+      }
+    });
+  }
+
   test('uses the speech snapshot for transcription and summary', () async {
     final harness = await _Harness.create();
     addTearDown(harness.dispose);

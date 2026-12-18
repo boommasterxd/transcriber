@@ -2,10 +2,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/fade_edges.dart';
 import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/platform.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../widgets/motion_transition.dart';
-import '../../../widgets/surfaces.dart';
+import '../../../widgets/motion_icons.dart';
+import '../../../widgets/preference_layout.dart';
 import '../../../widgets/voice_ribbon.dart';
 import '../onboarding_step_gate.dart';
 
@@ -30,6 +31,7 @@ class SetupRail extends StatelessWidget {
     final labels = [
       strings.setupProvider,
       strings.setupModels,
+      isDesktop ? strings.desktopDictation : strings.keyboardSection,
       strings.setupPreferences,
     ];
     return FadingScrollView(
@@ -55,25 +57,22 @@ class SetupRail extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           TweenAnimationBuilder<double>(
-            duration: AppTheme.motion(context, 400),
+            duration: AppTheme.motion(context, AppMotion.expand),
             curve: AppMotion.travel,
             tween: Tween(end: step.index * 0.1),
             builder: (_, phase, _) => VoiceRibbon(height: 104, phase: phase),
           ),
           const SizedBox(height: 20),
-          SurfaceCard(
-            padding: const EdgeInsets.all(7),
-            child: Column(
-              children: [
-                for (final item in SetupStep.values)
-                  _StepRow(
-                    step: item,
-                    current: step,
-                    label: labels[item.index],
-                    returnToStep: () => onReturn(item),
-                  ),
-              ],
-            ),
+          Column(
+            children: [
+              for (final item in SetupStep.values)
+                _StepRow(
+                  step: item,
+                  current: step,
+                  label: labels[item.index],
+                  returnToStep: () => onReturn(item),
+                ),
+            ],
           ),
         ],
       ),
@@ -100,37 +99,23 @@ class _StepRow extends StatelessWidget {
     final done = current.index > step.index;
     final active = current == step;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 1),
-      child: Material(
-        color: active ? palette.accentSoft : Colors.transparent,
-        borderRadius: BorderRadius.circular(17),
-        clipBehavior: Clip.antiAlias,
-        child: ListTile(
-          selected: active,
-          onTap: done ? returnToStep : null,
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 14,
-            vertical: 1,
-          ),
-          leading: CircleAvatar(
-            radius: 14,
-            backgroundColor: active ? palette.action : palette.chip,
-            foregroundColor: active ? palette.onAction : palette.muted,
-            child: MotionSwap(
-              value: done,
-              child: done
-                  ? Icon(
-                      Icons.check_rounded,
-                      color: palette.accentDeep,
-                      size: 19,
-                    )
-                  : FittedBox(child: Text('${step.index + 1}')),
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: PreferenceDestination(
+        selected: active,
+        onTap: done ? returnToStep : null,
+        title: label,
+        leading: CircleAvatar(
+          radius: isDesktop ? 11 : 14,
+          backgroundColor: active ? palette.action : palette.chip,
+          foregroundColor: active ? palette.onAction : palette.muted,
+          child: CheckStroke(
+            checked: done,
+            color: palette.accentDeep,
+            size: isDesktop ? 16 : 19,
+            unchecked: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text('${step.index + 1}'),
             ),
-          ),
-          title: Text(
-            label,
-            style: Theme.of(context).textTheme.titleMedium
-                ?.copyWith(color: active || done ? palette.ink : palette.muted),
           ),
         ),
       ),

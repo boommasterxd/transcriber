@@ -2,6 +2,8 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/l10n/app_strings.dart';
+import '../../core/platform.dart';
+import '../../core/theme/app_icons.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_theme.dart';
 
@@ -45,9 +47,7 @@ class HoldRecordingRow extends StatelessWidget {
       textDirection: slide.pauseOnRight ? TextDirection.rtl : TextDirection.ltr,
       children: [
         Icon(
-          slide.pauseOnRight
-              ? Icons.chevron_right_rounded
-              : Icons.chevron_left_rounded,
+          slide.pauseOnRight ? AppIcons.chevronRight : AppIcons.chevronLeft,
           color: colors.action,
         ),
         Flexible(
@@ -69,7 +69,7 @@ class HoldRecordingRow extends StatelessWidget {
         const SizedBox(width: 6),
         Expanded(
           child: Container(
-            constraints: const BoxConstraints(minHeight: AppTheme.actionHeight),
+            constraints: BoxConstraints(minHeight: AppTheme.actionHeight),
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
             decoration: BoxDecoration(
               color: colors.accentSoft,
@@ -87,18 +87,18 @@ class SlidePauseTarget extends StatelessWidget {
   const SlidePauseTarget({
     required this.slide,
     required this.label,
-    this.size = AppTheme.actionHeight,
+    this.size,
     super.key,
   });
 
   final RecordingSlide slide;
   final String label;
-  final double size;
+  final double? size;
 
   @override
   Widget build(BuildContext context) => SizedBox.square(
     key: slide.target,
-    dimension: size,
+    dimension: size ?? AppTheme.actionHeight,
     child: Semantics(
       label: label,
       child: ValueListenableBuilder<double>(
@@ -113,7 +113,7 @@ class SlidePauseTarget extends StatelessWidget {
     final reduced = MediaQuery.disableAnimationsOf(context);
     return TweenAnimationBuilder<double>(
       tween: Tween(end: amount),
-      duration: AppTheme.motion(context, 85),
+      duration: AppTheme.motion(context, AppMotion.press),
       curve: Curves.easeOutCubic,
       builder: (context, t, _) {
         final fill = Color.lerp(colors.accentSoft, colors.action, t)!;
@@ -132,7 +132,7 @@ class SlidePauseTarget extends StatelessWidget {
                 width: 1 + 2 * t,
               ),
             ),
-            child: Icon(Icons.pause_rounded, size: 31, color: bars),
+            child: Icon(AppIcons.pause, size: isDesktop ? 21 : 31, color: bars),
           ),
         );
       },

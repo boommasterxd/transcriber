@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'fade_edges.dart';
+import 'platform.dart';
 import 'theme/app_palette.dart';
 import 'theme/app_theme.dart';
+import 'theme/app_icons.dart';
 
 final scaffoldMessengerKey = GlobalKey<ScaffoldMessengerState>();
 
@@ -21,8 +23,8 @@ extension NoticeMotion on ScaffoldMessengerState {
       snackBarAnimationStyle: reduced
           ? AnimationStyle.noAnimation
           : const AnimationStyle(
-              duration: Duration(milliseconds: 245),
-              reverseDuration: Duration(milliseconds: 185),
+              duration: AppMotion.selection,
+              reverseDuration: AppMotion.feedback,
             ),
     );
   }
@@ -35,8 +37,9 @@ class _NoticeFrame extends SnackBar {
     : super(
         content: notice.content,
         action: notice.action,
-        persist: notice.persist,
-        duration: notice.duration,
+        // Flutter otherwise keeps notices with an action open indefinitely.
+        persist: false,
+        duration: const Duration(seconds: 5),
         behavior: SnackBarBehavior.floating,
       );
 
@@ -67,8 +70,7 @@ class _NoticeFrameState extends State<_NoticeFrame> {
   );
 
   Widget _overlay(BuildContext context) {
-    // A persistent undo belongs to the library. Keep the next reader's
-    // controls reachable without dismissing or finalizing the deletion.
+    // Keep library actions clear of the next reader's toolbar.
     if ((widget.kind == NoticeKind.noteDeleted ||
             widget.kind == NoticeKind.update) &&
         ModalRoute.of(context)?.isFirst == false) {
@@ -93,24 +95,26 @@ class _NoticeFrameState extends State<_NoticeFrame> {
                 begin: const Offset(0, -.14),
                 end: Offset.zero,
               ).animate(progress),
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(21),
-                  boxShadow: [
-                    BoxShadow(
-                      color: context.palette.shadowLg,
-                      blurRadius: 18,
-                      offset: const Offset(0, 5),
-                    ),
-                  ],
-                ),
-                child: SnackBar(
-                  animation: kAlwaysCompleteAnimation,
-                  behavior: SnackBarBehavior.floating,
-                  dismissDirection: DismissDirection.up,
-                  margin: EdgeInsets.zero,
-                  padding: EdgeInsets.zero,
-                  content: _NoticeBody(widget.notice, widget.kind),
+              child: _SideSwipe(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(21),
+                    boxShadow: [
+                      BoxShadow(
+                        color: context.palette.shadowLg,
+                        blurRadius: 18,
+                        offset: const Offset(0, 5),
+                      ),
+                    ],
+                  ),
+                  child: SnackBar(
+                    animation: kAlwaysCompleteAnimation,
+                    behavior: SnackBarBehavior.floating,
+                    dismissDirection: DismissDirection.up,
+                    margin: EdgeInsets.zero,
+                    padding: EdgeInsets.zero,
+                    content: _NoticeBody(widget.notice, widget.kind),
+                  ),
                 ),
               ),
             ),
@@ -119,6 +123,35 @@ class _NoticeFrameState extends State<_NoticeFrame> {
       ),
     );
   }
+}
+
+// SnackBar handles upward drags and semantic dismissal. Let Flutter
+// resolve the two drag axes so a swipe never also activates an action.
+class _SideSwipe extends StatelessWidget {
+  const _SideSwipe({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, bounds) {
+      // Cap the travel distance on wide desktop and tablet layouts.
+      final threshold = (104 / bounds.maxWidth).clamp(0.0, 0.3);
+      return Dismissible(
+        key: const ValueKey('notice-horizontal'),
+        direction: DismissDirection.horizontal,
+        resizeDuration: null,
+        dismissThresholds: {
+          DismissDirection.startToEnd: threshold,
+          DismissDirection.endToStart: threshold,
+        },
+        onDismissed: (_) =>
+            ScaffoldMessenger.of(context)
+                .removeCurrentSnackBar(reason: SnackBarClosedReason.swipe),
+        child: child,
+      );
+    },
+  );
 }
 
 class _NoticeBody extends StatelessWidget {
@@ -131,7 +164,7 @@ class _NoticeBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final action = notice.action;
-    final close = notice.showCloseIcon == true;
+    final close = isDesktop || notice.showCloseIcon == true;
     final text = _message(p);
     final undo = kind == NoticeKind.removed || kind == NoticeKind.noteDeleted;
     final buttons = [
@@ -144,7 +177,7 @@ class _NoticeBody extends StatelessWidget {
               backgroundColor: p.accentSoft,
               minimumSize: const Size.square(48),
             ),
-            icon: const Icon(Icons.undo_rounded),
+            icon: const Icon(AppIcons.undo2),
             onPressed: () {
               ScaffoldMessenger.of(context)
                   .removeCurrentSnackBar(reason: SnackBarClosedReason.action);
@@ -156,7 +189,7 @@ class _NoticeBody extends StatelessWidget {
       if (close)
         IconButton(
           tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
-          icon: Icon(Icons.close_rounded, color: p.muted, size: 20),
+          icon: Icon(AppIcons.x, color: p.muted, size: 20),
           onPressed: () =>
               ScaffoldMessenger.of(context)
                   .hideCurrentSnackBar(reason: SnackBarClosedReason.dismiss),
@@ -197,12 +230,11 @@ class _NoticeBody extends StatelessWidget {
   Widget _message(AppPalette p) {
     final error = kind == NoticeKind.error;
     final icon = switch (kind) {
-      NoticeKind.update => Icons.system_update_rounded,
-      NoticeKind.removed ||
-      NoticeKind.noteDeleted => Icons.delete_outline_rounded,
-      NoticeKind.microphone => Icons.mic_off_outlined,
-      NoticeKind.error => Icons.error_outline_rounded,
-      NoticeKind.info => Icons.info_outline_rounded,
+      NoticeKind.update => AppIcons.monitorDown,
+      NoticeKind.removed || NoticeKind.noteDeleted => AppIcons.trash2,
+      NoticeKind.microphone => AppIcons.micOff,
+      NoticeKind.error => AppIcons.circleAlert,
+      NoticeKind.info => AppIcons.info,
     };
     return Padding(
       padding: const EdgeInsets.only(top: 6, bottom: 6, right: 6),
@@ -234,10 +266,7 @@ void showAppToast(
   if (target == null || !target.mounted) return;
   target.hideCurrentSnackBar();
   target.showNotice(
-    SnackBar(
-      content: Text(message),
-      duration: Duration(seconds: isError ? 5 : 3),
-    ),
+    SnackBar(content: Text(message)),
     kind: isError ? NoticeKind.error : NoticeKind.info,
   );
 }

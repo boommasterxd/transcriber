@@ -1,3 +1,5 @@
+import '../../../services/audio/live_recording.dart';
+
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -32,7 +34,16 @@ final class ProcessingNavigationRequest {
     this.fileName,
     this.knownDurationSec,
     this.approvedSpeech,
-  });
+  }) : live = null;
+
+  const ProcessingNavigationRequest.recording({
+    required this.audio,
+    required this.settings,
+    required this.knownDurationSec,
+    required this.live,
+  }) : source = NoteSource.recording,
+       fileName = null,
+       approvedSpeech = null;
 
   final ManagedAudioFile audio;
   final NoteSource source;
@@ -40,6 +51,7 @@ final class ProcessingNavigationRequest {
   final String? fileName;
   final int? knownDurationSec;
   final SpeechPreferences? approvedSpeech;
+  final RecordingTranscript? live;
 }
 
 /// Full-screen processing view that keeps the reader mounted through saving.
@@ -73,13 +85,17 @@ class _ProcessingScreenState extends ConsumerState<ProcessingScreen>
   @override
   void startProcessing() {
     if (_discardedBeforeSubmission) return;
+    final snapshot = widget.request.live;
+    // A failed live attempt may upload the file only on explicit retry.
+    final live = _submitted && snapshot?.result == null ? null : snapshot;
     processingController.run(
       ProcessingInput(
         audio: widget.request.audio,
         source: widget.request.source,
         knownDurationSec: widget.request.knownDurationSec,
-        settings: _settings,
-        approvedSpeech: _approvedSpeech,
+        live: live,
+        settings: live?.settings ?? _settings,
+        approvedSpeech: live?.speech ?? _approvedSpeech,
       ),
       fileName: widget.request.fileName,
       owner: processingOwner,

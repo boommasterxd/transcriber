@@ -125,7 +125,7 @@ final class IoLiveSocket implements LiveSocket {
 
 /// Shared transport lifecycle for provider-specific live transcription clients.
 abstract base class LiveSocketTranscriptionClient
-    implements LiveTranscriptionClient {
+    implements LiveTranscriptionClient, AudioBackpressure {
   LiveSocketTranscriptionClient(
     this.connector, {
     this.connectionTimeout = const Duration(seconds: 10),
@@ -141,10 +141,14 @@ abstract base class LiveSocketTranscriptionClient
   LiveSocketSender? _sender;
   StreamSubscription<Object?>? _subscription;
   _LiveConnectionAttempt? _connectionAttempt;
-  Completer<void>? _finishCompleter;
+  final _setupTime = Stopwatch();
   Future<void>? _closing;
   bool isClosed = false;
   bool get configuring => _connectionAttempt != null;
+  Duration get setupTime => _setupTime.elapsed;
+  bool get hasQueuedWrites => _sender?.hasQueuedWrites ?? false;
+  @override
+  Future<void> get writesDrained => _sender?.drained ?? Future.value();
 
   @override
   Stream<LiveTranscriptionEvent> get events => eventController.stream;
@@ -181,6 +185,9 @@ abstract base class LiveSocketTranscriptionClient
       onFailure: _handleSendFailure,
     );
     _listenToSocket(socket);
+    _setupTime
+      ..reset()
+      ..start();
     _sender!.add(jsonEncode(setupMessage));
     final setupResult = await Future.any<Object>([
       attempt.setup.future.then((_) => _ConnectionSignal.setup),
@@ -252,22 +259,8 @@ abstract base class LiveSocketTranscriptionClient
     }
   }
 
-  Future<void> sendAndAwaitFinal(Object message, {bool skip = false}) async {
-    if (isClosed || activeSocket == null || skip) return;
-    _finishCompleter = Completer<void>();
-    send(message);
-    await _finishCompleter!.future.timeout(
-      const Duration(seconds: 4),
-      onTimeout: () {},
-    );
-  }
-
-  void completeFinalization() {
-    _finishCompleter?.complete();
-    _finishCompleter = null;
-  }
-
   void completeSetup() {
+    _setupTime.stop();
     final setup = _connectionAttempt?.setup;
     if (setup != null && !setup.isCompleted) setup.complete();
   }

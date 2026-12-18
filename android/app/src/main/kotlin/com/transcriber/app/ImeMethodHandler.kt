@@ -69,9 +69,9 @@ class ImeMethodHandler(
         }
         when (call.method) {
             "startRecording" -> {
-                val sampleRate = call.argument<Int>("sampleRate")
+                val sampleRate = call.captureRate(editor)
                 when {
-                    sampleRate == null || sampleRate !in supportedSampleRates -> result.invalidSession()
+                    sampleRate == null -> result.invalidSession()
                     !recorder.hasPermission() ->
                         result.error("microphone_denied", "Microphone permission is not granted.", null)
                     else -> recording.start(sampleRate) { started ->
@@ -142,6 +142,9 @@ class ImeMethodHandler(
         const val channelName = "app/keyboard/ime"
         const val cursorPosition = 1
         val supportedSampleRates = setOf(16_000, 24_000)
+
+        fun MethodCall.captureRate(editor: DictationEditor): Int? =
+            argument<Int>("sampleRate")?.takeIf { editor.canInsert && it in supportedSampleRates }
     }
 }
 

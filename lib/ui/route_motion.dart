@@ -5,10 +5,15 @@ import '../core/theme/app_theme.dart';
 import 'widgets/motion_transition.dart';
 
 /// A shared fade and slide-up transition for in-app navigation.
-Route<T> fadeSlideRoute<T>(BuildContext context, Widget page) {
+Route<T> fadeSlideRoute<T>(
+  BuildContext context,
+  Widget page, {
+  RouteSettings? settings,
+}) {
   return PageRouteBuilder<T>(
-    transitionDuration: AppTheme.motion(context, 315),
-    reverseTransitionDuration: AppTheme.motion(context, 260),
+    settings: settings,
+    transitionDuration: AppTheme.motion(context, AppMotion.page),
+    reverseTransitionDuration: AppTheme.motion(context, AppMotion.pageExit),
     pageBuilder: (_, animation, _) => _FadeSlideTransition(animation, page),
   );
 }

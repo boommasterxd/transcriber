@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/app_palette.dart';
+import '../../core/theme/app_theme.dart';
 import 'motion.dart';
 
 /// The contours are illustrative. Live input controls their amplitude, while
@@ -52,7 +53,9 @@ class VoiceRibbon extends StatelessWidget {
       child: RepaintBoundary(
         child: level != null || moving
             ? MotionLoop(
-                period: Duration(milliseconds: level == null ? 5200 : 3600),
+                period: level == null
+                    ? const Duration(milliseconds: 5200)
+                    : AppMotion.liveWave,
                 enabled: moving,
                 builder: ribbon,
               )

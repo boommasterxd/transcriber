@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:async';
 
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart';
@@ -104,6 +105,7 @@ class _RecordingFixture {
   late _StartedRecorder recorder;
 
   Future<void> setUp() async {
+    FlutterSecureStorage.setMockInitialValues({});
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
           const MethodChannel('com.llfbandit.record/messages'),
@@ -119,6 +121,8 @@ class _RecordingFixture {
     container = ProviderContainer(
       overrides: [
         audioRecorderProvider.overrideWithValue(recorder),
+        databaseProvider.overrideWithValue(database),
+        initialSettingsProvider.overrideWithValue(const AppSettings()),
         settingsControllerProvider.overrideWith(TestSettingsController.new),
       ],
     );

@@ -41,6 +41,14 @@ class SettingsRepository {
   static String _apiKeyKey(RemoteProviderId provider) =>
       'api_key_${provider.id}';
 
+  static Iterable<String> get storageKeys sync* {
+    yield _speechKey;
+    for (final provider in RemoteProviderId.values) {
+      yield _apiKeyKey(provider);
+      yield DictationCache.storageKey(provider);
+    }
+  }
+
   Future<AppSettings> load() async {
     final row = await (_database.select(
       _database.appSettingsTable,

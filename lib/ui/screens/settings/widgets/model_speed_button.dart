@@ -3,14 +3,18 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/fade_edges.dart';
 import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/platform.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../widgets/app_bottom_sheet.dart';
 import '../../../../data/models/processing_speed.dart';
 import '../../../../state/settings_controller.dart';
 import '../../../../state/speech_preferences_controller.dart';
+import '../../../widgets/app_bottom_sheet.dart';
+import '../../../widgets/dialog_heading.dart';
 import '../../../widgets/motion_transition.dart';
 import '../../../widgets/segmented_control.dart';
+import '../../../widgets/preference_layout.dart';
 
 class ModelSpeedButton extends ConsumerWidget {
   const ModelSpeedButton({
@@ -70,7 +74,7 @@ class ModelSpeedButton extends ConsumerWidget {
             : TooltipTriggerMode.tap,
         child: InkWell(
           key: ValueKey('speed-${stage.name}'),
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: PreferenceLayout.radius,
           onTap: enabled ? () => _choose(context, ref, task, selected) : null,
           child: _Badge(
             text: iconOnly && selected == ProcessingSpeed.standard
@@ -141,17 +145,21 @@ class _Badge extends StatelessWidget {
         : p.body;
     return ExcludeSemantics(
       child: SizedBox(
-        height: 48,
-        width: compact ? 48 : 102,
+        height: AppTheme.controlExtent,
+        width: compact ? AppTheme.controlExtent : 102,
         child: Center(
           child: AnimatedContainer(
-            duration: AppTheme.motion(context, 180),
+            duration: AppTheme.motion(context),
             curve: AppMotion.fade,
-            width: compact ? 42 : 100,
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 7),
+            width: compact ? (isDesktop ? AppTheme.controlExtent : 42) : 100,
+            padding: EdgeInsets.symmetric(
+              horizontal: isDesktop && compact ? 3 : 6,
+              vertical: isDesktop ? 5 : 7,
+            ),
             decoration: BoxDecoration(
-              color: active && enabled ? p.accentSoft : p.chip,
-              borderRadius: BorderRadius.circular(24),
+              color: active && enabled ? p.accentSoft : Colors.transparent,
+              border: Border.all(color: p.line),
+              borderRadius: PreferenceLayout.radius,
             ),
             child: MotionSwap(
               value: (selected, enabled),
@@ -193,7 +201,7 @@ class _SpeedMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bolt = Icon(Icons.bolt_rounded, size: 17, color: color);
+    final bolt = Icon(AppIcons.zap, size: 17, color: color);
     if (speed == ProcessingSpeed.fast) return bolt;
     return SizedBox(
       width: 26,
@@ -233,20 +241,19 @@ class _SpeedSheet extends StatelessWidget {
       strings.speedUltra,
     ];
     final theme = Theme.of(context).textTheme;
+    final title = Semantics(
+      header: true,
+      child: Text('${strings.speedGroup} · $task', style: theme.titleLarge),
+    );
     return AppBottomSheetFrame(
+      desktopHeader: DialogHeading(title),
       child: FadingScrollView(
+        color: isDesktop ? DialogTheme.of(context).backgroundColor : null,
         padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Semantics(
-              header: true,
-              child: Text(
-                '${strings.speedGroup} · $task',
-                style: theme.titleLarge,
-              ),
-            ),
-            const SizedBox(height: 18),
+            if (!isDesktop) ...[title, const SizedBox(height: 18)],
             AnimatedSegmentedControl(
               selectedIndex: selected.index,
               keepIcons: true,

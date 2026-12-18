@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/platform.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_theme.dart';
 
@@ -13,7 +14,7 @@ class ScreenTitle extends StatelessWidget {
   Widget build(BuildContext context) {
     final type = Theme.of(context).textTheme;
     final preferred = large ? type.headlineLarge : type.headlineMedium;
-    final scaled = MediaQuery.textScalerOf(context).scale(large ? 34 : 28);
+    final scaled = MediaQuery.textScalerOf(context).scale(preferred!.fontSize!);
     return Semantics(
       header: true,
       child: LayoutBuilder(
@@ -34,13 +35,13 @@ class SurfaceCard extends StatelessWidget {
     super.key,
     required this.child,
     this.padding,
-    this.radius = AppTheme.radiusCard,
+    this.radius,
     this.clip = false,
   });
 
   final Widget child;
   final EdgeInsetsGeometry? padding;
-  final double radius;
+  final double? radius;
   final bool clip;
 
   @override
@@ -51,7 +52,7 @@ class SurfaceCard extends StatelessWidget {
       clipBehavior: clip ? Clip.antiAlias : Clip.none,
       decoration: BoxDecoration(
         color: palette.surface,
-        borderRadius: BorderRadius.circular(radius),
+        borderRadius: BorderRadius.circular(radius ?? AppTheme.radiusCard),
       ),
       child: child,
     );
@@ -69,7 +70,11 @@ class SectionLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: padding ?? const EdgeInsets.fromLTRB(4, 24, 4, 10),
+      padding:
+          padding ??
+          (isDesktop
+              ? const EdgeInsets.fromLTRB(2, 16, 2, 8)
+              : const EdgeInsets.fromLTRB(4, 24, 4, 10)),
       child: Semantics(
         container: true,
         header: true,

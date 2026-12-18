@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:transcriber/core/l10n/app_strings.dart';
 import 'package:transcriber/core/theme/app_accent.dart';
+import 'package:transcriber/core/theme/app_icons.dart';
 import 'package:transcriber/core/theme/app_theme.dart';
 import 'package:transcriber/data/models/app_settings.dart';
 import 'package:transcriber/data/models/remote_provider.dart';
@@ -56,10 +57,11 @@ void main() {
     await _performPillAction(tester, strings.recPaused, strings.recResume);
     expect(controller.state.phase, DictationPhase.recording);
 
-    final discard = controller.state.mode.streamsAudio
-        ? strings.keyboardCancel
-        : strings.discardRecording;
-    await _performPillAction(tester, strings.keyboardRecording, discard);
+    await _performPillAction(
+      tester,
+      strings.keyboardRecording,
+      strings.recCancel,
+    );
     await _expectReady(tester, controller);
     expect(platform.commits, isEmpty);
     expect(platform.starts, hasLength(1));
@@ -75,7 +77,7 @@ void main() {
         final controller = await _mount(tester, platform, pill);
         final resume = find.byTooltip('Fortsetzen');
         final start = pill
-            ? find.byIcon(Icons.mic_rounded)
+            ? find.byIcon(AppIcons.mic)
             : find.text('Diktat starten');
         await _pause(tester, start);
         expect(controller.state.phase, DictationPhase.paused);

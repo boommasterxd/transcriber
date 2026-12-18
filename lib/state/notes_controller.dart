@@ -14,6 +14,12 @@ class NotesController extends Notifier<List<TranscriptNote>> {
   Future<int>? _peerRevision;
   final _undoableNotes = <String, TranscriptNote>{};
 
+  Future<void> close() async {
+    await _pending;
+    _reservationRetry?.cancel();
+    _reservationRetry = null;
+  }
+
   @override
   List<TranscriptNote> build() {
     ref.onDispose(() {

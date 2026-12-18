@@ -2,9 +2,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/platform.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../state/settings_controller.dart';
+import '../../../desktop/window_frame.dart';
 import '../../../navigation.dart';
 import '../../../widgets/buttons.dart';
 import '../../../widgets/motion_transition.dart';
@@ -32,10 +35,10 @@ class LibraryHeader extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final strings = ref.watch(stringsProvider);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppTheme.gutter,
-        18,
-        AppTheme.gutter,
+      padding: EdgeInsets.fromLTRB(
+        isDesktop ? WindowFrame.edge(context) : AppTheme.gutter,
+        WindowFrame.top(context, mobile: 18),
+        isDesktop ? WindowFrame.edge(context) : AppTheme.gutter,
         0,
       ),
       child: Column(
@@ -54,13 +57,13 @@ class LibraryHeader extends ConsumerWidget {
                             query: query,
                             autofocus: true,
                           )
-                        : _title(context, strings),
+                        : WindowCaption(child: _title(context, strings)),
                   ),
                 ),
               ),
-              const SizedBox(width: AppTheme.toolbarGap),
+              SizedBox(width: AppTheme.toolbarGap),
               IconCircleButton(
-                icon: searching ? Icons.close_rounded : Icons.search_rounded,
+                icon: searching ? AppIcons.x : AppIcons.search,
                 semanticLabel: searching ? strings.actionClose : strings.search,
                 onTap: onToggleSearch,
               ),
@@ -70,15 +73,20 @@ class LibraryHeader extends ConsumerWidget {
                 child: searching
                     ? null
                     : Padding(
-                        padding: const EdgeInsetsDirectional.only(
+                        padding: EdgeInsetsDirectional.only(
                           start: AppTheme.toolbarGap,
                         ),
                         child: IconCircleButton(
-                          icon: Icons.settings_outlined,
+                          icon: AppIcons.settings,
                           onTap: () => AppNavigator.openSettings(context),
                         ),
                       ),
               ),
+              if (isDesktop && !title.compact)
+                SizedBox(
+                  width:
+                      WindowFrame.trailing(context) - WindowFrame.edge(context),
+                ),
             ],
           ),
           MotionReveal(
@@ -95,6 +103,7 @@ class LibraryHeader extends ConsumerWidget {
     final type = Theme.of(context).textTheme;
     final heading = (title.compact ? type.headlineMedium : type.headlineLarge)!;
     final count = title.count ?? 0;
+    final narrow = isDesktop && MediaQuery.widthOf(context) < 480;
     final countStyle = AppTheme.mono(
       color: context.palette.muted,
       size: heading.fontSize! * 0.74,
@@ -114,11 +123,12 @@ class LibraryHeader extends ConsumerWidget {
             textBaseline: TextBaseline.alphabetic,
             children: [
               Text(strings.homeTitle, style: heading),
-              ReservedSpace(
-                alignment: AlignmentDirectional.centerStart,
-                sample: Text('00', style: countStyle),
-                child: Text(count > 0 ? '$count' : '', style: countStyle),
-              ),
+              if (!narrow)
+                ReservedSpace(
+                  alignment: AlignmentDirectional.centerStart,
+                  sample: Text('00', style: countStyle),
+                  child: Text(count > 0 ? '$count' : '', style: countStyle),
+                ),
             ],
           ),
         ),

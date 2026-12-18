@@ -36,28 +36,32 @@ class RecordSheet extends StatelessWidget {
     );
     return Scaffold(
       backgroundColor: Colors.transparent,
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          RepaintBoundary(child: CustomPaint(painter: surface)),
-          SafeArea(
-            child: Column(
-              children: [
-                Expanded(
-                  child: ClipRect(
-                    child: SlideTransition(
-                      position: lift.drive(
-                        Tween(begin: const Offset(0, 1), end: Offset.zero),
+      body: canvasFades(
+        context,
+        surface.gradient,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            RepaintBoundary(child: CustomPaint(painter: surface)),
+            SafeArea(
+              child: Column(
+                children: [
+                  Expanded(
+                    child: ClipRect(
+                      child: SlideTransition(
+                        position: lift.drive(
+                          Tween(begin: const Offset(0, 1), end: Offset.zero),
+                        ),
+                        child: _sheetContent(),
                       ),
-                      child: _sheetContent(),
                     ),
                   ),
-                ),
-                dock,
-              ],
+                  dock,
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

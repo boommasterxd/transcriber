@@ -24,6 +24,12 @@ import 'package:transcriber/ui/widgets/recording_slide.dart';
 import '../../../state/state_test_fakes.dart';
 import '../../../support/app_test_fakes.dart';
 
+const _platforms = TargetPlatformVariant(<TargetPlatform>{
+  TargetPlatform.android,
+  TargetPlatform.linux,
+  TargetPlatform.windows,
+});
+
 void main() {
   _registerCaptureModeTests();
   _registerHoldRecoveryTests();
@@ -64,6 +70,7 @@ void _registerCaptureModeTests() {
         expect(state().path, isNull);
         expect(state().active, isFalse);
       },
+      variant: _platforms,
     );
   }
 
@@ -88,6 +95,7 @@ void _registerCaptureModeTests() {
       expect(scope.read(recordingControllerProvider).active, isFalse);
       expect(scope.read(recordingControllerProvider).path, isNull);
     },
+    variant: _platforms,
   );
 
   testWidgets('a tapped recording waits for Transcribe', (tester) async {
@@ -209,9 +217,14 @@ Future<_Recorder> _pumpRecorder(
     },
   );
   addTearDown(recorder.dispose);
+  final database = createTestDatabase();
+  addTearDown(database.close);
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        settingsRepositoryProvider.overrideWithValue(
+          FakeSettingsRepository(database),
+        ),
         processingControllerProvider.overrideWith(_Capture.new),
         audioRecorderProvider.overrideWithValue(recorder),
         audioCacheManagerProvider.overrideWithValue(cache),

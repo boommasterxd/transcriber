@@ -92,7 +92,7 @@ class _PillViewportState extends State<PillViewport> {
             curve: AppMotion.travel,
             duration: AppTheme.motion(
               context,
-              target.expansion == 0 ? 240 : 310,
+              target.expansion == 0 ? AppMotion.feedback : AppMotion.swap,
             ),
             builder: (context, frame, _) =>
                 _frame(context, frame, bounds.biggest),

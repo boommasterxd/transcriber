@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/fade_edges.dart';
 import '../../core/l10n/app_strings.dart';
+import '../../core/theme/app_icons.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/catalog/model_name.dart';
@@ -12,6 +13,7 @@ import '../../data/catalog/dictation_mode.dart';
 import '../../state/dictation_controller.dart';
 import '../../state/dictation_state.dart';
 import '../widgets/motion.dart';
+import '../widgets/motion_icons.dart';
 import '../widgets/motion_transition.dart';
 import '../widgets/pill_face.dart';
 import '../widgets/recording_controls.dart';
@@ -100,7 +102,7 @@ class _PillSurfaceState extends State<PillSurface> {
           error: error,
           labels: labels,
           builder: (expansion, contentHeight) => AnimatedSwitcher(
-            duration: AppTheme.motion(context, 180),
+            duration: AppTheme.motion(context),
             switchInCurve: AppMotion.fade,
             switchOutCurve: AppMotion.fade,
             layoutBuilder: _layers,
@@ -175,14 +177,9 @@ class _PillSurfaceState extends State<PillSurface> {
     List<TextSpan> labels,
   ) {
     final ready = state.phase == DictationPhase.ready;
-    final paused = state.phase == DictationPhase.paused;
-    final busy = switch (state.phase) {
-      DictationPhase.connecting ||
-      DictationPhase.reconnecting ||
-      DictationPhase.stopping => true,
-      _ => false,
-    };
-    final canStop = state.isActive && !busy;
+    final paused = state.isPaused;
+    final busy = state.isBusy;
+    final canStop = state.canTogglePause;
     final symbol = _symbol(context, ready, canStop);
     final target = canStop && !paused ? slide : null;
     final discard = target == null
@@ -191,9 +188,7 @@ class _PillSurfaceState extends State<PillSurface> {
     final pause = target == null
         ? _pause(paused, canStop, resume)
         : Icon(
-            target.pauseOnRight
-                ? Icons.chevron_right_rounded
-                : Icons.chevron_left_rounded,
+            target.pauseOnRight ? AppIcons.chevronRight : AppIcons.chevronLeft,
             color: context.palette.action,
           );
     final ribbon = _ribbon(state, busy);
@@ -276,13 +271,11 @@ class _PillSurfaceState extends State<PillSurface> {
     return {
       if (canPause)
         CustomSemanticsAction(
-          label: state.phase == DictationPhase.paused
-              ? strings.recResume
-              : strings.recPause,
+          label: state.isPaused ? strings.recResume : strings.recPause,
         ): whileCurrent(
           source.togglePause,
         ),
-      CustomSemanticsAction(label: _discardLabel(state)): whileCurrent(
+      CustomSemanticsAction(label: strings.recCancel): whileCurrent(
         source.cancel,
       ),
     };
@@ -299,7 +292,7 @@ class _PillSurfaceState extends State<PillSurface> {
       builder: (_, levels, _) => RecordWave(
         levels: levels,
         standby: standby,
-        paused: state.phase == DictationPhase.paused,
+        paused: state.isPaused,
         height: 46,
       ),
     );
@@ -317,18 +310,14 @@ class _PillSurfaceState extends State<PillSurface> {
           color: color,
           disabledColor: color,
           icon: AnimatedSwitcher(
-            duration: AppTheme.motion(context, 160),
+            duration: AppTheme.motion(context),
             switchInCurve: AppMotion.fade,
             switchOutCurve: AppMotion.fade,
             transitionBuilder: _swapSymbol,
             child: ready
-                ? const Icon(Icons.mic_rounded, size: 23, key: ValueKey('mic'))
+                ? const Icon(AppIcons.mic, size: 23, key: ValueKey('mic'))
                 : canStop
-                ? const Icon(
-                    Icons.stop_rounded,
-                    size: 25,
-                    key: ValueKey('stop'),
-                  )
+                ? const Icon(AppIcons.square, size: 25, key: ValueKey('stop'))
                 : BusyDots(color: color, width: 23),
           ),
         ),
@@ -345,32 +334,20 @@ class _PillSurfaceState extends State<PillSurface> {
         ),
       );
 
-  String _discardLabel(DictationState state) => state.mode.streamsAudio
-      ? strings.keyboardCancel
-      : strings.discardRecording;
-
   Widget _discard(BuildContext context, DictationState state) => IconButton(
-    tooltip: _discardLabel(state),
+    tooltip: strings.recCancel,
     onPressed: state.isActive ? controller.cancel : null,
-    icon: Icon(
-      state.mode.streamsAudio
-          ? Icons.close_rounded
-          : Icons.delete_outline_rounded,
-      color: context.palette.muted,
-      size: 22,
-    ),
+    icon: Icon(AppIcons.trash2, color: context.palette.muted, size: 22),
   );
 
-  Widget _pause(bool paused, bool enabled, GlobalKey resume) => IconButton(
-    key: paused ? resume : null,
-    tooltip: paused ? strings.recResume : strings.recPause,
-    onPressed: enabled ? controller.togglePause : null,
-    icon: MotionSwap(
-      value: paused,
-      child: Icon(
-        paused ? Icons.play_arrow_rounded : Icons.pause_rounded,
-        size: 24,
-      ),
+  Widget _pause(bool paused, bool enabled, GlobalKey resume) => PlaybackSymbol(
+    play: paused,
+    size: 24,
+    button: (icon) => IconButton(
+      key: paused ? resume : null,
+      tooltip: paused ? strings.recResume : strings.recPause,
+      onPressed: enabled ? controller.togglePause : null,
+      icon: icon,
     ),
   );
 
@@ -381,7 +358,7 @@ class _PillSurfaceState extends State<PillSurface> {
         IconButton(
           tooltip: strings.cancel,
           onPressed: controller.cancel,
-          icon: const Icon(Icons.close_rounded),
+          icon: const Icon(AppIcons.x),
         ),
         Expanded(
           child: FadingScrollView(
@@ -398,7 +375,7 @@ class _PillSurfaceState extends State<PillSurface> {
           tooltip: mic ? strings.setTitle : strings.keyboardRetry,
           onPressed: mic ? widget.openAppSettings : controller.start,
           color: context.palette.action,
-          icon: Icon(mic ? Icons.settings_outlined : Icons.refresh_rounded),
+          icon: Icon(mic ? AppIcons.settings : AppIcons.refreshCw),
         ),
       ],
     );

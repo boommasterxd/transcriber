@@ -1,5 +1,8 @@
+import 'dart:io';
+
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
+import 'package:path_provider/path_provider.dart';
 
 import 'database_error_boundary.dart';
 import 'history_search_schema.dart';
@@ -22,6 +25,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   static const sqliteBusyTimeoutMs = 2000;
+  static final _desktop = Platform.isLinux || Platform.isWindows;
 
   AppDatabase.sanitized(DatabaseConnection connection)
     : super(connection.interceptWith(DatabaseErrorBoundary()));
@@ -31,7 +35,13 @@ class AppDatabase extends _$AppDatabase {
         driftDatabase(
           name: 'transcriber',
           native: DriftNativeOptions(
-            shareAcrossIsolates: true,
+            databaseDirectory: _desktop ? getApplicationSupportDirectory : null,
+            tempDirectoryPath: _desktop
+                ? () async => (await getApplicationCacheDirectory()).path
+                : null,
+            // Desktop has one client. Let close() wait for the worker to
+            // finalize its statements before Flutter shuts down the engine.
+            shareAcrossIsolates: !_desktop,
             setup: (database) =>
                 database.execute('PRAGMA busy_timeout = $sqliteBusyTimeoutMs'),
           ),

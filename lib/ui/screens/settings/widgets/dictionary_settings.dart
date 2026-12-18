@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/toast.dart';
 import '../../../../data/catalog/remote_catalog.dart';
@@ -12,7 +13,9 @@ import '../../../widgets/state_message.dart';
 import '../../../widgets/motion_list.dart';
 import '../../../widgets/motion_transition.dart';
 import '../../../widgets/provider_logo.dart';
+import '../../../widgets/preference_layout.dart';
 import '../../home/widgets/home_search_bar.dart';
+import 'settings_rows.dart';
 import 'word_editor.dart';
 
 /// Only rows in the viewport need editors or gesture handlers.
@@ -47,15 +50,15 @@ class _DictionarySettingsState extends ConsumerState<DictionarySettings> {
                     padding: EdgeInsets.only(top: _searching ? 6 : 28),
                     child: !_searching
                         ? StateMessage(
-                            icon: Icons.menu_book_rounded,
+                            icon: AppIcons.bookOpen,
                             title: s.wordEmpty,
                           )
                         : StateMessage(
-                            icon: Icons.search_off_rounded,
+                            icon: AppIcons.searchX,
                             title: s.noResults,
                             action: StateAction(
                               label: s.clearFilter,
-                              icon: Icons.backspace_outlined,
+                              icon: AppIcons.delete,
                               onPressed: _toggleSearch,
                             ),
                           ),
@@ -70,7 +73,6 @@ class _DictionarySettingsState extends ConsumerState<DictionarySettings> {
             key: ValueKey(matches[i]),
             word: matches[i],
             first: i == 0,
-            last: i == matches.length - 1,
             editing: _editing == matches[i],
             onEdit: (word) => setState(() => _editing = word),
           ),
@@ -113,7 +115,7 @@ class _DictionarySettingsState extends ConsumerState<DictionarySettings> {
         if (count > 0 || _searching) ...[
           Row(
             children: [
-              const SizedBox(width: 5),
+              SizedBox(width: PreferenceLayout.inset),
               Expanded(
                 child: MotionPane(
                   value: _searching,
@@ -151,9 +153,7 @@ class _DictionarySettingsState extends ConsumerState<DictionarySettings> {
                 tooltip: _searching ? s.cancel : s.wordSearch,
                 icon: MotionSwap(
                   value: _searching,
-                  child: Icon(
-                    _searching ? Icons.close_rounded : Icons.search_rounded,
-                  ),
+                  child: Icon(_searching ? AppIcons.x : AppIcons.search),
                 ),
                 onPressed: _toggleSearch,
               ),
@@ -205,50 +205,35 @@ class _WordRow extends ConsumerWidget {
     required super.key,
     required this.word,
     required this.first,
-    required this.last,
     required this.editing,
     required this.onEdit,
   });
   final String word;
   final bool first;
-  final bool last;
   final bool editing;
   final ValueChanged<String?> onEdit;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(stringsProvider);
-    const corner = Radius.circular(22);
-    return Material(
-      color: context.palette.surface,
-      clipBehavior: Clip.antiAlias,
-      borderRadius: BorderRadius.vertical(
-        top: first ? corner : Radius.zero,
-        bottom: last ? corner : Radius.zero,
-      ),
+    return PreferenceLayout(
       child: Column(
         children: [
-          if (!first) const Divider(height: 1, indent: 18, endIndent: 18),
+          if (!first) const SettingsDivider(),
           MotionSize(
             child: MotionPane(
               value: editing,
               child: editing
                   ? WordEditor(previous: word, onDone: () => onEdit(null))
                   : ListTile(
-                      contentPadding: const EdgeInsetsDirectional.only(
-                        start: 18,
-                        end: 6,
-                      ),
+                      contentPadding: PreferenceLayout.actionPadding,
                       title: Text(word),
                       onTap: () => onEdit(word),
                       trailing: IconButton(
                         tooltip: '${s.wordRemove} · $word',
                         onPressed: () => _remove(context, ref, s),
                         color: context.palette.muted,
-                        icon: const Icon(
-                          Icons.remove_circle_outline_rounded,
-                          size: 21,
-                        ),
+                        icon: const Icon(AppIcons.circleMinus, size: 21),
                       ),
                     ),
             ),

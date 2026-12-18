@@ -3,9 +3,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/fade_edges.dart';
 import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/platform.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../state/settings_controller.dart';
+import '../../../desktop/window_frame.dart';
 import '../../../widgets/app_scaffold.dart';
 import '../../../widgets/buttons.dart';
 import '../../../widgets/motion_transition.dart';
@@ -13,6 +16,7 @@ import '../../../widgets/segmented_control.dart';
 import '../onboarding_step_gate.dart';
 import 'onboarding_step_content.dart';
 import 'setup_rail.dart';
+import 'setup_transition.dart';
 
 typedef OnboardingNavigation = ({
   VoidCallback back,
@@ -49,14 +53,16 @@ class OnboardingLayout extends StatelessWidget {
                   bounds.maxWidth >= AppTheme.tabletMinWidth &&
                   MediaQuery.sizeOf(context).height >= 540 &&
                   scaled <= 24;
-              return Padding(
+              final content = Padding(
                 padding: split ? const EdgeInsets.all(22) : EdgeInsets.zero,
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     if (split) ...[
                       SizedBox(
-                        width: (bounds.maxWidth * 0.36).clamp(268.0, 378.0),
+                        width: isDesktop
+                            ? (bounds.maxWidth * .32).clamp(252.0, 316.0)
+                            : (bounds.maxWidth * 0.36).clamp(268.0, 378.0),
                         child: SetupRail(
                           step: step,
                           strings: strings,
@@ -78,6 +84,7 @@ class OnboardingLayout extends StatelessWidget {
                   ],
                 ),
               );
+              return WindowCaption.above(content, showCaption: split);
             },
           ),
         ),
@@ -89,29 +96,29 @@ class OnboardingLayout extends StatelessWidget {
     final typing = MediaQuery.viewInsetsOf(context).bottom > 0;
     final showAction =
         !typing && (step != SetupStep.provider || navigation.next != null);
+    Widget page(SetupStep item) => _StepViewport(
+      step: item,
+      strings: strings,
+      split: split,
+      typing: typing,
+      footer: split && showAction ? _action(item) : null,
+    );
+
     return Column(
       children: [
         if (!split)
           _ProgressBar(step: step, strings: strings, onBack: navigation.back),
         Expanded(
           key: const ValueKey('setup-viewport'),
-          child: PageView.builder(
-            controller: controller,
-            physics: const NeverScrollableScrollPhysics(),
-            onPageChanged: navigation.pageChanged,
-            itemCount: SetupStep.values.length,
-            itemBuilder: (context, index) => _StepViewport(
-              step: SetupStep.values[index],
-              strings: strings,
-              split: split,
-              typing: typing,
-              // PageView builds the next page before onPageChanged. Give it
-              // its own footer immediately so centered cards keep their y.
-              footer: split && showAction
-                  ? _action(SetupStep.values[index])
-                  : null,
-            ),
-          ),
+          child: isDesktop
+              ? SetupTransition.step(step: step, child: page(step))
+              : PageView.builder(
+                  controller: controller,
+                  physics: const NeverScrollableScrollPhysics(),
+                  onPageChanged: navigation.pageChanged,
+                  itemCount: SetupStep.values.length,
+                  itemBuilder: (_, index) => page(SetupStep.values[index]),
+                ),
         ),
         MotionReveal(
           alignment: Alignment.bottomCenter,
@@ -133,8 +140,8 @@ class OnboardingLayout extends StatelessWidget {
               ? strings.obStart
               : strings.obNext,
           trailingIcon: page == SetupStep.preferences
-              ? Icons.check_rounded
-              : Icons.arrow_forward_rounded,
+              ? AppIcons.check
+              : AppIcons.arrowRight,
           onTap: page == step ? navigation.next : null,
         ),
       ),
@@ -158,32 +165,53 @@ class _StepViewport extends StatelessWidget {
   final SetupStep step;
   final AppStrings strings;
 
+  // The desktop dictation page includes optional system settings. Keep the
+  // way forward visible even when the list extends below the window.
+  bool get _pinAction => isDesktop && step == SetupStep.dictation;
+
   @override
-  Widget build(BuildContext context) => FadeEdges.builder(
-    topHeight: 12,
-    builder: (context, controller) => LayoutBuilder(
-      builder: (context, bounds) => SingleChildScrollView(
-        controller: controller,
-        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        padding: EdgeInsets.only(bottom: split ? 0 : 24),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: split ? bounds.maxHeight : 0),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              OnboardingStepContent(
-                step: step,
-                strings: strings,
-                split: split,
-                typing: typing,
-              ),
-              MotionReveal(child: footer),
-            ],
+  Widget build(BuildContext context) {
+    final viewport = FadeEdges.builder(topHeight: 12, builder: _content);
+    if (!_pinAction) return viewport;
+    return Column(
+      children: [
+        Expanded(
+          child: ScrollbarTheme(
+            data: ScrollbarTheme.of(context)
+                .copyWith(thumbVisibility: const WidgetStatePropertyAll(true)),
+            child: viewport,
           ),
         ),
-      ),
-    ),
-  );
+        MotionReveal(child: footer),
+      ],
+    );
+  }
+
+  Widget _content(BuildContext context, ScrollController controller) =>
+      LayoutBuilder(
+        builder: (context, bounds) => SingleChildScrollView(
+          controller: controller,
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding: EdgeInsets.only(bottom: split ? 0 : 24),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: split ? bounds.maxHeight : 0,
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                OnboardingStepContent(
+                  step: step,
+                  strings: strings,
+                  split: split,
+                  typing: typing,
+                ),
+                if (!_pinAction) MotionReveal(child: footer),
+              ],
+            ),
+          ),
+        ),
+      );
 }
 
 class _ProgressBar extends StatelessWidget {
@@ -203,6 +231,7 @@ class _ProgressBar extends StatelessWidget {
       alignment: AlignmentDirectional.centerEnd,
       child: _LanguageSwitch(strings: strings),
     );
+    if (isDesktop) return _desktop(context, control);
     return Padding(
       padding: const EdgeInsets.fromLTRB(18, 8, 18, 8),
       child: LayoutBuilder(
@@ -223,7 +252,34 @@ class _ProgressBar extends StatelessWidget {
     );
   }
 
-  static const _indicatorWidth = 54.0;
+  static const _indicatorWidth = 68.0;
+
+  Widget _desktop(BuildContext context, Widget control) => Padding(
+    padding: EdgeInsets.fromLTRB(
+      WindowFrame.edge(context),
+      WindowFrame.edge(context),
+      WindowFrame.trailing(context),
+      8,
+    ),
+    child: LayoutBuilder(
+      builder: (context, bounds) {
+        final back = step != SetupStep.provider;
+        final available =
+            bounds.maxWidth -
+            (back ? AppTheme.controlExtent + 8 : 0) -
+            _indicatorWidth;
+        final fits = available >= _LanguageSwitch.preferredWidth(context) + 8;
+        final row = Row(
+          children: [
+            if (back) ...[_backButton(), const SizedBox(width: 8)],
+            Expanded(child: WindowCaption(child: _indicator(context))),
+            if (fits) control,
+          ],
+        );
+        return fits ? row : Column(children: [row, control]);
+      },
+    ),
+  );
 
   Widget _backButton() => Align(
     alignment: AlignmentDirectional.centerStart,
@@ -232,10 +288,7 @@ class _ProgressBar extends StatelessWidget {
       alignment: AlignmentDirectional.centerStart,
       child: step == SetupStep.provider
           ? const SizedBox.shrink()
-          : IconCircleButton(
-              icon: Icons.arrow_back_ios_new_rounded,
-              onTap: onBack,
-            ),
+          : IconCircleButton(icon: AppIcons.chevronLeft, onTap: onBack),
     ),
   );
 
@@ -254,7 +307,7 @@ class _ProgressBar extends StatelessWidget {
         children: [
           for (final item in SetupStep.values)
             AnimatedContainer(
-              duration: AppTheme.motion(context),
+              duration: AppTheme.motion(context, AppMotion.selection),
               curve: AppMotion.travel,
               width: item == step ? 26 : 8,
               height: 8,

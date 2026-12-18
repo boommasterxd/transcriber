@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../services/processing/processing_pipeline.dart';
 import '../../../../services/processing/processing_profile.dart';
@@ -202,7 +203,7 @@ class _Stage extends StatelessWidget {
         child: active
             ? const Center(child: BusyDots(width: 24))
             : Icon(
-                completed ? Icons.check_circle_rounded : Icons.circle_outlined,
+                completed ? AppIcons.circleCheck : AppIcons.circle,
                 size: 23,
                 color: completed ? palette.accentDeep : palette.muted,
               ),

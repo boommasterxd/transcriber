@@ -13,6 +13,7 @@ import 'package:transcriber/data/models/transcript_note.dart';
 import 'package:transcriber/data/models/transcription_result.dart';
 import 'package:transcriber/data/repositories/notes_repository.dart';
 import 'package:transcriber/services/audio/audio_metadata.dart';
+import 'package:transcriber/services/audio/live_recording.dart';
 import 'package:transcriber/services/processing/processing_pipeline.dart';
 import 'package:transcriber/services/processing/processing_profile.dart';
 import 'package:transcriber/services/remote/remote_api_client.dart';
@@ -66,6 +67,17 @@ void main() {
 }
 
 void _registerSummaryFailureTests() {
+  test('blank audio creates no note or summary request', () async {
+    final harness = await _Harness.create();
+    addTearDown(harness.dispose);
+    harness.clientFactory.transcript = '  ';
+    await harness.run(save: true);
+    expect(harness.state.error, isA<EmptyTranscriptException>());
+    expect(harness.clientFactory.calls, hasLength(1));
+    expect(harness.clientFactory.summaryInput, isNull);
+    expect(await harness.notesRepository.load(), isEmpty);
+  });
+
   test('a failed summary saves the transcript without provider keys', () async {
     final harness = await _Harness.create();
     addTearDown(harness.dispose);

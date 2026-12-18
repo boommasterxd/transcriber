@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/theme/app_icons.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_theme.dart';
 import 'voice_ribbon.dart';
@@ -58,7 +59,7 @@ class PillMicrophone extends StatelessWidget {
   const PillMicrophone({
     this.expansion = 0,
     this.waveform = const VoiceRibbon(height: 33),
-    this.symbol = const Icon(Icons.mic_rounded, size: 23),
+    this.symbol = const Icon(AppIcons.mic, size: 23),
     this.discard,
     this.pause,
     super.key,

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/formatting.dart';
@@ -88,7 +89,7 @@ class RecordStatusPill extends StatelessWidget {
         : palette.coralSoft;
     return AnimatedContainer(
       curve: AppMotion.fade,
-      duration: AppTheme.motion(context, 180),
+      duration: AppTheme.motion(context),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
       decoration: BoxDecoration(
         color: background,
@@ -104,11 +105,11 @@ class RecordStatusPill extends StatelessWidget {
               child: MotionSwap(
                 value: finished,
                 child: finished
-                    ? Icon(Icons.check_rounded, color: color, size: 16)
+                    ? Icon(AppIcons.check, color: color, size: 16)
                     : Center(
                         child: AnimatedContainer(
                           curve: AppMotion.fade,
-                          duration: AppTheme.motion(context, 180),
+                          duration: AppTheme.motion(context),
                           width: 9,
                           height: 9,
                           decoration: BoxDecoration(

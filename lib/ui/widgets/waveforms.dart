@@ -1,9 +1,8 @@
-import 'dart:math' as math;
-
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_theme.dart';
+import 'voice_level.dart';
 import 'voice_ribbon.dart';
 
 /// Seekable track with a stationary ribbon and a moving progress boundary.
@@ -35,7 +34,7 @@ class PlayerWave extends StatelessWidget {
   Widget _track(BuildContext context) {
     const inset = EdgeInsets.symmetric(horizontal: 10);
     final focused = Focus.of(context).hasFocus;
-    final duration = AppTheme.motion(context, 180);
+    final duration = AppTheme.motion(context);
     return Container(
       height: 48,
       // An absent decoration changes the Slider's ancestor tree on focus.
@@ -107,7 +106,7 @@ class _PlaybackFillState extends ImplicitlyAnimatedWidgetState<_PlaybackFill> {
 
 enum WaveStandby { idle, waiting }
 
-/// Follow the last few microphone readings with a fast attack and soft release.
+/// Follow the microphone with a fast attack and soft release.
 class RecordWave extends StatefulWidget {
   const RecordWave({
     super.key,
@@ -134,20 +133,20 @@ class _RecordWaveState extends State<RecordWave>
   double get _amplitude {
     if (widget.standby == WaveStandby.idle) return 1;
     if (widget.standby == WaveStandby.waiting) return .6;
+    if (_reduceMotion) return .67;
     final samples = widget.levels;
-    var peak = 0.0;
-    for (var i = 0; i < math.min(samples.length, 4); i++) {
-      final level = samples[samples.length - i - 1].clamp(0.0, 1.0);
-      peak = math.max(peak, level * (1 - i * .16));
-    }
-    return .14 + .86 * math.sqrt(peak);
+    // The animation handles release. Holding earlier peaks here makes the
+    // response depend on how often the platform delivers microphone data.
+    return voiceAmplitude(samples.isEmpty ? 0 : samples.last);
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _reduceMotion = MediaQuery.disableAnimationsOf(context);
-    if (_reduceMotion) _meter.value = _amplitude;
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    if (_reduceMotion == reduced) return;
+    _reduceMotion = reduced;
+    _meter.value = _amplitude;
   }
 
   @override
@@ -164,7 +163,7 @@ class _RecordWaveState extends State<RecordWave>
       } else {
         _meter.animateTo(
           next,
-          duration: Duration(milliseconds: next > _meter.value ? 95 : 215),
+          duration: Duration(milliseconds: next > _meter.value ? 65 : 155),
           curve: Curves.easeOut,
         );
       }

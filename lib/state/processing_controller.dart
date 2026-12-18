@@ -15,6 +15,7 @@ import 'notes_controller.dart';
 import 'providers.dart';
 import 'settings_controller.dart';
 
+part 'processing_setup.dart';
 part 'processing_state.dart';
 
 /// Runs the [ProcessingPipeline] and exposes progress for the processing screen.
@@ -42,6 +43,9 @@ class ProcessingController extends Notifier<ProcessingState> {
   }
 
   bool isOwnedBy(Object owner) => identical(owner, _owner);
+
+  bool hasSaved(ManagedAudioFile audio) =>
+      _committed && state.isDone && identical(_input?.audio, audio);
 
   /// Runs the pipeline. When [save] is false the finished note is exposed via
   /// [ProcessingState.result] but NOT persisted. The share overlay shows it as
@@ -205,31 +209,20 @@ class ProcessingController extends Notifier<ProcessingState> {
     _processingSettings = settings;
     _retainAudio = !settings.autoDeleteAudio;
     state = state.copyWith(settings: settings);
-    final speech =
-        (input.approvedSpeech ??
-                await ref.read(settingsRepositoryProvider).speechPreferences())
-            .forProvider(settings.asrProvider);
-    cancellation.throwIfCancelled();
-    final editor = speech.recordings == CleanupMode.advanced
-        ? speech.editor
-        : null;
-    final credentials = await _credentialsFor(settings, editor);
+    final request = await _prepareRequest(ref, input, settings, cancellation);
     cancellation.throwIfCancelled();
     state = state.copyWith(
       progress: (
         step: ProcessingStep.transcribing,
-        editor: credentials.editorApiKey.trim().isEmpty ? null : editor,
+        editor: request.credentials.editorApiKey.trim().isEmpty
+            ? null
+            : request.speech.editor,
       ),
     );
     return ref
         .read(processingPipelineProvider)
         .process(
-          ProcessingRequest(
-            input: input,
-            settings: settings,
-            credentials: credentials,
-            speech: speech,
-          ),
+          request,
           callbacks: ProcessingCallbacks(
             onStep: _updateStep,
             onTranscript: (note) => _publishTranscript(note, cancellation),
@@ -294,30 +287,6 @@ class ProcessingController extends Notifier<ProcessingState> {
       _retainAudio
       ? note.copyWith(audioPath: audio.path, audioOwnership: audio.ownership)
       : note;
-
-  Future<ProcessingCredentials> _credentialsFor(
-    AppSettings settings,
-    CleanupEditor? editor,
-  ) async {
-    final connections = ref.read(connectionsControllerProvider.notifier);
-    final editorProvider = editor?.provider;
-    final providers = <RemoteProviderId>{
-      settings.asrProvider,
-      if (settings.summarizeEnabled) settings.summaryProvider,
-      ?editorProvider,
-    };
-    final keys = Map.fromIterables(
-      providers,
-      await Future.wait(providers.map(connections.apiKey)),
-    );
-    return ProcessingCredentials(
-      asrApiKey: keys[settings.asrProvider]!,
-      summaryApiKey: settings.summarizeEnabled
-          ? keys[settings.summaryProvider]!
-          : '',
-      editorApiKey: keys[editorProvider] ?? '',
-    );
-  }
 
   void _updateStep(ProcessingStep step) {
     if (ref.mounted && !_discardRequested && state.step != step) {
@@ -413,7 +382,7 @@ class ProcessingController extends Notifier<ProcessingState> {
     }
   }
 
-  /// Cancels unfinished work and waits for the dedicated share engine to drain.
+  /// Cancels unfinished work and waits for any commit before storage closes.
   Future<void> close() async {
     _closing = true;
     final running = _runOperation;

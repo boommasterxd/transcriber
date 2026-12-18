@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/fade_edges.dart';
 import '../../core/l10n/app_strings.dart';
+import '../../core/theme/app_icons.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_theme.dart';
 import '../../data/catalog/model_name.dart';
@@ -16,7 +17,6 @@ import '../widgets/app_scaffold.dart';
 import '../widgets/buttons.dart';
 import '../widgets/recording_slide.dart';
 import 'dictation_hold.dart';
-import '../widgets/motion.dart';
 import '../widgets/motion_transition.dart';
 import '../widgets/recording_controls.dart';
 import '../widgets/provider_logo.dart';
@@ -47,7 +47,9 @@ class KeyboardScreen extends StatelessWidget {
       builder: (_, _) {
         final state = controller.state;
         final key = (
-          state.phase,
+          state.phase == DictationPhase.correcting
+              ? DictationPhase.recording
+              : state.phase,
           state.selection,
           state.elapsed.inSeconds,
           state.errorCode,
@@ -204,25 +206,23 @@ class _StatusPanel extends StatelessWidget {
   final bool showWave;
   final Widget waveform;
 
-  bool get _waiting =>
-      state.phase == DictationPhase.connecting ||
-      state.phase == DictationPhase.stopping;
+  bool get _showTimer =>
+      state.isActive &&
+      state.phase != DictationPhase.connecting &&
+      state.phase != DictationPhase.stopping;
 
-  bool get _busy =>
-      state.phase == DictationPhase.connecting ||
-      state.phase == DictationPhase.reconnecting ||
-      state.phase == DictationPhase.correcting;
+  bool get _showMessage => switch (state.phase) {
+    DictationPhase.connecting || DictationPhase.reconnecting => true,
+    DictationPhase.stopping => !showWave,
+    _ => state.isActive && state.errorCode == 'audio_gap',
+  };
 
   @override
   Widget build(BuildContext context) {
-    final status = dictationStatusText(state, strings);
-    final idle =
-        state.phase == DictationPhase.ready ||
-        state.phase == DictationPhase.loading ||
-        state.phase == DictationPhase.stopping && showWave;
     final unavailable = state.phase == DictationPhase.unavailable;
     final error = state.phase == DictationPhase.error;
     if (error || unavailable) {
+      final status = dictationStatusText(state, strings);
       return ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 350),
         child: Padding(
@@ -233,47 +233,45 @@ class _StatusPanel extends StatelessWidget {
             child: InlineNotice(
               status,
               info: unavailable,
-              icon: unavailable ? Icons.lock_outline_rounded : null,
+              icon: unavailable ? AppIcons.lock : null,
             ),
           ),
         ),
       );
     }
+    final message = _showMessage ? dictationStatusText(state, strings) : null;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         MotionReveal(
-          child: idle
-              ? null
-              : Semantics(
-                  liveRegion: true,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    child: MotionSwap(
-                      value: status,
-                      child: Text(
-                        status,
-                        textAlign: TextAlign.center,
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.w500,
-                          color: context.palette.body,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-        ),
-        MotionReveal(child: _busy ? const BusyDots() : null),
-        MotionReveal(
-          child: state.isActive && !_waiting
-              ? _Timer(elapsed: state.elapsed)
+          child: _showTimer
+              ? _Timer(
+                  elapsed: state.elapsed,
+                  announcement: message == null ? _recordingStatus : null,
+                )
               : null,
         ),
+        if (message != null)
+          Semantics(
+            liveRegion: true,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              child: Text(
+                message,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w500,
+                  color: context.palette.body,
+                ),
+              ),
+            ),
+          ),
         if (showWave) waveform,
       ],
     );
   }
+
+  String get _recordingStatus => state.phase == DictationPhase.paused
+      ? strings.recPaused
+      : strings.keyboardRecording;
 }

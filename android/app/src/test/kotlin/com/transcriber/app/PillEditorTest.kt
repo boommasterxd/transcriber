@@ -24,7 +24,11 @@ class PillEditorTest {
     private val service = mock(DictationPillService::class.java)
     private val method = mock(InputMethod::class.java)
     private val connection = mock(PillWriter::class.java)
-    private val textField = EditorInfo().apply { inputType = InputType.TYPE_CLASS_TEXT }
+    private val textField = EditorInfo().apply {
+        inputType = InputType.TYPE_CLASS_TEXT
+        initialSelStart = 0
+        initialSelEnd = 0
+    }
     private val context = RuntimeEnvironment.getApplication()
     private val editor = PillEditor(service) { connection }
 
@@ -71,7 +75,11 @@ class PillEditorTest {
 
     @Test
     fun neitherSelectionsNorAnotherKeyboardsDraftMayBeOverwritten() {
+        textField.initialSelStart = -1
+        textField.initialSelEnd = -1
         start()
+        assertFalse(editor.canInsert)
+        assertFalse(editor.write("unknown", composing = false))
         editor.updateSelection(2, 8, -1, -1)
         assertFalse(editor.write("late", composing = false))
         editor.updateSelection(8, 8, 4, 8)

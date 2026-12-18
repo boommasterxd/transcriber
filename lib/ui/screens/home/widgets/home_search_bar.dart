@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/platform.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../widgets/motion_transition.dart';
@@ -71,6 +73,11 @@ class _HomeSearchBarState extends State<HomeSearchBar> {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
+    final narrow = isDesktop && MediaQuery.widthOf(context) < 480;
+    const iconBounds = BoxConstraints.tightFor(
+      width: AppTheme.desktopControl,
+      height: AppTheme.desktopControl,
+    );
     return ValueListenableBuilder(
       valueListenable: _controller,
       builder: (context, value, _) => TextField(
@@ -80,19 +87,29 @@ class _HomeSearchBarState extends State<HomeSearchBar> {
         onChanged: _scheduleSearch,
         onSubmitted: _submitSearch,
         textInputAction: TextInputAction.search,
-        style: TextStyle(fontSize: 16, color: palette.ink),
+        textAlignVertical: isDesktop ? TextAlignVertical.center : null,
+        style: TextStyle(fontSize: AppTheme.actionFontSize, color: palette.ink),
         cursorColor: palette.action,
         decoration: InputDecoration(
           hintText: widget.hint,
-          hintStyle: Theme.of(context).textTheme.bodyLarge
-              ?.copyWith(color: palette.muted),
-          filled: true,
-          fillColor: palette.surface,
-          contentPadding: const EdgeInsets.symmetric(
-            vertical: 12,
-            horizontal: 18,
+          hintStyle: Theme.of(context).textTheme.bodyLarge?.copyWith(
+            color: palette.muted,
+            fontSize: AppTheme.actionFontSize,
           ),
-          prefixIcon: const Icon(Icons.search_rounded, size: 23),
+          filled: true,
+          isDense: isDesktop ? true : null,
+          fillColor: palette.surface,
+          contentPadding: EdgeInsets.symmetric(
+            vertical: isDesktop ? 4 : 12,
+            horizontal: isDesktop ? 12 : 18,
+          ),
+          prefixIcon: narrow
+              ? null
+              : Icon(AppIcons.search, size: isDesktop ? 18 : 23),
+          prefixIconConstraints: isDesktop ? iconBounds : null,
+          suffixIconConstraints: isDesktop
+              ? const BoxConstraints(minHeight: AppTheme.desktopControl)
+              : null,
           suffixIcon: MotionReveal(
             axis: Axis.horizontal,
             alignment: AlignmentDirectional.centerEnd,
@@ -105,12 +122,12 @@ class _HomeSearchBarState extends State<HomeSearchBar> {
                       _controller.clear();
                       _submitSearch('');
                     },
-                    icon: const Icon(Icons.cancel_rounded, size: 20),
+                    icon: Icon(AppIcons.circleX, size: isDesktop ? 16 : 20),
                   ),
           ),
           border: _outline(BorderSide.none),
           focusedBorder: _outline(palette.fieldFocus(context)),
-          constraints: const BoxConstraints(minHeight: 48),
+          constraints: BoxConstraints(minHeight: AppTheme.controlExtent),
         ),
       ),
     );

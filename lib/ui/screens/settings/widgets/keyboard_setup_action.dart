@@ -1,9 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../widgets/motion.dart';
 import '../../../widgets/motion_transition.dart';
+import '../../../widgets/preference_layout.dart';
 
 typedef SetupAction = ({
   String title,
@@ -44,8 +46,8 @@ class KeyboardSetupAction extends StatelessWidget {
       duration: duration,
       curve: AppMotion.travel,
       padding: EdgeInsets.symmetric(
-        horizontal: 18,
-        vertical: current == null ? 4 : 15,
+        horizontal: PreferenceLayout.inset,
+        vertical: current == null ? 8 : PreferenceLayout.vertical,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -127,7 +129,7 @@ class KeyboardSetupAction extends StatelessWidget {
     return MotionSwap(
       value: done,
       child: done
-          ? Icon(Icons.check_circle_rounded, color: palette.mintInk, size: 24)
+          ? Icon(AppIcons.circleCheck, color: palette.mintInk, size: 24)
           : CircleAvatar(
               radius: 12,
               backgroundColor: action == null ? palette.chip : palette.action,

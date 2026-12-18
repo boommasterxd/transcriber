@@ -5,6 +5,7 @@ import '../../../../core/fade_edges.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../state/history_controller.dart';
 import '../../../../state/settings_controller.dart';
+import '../../../desktop/window_frame.dart';
 import '../../../widgets/motion_transition.dart';
 import '../../../widgets/voice_ribbon.dart';
 import 'home_actions.dart';
@@ -24,19 +25,21 @@ class TabletEmptyPane extends ConsumerWidget {
         : entries.isEmpty
         ? strings.emptyTitle
         : strings.tabEmptyTitle;
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: AppTheme.readingWidth),
-        child: FadingScrollView(
-          primary: false,
-          child: MotionSwap(
-            value: title,
-            child: title != null
-                ? HomeEmptyState(title: title)
-                : ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 480),
-                    child: VoiceRibbon(moving: page.isLoading),
-                  ),
+    return WindowCaption.above(
+      Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: AppTheme.readingWidth),
+          child: FadingScrollView(
+            primary: false,
+            child: MotionSwap(
+              value: title,
+              child: title != null
+                  ? HomeEmptyState(title: title)
+                  : ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 480),
+                      child: VoiceRibbon(moving: page.isLoading),
+                    ),
+            ),
           ),
         ),
       ),

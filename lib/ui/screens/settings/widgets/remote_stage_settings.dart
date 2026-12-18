@@ -1,8 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/theme/app_palette.dart';
+import '../../../../core/l10n/app_strings.dart';
+import '../../../../data/catalog/dictation_mode.dart';
+import '../../../../data/catalog/remote_catalog.dart';
+import '../../../widgets/app_switch.dart';
 import '../../../../core/toast.dart';
+import '../../../../data/models/app_settings.dart';
 import '../../../../data/models/remote_provider.dart';
 import '../../../../data/models/speech_preferences.dart';
 import '../../../../services/remote/remote_model_info.dart';
@@ -10,17 +14,15 @@ import '../../../../state/connections_controller.dart';
 import '../../../../state/remote_models_provider.dart';
 import '../../../../state/settings_controller.dart';
 import '../../../../state/speech_preferences_controller.dart';
-import '../../../widgets/motion.dart';
-import '../../../widgets/motion_transition.dart';
-import '../../../widgets/surfaces.dart';
-import 'cleanup_settings.dart';
+import 'editor_confirmation.dart';
 import 'model_speed_button.dart';
 import 'model_task_header.dart';
 import 'remote_model_sheet.dart';
 import 'remote_stage.dart';
 import 'selected_model_row.dart';
+import 'settings_rows.dart';
 
-/// One complete task card, shared by setup and everyday model settings.
+/// A model and its speed, shared by setup, model selection and text cleanup.
 class RemoteStageSettings extends ConsumerWidget {
   const RemoteStageSettings({
     super.key,
@@ -34,131 +36,96 @@ class RemoteStageSettings extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(settingsControllerProvider);
-    final cleanup = stage == RemoteStage.cleanup;
-    final speech = cleanup ? ref.watch(speechPreferencesProvider) : null;
-    final preferences = speech?.value?.forProvider(settings.asrProvider);
-    final inactive = cleanup && preferences?.advanced != true;
-    return inactive
-        ? _inactive(context, ref, speech!)
-        : _card(context, ref, preferences?.editor);
-  }
-
-  Widget _inactive(
-    BuildContext context,
-    WidgetRef ref,
-    AsyncValue<SpeechPreferences> speech,
-  ) {
-    final s = ref.watch(stringsProvider);
-    final muted = context.palette.muted;
-    return SurfaceCard(
-      child: ListTile(
-        enabled: false,
-        leading: Icon(Icons.spellcheck_rounded, color: muted),
-        title: Text(
-          s.cleanupTitle,
-          style: Theme.of(context).textTheme.titleMedium
-              ?.copyWith(color: muted),
-        ),
-        trailing: speech.isLoading
-            ? const BusyDots()
-            : speech.hasError
-            ? IconButton(
-                tooltip: s.retry,
-                icon: Icon(
-                  Icons.refresh_rounded,
-                  color: context.palette.accentDeep,
-                ),
-                onPressed: () => ref.invalidate(speechPreferencesProvider),
-              )
-            : null,
-        subtitle: Text(
-          speech.isLoading
-              ? s.loading
-              : speech.hasError
-              ? s.speechReadFailed
-              : s.cleanupInactive,
-          style: TextStyle(color: muted),
-        ),
-      ),
-    );
-  }
-
-  Widget _card(BuildContext context, WidgetRef ref, CleanupEditor? editor) {
-    final settings = ref.watch(settingsControllerProvider);
+    final selection = _selection(settings, ref);
+    if (selection == null) return const SizedBox.shrink();
     final connections = ref.watch(connectionsControllerProvider);
-    final transcription = stage.forTranscription;
-    final enabled = stage != RemoteStage.summary || settings.summarizeEnabled;
-    final provider =
-        editor?.provider ??
-        (transcription ? settings.asrProvider : settings.summaryProvider);
-    final selection =
-        editor ??
-        (
-          provider: provider,
-          modelId: transcription
-              ? settings.asrModelId(provider)
-              : settings.summaryModelId(provider),
-        );
     final providers = (allowedProviders ?? RemoteProviderId.values)
         .where((provider) => connections[provider] ?? false)
         .toList();
-    final catalog = enabled && (connections[provider] ?? false)
+    if (stage == RemoteStage.cleanup && providers.isEmpty) {
+      return const SizedBox.shrink();
+    }
+    final transcription = stage.forTranscription;
+    final enabled = stage != RemoteStage.summary || settings.summarizeEnabled;
+    final catalog = enabled && connections[selection.provider] == true
         ? ref.watch(
             remoteModelsProvider((
-              provider: provider,
+              provider: selection.provider,
               forTranscription: transcription,
             )),
           )
         : null;
-    return SurfaceCard(
-      clip: true,
-      child: Material(
-        type: MaterialType.transparency,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            ModelTaskHeader(
-              stage: stage,
-              enabled: enabled,
-              onToggle: ref
-                  .read(settingsControllerProvider.notifier)
-                  .setSummarizeEnabled,
+    return SettingsRows(
+      header: ModelTaskHeader(
+        stage: stage,
+        enabled: enabled,
+        onToggle: ref
+            .read(settingsControllerProvider.notifier)
+            .setSummarizeEnabled,
+      ),
+      children: [
+        if (enabled && providers.isNotEmpty)
+          LayoutBuilder(
+            builder: (context, bounds) => SelectedModelRow(
+              transcription: transcription,
+              key: ValueKey('model-row-${stage.name}'),
+              selection: selection,
+              catalog: catalog,
+              onTap: () =>
+                  chooseRemoteModel(stage, context, ref, selection, providers),
+              speed: ModelSpeedButton(
+                compact: bounds.maxWidth < 364,
+                stage: stage,
+                selection: selection,
+                loading: catalog?.isLoading ?? false,
+                available: _contains(catalog, selection.modelId),
+              ),
             ),
-            MotionReveal(
-              child: enabled && providers.isNotEmpty
-                  ? Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Divider(height: 1, color: context.palette.line),
-                        LayoutBuilder(
-                          builder: (context, bounds) => SelectedModelRow(
-                            transcription: transcription,
-                            key: ValueKey('model-row-${stage.name}'),
-                            selection: selection,
-                            catalog: catalog,
-                            onTap: () => chooseRemoteModel(
-                              stage,
-                              context,
-                              ref,
-                              selection,
-                              providers,
-                            ),
-                            speed: ModelSpeedButton(
-                              compact: bounds.maxWidth < 364,
-                              stage: stage,
-                              selection: selection,
-                              loading: catalog?.isLoading ?? false,
-                              available: _contains(catalog, selection.modelId),
-                            ),
-                          ),
-                        ),
-                      ],
-                    )
-                  : null,
-            ),
-          ],
+          ),
+        if (transcription &&
+            connections[selection.provider] == true &&
+            DictationMode.forModel(
+              selection.provider,
+              selection.modelId,
+            ).streamsAudio)
+          _recordingSwitch(ref, selection),
+      ],
+    );
+  }
+
+  Widget _recordingSwitch(WidgetRef ref, RemoteModelSelection selection) {
+    final speech = ref.watch(speechPreferencesProvider).asData?.value;
+    final strings = ref.watch(stringsProvider);
+    return AppSwitchTile(
+      title: Text(strings.recordingLive),
+      subtitle: Text(
+        strings.recordingLiveHint(
+          RemoteCatalog.provider(selection.provider).name,
         ),
       ),
+      value: speech?.streamsRecording(selection) ?? false,
+      onChanged: speech == null
+          ? null
+          : (enabled) => ref
+                .read(speechPreferencesProvider.notifier)
+                .setLiveRecording(selection, enabled),
+    );
+  }
+
+  RemoteModelSelection? _selection(AppSettings settings, WidgetRef ref) {
+    if (stage == RemoteStage.cleanup) {
+      final speech = ref.watch(speechPreferencesProvider).value;
+      final active = speech?.forProvider(settings.asrProvider);
+      return active?.advanced == true ? active?.editor : null;
+    }
+    final provider = stage.forTranscription
+        ? settings.asrProvider
+        : settings.summaryProvider;
+    return (
+      provider: provider,
+      modelId: stage.forTranscription
+          ? settings.asrModelId(provider)
+          : settings.summaryModelId(provider),
     );
   }
 

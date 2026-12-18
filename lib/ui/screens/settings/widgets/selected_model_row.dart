@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/platform.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../data/catalog/remote_catalog.dart';
 import '../../../../services/remote/remote_api_client.dart';
@@ -10,6 +12,7 @@ import '../../../../state/settings_controller.dart';
 import '../../../widgets/model_label.dart';
 import '../../../widgets/motion.dart';
 import '../../../widgets/motion_transition.dart';
+import '../../../widgets/preference_layout.dart';
 import '../../../widgets/provider_logo.dart';
 import 'remote_stage.dart';
 
@@ -72,13 +75,17 @@ class SelectedModelRow extends ConsumerWidget {
         : null;
     return InkWell(
       onTap: onTap,
+      borderRadius: PreferenceLayout.radius,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(18, 8, 12, 8),
+        padding: PreferenceLayout.padding,
         child: Row(
           children: [
             MotionSwap(
               value: selection.provider,
-              child: ProviderLogo(provider: selection.provider, size: 28),
+              child: ProviderLogo(
+                provider: selection.provider,
+                size: isDesktop ? 22 : 28,
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(child: _modelDetails(context, content.title, timing)),
@@ -102,10 +109,10 @@ class SelectedModelRow extends ConsumerWidget {
     if (issue != null) {
       return Tooltip(
         message: issue,
-        child: Icon(Icons.info_outline_rounded, color: context.palette.action),
+        child: Icon(AppIcons.info, color: context.palette.action),
       );
     }
-    return Icon(Icons.chevron_right_rounded, color: context.palette.muted);
+    return const PreferenceIcon(AppIcons.chevronRight);
   }
 
   Widget _modelDetails(BuildContext context, String title, String? timing) {
@@ -116,7 +123,7 @@ class SelectedModelRow extends ConsumerWidget {
         ModelLabel(
           title,
           style: TextStyle(
-            fontSize: 15,
+            fontSize: isDesktop ? 14 : 15,
             height: 1.4,
             fontWeight: FontWeight.w600,
             color: context.palette.ink,

@@ -5,12 +5,15 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/fade_edges.dart';
+import '../../../../core/platform.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/toast.dart';
 import '../../../../data/models/app_release.dart';
 import '../../../../state/settings_controller.dart';
 import '../../../widgets/state_message.dart';
 import '../../../widgets/app_bottom_sheet.dart';
+import '../../../widgets/dialog_heading.dart';
 import '../../../widgets/surfaces.dart';
 
 Future<void> openReleasePage(Uri page, String failure) async {
@@ -41,23 +44,24 @@ class _ReleaseNotes extends ConsumerWidget {
         .formatShortDate(release.published.toLocal());
     final entries = _entries(release.notes).take(100).toList();
     return AppBottomSheetFrame(
+      desktopHeader: DialogHeading(ScreenTitle(s.updateNotes)),
       child: FadeEdges(
+        color: isDesktop ? DialogTheme.of(context).backgroundColor : null,
         child: ListView(
           shrinkWrap: true,
           padding: const EdgeInsets.fromLTRB(22, 16, 22, 20),
           children: [
-            ScreenTitle(s.updateNotes),
-            const SizedBox(height: 4),
+            if (!isDesktop) ...[
+              ScreenTitle(s.updateNotes),
+              const SizedBox(height: 4),
+            ],
             Text(
               '${s.updateProgress(release.version)} · $date',
               style: type.bodyMedium?.copyWith(color: context.palette.muted),
             ),
             const SizedBox(height: 18),
             if (entries.isEmpty)
-              StateMessage(
-                icon: Icons.article_outlined,
-                title: s.updateNotesEmpty,
-              )
+              StateMessage(icon: AppIcons.fileText, title: s.updateNotesEmpty)
             else
               ...entries,
             const SizedBox(height: 14),
@@ -68,7 +72,7 @@ class _ReleaseNotes extends ConsumerWidget {
               child: TextButton.icon(
                 onPressed: () =>
                     openReleasePage(release.page, s.updateLinkFailed),
-                icon: const Icon(Icons.open_in_new_rounded, size: 18),
+                icon: const Icon(AppIcons.externalLink, size: 18),
                 label: Text(s.updateGithub),
               ),
             ),

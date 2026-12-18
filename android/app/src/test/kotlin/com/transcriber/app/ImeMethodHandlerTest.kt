@@ -22,15 +22,20 @@ class ImeMethodHandlerTest {
         val recorder = mock(PcmAudioRecorder::class.java)
         val editor = ImeEditorContext(service)
         val transport = NativeChannelHarness()
-        val info = EditorInfo().apply { inputType = InputType.TYPE_CLASS_TEXT }
+        val info = EditorInfo().apply {
+            inputType = InputType.TYPE_CLASS_TEXT
+            initialSelStart = 0
+            initialSelEnd = 0
+        }
         val original = mock(InputConnection::class.java)
         val next = mock(InputConnection::class.java)
         `when`(service.currentInputEditorInfo).thenReturn(info)
         `when`(service.currentInputConnection).thenReturn(original)
+        `when`(original.finishComposingText()).thenReturn(true)
         `when`(original.commitText("First transcript", 1)).thenReturn(true)
         ImeMethodHandler(service, transport, editor, recorder).register()
         editor.start(info)
-        editor.setVisible(true)
+        editor.visible = true
         val first = mapOf("sessionId" to editor.sessionId, "text" to "First transcript")
 
         assertEquals(true, transport.call("app/keyboard/ime", "commitText", first))

@@ -1,9 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/platform.dart';
 import '../data/models/app_release.dart';
 import '../data/repositories/update_preferences.dart';
 import '../services/updates/android_updates.dart';
 import '../services/updates/github_releases.dart';
+import '../services/updates/desktop_updates.dart';
 import 'app_version_provider.dart';
 
 part 'update_view.dart';
@@ -16,14 +18,14 @@ final updatePreferenceProvider = AsyncNotifierProvider<UpdatePreference, bool>(
   UpdatePreference.new,
 );
 final updateSupportProvider = FutureProvider<bool>(
-  (ref) => AndroidUpdates().supported(),
+  (ref) async => isDesktop || await AndroidUpdates().supported(),
 );
 
 class UpdatePreference extends AsyncNotifier<bool> {
   final _preferences = UpdatePreferences();
 
   @override
-  Future<bool> build() => _preferences.automatic();
+  Future<bool> build() => _preferences.automatic(fallback: !isDesktop);
 
   Future<bool> save(bool enabled) async {
     final previous = state;
@@ -57,13 +59,17 @@ class UpdateController extends Notifier<UpdateView> {
   final GitHubReleases Function() _client;
   GitHubReleases? _active;
   String? _verified;
+  final _desktop = DesktopUpdates();
   bool _reading = false;
   bool _cancelling = false;
   bool _entered = false;
 
   @override
   UpdateView build() {
-    ref.onDispose(() => _active?.close());
+    ref.onDispose(() {
+      _active?.close();
+      _desktop.cancel();
+    });
     return const UpdateView();
   }
 
@@ -71,7 +77,9 @@ class UpdateController extends Notifier<UpdateView> {
     if (_entered) return null;
     _entered = true;
     try {
-      if (!await _platform.startupAllowed() || !ref.mounted) return null;
+      if (!isDesktop && (!await _platform.startupAllowed() || !ref.mounted)) {
+        return null;
+      }
       if (!await _automatic() ||
           !ref.mounted ||
           state.stage != UpdateStage.idle) {
@@ -175,6 +183,10 @@ class UpdateController extends Notifier<UpdateView> {
     final before = state;
     state = state.move(UpdateStage.downloading, progress: before.percent);
     try {
+      if (isDesktop) {
+        await _downloadDesktop(before);
+        return;
+      }
       await _platform.download(before.latest);
       if (ref.mounted) await refreshAccess();
     } on Object catch (error) {
@@ -188,7 +200,44 @@ class UpdateController extends Notifier<UpdateView> {
     }
   }
 
+  Future<void> _downloadDesktop(UpdateView before) async {
+    try {
+      await _desktop.download(before.latest, (percent) {
+        if (ref.mounted) {
+          state = before.move(UpdateStage.downloading, progress: percent);
+        }
+      });
+      if (ref.mounted) state = before.move(UpdateStage.ready);
+    } on UpdateFailure catch (reason) {
+      if (reason != UpdateFailure.cancelled) rethrow;
+      if (ref.mounted) state = before;
+    }
+  }
+
+  Future<void> installOnDesktop(Future<void> Function() after) async {
+    if (!isDesktop || state.stage != UpdateStage.ready || !_desktop.ready) {
+      return;
+    }
+    final before = state;
+    state = before.move(UpdateStage.installing);
+    try {
+      await _desktop.install(before.latest);
+      await after();
+    } on Object catch (error) {
+      if (!ref.mounted) return;
+      final invalid = error == UpdateFailure.invalid;
+      state = before.move(
+        invalid || !_desktop.ready ? UpdateStage.listed : UpdateStage.ready,
+        error: invalid ? UpdateFailure.invalid : UpdateFailure.install,
+      );
+    }
+  }
+
   Future<void> cancel() async {
+    if (isDesktop) {
+      _desktop.cancel();
+      return;
+    }
     if (state.stage != UpdateStage.downloading &&
         state.stage != UpdateStage.paused) {
       return;
@@ -203,6 +252,10 @@ class UpdateController extends Notifier<UpdateView> {
   }
 
   Future<void> _restore(UpdateView listing, {bool cancel = false}) async {
+    if (isDesktop) {
+      state = listing;
+      return;
+    }
     final before = state;
     try {
       final transfer = await _platform.transfer(cancel: cancel);
@@ -242,6 +295,7 @@ class UpdateController extends Notifier<UpdateView> {
   }
 
   Future<void> refreshAccess() async {
+    if (isDesktop) return;
     if (_reading || _cancelling) return;
     _reading = true;
     try {

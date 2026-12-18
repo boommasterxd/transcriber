@@ -1,45 +1,46 @@
 import 'dart:io';
+import 'dart:isolate';
+import 'dart:typed_data';
 
 /// Streams a stable app copy without relying on a source length sampled before opening it.
-Future<void> copyAudioWithinLimit(
-  File source,
-  File target,
-  int maximumBytes,
-) async {
-  final input = await source.open();
+Future<void> copyAudioWithinLimit(File source, File target, int maximumBytes) {
+  final from = source.path;
+  final to = target.path;
+  return Isolate.run(() => _copyFiles(from, to, maximumBytes));
+}
+
+// Keep both file handles and the reusable PCM or compressed data block on
+// the worker. Only the paths, byte limit and completion cross isolates.
+void _copyFiles(String from, String to, int maximumBytes) {
+  final input = File(from).openSync();
   try {
-    final output = await target.open(mode: FileMode.write);
+    final output = File(to).openSync(mode: FileMode.write);
     try {
-      await _copy(input, output, maximumBytes);
+      _copy(input, output, maximumBytes);
     } finally {
-      await output.close();
+      output.closeSync();
     }
   } finally {
-    await input.close();
+    input.closeSync();
   }
 }
 
-Future<void> _copy(
-  RandomAccessFile input,
-  RandomAccessFile output,
-  int maximumBytes,
-) async {
+void _copy(RandomAccessFile input, RandomAccessFile output, int maximumBytes) {
   // Limit pending I/O to one chunk and read at most one byte past the cap.
-  const blockSize = 256 * 1024;
+  final block = Uint8List(256 * 1024);
   var written = 0;
   while (true) {
-    final bytes = await input.read(
-      (maximumBytes - written + 1).clamp(1, blockSize),
-    );
-    if (bytes.isEmpty) break;
-    written += bytes.length;
+    final end = (maximumBytes - written + 1).clamp(1, block.length);
+    final count = input.readIntoSync(block, 0, end);
+    if (count == 0) break;
+    written += count;
     if (written > maximumBytes) {
       throw const FileSystemException('Audio file size is not supported');
     }
-    await output.writeFrom(bytes);
+    output.writeFromSync(block, 0, count);
   }
   if (written == 0) {
     throw const FileSystemException('Audio file is empty');
   }
-  await output.flush();
+  output.flushSync();
 }

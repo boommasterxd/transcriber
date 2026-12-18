@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show precisionErrorTolerance;
 import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../data/models/transcript_note.dart';
 
@@ -50,11 +51,7 @@ class _TranscriptRowsState extends State<TranscriptRows> {
                   padding: const EdgeInsets.only(bottom: 12),
                   child: Row(
                     children: [
-                      Icon(
-                        Icons.format_quote_rounded,
-                        size: 26,
-                        color: p.accentDeep,
-                      ),
+                      Icon(AppIcons.quote, size: 26, color: p.accentDeep),
                       const SizedBox(width: 8),
                       if (widget.heading case final title?)
                         Expanded(

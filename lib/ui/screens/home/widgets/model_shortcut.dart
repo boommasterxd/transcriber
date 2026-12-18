@@ -1,8 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../state/settings_controller.dart';
-import '../../../route_motion.dart';
+import '../../../navigation_routes.dart';
 import '../../../widgets/provider_logo.dart';
 import '../../settings/api_keys_screen.dart';
 import '../../settings/model_settings_screen.dart';
@@ -23,13 +24,11 @@ class ModelShortcut extends StatelessWidget {
       child: TextButton.icon(
         onPressed: () {
           FocusScope.of(context).unfocus();
-          Navigator.of(context).push<void>(
-            fadeSlideRoute(
-              context,
-              status.warning
-                  ? const ApiKeysScreen()
-                  : const ModelSettingsScreen(),
-            ),
+          openSettingsRoute(
+            context,
+            initialPage: status.warning
+                ? const ApiKeysScreen()
+                : const ModelSettingsScreen(),
           );
         },
         style: TextButton.styleFrom(
@@ -39,7 +38,7 @@ class ModelShortcut extends StatelessWidget {
         ),
         icon: switch (status.missingKeyProvider) {
           final provider? => ProviderLogo(provider: provider, size: 18),
-          null => const Icon(Icons.tune_rounded, size: 18),
+          null => const Icon(AppIcons.slidersHorizontal, size: 18),
         },
         label: Row(
           mainAxisSize: MainAxisSize.min,
@@ -56,7 +55,7 @@ class ModelShortcut extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 2),
-            const Icon(Icons.chevron_right_rounded, size: 17),
+            const Icon(AppIcons.chevronRight, size: 17),
           ],
         ),
       ),

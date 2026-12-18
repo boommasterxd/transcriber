@@ -1,0 +1,171 @@
+import 'dart:io';
+import 'dart:isolate';
+import 'dart:math';
+import 'dart:typed_data';
+
+import 'wave_header.dart';
+
+/// Optimize only finalized 16 kHz mono PCM16 files. Keep the original file
+/// authoritative and fall back before sending any request.
+Future<Uint8List?> losslessWave(String path, int length) async {
+  if (length < 128 * 1024 ||
+      length > 8 * 1024 * 1024 ||
+      !path.toLowerCase().endsWith('.wav')) {
+    return null;
+  }
+  try {
+    return await Isolate.run(() => _encode(path, length));
+  } on Exception {
+    return null;
+  }
+}
+
+Uint8List? _encode(String path, int length) {
+  final file = File(path).openSync();
+  try {
+    final header = file.readSync(44);
+    if (waveDuration(header, length) == null ||
+        ByteData.sublistView(header).getUint32(24, Endian.little) != 16000 ||
+        file.lengthSync() != length) {
+      return null;
+    }
+    final samples = (length - 44) ~/ 2;
+    final output = BytesBuilder(copy: false)..add(_streamInfo(samples));
+    var remaining = samples;
+    var index = 0;
+    while (remaining > 0) {
+      final count = min(remaining, 4096);
+      final bytes = file.readSync(count * 2);
+      if (bytes.length != count * 2) return null;
+      output.add(_frame(ByteData.sublistView(bytes), index++));
+      remaining -= count;
+      if (output.length >= length * 0.88) return null;
+    }
+    return output.takeBytes();
+  } finally {
+    file.closeSync();
+  }
+}
+
+// RFC 9639, fixed-block stream. Frame lengths and MD5 are unspecified.
+Uint8List _streamInfo(int count) {
+  final header = ByteData(42)
+    ..setUint32(0, 0x664c6143)
+    ..setUint32(4, 0x80000022)
+    ..setUint16(8, 4096)
+    ..setUint16(10, 4096)
+    ..setUint64(18, (16000 << 44) | (15 << 36) | count);
+  return header.buffer.asUint8List();
+}
+
+Uint8List _frame(ByteData pcm, int index) {
+  final count = pcm.lengthInBytes ~/ 2;
+  final out = _Bits();
+  out.write(0xfff8, 16);
+  out.write(count == 4096 ? 0xc0 : 0x70, 8);
+  out.write(8, 8);
+  if (index < 128) {
+    out.write(index, 8);
+  } else {
+    out.write(0xc0 | (index >> 6), 8);
+    out.write(0x80 | (index & 63), 8);
+  }
+  if (count != 4096) out.write(count - 1, 16);
+  out.write(out.checksum(_crc8, 8), 8);
+  _samples(pcm, count, out);
+  out.align();
+  out.write(out.checksum(_crc16, 16), 16);
+  return Uint8List.sublistView(out.buffer, 0, out.position);
+}
+
+// Fixed predictor of order one with a single Rice partition. Bound packed
+// size first, falling back to verbatim for incompressible blocks.
+void _samples(ByteData pcm, int count, _Bits out) {
+  final first = pcm.getInt16(0, Endian.little);
+  var last = first;
+  final residuals = Uint32List(count - 1);
+  var sum = 0;
+  for (var i = 1; i < count; i++) {
+    final value = pcm.getInt16(i * 2, Endian.little);
+    final delta = value - last;
+    final folded = (delta << 1) ^ (delta >> 31);
+    residuals[i - 1] = folded;
+    sum += folded;
+    last = value;
+  }
+  if (sum == 0) {
+    out.write(0, 8);
+    out.write(first, 16);
+    return;
+  }
+  final k = ((sum ~/ residuals.length).bitLength - 1).clamp(0, 14);
+  var bits = 26 + residuals.length * (1 + k);
+  for (final value in residuals) {
+    bits += value >> k;
+  }
+  if (bits >= count * 16) {
+    out.write(2, 8);
+    for (var i = 0; i < pcm.lengthInBytes; i += 2) {
+      out.write(pcm.getUint16(i, Endian.little), 16);
+    }
+    return;
+  }
+  out.write(0x12, 8);
+  out.write(first, 16);
+  out.write(k, 10);
+  for (final value in residuals) {
+    out.zeros(value >> k);
+    out.write((1 << k) | (value & ((1 << k) - 1)), k + 1);
+  }
+}
+
+final _crc8 = _table(8, 7);
+final _crc16 = _table(16, 0x8005);
+
+List<int> _table(int width, int polynomial) => List.generate(256, (i) {
+  var value = i << (width - 8);
+  for (var bit = 0; bit < 8; bit++) {
+    value = (value << 1) ^ ((value >> (width - 1)) & 1 == 1 ? polynomial : 0);
+  }
+  return value & ((1 << width) - 1);
+});
+
+final class _Bits {
+  final buffer = Uint8List(8192 + 32);
+  int position = 0;
+  int _word = 0;
+  int _used = 0;
+
+  void zeros(int count) {
+    if (count + _used >= 8) {
+      count -= 8 - _used;
+      write(0, 8 - _used);
+      position += count ~/ 8;
+      count %= 8;
+    }
+    write(0, count);
+  }
+
+  void write(int value, int n) {
+    _word = (_word << n) | (value & ((1 << n) - 1));
+    _used += n;
+    while (_used >= 8) {
+      _used -= 8;
+      buffer[position++] = _word >> _used;
+    }
+    _word &= (1 << _used) - 1;
+  }
+
+  void align() {
+    if (_used > 0) write(0, 8 - _used);
+  }
+
+  int checksum(List<int> table, int width) {
+    var value = 0;
+    final mask = (1 << width) - 1;
+    for (var i = 0; i < position; i++) {
+      value = ((value << 8) & mask) ^ table[(value >> (width - 8)) ^ buffer[i]];
+    }
+    return value;
+  }
+}

@@ -1,11 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/l10n/app_strings.dart';
-import '../../../../core/theme/app_palette.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../widgets/glass.dart';
+import '../../../../core/platform.dart';
+import '../../../desktop/window_frame.dart';
 import '../../../widgets/motion_transition.dart';
 import '../../../widgets/navigation_title.dart';
+import '../../../widgets/toolbar.dart';
 
 class DetailHeader extends StatelessWidget {
   const DetailHeader({
@@ -22,6 +24,7 @@ class DetailHeader extends StatelessWidget {
   final ({
     VoidCallback? back,
     VoidCallback? share,
+    VoidCallback? save,
     VoidCallback? copy,
     VoidCallback? delete,
   })
@@ -29,51 +32,70 @@ class DetailHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(18, 8, 18, 6),
+    padding: EdgeInsets.fromLTRB(
+      WindowFrame.edge(context),
+      WindowFrame.top(context),
+      WindowFrame.edge(context),
+      6,
+    ),
     child: LayoutBuilder(
       builder: (context, bounds) {
         final back = actions.back;
-        final buttonsWidth =
-            3 * kMinInteractiveDimension +
-            11 +
-            (back == null ? 0 : kMinInteractiveDimension + 12) +
-            AppTheme.toolbarGap;
+        final size = AppTheme.controlExtent;
+        final space = isDesktop
+            ? WindowFrame.trailing(context) - WindowFrame.edge(context)
+            : 0.0;
+        final hasDelete = actions.delete != null || !isDesktop;
+        final titleWidth =
+            bounds.maxWidth -
+            space -
+            (back == null ? 0 : size + 12) -
+            (hasDelete ? size + AppTheme.toolbarGap : 0) -
+            (size * 3 + 12);
+        final scaler = MediaQuery.textScalerOf(context);
+        final lineHeight =
+            scaler.scale(NavigationTitle.fontSize(titleWidth)) *
+            NavigationTitle.lineHeight;
         final inline =
-            bounds.maxWidth - buttonsWidth >=
-            MediaQuery.textScalerOf(context).scale(112);
-        final titleWidth = bounds.maxWidth - buttonsWidth;
-        final fontSize = titleWidth < 220 ? 19.0 : 24.0;
-        final fitsTwoLines =
-            inline &&
-            MediaQuery.textScalerOf(context).scale(fontSize) * 2.28 <=
-                kMinInteractiveDimension;
+            titleWidth >= scaler.scale(112) &&
+            (!isDesktop || lineHeight <= size);
+        final fitsTwoLines = inline && lineHeight * 2 <= size;
         final heading = MotionSwap(
           value: title,
           alignment: AlignmentDirectional.centerStart,
           child: NavigationTitle(title, singleLine: !fitsTwoLines),
         );
-        final toolbar = Row(
-          children: [
-            if (back != null) ...[_back(back), const SizedBox(width: 12)],
-            if (inline) Expanded(child: heading) else const Spacer(),
-            const SizedBox(width: 10),
-            ..._noteActions(context),
-          ],
+        final toolbar = SizedBox(
+          height: isDesktop ? size : null,
+          child: Row(
+            children: [
+              if (back != null) _back(back),
+              if (back != null && inline) const SizedBox(width: 12),
+              Expanded(child: WindowCaption(child: inline ? heading : null)),
+              if (inline) const SizedBox(width: 10),
+              ..._noteActions(),
+              if (isDesktop) SizedBox(width: space),
+            ],
+          ),
         );
         if (inline) return toolbar;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          children: [toolbar, const SizedBox(height: 8), heading],
+          children: [
+            toolbar,
+            const SizedBox(height: 8),
+            WindowCaption(child: heading),
+          ],
         );
       },
     ),
   );
 
-  Widget _back(VoidCallback back) => _group([
-    _action(
+  Widget _back(VoidCallback back) => ToolbarGroup([
+    ToolbarAction(
       actions.delete == null && actions.copy != null
-          ? Icons.close_rounded
-          : Icons.arrow_back_ios_new_rounded,
+          ? AppIcons.x
+          : AppIcons.chevronLeft,
       actions.delete == null && actions.copy != null
           ? strings.actionClose
           : strings.actionBack,
@@ -81,58 +103,30 @@ class DetailHeader extends StatelessWidget {
     ),
   ]);
 
-  List<Widget> _noteActions(BuildContext context) => [
-    _group([
+  List<Widget> _noteActions() => [
+    ToolbarGroup([
       Semantics(
         liveRegion: true,
-        child: _action(
-          copied ? Icons.check_rounded : Icons.copy_rounded,
+        child: ToolbarAction(
+          AppIcons.copy,
           copied ? strings.shCopied : strings.copyTranscript,
           actions.copy,
-          color: copied ? context.palette.mintInk : null,
+          confirmed: copied,
         ),
       ),
-      SizedBox(
-        height: 20,
-        child: VerticalDivider(width: 1, color: context.palette.line),
-      ),
-      _action(Icons.ios_share_rounded, strings.actionShare, actions.share),
+      const ToolbarDivider(),
+      ToolbarAction(AppIcons.download, strings.desktopSave, actions.save),
+      const ToolbarDivider(),
+      ToolbarAction(AppIcons.share, strings.actionShare, actions.share),
     ]),
-    if (actions.delete == null)
-      const SizedBox(width: AppTheme.toolbarGap + kMinInteractiveDimension)
-    else
+    if (actions.delete != null)
       Padding(
-        padding: const EdgeInsetsDirectional.only(start: AppTheme.toolbarGap),
-        child: _group([
-          _action(
-            Icons.delete_outline_rounded,
-            strings.actionDelete,
-            actions.delete!,
-          ),
+        padding: EdgeInsetsDirectional.only(start: AppTheme.toolbarGap),
+        child: ToolbarGroup([
+          ToolbarAction(AppIcons.trash2, strings.actionDelete, actions.delete!),
         ]),
       ),
+    if (actions.delete == null && !isDesktop)
+      SizedBox(width: AppTheme.toolbarGap + AppTheme.controlExtent),
   ];
-
-  Widget _group(List<Widget> children) => GlassSurface(
-    child: Material(
-      type: MaterialType.transparency,
-      child: Row(mainAxisSize: MainAxisSize.min, children: children),
-    ),
-  );
-
-  Widget _action(
-    IconData icon,
-    String label,
-    VoidCallback? onTap, {
-    Color? color,
-  }) => SizedBox.square(
-    dimension: kMinInteractiveDimension,
-    child: IconButton(
-      tooltip: label,
-      onPressed: onTap,
-      iconSize: AppTheme.toolbarIconSize,
-      color: color,
-      icon: MotionSwap(value: icon, child: Icon(icon)),
-    ),
-  );
 }

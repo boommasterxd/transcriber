@@ -1,79 +1,22 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:just_audio/just_audio.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/formatting.dart';
+import '../../../../services/audio/detail_audio_playback.dart';
 import '../../../widgets/glass.dart';
 import '../../../widgets/motion.dart';
+import '../../../widgets/motion_icons.dart';
 import '../../../widgets/motion_transition.dart';
 import '../../../widgets/state_message.dart';
 import '../../../widgets/waveforms.dart';
 
-typedef DetailAudioPlayerFactory = DetailAudioPlayerPort Function();
-
-abstract interface class DetailAudioPlayerPort {
-  Stream<Duration> get positionStream;
-
-  Stream<DetailPlaybackState> get playbackStateStream;
-
-  Future<Duration?> load(String path);
-
-  Future<void> play();
-
-  Future<void> pause();
-
-  Future<void> seek(Duration position);
-
-  Future<void> dispose();
-}
-
-class DetailPlaybackState {
-  const DetailPlaybackState({required this.playing, required this.completed});
-
-  final bool playing;
-  final bool completed;
-}
-
-DetailAudioPlayerPort createDefaultDetailAudioPlayer() =>
-    _JustAudioPlayerPort(AudioPlayer());
-
-class _JustAudioPlayerPort implements DetailAudioPlayerPort {
-  _JustAudioPlayerPort(this._player);
-
-  final AudioPlayer _player;
-
-  @override
-  Stream<Duration> get positionStream => _player.positionStream;
-
-  @override
-  Stream<DetailPlaybackState> get playbackStateStream =>
-      _player.playerStateStream.map(
-        (state) => DetailPlaybackState(
-          playing: state.playing,
-          completed: state.processingState == ProcessingState.completed,
-        ),
-      );
-
-  @override
-  Future<Duration?> load(String path) => _player.setFilePath(path);
-
-  @override
-  Future<void> play() => _player.play();
-
-  @override
-  Future<void> pause() => _player.pause();
-
-  @override
-  Future<void> seek(Duration position) => _player.seek(position);
-
-  @override
-  Future<void> dispose() => _player.dispose();
-}
+export '../../../../services/audio/detail_audio_playback.dart';
 
 /// Audio player with a seekable waveform and recovery for inaccessible audio.
 class DetailAudioPlayer extends StatefulWidget {
@@ -342,14 +285,14 @@ class _DetailAudioPlayerState extends State<DetailAudioPlayer> {
             ),
           ),
       icon: MotionSwap(
-        value: (_preparingPlayback, _playing),
+        value: _preparingPlayback,
         child: _preparingPlayback
             ? BusyDots(
                 color: palette.onAction,
                 width: 22,
                 label: strings.loading,
               )
-            : Icon(_playing ? Icons.pause_rounded : Icons.play_arrow_rounded),
+            : PlaybackSymbol(play: !_playing),
       ),
     );
   }
@@ -393,7 +336,7 @@ class _DetailAudioPlayerState extends State<DetailAudioPlayer> {
                     ),
                     IconButton(
                       tooltip: strings.retry,
-                      icon: const Icon(Icons.refresh_rounded),
+                      icon: const Icon(AppIcons.refreshCw),
                       onPressed: () {
                         setState(() => _sourceAvailable = null);
                         unawaited(_checkSource());

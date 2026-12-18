@@ -25,7 +25,7 @@ class _TopBar extends StatelessWidget {
         IconButton(
           tooltip: strings.keyboardSwitchBack,
           onPressed: onBack,
-          icon: const Icon(Icons.keyboard_alt_outlined),
+          icon: const Icon(AppIcons.keyboard),
         ),
         Expanded(
           child: MotionSwap(
@@ -157,7 +157,7 @@ class _RepeatingDeleteButtonState extends State<_RepeatingDeleteButton> {
     child: IconButton(
       tooltip: widget.tooltip,
       onPressed: _handleTap,
-      icon: const Icon(Icons.backspace_outlined),
+      icon: const Icon(AppIcons.delete),
     ),
   );
 
@@ -238,7 +238,7 @@ class _Controls extends StatelessWidget {
       constraints: const BoxConstraints(maxWidth: 360),
       child: PillButton(
         label: label,
-        icon: settings ? Icons.settings_outlined : Icons.mic_rounded,
+        icon: settings ? AppIcons.settings : AppIcons.mic,
         onTap: settings ? actions.openAppSettings : actions.start,
       ),
     );
@@ -246,18 +246,13 @@ class _Controls extends StatelessWidget {
 
   Widget _activeControls(GlobalKey resume) => RecordControls(
     compact: true,
-    paused: state.phase == DictationPhase.paused,
+    paused: state.isPaused,
     strings: strings,
     actions: RecordingActions(
-      resumeKey: state.phase == DictationPhase.paused ? resume : null,
+      resumeKey: state.isPaused ? resume : null,
       cancel: actions.cancel,
       stop: actions.stop,
-      togglePause:
-          state.phase == DictationPhase.recording ||
-              state.phase == DictationPhase.correcting ||
-              state.phase == DictationPhase.paused
-          ? actions.togglePause
-          : null,
+      togglePause: state.canTogglePause ? actions.togglePause : null,
     ),
   );
 }
@@ -272,11 +267,11 @@ class _ConnectionCancelControl extends StatelessWidget {
   Widget build(BuildContext context) => Center(
     child: OutlinedButton.icon(
       onPressed: onCancel,
-      icon: const Icon(Icons.close_rounded, size: 20),
+      icon: const Icon(AppIcons.x, size: 20),
       label: Text(label),
       style: OutlinedButton.styleFrom(
         foregroundColor: context.palette.body,
-        minimumSize: const Size(152, AppTheme.actionHeight),
+        minimumSize: Size(152, AppTheme.actionHeight),
         side: BorderSide(color: context.palette.line2),
         shape: const StadiumBorder(),
         textStyle: Theme.of(context).textTheme.labelLarge,
@@ -286,19 +281,27 @@ class _ConnectionCancelControl extends StatelessWidget {
 }
 
 class _Timer extends StatelessWidget {
-  const _Timer({required this.elapsed});
+  const _Timer({required this.elapsed, required this.announcement});
   final Duration elapsed;
+  final String? announcement;
 
   @override
   Widget build(BuildContext context) {
     final minutes = elapsed.inMinutes.toString().padLeft(2, '0');
     final seconds = (elapsed.inSeconds % 60).toString().padLeft(2, '0');
-    return Text(
-      '$minutes:$seconds',
-      style: AppTheme.mono(
-        color: context.palette.ink,
-        size: 21,
-        weight: FontWeight.w500,
+    // Keep the ticking time separate from recording and pause announcements.
+    return Semantics(
+      container: true,
+      explicitChildNodes: true,
+      liveRegion: announcement != null,
+      label: announcement,
+      child: Text(
+        '$minutes:$seconds',
+        style: AppTheme.mono(
+          color: context.palette.ink,
+          size: 21,
+          weight: FontWeight.w500,
+        ),
       ),
     );
   }
@@ -333,6 +336,7 @@ String _errorStatusText(String? errorCode, AppStrings strings) =>
       'model_unavailable' ||
       'provider_access_denied' => strings.keyboardModelError,
       'configuration_rejected' => strings.keyboardConfigurationError,
+      'editor_rejected' => strings.keyboardEditorError,
       'connection_timeout' => strings.keyboardTimeoutError,
       _ => strings.keyboardConnectionError,
     };

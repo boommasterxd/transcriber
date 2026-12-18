@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/fade_edges.dart';
 import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/platform.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../data/catalog/remote_catalog.dart';
 import '../../../../data/models/remote_provider.dart';
 import '../../../../services/remote/remote_api_client.dart';
@@ -14,6 +16,7 @@ import '../../../../state/settings_controller.dart';
 import '../../../widgets/state_message.dart';
 import '../../../widgets/app_bottom_sheet.dart';
 import '../../../widgets/buttons.dart';
+import '../../../widgets/dialog_heading.dart';
 import '../../../widgets/provider_logo.dart';
 import '../../../widgets/segmented_control.dart';
 import 'remote_model_options.dart';
@@ -160,10 +163,15 @@ class _RemoteModelSheetState extends ConsumerState<RemoteModelSheet> {
         child: FocusScope(
           autofocus: true,
           child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
               _catalogHeader(strings, catalog),
-              Expanded(
+              Flexible(
+                fit: _compact(catalog) ? FlexFit.loose : FlexFit.tight,
                 child: FadeEdges(
+                  color: isDesktop
+                      ? DialogTheme.of(context).backgroundColor
+                      : null,
                   key: ValueKey(query),
                   child: _catalogScrollView(strings, providers, catalog, query),
                 ),
@@ -183,20 +191,16 @@ class _RemoteModelSheetState extends ConsumerState<RemoteModelSheet> {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: Semantics(
-                header: true,
-                child: Text(switch (widget.stage) {
-                  RemoteStage.transcription => strings.transcriptionTaskTitle,
-                  RemoteStage.summary => strings.setLlm,
-                  RemoteStage.cleanup => strings.cleanupModel,
-                }, style: Theme.of(context).textTheme.titleLarge),
-              ),
-            ),
-            _refreshButton(strings, catalog),
-          ],
+        DialogHeading(
+          Semantics(
+            header: true,
+            child: Text(switch (widget.stage) {
+              RemoteStage.transcription => strings.transcriptionTaskTitle,
+              RemoteStage.summary => strings.setLlm,
+              RemoteStage.cleanup => strings.cleanupModel,
+            }, style: Theme.of(context).textTheme.titleLarge),
+          ),
+          action: _refreshButton(strings, catalog),
         ),
         if (catalog?.hasError == true && catalog!.value?.isNotEmpty == true)
           InlineNotice(strings.modelLoadFailed),
@@ -210,7 +214,7 @@ class _RemoteModelSheetState extends ConsumerState<RemoteModelSheet> {
   ) {
     if (catalog == null) return const SizedBox.shrink();
     return IconCircleButton(
-      icon: Icons.refresh_rounded,
+      icon: AppIcons.refreshCw,
       semanticLabel: strings.refreshModels,
       busyLabel: catalog.isLoading && catalog.value?.isNotEmpty == true
           ? strings.modelsLoading
@@ -219,12 +223,16 @@ class _RemoteModelSheetState extends ConsumerState<RemoteModelSheet> {
     );
   }
 
+  bool _compact(AsyncValue<List<RemoteModelInfo>>? catalog) =>
+      isDesktop && (catalog?.value?.length ?? 0) <= 5;
+
   Widget _catalogScrollView(
     AppStrings strings,
     List<RemoteProviderId> providers,
     AsyncValue<List<RemoteModelInfo>>? catalog,
     RemoteModelsQuery query,
   ) => CustomScrollView(
+    shrinkWrap: _compact(catalog),
     slivers: [
       if (providers.isNotEmpty)
         SliverPadding(
@@ -240,7 +248,7 @@ class _RemoteModelSheetState extends ConsumerState<RemoteModelSheet> {
       if (catalog == null)
         SliverToBoxAdapter(
           child: StateMessage(
-            icon: Icons.key_rounded,
+            icon: AppIcons.keyRound,
             title: strings.connectFirst,
           ),
         )
@@ -279,7 +287,7 @@ class _RemoteModelSheetState extends ConsumerState<RemoteModelSheet> {
         ? null
         : ref.watch(remoteModelsProvider(query));
     return AppBottomSheetFrame(
-      contentHeight: 480,
+      contentHeight: _compact(catalog) ? null : 480,
       contentPadding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
       child: _catalogBody(strings, providers, catalog, query),
     );

@@ -215,7 +215,10 @@ class OpenAiClient
       response.bodyBytes,
       'OpenAI transcription response',
     );
-    final text = (json['text'] as String? ?? '').trim();
+    final text = json['text'];
+    if (text is! String) {
+      throw const RemoteApiException('Missing transcription.');
+    }
     return _transcriptionResult(text);
   }
 
@@ -263,7 +266,12 @@ class OpenAiClient
       remoteTranscribeTimeout,
       cancellation: cancellation,
     );
-    return _transcriptionResult(_messageText(json));
+    if (json case {
+      'choices': [{'message': {'content': final String text}}, ...],
+    }) {
+      return _transcriptionResult(text);
+    }
+    throw const RemoteApiException('Missing transcription.');
   }
 
   TranscriptionResult _transcriptionResult(String rawText) {

@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/l10n/app_strings.dart';
-import 'note_detail_interactions.dart';
+import '../../../widgets/note_export.dart';
 
 /// One selection across the lazy paragraphs. Both the toolbar and keyboard
 /// use the same protected Android clipboard as the full transcript action.

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -12,6 +13,21 @@ const _speech = SpeechPreferences(
 );
 
 void main() {
+  test('parallel edits preserve order and stop on a failed chunk', () async {
+    final source = '${'hallo Welt. ' * 2100}Ende.';
+    final gate = Completer<void>();
+    final client = _Editor(first: gate.future);
+    final result = TextCleanup(_speech, client).refine(source, null);
+    await pumpEventQueue();
+    expect(client.chunks, hasLength(4));
+    gate.complete();
+    expect(await result, source.replaceAll('hallo', 'Hallo'));
+
+    final failure = _Editor(failSecond: true, first: Completer<void>().future);
+    expect(await TextCleanup(_speech, failure).refine(source, null), source);
+    expect(failure.chunks, hasLength(2));
+  });
+
   test('unusable partial edits never start a billable request', () async {
     final client = _Editor();
     final cleanup = TextCleanup(_speech, client);
@@ -64,8 +80,9 @@ void main() {
 }
 
 class _Editor implements SummaryProviderClient {
-  _Editor({this.failSecond = false});
+  _Editor({this.failSecond = false, this.first});
 
+  final Future<void>? first;
   final bool failSecond;
   final chunks = <String>[];
 
@@ -80,6 +97,16 @@ class _Editor implements SummaryProviderClient {
   }) async {
     final text = jsonDecode(userPrompt)['text'] as String;
     chunks.add(text);
+    if (chunks.length == 1 && first != null) {
+      final cancelled = Completer<void>();
+      final remove = cancellation!.listen(cancelled.complete);
+      try {
+        await Future.any([first!, cancelled.future]);
+        cancellation.throwIfCancelled();
+      } finally {
+        remove();
+      }
+    }
     if (failSecond && chunks.length == 2) throw StateError('unavailable');
     return jsonEncode({'text': text.replaceAll('hallo', 'Hallo')});
   }

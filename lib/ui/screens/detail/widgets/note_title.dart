@@ -1,7 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/platform.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_palette.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/formatting.dart';
 import '../../../../data/models/transcript_note.dart';
 import '../../../widgets/note_source_mark.dart';
@@ -47,7 +50,7 @@ class NoteTitle extends StatelessWidget {
         bounds.maxWidth < MediaQuery.textScalerOf(context).scale(308);
     final info = Row(
       children: [
-        NoteSourceMark(source: note.source, size: 33),
+        NoteSourceMark(source: note.source, size: isDesktop ? 28 : 33),
         const SizedBox(width: 10),
         Expanded(
           child: MotionSize(
@@ -97,11 +100,7 @@ class NoteTitle extends StatelessWidget {
         ),
         Text(metadata.join('  ·  '), style: type.bodySmall),
         if (note.titleIsAiGenerated == true)
-          _detail(
-            context,
-            Icons.auto_awesome_outlined,
-            strings.aiGeneratedTitle,
-          ),
+          _detail(context, AppIcons.sparkles, strings.aiGeneratedTitle),
       ],
     );
   }
@@ -110,7 +109,7 @@ class NoteTitle extends StatelessWidget {
     triggerMode: TooltipTriggerMode.tap,
     message: strings.audioDelSub,
     child: ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: kMinInteractiveDimension),
+      constraints: BoxConstraints(minHeight: AppTheme.controlExtent),
       child: Center(
         widthFactor: 1,
         child: DecoratedBox(
@@ -119,12 +118,11 @@ class NoteTitle extends StatelessWidget {
             shape: const StadiumBorder(),
           ),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            child: _detail(
-              context,
-              Icons.volume_off_outlined,
-              strings.audioDelTitle,
+            padding: EdgeInsets.symmetric(
+              horizontal: 10,
+              vertical: isDesktop ? 4 : 6,
             ),
+            child: _detail(context, AppIcons.volumeX, strings.audioDelTitle),
           ),
         ),
       ),

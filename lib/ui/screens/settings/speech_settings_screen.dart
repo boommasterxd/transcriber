@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/theme/app_icons.dart';
 import '../../../state/settings_controller.dart';
 import '../../../state/speech_preferences_controller.dart';
 import '../../widgets/content_loading.dart';
@@ -62,7 +63,7 @@ class _SpeechSettingsScreenState extends ConsumerState<SpeechSettingsScreen> {
                 ContentLoading(label: s.loading, shape: LoadingShape.settings),
             error: (_, _) => LoadFailure(
               message: s.speechReadFailed,
-              icon: Icons.tune_rounded,
+              icon: AppIcons.slidersHorizontal,
               strings: s,
               retry: () => ref.invalidate(speechPreferencesProvider),
             ),

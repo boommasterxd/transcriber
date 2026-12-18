@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:collection';
+import 'dart:typed_data' show BytesBuilder;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -12,7 +13,9 @@ import '../data/models/remote_provider.dart';
 import '../data/models/speech_preferences.dart';
 import '../data/repositories/dictation_lease.dart';
 import '../data/repositories/settings_repository.dart';
+import '../services/audio/pcm_rate_converter.dart';
 import '../services/dictation/dictation_platform.dart';
+import '../services/dictation/dictation_timing.dart';
 import '../services/dictation/live_transcription.dart';
 import '../services/dictation/live_transcription_client_factory.dart';
 import '../services/remote/provider_model_capabilities.dart';
@@ -23,6 +26,7 @@ import 'dictation_state.dart';
 part 'dictation_connection.dart';
 part 'dictation_negotiation.dart';
 part 'dictation_session.dart';
+part 'dictation_start.dart';
 
 /// Coordinates one editor-bound, non-persistent dictation session.
 final class DictationController extends ChangeNotifier {
@@ -96,6 +100,9 @@ final class DictationController extends ChangeNotifier {
   int _reconnectAttempt = 0;
   int _remainingPcmBytes = 0;
   bool _writerRunning = false;
+  _StartBuffer? _startingAudio;
+  PcmRateConverter? _converter;
+  int _captureRate = 16000;
   bool _connected = false;
   bool _capturePaused = false;
   bool _stoppingAtLimit = false;
@@ -105,13 +112,19 @@ final class DictationController extends ChangeNotifier {
   ValueListenable<List<double>> get waveformLevels => _waveformLevels;
 
   Future<void> initialize({AppSettings? initialSettings}) async {
-    _platformSubscription ??= _platform.events.listen(_handlePlatformEvent);
-    final editor = await _platform.editorState();
-    await _applyEditor(_reportedEditor ?? editor);
+    await attachEditor();
     await _displayIdle(
       initialSettings ?? await _settingsRepository.load(),
       ++_idleRevision,
     );
+  }
+
+  /// A direct desktop take has no idle model picker. Its start reads the
+  /// current settings and credentials once the target has been validated.
+  Future<void> attachEditor() async {
+    _platformSubscription ??= _platform.events.listen(_handlePlatformEvent);
+    final editor = await _platform.editorState();
+    await _applyEditor(_reportedEditor ?? editor);
   }
 
   /// A delayed Android shortcut cannot start dictation in a different field.
@@ -124,7 +137,7 @@ final class DictationController extends ChangeNotifier {
     }
   }
 
-  Future<void> start() async {
+  Future<void> start({RemoteProviderId? captureProvider}) async {
     final editor = _editor;
     if (_state.isActive ||
         _sessionCleanup != null ||
@@ -147,18 +160,22 @@ final class DictationController extends ChangeNotifier {
       ),
     );
     try {
+      // The idle selection is only a local format hint. The destination
+      // always comes from a fresh settings and credential read.
+      final hint =
+          captureProvider ??
+          (_state.mode == DictationMode.pending ? null : _state.provider);
+      if (hint != null) {
+        final rate = LiveTranscriptionConfig.captureRate(
+          hint,
+          captureProvider == null ? _state.mode : DictationMode.live,
+        );
+        await _bufferTake(sessionId, generation, rate);
+        return;
+      }
       final requested = await _readConfiguration(sessionId, generation);
       if (requested == null || !_ownsSession(sessionId, generation)) return;
-      await _negotiate(requested, sessionId, generation);
-      if (!_ownsSession(sessionId, generation)) return;
-      final config = _config!;
-      _startSessionLimits(sessionId, generation, config.sampleRate);
-      await _changeRecording(
-        () => _platform.startRecording(sessionId, config.sampleRate),
-      );
-      if (!_ownsSession(sessionId, generation)) return;
-      _startCaptureTimer(sessionId, generation);
-      _setState(_state.copyWith(phase: DictationPhase.recording));
+      await _openTake(requested, sessionId, generation);
     } on LiveConnectionException catch (error) {
       await _handleStartFailure(sessionId, generation, error.code);
     } on PlatformException catch (error) {
@@ -170,11 +187,14 @@ final class DictationController extends ChangeNotifier {
 
   Future<void> stop() => _stop();
 
-  Future<void> _stop({bool atLimit = false}) async {
+  Future<void> _stop({bool atLimit = false}) =>
+      DictationTiming.stop.measure(() => _completeTake(atLimit));
+
+  Future<void> _completeTake(bool atLimit) async {
     final sessionId = _editor?.sessionId;
     final generation = _sessionGeneration;
     if (sessionId == null || !_canChangePause(sessionId, generation)) return;
-    if (_state.phase == DictationPhase.connecting) {
+    if (_state.phase == DictationPhase.connecting && _startingAudio == null) {
       await cancel();
       return;
     }
@@ -189,13 +209,7 @@ final class DictationController extends ChangeNotifier {
     _releaseReconnectDelay();
     try {
       if (!_ownsSession(sessionId, generation)) return;
-      final stopped = await _stopRecording(sessionId);
-      if (!_ownsSession(sessionId, generation)) return;
-      if (!stopped) {
-        await cancel();
-        return;
-      }
-      await _finishClient(sessionId, generation);
+      await _finishCapture(sessionId, generation);
       if (!_ownsSession(sessionId, generation)) return;
       await _editorWrites;
       if (!_ownsSession(sessionId, generation)) return;
@@ -324,10 +338,16 @@ final class DictationController extends ChangeNotifier {
     // Audio queued during reconnect has already been charged when it is sent.
     _remainingPcmBytes -= pcm.length;
     _lastPcmAt = _captureElapsed.elapsed;
-    if (_connected) {
-      _client?.addAudio(pcm);
+    if (_startingAudio case final buffer?) {
+      if (!buffer.add(pcm, _captureRate)) {
+        unawaited(_abortWithError('connection_timeout'));
+      }
+    } else if (_connected) {
+      _client?.addAudio(_converter?.convert(pcm) ?? pcm);
     } else {
-      _pendingAudio.addLast(Uint8List.fromList(pcm));
+      _pendingAudio.addLast(
+        Uint8List.fromList(_converter?.convert(pcm) ?? pcm),
+      );
     }
     if (_remainingPcmBytes == 0) _finishAtLimit(sessionId, generation);
   }

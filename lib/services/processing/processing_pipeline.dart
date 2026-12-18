@@ -54,6 +54,13 @@ final class ProcessingPipeline {
     ProcessingCallbacks callbacks = const ProcessingCallbacks(),
   }) async {
     callbacks.throwIfCancelled();
+    final live = request.input.live;
+    if (live != null && live.result == null) {
+      if (live.noSpeech) {
+        throw const EmptyTranscriptException('No speech detected.', live: true);
+      }
+      throw RemoteApiException(request.strings.recordingLiveRetry);
+    }
     _validateCredentials(request);
     await _cacheManager.validate(request.input.audio);
     callbacks.throwIfCancelled();
@@ -61,7 +68,7 @@ final class ProcessingPipeline {
     final clients = RemoteClientScope(_clientBuilder);
     try {
       final duration = _duration(request.input);
-      if (_requiresDuration(request)) {
+      if (live == null && _requiresDuration(request)) {
         final value = await duration;
         callbacks.throwIfCancelled();
         _validateTranscriptionDuration(request, value);
@@ -107,7 +114,8 @@ final class ProcessingPipeline {
   }
 
   void _validateCredentials(ProcessingRequest request) {
-    if (request.credentials.asrApiKey.trim().isEmpty) {
+    if (request.input.live == null &&
+        request.credentials.asrApiKey.trim().isEmpty) {
       throw MissingApiKeyException(request.strings.connectFirst);
     }
     if (request.settings.summarizeEnabled &&
@@ -122,21 +130,41 @@ final class ProcessingPipeline {
     required ProcessingCallbacks callbacks,
     required RemoteClientScope clients,
   }) async {
-    // Keep the working copy active until both readers have finished.
-    late TranscriptionResult transcription;
-    late int seconds;
+    // Only the native Gemini route needs the duration before cloud work.
+    // Keep the file active until the local reader also releases it.
+    var seconds = 0;
+    late TranscriptNote note;
     await Future.wait<void>([
-      _transcribe(request, clients, callbacks).then((value) {
-        transcription = value;
-      }),
       duration.then((value) {
         seconds = value?.inSeconds ?? 0;
       }),
+      _transcribe(request, clients, callbacks).then((transcription) async {
+        callbacks.throwIfCancelled();
+        final draft = _assembleTranscript(request, transcription, seconds);
+        note = request.settings.summarizeEnabled
+            ? await _withSummary(
+                request,
+                draft,
+                transcription.text,
+                callbacks,
+                clients,
+              )
+            : draft;
+      }),
     ]);
     callbacks.throwIfCancelled();
-    final draft = _assembleTranscript(request, transcription, seconds);
-    if (!request.settings.summarizeEnabled) return draft;
+    return note.durationSec == seconds
+        ? note
+        : note.copyWith(durationSec: seconds);
+  }
 
+  Future<TranscriptNote> _withSummary(
+    ProcessingRequest request,
+    TranscriptNote draft,
+    String transcript,
+    ProcessingCallbacks callbacks,
+    RemoteClientScope clients,
+  ) async {
     callbacks.onTranscript?.call(draft);
     callbacks.throwIfCancelled();
     callbacks.onStep?.call(ProcessingStep.summarizing);
@@ -144,7 +172,7 @@ final class ProcessingPipeline {
     try {
       final summary = await _summarize(
         request,
-        transcription.text,
+        transcript,
         draft.title,
         callbacks,
         clients,
@@ -182,7 +210,6 @@ final class ProcessingPipeline {
     final cancellation = callbacks.cancellation;
     final settings = request.settings;
     final provider = settings.asrProvider;
-    final client = clients.open(provider, request.credentials.asrApiKey);
     final speech = request.speech.forProvider(provider);
     final editorKey = request.credentials.editorApiKey;
     final mode =
@@ -190,8 +217,9 @@ final class ProcessingPipeline {
         ? CleanupMode.off
         : speech.recordings;
     final result =
+        request.input.live?.result ??
         await RemoteTranscriptionService(
-          client,
+          clients.open(provider, request.credentials.asrApiKey),
           settings.asrModelId(provider),
           speech.copyWith(recordings: mode),
         ).transcribe(
@@ -200,7 +228,10 @@ final class ProcessingPipeline {
           cancellation: cancellation,
         );
     cancellation?.throwIfCancelled();
-    if (mode == CleanupMode.off || result.text.trim().isEmpty) return result;
+    if (result.text.trim().isEmpty) {
+      throw const EmptyTranscriptException('No speech detected.');
+    }
+    if (mode == CleanupMode.off) return result;
     if (mode == CleanupMode.advanced) {
       callbacks.onStep?.call(ProcessingStep.cleaning);
     }
@@ -266,13 +297,8 @@ final class ProcessingPipeline {
 
   TranscriptNote _complete(TranscriptNote draft, SummaryResult summary) =>
       TranscriptNote(
-        metadata: NoteMetadata(
-          id: draft.id,
+        metadata: draft.metadata.copyWith(
           title: summary.title.isEmpty ? draft.title : summary.title,
-          speaker: draft.speaker,
-          source: draft.source,
-          durationSec: draft.durationSec,
-          createdAt: draft.createdAt,
         ),
         origins: draft.origins,
         content: NoteContent(
@@ -304,7 +330,7 @@ final class ProcessingPipeline {
       origins: NoteOrigins(
         asrIsLocal: false,
         summaryIsLocal: false,
-        asrName: profile.asr.name,
+        asrName: request.input.live?.model ?? profile.asr.name,
         asrSub: profile.asr.providerName,
         llmName: noSummary ? request.strings.summaryOff : profile.summary.name,
         llmSub: noSummary ? '' : profile.summary.providerName,

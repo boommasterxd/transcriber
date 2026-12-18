@@ -12,6 +12,8 @@ class FeatureTipsController extends AsyncNotifier<FeatureTips> {
   final _repository = FeatureTipRepository();
   Future<void> _writes = Future.value();
 
+  Future<void> get pendingWrites => _writes;
+
   @override
   Future<FeatureTips> build() => _repository.load();
 

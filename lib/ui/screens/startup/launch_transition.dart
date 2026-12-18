@@ -5,16 +5,22 @@ import 'launch_mark.dart';
 
 /// Mounts the main surface immediately and fades the startup artwork above it.
 class LaunchTransition extends StatelessWidget {
-  const LaunchTransition({super.key, required this.animate, this.child});
+  const LaunchTransition({
+    super.key,
+    required this.animate,
+    this.child,
+    this.loading,
+  });
 
   final bool animate;
   final Widget? child;
+  final Widget? loading;
 
   @override
   Widget build(BuildContext context) {
     final page = child;
-    final mark = page == null ? const LaunchMark() : null;
-    final motion = AppTheme.motion(context, 210);
+    final mark = page == null ? loading ?? const LaunchMark() : null;
+    final motion = AppTheme.motion(context, AppMotion.swap);
     return Stack(
       fit: StackFit.expand,
       alignment: Alignment.center,

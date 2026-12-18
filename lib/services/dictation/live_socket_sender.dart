@@ -19,6 +19,14 @@ final class LiveSocketSender {
   int _pendingBytes = 0;
   bool _writing = false;
   bool _closed = false;
+  Completer<void>? _drained;
+
+  bool get hasQueuedWrites => _pending.isNotEmpty;
+
+  /// A stop marker shares the audio FIFO. Don't start a response grace period
+  /// while the transport is still busy writing preceding audio.
+  Future<void> get drained =>
+      _writing ? (_drained ??= Completer<void>()).future : Future.value();
 
   void add(String message) {
     if (_closed) return;
@@ -48,7 +56,13 @@ final class LiveSocketSender {
       _fail();
     } finally {
       _writing = false;
+      _notifyDrained();
     }
+  }
+
+  void _notifyDrained() {
+    _drained?.complete();
+    _drained = null;
   }
 
   void _fail() {
@@ -61,5 +75,6 @@ final class LiveSocketSender {
     _closed = true;
     _pending.clear();
     _pendingBytes = 0;
+    _notifyDrained();
   }
 }

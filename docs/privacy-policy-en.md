@@ -2,7 +2,7 @@
 
 ## Privacy at a glance
 
-Transcriber is an Android app for recording, importing and transcribing audio. The app stores your notes and settings on your device. For transcription, optional summaries and live dictation, it connects directly to the AI provider you choose. You use your own provider account. BoomApps does not receive recordings, transcripts, API keys or telemetry through the operation of the app.
+Transcriber is an app for recording, importing and transcribing audio on Android, Linux and Windows. The app stores your notes and settings on your device. For transcription, optional summaries and live dictation, it connects directly to the AI provider you choose. You use your own provider account. BoomApps does not receive recordings, transcripts, API keys or telemetry through the operation of the app.
 
 [Controller and contact](#controller-and-contact) · [Your rights](#your-rights)
 
@@ -18,7 +18,7 @@ You or your organisation decide why you process content on your device and which
 
 #### Working copies
 
-When you record audio, select an audio file or share one to the app, Transcriber temporarily stores the audio on your device. Your original files remain in their source apps. These working copies are used for processing and allow you to retry a failed operation. After 24 hours, the app removes unused working copies the next time it cleans up.
+When you record audio, select an audio file, open one with Transcriber or share one to the app, Transcriber temporarily stores the audio on your device. Your original files stay in their original location. These working copies are used for processing and allow you to retry a failed operation. After 24 hours, the app removes unused working copies the next time it cleans up.
 
 #### Saved notes
 
@@ -26,17 +26,19 @@ When you save a note, the app stores it and the transcript locally, along with a
 
 Saved notes remain on your device until you delete them. When you delete a note, the app also deletes any associated error message. Once the deletion is final, the app removes the audio copy if it is no longer in use. If removal fails, the app tries again during later cleanups.
 
-Some entries from older notes may remain on your device as local recovery data. You can remove these entries by deleting the app's data in Android.
+Choose “Delete all data” in Settings to reset Transcriber on this device. This deletes the app’s notes, transcripts, audio copies, settings, dictionary entries and locally stored API keys, along with local recovery data from older notes. Original files outside the app, exported files, external backups and data already sent to providers are unaffected. The keys remain valid with their providers.
 
 #### Backups
 
 The app excludes its data from new Android cloud backups and Android device transfers. Manage existing external copies and older system backups in the service that holds them or in Android.
 
+On Linux and Windows, system backups may include app data. Your backup settings determine which copies are made and how long they are kept.
+
 ### Device access and providing data
 
 The app reads and stores the settings, credentials and content it needs for the feature you request. Where section 25 of Germany's TDDDG applies to this device access, the technically necessary access is based on section 25(2)(2) TDDDG.
 
-The app needs Android's microphone permission for new recordings and live dictation. You can change this permission in Android and still use saved notes without microphone access.
+The app needs microphone access for new recordings and live dictation. On Android, you grant microphone permission for this purpose. You can still use saved notes without microphone access.
 
 #### Providing data
 
@@ -44,13 +46,15 @@ The cloud feature you choose requires your own API key and the relevant audio re
 
 ### Clipboard and sharing
 
-When you copy, the app puts the transcript or the selected passage on the Android clipboard.
+When you copy, the app puts the transcript, the selected passage or the note text you chose to share on your device’s clipboard. Other apps with clipboard access can read and store that text.
 
 When you share a note, the app you choose receives the title, transcript and, if available, the summary, key points and tasks, including their completion status. Known AI-generated content is labelled in the Markdown text.
 
+You can also save the note text as a file. This copy stays in the location you chose when you delete the note in Transcriber.
+
 ### Dictation
 
-The dictation keyboard and dictation pill use the selected model or a matching live variant from the same provider. When you start dictation, the app may check live support with the provider before recording.
+The dictation keyboard and dictation pill use the selected model or a matching live variant from the same provider. When you start dictation, the microphone may begin recording while the connection is being established. The app briefly buffers the beginning in memory until it has verified the destination. It may check with the provider whether live dictation is supported.
 
 This check sends no audio, personal text or dictionary entries. To avoid repeated checks, the app stores technical information about the model and its capabilities on your device. The app remembers confirmed capabilities without a fixed expiry date. It uses unconfirmed model information for up to 24 hours and explicit rejections of a capability for up to one hour. When you change or remove the API key, the app resets this information for that provider.
 
@@ -58,7 +62,25 @@ For live dictation, the app streams microphone audio to the selected provider du
 
 If you cancel live dictation, audio already sent may remain with the provider.
 
+#### Dictation pill on Android
+
 To use the optional dictation pill, enable Transcriber’s accessibility service in Android. It checks the type of the active input field and whether the keyboard is visible on your device. It does not read existing text from the field. During live dictation, the service inserts confirmed text segments into the active field as you speak. If you cancel, text already inserted remains in the field. For other models, the service inserts the text only after recording ends. The app stores the pill’s position on your device. You can disable the service at any time in Android.
+
+#### Dictation on Linux and Windows
+
+Transcriber stores your dictation preferences on your device. When you set a global shortcut, the app registers it with the operating system. If you choose to keep the app running when you close the window, shortcuts remain active until you quit the app.
+
+To deliver dictation to the correct field, Transcriber uses local focus notifications from the operating system while dictation is enabled. The app checks field properties, cursor position and selection without requesting the existing field text. During live dictation, you see the draft in the pill. Dictation continues when you switch windows or text fields. When you stop, the app tries to insert the text in the original field. It may return focus to that field within the active window. If it cannot do so safely, it uses the eligible text field that was active when you stopped. If dictation stops automatically, the app inserts the text only if it can still confirm the original field and cursor position.
+
+If there is no suitable field or the target changes before insertion, Transcriber keeps the final text in memory for up to five minutes. You can select a text field and confirm insertion or discard the text. Transcriber does not save this text as a note. Quitting the app discards any pending text.
+
+If direct insertion is unavailable, Transcriber can use the clipboard. To restore the previous clipboard contents, the app may read text, formatting or images from the clipboard into memory. It temporarily places the dictation on the clipboard and then tries to restore the previous contents. On Linux, these contents may stay in memory until you copy something else or quit the app. The app does not send the previous contents to the AI provider. Other apps can read and store the dictation while it is on the clipboard. You can turn this feature off in the dictation settings.
+
+On Linux with Wayland, you can grant additional system permission to paste into certain apps, such as Electron apps. The system dialog may call this remote control. The permission allows keyboard input and clipboard access. Transcriber uses it only for pasting and requests neither screen nor mouse access. While permission is active, the system reports changes to the available clipboard formats. When the session ends, the app discards the contents it held for restoration during that session. You can end the session in the dictation settings. It also ends when you quit the app.
+
+When you set up pasting on Wayland, Transcriber asks the system to remember your permission. If the system allows reuse, Transcriber stores a renewable token issued by the system in the local keyring. It lets the app request access again for pasting, even after a restart. The system may prompt you again. Transcriber ends the session after setup and after pasting, once it has attempted to restore the clipboard. Without a saved permission, the session stays ready for one paste for up to two minutes. Turning off this feature or deleting all app data removes the saved token from Transcriber. You can revoke system permission in system settings if your system supports this.
+
+#### Receiving app
 
 What the receiving app does with this data is governed by its settings and privacy information.
 
@@ -80,7 +102,11 @@ With advanced text cleanup, the provider you select for cleanup receives the rec
 
 ### When processing starts
 
-When you record in the app, processing starts when you tap ‘Transcribe’ or release after holding the record or resume button. Sliding to the pause icon only pauses the recording. When you select an audio file, open it with Transcriber or share it to Transcriber, processing starts automatically. You can see the selected recipients in Model selection. If an interrupted file selection is recovered, processing starts only after you confirm.
+By default, the app starts processing a recording when you tap ‘Transcribe’ or release after holding the record or resume button. Sliding to the pause icon only pauses the recording.
+
+For supported models, you can turn live transcription of recordings on and off under “Model selection”. When enabled, the app sends audio to your selected transcription provider while you record. It may use a live variant of the selected model. The local recording remains available for further processing. If you cancel, data already sent may remain with the provider. If live transcription fails, the app sends the recording as a file only if you choose to retry. This may incur additional charges.
+
+When you select an audio file, open it with Transcriber or share it to Transcriber, processing starts automatically. You can see the selected recipients in Model selection. If an interrupted file selection is recovered, processing starts only after you confirm.
 
 ### API keys and connections
 
@@ -94,7 +120,7 @@ Under its standard API terms, the contracting party for API customers based in t
 
 By default, OpenAI does not use API data to train its models. This may change if you opt in to sharing in your provider account.
 
-OpenAI says that its standard audio file transcription endpoint does not retain data in abuse monitoring logs. For live dictation and requests to the Chat Completions and Responses endpoints, OpenAI may keep abuse monitoring logs for up to 30 days by default. For certain audio models, the app also sends audio files for transcription through the Chat Completions endpoint. The same logging policy applies to these requests. For summaries and advanced text cleanup, the app uses the Chat Completions or Responses endpoint. Account settings, legal requirements and specific safety cases can affect retention.
+OpenAI says that its standard audio file transcription endpoint does not retain data in abuse monitoring logs. For live dictation, live transcription of recordings and requests to the Chat Completions and Responses endpoints, OpenAI may keep abuse monitoring logs for up to 30 days by default. For certain audio models, the app also sends audio files for transcription through the Chat Completions endpoint. The same logging policy applies to these requests. For summaries and advanced text cleanup, the app uses the Chat Completions or Responses endpoint. Account settings, legal requirements and specific safety cases can affect retention.
 
 The app connects to the global API address. This means that processing may take place outside the European Economic Area, particularly in the United States. [OpenAI's privacy policy](https://openai.com/policies/eu-privacy-policy/) and [OpenAI's API data controls](https://developers.openai.com/api/docs/guides/your-data) explain account data, processing and retention. The international safeguards under the API agreement include the standard contractual clauses incorporated in that agreement.
 
@@ -154,9 +180,11 @@ When you use cloud features, the app sends connection data directly to the API p
 
 ### Updates via GitHub
 
-By default, Transcriber checks GitHub for new versions and release notes when the main app starts. With automatic checks enabled, the app may also check for new versions when you open Updates. You can turn off automatic checks during setup before the first check. You can turn off automatic checks under ‘Settings → Updates’ and check manually at any time. GitHub receives technical connection data such as your IP address and the time of the request. Versions are compared on your device. No recordings, transcripts or API keys are sent during this check. The legal basis is our legitimate interest in informing you about available updates and security fixes (Article 6(1)(f) GDPR).
+On Android, Transcriber checks GitHub by default for new versions and release notes when the main app starts. With automatic checks enabled, the app may also check for new versions when you open Updates. You can turn off automatic checks during setup before the first check. You can turn off automatic checks under ‘Settings → Updates’ and check manually at any time. GitHub receives technical connection data such as your IP address and the time of the request. Versions are compared on your device. No recordings, transcripts or API keys are sent during this check. The legal basis is our legitimate interest in informing you about available updates and security fixes (Article 6(1)(f) GDPR).
 
-The app downloads the installation file from GitHub to its local cache only at your request. You confirm installation in Android. When you request a download, connection data is transmitted to deliver the update. This is based on our legitimate interest in providing the update you selected securely (Article 6(1)(f) GDPR).
+On Linux and Windows, you can check for updates manually or enable automatic startup checks during setup or under ‘Settings → Updates’. Automatic checks are off by default. The same information about GitHub checks applies as on Android. The app selects the matching installation package on your device. Only when you start the download does Transcriber fetch the update and verification data from GitHub into its local cache. For AppImages, the app may reuse unchanged parts of the installed file. After you confirm, the app hands the verified package to the installer or replaces the AppImage. Transcriber cleans up its update cache the next time it starts.
+
+The Android app downloads the installation file from GitHub to its local cache only at your request. You confirm installation in Android. When you request a download, connection data is transmitted to deliver the update. This is based on our legitimate interest in providing the update you selected securely (Article 6(1)(f) GDPR).
 
 For version checks and downloads, GitHub (GitHub B.V. or GitHub, Inc.) processes connection data as an independent controller. GitHub’s [retention criteria](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement#security-and-retention) also apply to these requests. GitHub processes data in the United States and elsewhere and identifies the [EU-U.S. Data Privacy Framework](https://www.dataprivacyframework.gov/participant/6174) or EU standard contractual clauses as applicable safeguards for [international transfers](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement#international-data-transfers).
 
@@ -172,13 +200,13 @@ GitHub processes platform data as an independent controller. The [information ab
 
 ## Security in transit
 
-Connections to API providers are encrypted in transit using TLS. The app protects API keys in secure device storage. Stored notes rely on your Android device's access controls.
+Connections to API providers are encrypted in transit using TLS. The app protects API keys in secure device storage. Stored notes rely on your device's access controls.
 
 ## Your rights
 
 Under applicable law, you have the right to access the personal data we process about you and to request rectification, erasure and restriction of processing. You have the right to data portability under the conditions set out in Article 20 GDPR. Where processing is based on consent, you can withdraw that consent at any time with effect for the future.
 
-For data on your device, you can use the features provided by the app and by Android. If your question concerns data held by an API provider, contact the controller responsible for your provider account. For data we process, you can reach us at [our contact address](mailto:yannickschaefer@boomapps.de).
+For data on your device, you can use the features provided by the app and your operating system. If your question concerns data held by an API provider, contact the controller responsible for your provider account. For data we process, you can reach us at [our contact address](mailto:yannickschaefer@boomapps.de).
 
 ### Right to object under Article 21 GDPR
 

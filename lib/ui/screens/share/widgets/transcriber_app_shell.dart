@@ -5,11 +5,13 @@ import 'package:flutter_localizations/flutter_localizations.dart'
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/platform.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_theme_mode.dart';
 import '../../../../core/toast.dart' show showAppToast;
 import '../../../../state/launcher_icon_provider.dart';
 import '../../../../state/settings_controller.dart';
+import '../../../desktop/window_frame.dart';
 
 /// Shared theme and localization shell for the main and translucent apps.
 class TranscriberAppShell extends ConsumerWidget {
@@ -17,12 +19,14 @@ class TranscriberAppShell extends ConsumerWidget {
     super.key,
     required this.home,
     this.navigatorKey,
+    this.observers = const [],
     this.scaffoldMessengerKey,
     this.transparent = false,
   });
 
   final Widget home;
   final GlobalKey<NavigatorState>? navigatorKey;
+  final List<NavigatorObserver> observers;
   final GlobalKey<ScaffoldMessengerState>? scaffoldMessengerKey;
   final bool transparent;
 
@@ -48,11 +52,12 @@ class TranscriberAppShell extends ConsumerWidget {
     );
 
     return MaterialApp(
-      themeAnimationDuration: AppTheme.motion(context, 260),
+      themeAnimationDuration: AppTheme.motion(context, AppMotion.expand),
       themeAnimationCurve: AppMotion.fade,
       title: transparent ? '' : 'Transcriber',
       debugShowCheckedModeBanner: false,
       navigatorKey: navigatorKey,
+      navigatorObservers: observers,
       scaffoldMessengerKey: scaffoldMessengerKey,
       theme: AppTheme.build(Brightness.light, accent),
       darkTheme: AppTheme.build(Brightness.dark, accent),
@@ -66,11 +71,13 @@ class TranscriberAppShell extends ConsumerWidget {
               insetPadding: EdgeInsets.only(
                 left: inset,
                 right: inset,
-                top: safe.top + 10,
+                top: isDesktop && !transparent
+                    ? AppTheme.captionHeight + 6
+                    : safe.top + 10,
                 bottom: 10,
               ),
             ),
-            child: child!,
+            child: transparent ? child! : WindowFrame.wrap(child!),
           );
         },
       ),

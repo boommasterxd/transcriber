@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/platform.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/formatting.dart';
@@ -8,9 +10,10 @@ import '../../../../data/models/note_history.dart';
 import '../../../widgets/keyboard_action_target.dart';
 import '../../../widgets/note_source_mark.dart';
 import '../note_presentation.dart';
+import 'note_context_menu.dart';
 
 /// The source, age and duration stay visible. Full model names are available
-/// on long press and in the note's processing details.
+/// on hover and in the note's processing details.
 class NoteListItem extends StatelessWidget {
   const NoteListItem({
     super.key,
@@ -29,16 +32,22 @@ class NoteListItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(20);
+    final radius = BorderRadius.circular(isDesktop ? 12 : 20);
     final compact = MediaQuery.textScalerOf(context).scale(17) > 22;
     return MergeSemantics(
       child: Semantics(
         selected: selected,
-        child: Tooltip(
-          message: note.modelShort,
-          child: RowFocusOutline(
-            radius: radius,
-            child: _row(context, radius, compact),
+        child: NoteContextMenu(
+          id: note.id,
+          strings: strings,
+          onOpen: onTap,
+          child: Tooltip(
+            triggerMode: TooltipTriggerMode.manual,
+            message: note.modelShort,
+            child: RowFocusOutline(
+              radius: radius,
+              child: _row(context, radius, compact),
+            ),
           ),
         ),
       ),
@@ -47,22 +56,32 @@ class NoteListItem extends StatelessWidget {
 
   Widget _row(BuildContext context, BorderRadius radius, bool compact) {
     final p = context.palette;
+    final inset = isDesktop ? 10.0 : 12.0;
+    final mark = isDesktop ? 32.0 : 44.0;
+    final gap = isDesktop ? 10.0 : 14.0;
     return Material(
       color: selected ? p.accentSoft : Colors.transparent,
       borderRadius: radius,
-      animationDuration: AppTheme.motion(context, 160),
+      animationDuration: AppTheme.motion(context),
       child: InkWell(
         onTap: onTap,
         borderRadius: radius,
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
+              padding: EdgeInsets.symmetric(
+                horizontal: inset,
+                vertical: isDesktop ? 8 : 13,
+              ),
               child: Row(
                 children: [
                   if (!compact) ...[
-                    NoteSourceMark(source: note.source, selected: selected),
-                    const SizedBox(width: 14),
+                    NoteSourceMark(
+                      source: note.source,
+                      selected: selected,
+                      size: mark,
+                    ),
+                    SizedBox(width: gap),
                   ],
                   Expanded(
                     child: _NoteText(note: note, strings: strings),
@@ -73,11 +92,14 @@ class NoteListItem extends StatelessWidget {
               ),
             ),
             Padding(
-              padding: EdgeInsets.only(left: compact ? 12 : 70, right: 12),
+              padding: EdgeInsets.only(
+                left: compact ? inset : inset + mark + gap,
+                right: inset,
+              ),
               child: AnimatedOpacity(
                 curve: AppMotion.fade,
                 opacity: isLast || selected ? 0 : 1,
-                duration: AppTheme.motion(context, 160),
+                duration: AppTheme.motion(context),
                 child: Divider(height: 1, thickness: 0.7, color: p.line),
               ),
             ),
@@ -106,7 +128,7 @@ class _NoteText extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           style: type.titleMedium,
         ),
-        const SizedBox(height: 4),
+        SizedBox(height: isDesktop ? 2 : 4),
         Text(
           noteSubtitle(note, strings: strings),
           style: type.bodySmall,
@@ -134,17 +156,17 @@ class _NoteStats extends StatelessWidget {
         formatDuration(note.durationSec),
         style: AppTheme.mono(
           color: context.palette.muted,
-          size: 14,
+          size: isDesktop ? 13 : 14,
           weight: FontWeight.w500,
         ),
       ),
       if (note.todoCount > 0) ...[
-        const SizedBox(height: 5),
+        SizedBox(height: isDesktop ? 2 : 5),
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
-              Icons.checklist_rounded,
+              AppIcons.listChecks,
               size: 17,
               color: context.palette.accentDeep,
             ),

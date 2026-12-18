@@ -1,11 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/platform.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../data/catalog/remote_catalog.dart';
 import '../../../../data/models/remote_provider.dart';
 import '../../../../state/settings_controller.dart';
+import '../../../widgets/preference_layout.dart';
 import '../../../widgets/state_message.dart';
 import '../../../widgets/motion.dart';
 import '../../../widgets/motion_transition.dart';
@@ -29,14 +32,9 @@ class ProviderCredentialForm extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final palette = context.palette;
     final strings = ref.watch(stringsProvider);
-    final hintStyle = Theme.of(context).textTheme.bodySmall;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (provider == RemoteProviderId.google) ...[
-          Text(strings.geminiTerms, style: hintStyle),
-          const SizedBox(height: 8),
-        ],
         _ProviderApiKeyInput(
           provider: provider,
           controller: controller,
@@ -55,7 +53,7 @@ class ProviderCredentialForm extends ConsumerWidget {
                           child: Row(
                             children: [
                               Icon(
-                                Icons.check_circle_outline_rounded,
+                                AppIcons.circleCheck,
                                 color: palette.mintInk,
                                 size: 20,
                               ),
@@ -72,11 +70,8 @@ class ProviderCredentialForm extends ConsumerWidget {
                 )
               : null,
         ),
-        const SizedBox(height: 9),
-        Text(strings.keyHint, style: hintStyle),
-        const SizedBox(height: 4),
         if (actions.test != null || actions.disconnect != null) ...[
-          const SizedBox(height: 4),
+          const SizedBox(height: 8),
           Row(
             children: [
               if (actions.test != null)
@@ -84,7 +79,7 @@ class ProviderCredentialForm extends ConsumerWidget {
                   child: TextButton(
                     onPressed: status.busy ? null : actions.test,
                     style: TextButton.styleFrom(
-                      minimumSize: const Size(0, 48),
+                      minimumSize: Size(0, AppTheme.controlExtent),
                       padding: const EdgeInsets.symmetric(horizontal: 8),
                     ),
                     child: Text(strings.testKey, textAlign: TextAlign.center),
@@ -97,7 +92,7 @@ class ProviderCredentialForm extends ConsumerWidget {
                   child: TextButton(
                     onPressed: status.busy ? null : actions.disconnect,
                     style: TextButton.styleFrom(
-                      minimumSize: const Size(0, 48),
+                      minimumSize: Size(0, AppTheme.controlExtent),
                       padding: const EdgeInsets.symmetric(horizontal: 8),
                     ),
                     child: Text(
@@ -216,8 +211,8 @@ class _ProviderApiKeyField extends ConsumerWidget {
     final palette = context.palette;
     final strings = ref.watch(stringsProvider);
     final border = OutlineInputBorder(
-      borderSide: BorderSide.none,
-      borderRadius: BorderRadius.circular(18),
+      borderSide: BorderSide(color: palette.line),
+      borderRadius: PreferenceLayout.radius,
     );
     return Semantics(
       label: '${RemoteCatalog.provider(provider).name} ${strings.apiKey}',
@@ -236,14 +231,20 @@ class _ProviderApiKeyField extends ConsumerWidget {
         cursorColor: palette.action,
         decoration: InputDecoration(
           filled: true,
-          fillColor: palette.isDark ? palette.bg : palette.elevated,
-          prefixIcon: const Icon(Icons.key_rounded, size: 17),
+          fillColor: palette.surface,
+          prefixIcon: const Icon(AppIcons.keyRound, size: 17),
+          prefixIconConstraints: isDesktop
+              ? BoxConstraints(
+                  minHeight: AppTheme.actionHeight,
+                  minWidth: AppTheme.actionHeight,
+                )
+              : null,
           suffixIcon: IconButton(
             tooltip: strings.keyHelp,
             onPressed: enabled ? actions.showHelp : null,
             icon: Icon(
-              Icons.help_outline_rounded,
-              size: 21,
+              AppIcons.circleQuestionMark,
+              size: isDesktop ? 18 : 21,
               color: palette.body,
             ),
           ),
@@ -251,8 +252,12 @@ class _ProviderApiKeyField extends ConsumerWidget {
           focusedBorder: border.copyWith(
             borderSide: palette.fieldFocus(context),
           ),
-          constraints: const BoxConstraints(minHeight: 48),
-          contentPadding: const EdgeInsets.symmetric(vertical: 12),
+          constraints: BoxConstraints(
+            minHeight: isDesktop
+                ? AppTheme.actionHeight
+                : AppTheme.controlExtent,
+          ),
+          contentPadding: EdgeInsets.symmetric(vertical: isDesktop ? 7 : 12),
           hintText: strings.apiKey,
           hintStyle: Theme.of(context).textTheme.bodyMedium
               ?.copyWith(color: palette.muted),
@@ -281,7 +286,9 @@ class _ProviderConnectButton extends StatelessWidget {
       style: const TextStyle(fontWeight: FontWeight.w700),
     );
     return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 48),
+      constraints: BoxConstraints(
+        minHeight: isDesktop ? AppTheme.actionHeight : AppTheme.controlExtent,
+      ),
       child: FilledButton(
         onPressed: onPressed,
         style: FilledButton.styleFrom(
@@ -290,7 +297,10 @@ class _ProviderConnectButton extends StatelessWidget {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(18),
           ),
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+          padding: EdgeInsets.symmetric(
+            horizontal: 18,
+            vertical: isDesktop ? 7 : 12,
+          ),
         ),
         child: progress == null
             ? text

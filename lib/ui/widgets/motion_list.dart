@@ -28,8 +28,8 @@ class _MotionListState<T> extends State<MotionList<T>>
   var _list = GlobalKey<SliverAnimatedListState>();
   late final _opacity = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 165),
-    reverseDuration: const Duration(milliseconds: 85),
+    duration: AppMotion.feedback,
+    reverseDuration: AppMotion.press,
     value: 1,
   )..addStatusListener(_finishReplacement);
   MotionList<T>? _leaving;
@@ -100,7 +100,10 @@ class _MotionListState<T> extends State<MotionList<T>>
     }
 
     if (delta > 0) {
-      state.insertItem(index, duration: AppTheme.motion(context, 265));
+      state.insertItem(
+        index,
+        duration: AppTheme.motion(context, AppMotion.expand),
+      );
     } else {
       state.removeItem(
         index,
@@ -112,7 +115,7 @@ class _MotionListState<T> extends State<MotionList<T>>
             hide: oldWidget.swipeToDelete,
           ),
         ),
-        duration: AppTheme.motion(context, 230),
+        duration: AppTheme.motion(context, AppMotion.collapse),
       );
     }
   }

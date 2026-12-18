@@ -57,6 +57,15 @@ class NoteMetadata {
   final NoteSource source;
   final int durationSec;
   final DateTime createdAt;
+
+  NoteMetadata copyWith({String? title, int? durationSec}) => NoteMetadata(
+    id: id,
+    title: title ?? this.title,
+    speaker: speaker,
+    source: source,
+    durationSec: durationSec ?? this.durationSec,
+    createdAt: createdAt,
+  );
 }
 
 /// Models and historical processing locations used to create the note.
@@ -204,12 +213,15 @@ class TranscriptNote with NoteDisplayMetadata {
   );
 
   TranscriptNote copyWith({
+    int? durationSec,
     List<TodoItem>? todos,
     String? audioPath,
     AudioOwnership? audioOwnership,
     String? summaryError,
   }) => TranscriptNote(
-    metadata: metadata,
+    metadata: durationSec == null
+        ? metadata
+        : metadata.copyWith(durationSec: durationSec),
     origins: origins,
     content: NoteContent(
       gist: gist,

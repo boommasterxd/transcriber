@@ -1,6 +1,14 @@
 part of 'app_strings.dart';
 
 extension KeyboardSetupLabels on AppStrings {
+  String get recordingLive => _string(_StringKey.recordingLive);
+  String get noSpeech => _string(_StringKey.noSpeech);
+  String noSpeechHint({required bool live}) =>
+      _string(live ? _StringKey.noSpeechLiveHint : _StringKey.noSpeechHint);
+  String get recordingLiveRetry => _string(_StringKey.recordingLiveRetry);
+  String recordingLiveHint(String provider) =>
+      _string(_StringKey.recordingLiveHint).replaceAll('{provider}', provider);
+
   String dictationTiming(DictationMode mode) => _string(switch (mode) {
     DictationMode.streaming => _StringKey.dictationAudio,
     DictationMode.pending => _StringKey.dictationPending,

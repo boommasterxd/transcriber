@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/theme/app_icons.dart';
 import '../../core/theme/app_palette.dart';
 import '../../data/models/transcript_note.dart';
 
@@ -20,9 +21,9 @@ class NoteSourceMark extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final icon = switch (source) {
-      NoteSource.recording => Icons.graphic_eq_rounded,
-      NoteSource.shared => Icons.chat_bubble_outline_rounded,
-      NoteSource.file => Icons.audio_file_outlined,
+      NoteSource.recording => AppIcons.audioLines,
+      NoteSource.shared => AppIcons.messageSquare,
+      NoteSource.file => AppIcons.fileAudio,
     };
     return Container(
       width: size,

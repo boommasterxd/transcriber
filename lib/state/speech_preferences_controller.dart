@@ -16,9 +16,25 @@ final speechPreferencesProvider =
 class SpeechPreferencesController extends AsyncNotifier<SpeechPreferences> {
   Future<void> _writes = Future.value();
 
+  Future<void> get pendingWrites => _writes;
+
   @override
   Future<SpeechPreferences> build() =>
       ref.watch(settingsRepositoryProvider).speechPreferences();
+
+  Future<bool> setLiveRecording(RemoteModelSelection choice, bool enabled) =>
+      _save((current) {
+        final settings = ref.read(settingsControllerProvider);
+        if (settings.asrProvider != choice.provider ||
+            settings.asrModelId(choice.provider) != choice.modelId) {
+          return null;
+        }
+        return current.copyWith(
+          liveRecordingFor: enabled
+              ? '${choice.provider.id}/${choice.modelId}'
+              : '',
+        );
+      });
 
   Future<bool> setSpeed(
     RemoteStage stage,

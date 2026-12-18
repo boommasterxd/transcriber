@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/l10n/app_strings.dart';
+import '../../core/platform.dart';
 import '../../core/theme/app_accent.dart';
+import '../../core/theme/app_icons.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_theme.dart';
 import 'glass.dart';
@@ -52,12 +54,12 @@ class PillButton extends StatelessWidget {
         inMutuallyExclusiveGroup: false,
       ),
       child: AnimatedContainer(
-        duration: AppTheme.motion(context, 180),
+        duration: AppTheme.motion(context),
         curve: AppMotion.fade,
         constraints: BoxConstraints(
-          minHeight: compact ? kMinInteractiveDimension : AppTheme.actionHeight,
+          minHeight: compact ? AppTheme.controlExtent : AppTheme.actionHeight,
         ),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        padding: AppTheme.actionPadding,
         decoration: BoxDecoration(
           color: enabled ? palette.buttonFill : palette.chip,
           border: enabled && palette.buttonFill != palette.action
@@ -74,13 +76,13 @@ class PillButton extends StatelessWidget {
                 const BusyDots(),
                 const SizedBox(width: 9),
               ] else if (icon != null) ...[
-                Icon(icon, color: fg, size: 19),
+                Icon(icon, color: fg, size: isDesktop ? 16 : 19),
                 const SizedBox(width: 9),
               ],
               Flexible(child: _buttonLabel(fg)),
               if (trailingIcon != null) ...[
                 const SizedBox(width: 9),
-                Icon(trailingIcon, color: fg, size: 19),
+                Icon(trailingIcon, color: fg, size: isDesktop ? 16 : 19),
               ],
             ],
           ),
@@ -94,7 +96,7 @@ class PillButton extends StatelessWidget {
       label,
       textAlign: TextAlign.center,
       style: TextStyle(
-        fontSize: 16,
+        fontSize: AppTheme.actionFontSize,
         fontWeight: FontWeight.w600,
         letterSpacing: -0.15,
         color: color,
@@ -132,10 +134,10 @@ class IconCircleButton extends StatelessWidget {
     final label =
         semanticLabel ??
         switch (icon) {
-          Icons.close_rounded => strings.actionClose,
-          Icons.arrow_back_ios_new_rounded => strings.actionBack,
-          Icons.delete_outline_rounded => strings.actionDelete,
-          Icons.settings_outlined => strings.setTitle,
+          AppIcons.x => strings.actionClose,
+          AppIcons.chevronLeft => strings.actionBack,
+          AppIcons.trash2 => strings.actionDelete,
+          AppIcons.settings => strings.setTitle,
           _ => strings.actionClose,
         };
     return Semantics(
@@ -153,7 +155,7 @@ class IconCircleButton extends StatelessWidget {
           ),
           pressedScale: 0.95,
           child: SizedBox.square(
-            dimension: kMinInteractiveDimension,
+            dimension: AppTheme.controlExtent,
             child: GlassSurface(
               child: MotionSwap(
                 value: (icon, busyLabel),
@@ -196,13 +198,13 @@ class AccentSwatches extends StatelessWidget {
   Widget _swatches(BuildContext context, BoxConstraints bounds) {
     const gap = 8.0;
     final count = AppAccent.values.length;
-    final spare = bounds.maxWidth - count * kMinInteractiveDimension;
+    final spare = bounds.maxWidth - count * AppTheme.controlExtent;
     // Keep full touch targets and balance two rows on compact phones.
     final columns = (count / 2).ceil();
     return ConstrainedBox(
       constraints: BoxConstraints(
         maxWidth: spare < 0
-            ? columns * kMinInteractiveDimension + (columns - 1) * gap
+            ? columns * AppTheme.controlExtent + (columns - 1) * gap
             : bounds.maxWidth,
       ),
       child: Wrap(
@@ -239,14 +241,14 @@ class _IconSwatch extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = context.palette;
     return SizedBox.square(
-      dimension: kMinInteractiveDimension,
+      dimension: AppTheme.controlExtent,
       child: Stack(
         alignment: Alignment.center,
         children: [
           Image.asset(
             'assets/images/launcher/${accent.id}.png',
-            width: 40,
-            height: 40,
+            width: AppTheme.controlExtent - 8,
+            height: AppTheme.controlExtent - 8,
             excludeFromSemantics: true,
           ),
           Positioned(
@@ -254,7 +256,7 @@ class _IconSwatch extends StatelessWidget {
             bottom: 0,
             child: AnimatedScale(
               scale: selected ? 1 : 0,
-              duration: AppTheme.motion(context, 195),
+              duration: AppTheme.motion(context, AppMotion.selection),
               curve: AppMotion.fade,
               child: DecoratedBox(
                 decoration: BoxDecoration(
@@ -263,11 +265,11 @@ class _IconSwatch extends StatelessWidget {
                   border: Border.all(color: palette.surface, width: 2),
                 ),
                 child: Padding(
-                  padding: const EdgeInsets.all(4),
+                  padding: EdgeInsets.all(isDesktop ? 2 : 4),
                   child: Icon(
-                    Icons.check_rounded,
+                    AppIcons.check,
                     color: palette.onAction,
-                    size: 13,
+                    size: isDesktop ? 10 : 13,
                   ),
                 ),
               ),

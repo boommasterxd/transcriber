@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/toast.dart';
 import '../../../../state/recording_controller.dart';
 import '../../../navigation.dart';
@@ -183,7 +184,7 @@ class _HoldRecordButtonState extends ConsumerState<HoldRecordButton>
       stop: _stop,
       cancel: _cancel,
       child: PillButton(
-        icon: Icons.mic_rounded,
+        icon: AppIcons.mic,
         label: widget.strings.tabRecord,
         onTap: () {
           if (_capture == null && !_opening && _current) {

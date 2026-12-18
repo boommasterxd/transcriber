@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/platform.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/toast.dart';
@@ -14,7 +16,7 @@ import '../../../../state/connections_controller.dart';
 import '../../../../state/settings_controller.dart';
 import '../../../widgets/motion_transition.dart';
 import '../../../widgets/provider_logo.dart';
-import '../../../widgets/surfaces.dart';
+import '../../../widgets/preference_layout.dart';
 import 'provider_credential_form.dart';
 import 'provider_key_help_dialog.dart';
 
@@ -232,23 +234,21 @@ class _ProviderConnectCardState extends ConsumerState<ProviderConnectCard> {
         }
       },
     );
-    return SurfaceCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _connectionRow(connected, expanded, strings),
-          // Keep a local scope when the editor disappears so an unrelated
-          // previously focused input cannot reopen its keyboard.
-          FocusScope(child: _credentialArea(connected, expanded)),
-        ],
-      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _connectionRow(connected, expanded, strings),
+        // Keep a local scope when the editor disappears so an unrelated
+        // previously focused input cannot reopen its keyboard.
+        FocusScope(child: _credentialArea(connected, expanded)),
+      ],
     );
   }
 
   Widget _credentialArea(bool connected, bool expanded) {
     final child = expanded
         ? Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            padding: PreferenceLayout.padding.copyWith(top: 4),
             child: ProviderCredentialForm(
               provider: widget.provider,
               controller: _keyController!,
@@ -282,48 +282,40 @@ class _ProviderConnectCardState extends ConsumerState<ProviderConnectCard> {
     return Semantics(
       expanded: expanded,
       liveRegion: _busy || _failed || _verified,
-      child: Material(
-        color: Colors.transparent,
-        child: ListTile(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(22),
-          ),
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 20,
-            vertical: 8,
-          ),
-          onTap: _toggleExpanded,
-          leading: ProviderLogo(provider: widget.provider, size: 32),
-          title: Text(
-            RemoteCatalog.provider(widget.provider).name,
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          subtitle: MotionSwap(
-            value: status,
-            alignment: AlignmentDirectional.centerStart,
-            child: Text(
-              status,
-              style: TextStyle(
-                fontSize: 13,
-                color: _failed
-                    ? palette.coralInk
-                    : connected
-                    ? palette.mintInk
-                    : palette.muted,
-              ),
-            ),
-          ),
-          trailing: MotionSwap(
-            value: (expanded, connected),
-            child: Icon(
-              expanded
-                  ? Icons.expand_less_rounded
+      child: PreferenceTile(
+        onTap: _toggleExpanded,
+        leading: ProviderLogo(
+          provider: widget.provider,
+          size: isDesktop ? 26 : 32,
+        ),
+        title: Text(
+          RemoteCatalog.provider(widget.provider).name,
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+        subtitle: MotionSwap(
+          value: status,
+          alignment: AlignmentDirectional.centerStart,
+          child: Text(
+            status,
+            style: TextStyle(
+              fontSize: 13,
+              color: _failed
+                  ? palette.coralInk
                   : connected
-                  ? Icons.check_circle_rounded
-                  : Icons.add_circle_rounded,
-              color: connected ? palette.mintInk : palette.action,
-              size: 28,
+                  ? palette.mintInk
+                  : palette.muted,
             ),
+          ),
+        ),
+        trailing: MotionSwap(
+          value: (expanded, connected),
+          child: PreferenceIcon(
+            expanded
+                ? AppIcons.chevronUp
+                : connected
+                ? AppIcons.check
+                : AppIcons.plus,
+            color: connected ? palette.mintInk : palette.action,
           ),
         ),
       ),

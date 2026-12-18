@@ -1,11 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/platform.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../widgets/motion_transition.dart';
 import '../../../widgets/surfaces.dart';
 import '../../../widgets/voice_ribbon.dart';
+import '../../settings/desktop_settings_screen.dart';
 import '../../settings/widgets/appearance_section.dart';
+import '../../settings/widgets/keyboard_section.dart';
 import '../../settings/widgets/language_section.dart';
 import '../../settings/widgets/update_launch_preference.dart';
 import '../onboarding_step_gate.dart';
@@ -33,6 +36,7 @@ class OnboardingStepContent extends StatelessWidget {
     final title = switch (step) {
       SetupStep.provider => strings.obConnectStep,
       SetupStep.models => strings.obModelsT,
+      SetupStep.dictation => strings.setupDictation(desktop: isDesktop),
       SetupStep.preferences => strings.obLookT,
     };
     return Column(
@@ -75,6 +79,10 @@ class OnboardingStepContent extends StatelessWidget {
               switch (step) {
                 SetupStep.provider => const OnboardingCloudStep(),
                 SetupStep.models => const OnboardingModelsStep(),
+                SetupStep.dictation =>
+                  isDesktop
+                      ? const DesktopSetupSection(onboarding: true)
+                      : const KeyboardSection(onboarding: true),
                 SetupStep.preferences => const Column(
                   children: [
                     LanguageSection(),

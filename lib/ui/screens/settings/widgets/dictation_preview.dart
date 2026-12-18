@@ -1,12 +1,31 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_palette.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../widgets/voice_ribbon.dart';
 import '../../../widgets/pill_face.dart';
 
+/// Keep the gradient on the shorter, vertical axis. A wide radial ramp can
+/// show hard edges on the Linux software renderer.
+BoxDecoration dictationGuideFrame(AppPalette palette) => BoxDecoration(
+  borderRadius: BorderRadius.circular(AppTheme.radiusCard),
+  gradient: LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [palette.accentSoft, palette.surface],
+  ),
+);
+
 /// Rendered with the current palette so the diagram also previews theme changes.
 class DictationPreview extends StatelessWidget {
-  const DictationPreview({required this.pill, required this.title, super.key});
+  const DictationPreview({
+    required this.pill,
+    required this.title,
+    required this.animate,
+    super.key,
+  });
+  final bool animate;
   final bool pill;
   final String title;
 
@@ -15,14 +34,7 @@ class DictationPreview extends StatelessWidget {
     final p = context.palette;
     return Container(
       clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(26),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [p.accentSoft, p.surface],
-        ),
-      ),
+      decoration: dictationGuideFrame(p),
       child: Column(
         children: [
           Padding(
@@ -67,11 +79,7 @@ class DictationPreview extends StatelessWidget {
                           children: [
                             Container(width: 2, height: 13, color: p.action),
                             const Spacer(),
-                            Icon(
-                              Icons.arrow_upward_rounded,
-                              size: 16,
-                              color: p.muted,
-                            ),
+                            Icon(AppIcons.arrowUp, size: 16, color: p.muted),
                           ],
                         ),
                       ),
@@ -79,7 +87,7 @@ class DictationPreview extends StatelessWidget {
                       if (pill)
                         const _TypingKeys()
                       else
-                        const _DictationPanel(),
+                        _DictationPanel(animate: animate),
                     ],
                   ),
                 ),
@@ -152,14 +160,15 @@ class _TypingKeys extends StatelessWidget {
 }
 
 class _DictationPanel extends StatelessWidget {
-  const _DictationPanel();
+  const _DictationPanel({required this.animate});
+  final bool animate;
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
     return Column(
       children: [
-        const VoiceRibbon(height: 32, moving: true),
+        VoiceRibbon(height: 32, moving: animate),
         Container(
           margin: const EdgeInsets.symmetric(horizontal: 8),
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
@@ -170,7 +179,7 @@ class _DictationPanel extends StatelessWidget {
           child: Row(
             spacing: 10,
             children: [
-              Icon(Icons.delete_outline_rounded, color: p.muted, size: 16),
+              Icon(AppIcons.trash2, color: p.muted, size: 16),
               Expanded(
                 child: Container(
                   height: 24,
@@ -178,10 +187,10 @@ class _DictationPanel extends StatelessWidget {
                     color: p.action,
                     borderRadius: BorderRadius.circular(20),
                   ),
-                  child: Icon(Icons.stop_rounded, size: 16, color: p.onAction),
+                  child: Icon(AppIcons.square, size: 16, color: p.onAction),
                 ),
               ),
-              const Icon(Icons.pause_rounded, size: 16),
+              const Icon(AppIcons.pause, size: 16),
             ],
           ),
         ),

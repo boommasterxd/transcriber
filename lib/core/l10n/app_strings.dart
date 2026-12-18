@@ -11,6 +11,8 @@ export '../../data/models/app_language.dart';
 
 part 'app_string_key.dart';
 part 'app_strings_dictation.dart';
+part 'app_strings_reset.dart';
+part 'app_strings_desktop.dart';
 part 'app_strings_de.dart';
 part 'app_strings_en.dart';
 
@@ -51,7 +53,6 @@ class AppStrings {
   String get cleanupDictationBody => _string(_StringKey.cleanupDictationBody);
   String get cleanupAdvancedBody => _string(_StringKey.cleanupAdvancedBody);
   String get cleanupModel => _string(_StringKey.cleanupModel);
-  String get cleanupInactive => _string(_StringKey.cleanupInactive);
   String get cleanupDelay => _string(_StringKey.cleanupDelay);
   String get cleanupDelayLive => _string(_StringKey.cleanupDelayLive);
   String get cleanupConfirm => _string(_StringKey.cleanupConfirm);
@@ -130,6 +131,7 @@ class AppStrings {
   String get appVersion => _string(_StringKey.appVersion);
   String get versionUnavailable => _string(_StringKey.versionUnavailable);
   String get setAppear => _string(_StringKey.setAppear);
+  String get colorScheme => _string(_StringKey.colorScheme);
   String get setLlm => _string(_StringKey.setLlm);
   String get setLang => _string(_StringKey.setLang);
   String get setPriv => _string(_StringKey.setPriv);
@@ -179,6 +181,10 @@ class AppStrings {
   String get actionClose => _string(_StringKey.actionClose);
   String get actionBack => _string(_StringKey.actionBack);
   String get actionDelete => _string(_StringKey.actionDelete);
+  String get menuOpen => _string(_StringKey.menuOpen);
+  String get menuCopy => _string(_StringKey.menuCopy);
+  String get menuShare => _string(_StringKey.menuShare);
+  String get menuDelete => _string(_StringKey.menuDelete);
   String get actionShare => _string(_StringKey.actionShare);
   String get delete => _string(_StringKey.delete);
   String get transLang => _string(_StringKey.transLang);
@@ -426,6 +432,7 @@ class AppStrings {
   String get keyboardMicEnable => _string(_StringKey.keyboardMicEnable);
   String get keyboardMicGranted => _string(_StringKey.keyboardMicGranted);
   String get keyboardKeyMissing => _string(_StringKey.keyboardKeyMissing);
+  String get keyboardEditorError => _string(_StringKey.keyboardEditorError);
   String get keyboardConnectionError =>
       _string(_StringKey.keyboardConnectionError);
   String get keyboardAuthenticationError =>

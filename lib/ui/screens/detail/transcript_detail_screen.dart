@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/fade_edges.dart';
 import '../../../core/l10n/app_strings.dart';
+import '../../../core/platform.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../data/models/transcript_note.dart';
 import '../../../services/processing/processing_profile.dart';
@@ -11,6 +12,8 @@ import '../../../state/settings_controller.dart';
 import '../../widgets/app_scaffold.dart';
 import '../../widgets/load_failure.dart';
 import '../../widgets/motion_transition.dart';
+import '../../widgets/note_actions.dart';
+import '../../widgets/note_export.dart';
 import 'widgets/detail_header.dart';
 import 'widgets/note_detail_interactions.dart';
 import 'widgets/note_detail_status.dart';
@@ -46,7 +49,12 @@ class _TranscriptDetailScreenState extends ConsumerState<TranscriptDetailScreen>
   bool get _embedded => widget.emptyPane != null;
 
   Future<void> _delete(TranscriptNote note) async {
-    final deleted = await confirmAndDeleteNote(note, ref.read(stringsProvider));
+    final deleted = await confirmAndDeleteNote(
+      context,
+      ref,
+      note.id,
+      ref.read(stringsProvider),
+    );
     if (deleted && mounted && !_embedded) Navigator.of(context).pop();
   }
 
@@ -64,11 +72,12 @@ class _TranscriptDetailScreenState extends ConsumerState<TranscriptDetailScreen>
     void reload() => ref.invalidate(provider);
     final missing = note == null && !detail.isLoading && !detail.hasError;
     if (missing && _embedded) return widget.emptyPane!;
-    final content = ReaderLayout(
+    final header = _toolbar(note, strings, detail.isLoading);
+    final reader = ReaderLayout(
       singleColumnWidth: _embedded ? AppTheme.readingWidth : 744,
       builder: (_, split) => Column(
         children: [
-          _toolbar(note, strings, detail.isLoading),
+          if (!isDesktop) header,
           if (note == null)
             Expanded(
               child: NoteDetailStatus(
@@ -115,6 +124,14 @@ class _TranscriptDetailScreenState extends ConsumerState<TranscriptDetailScreen>
         ],
       ),
     );
+    final content = isDesktop
+        ? Column(
+            children: [
+              header,
+              Expanded(child: reader),
+            ],
+          )
+        : reader;
     return _embedded ? content : AppScaffold(body: SafeArea(child: content));
   }
 
@@ -128,6 +145,12 @@ class _TranscriptDetailScreenState extends ConsumerState<TranscriptDetailScreen>
         copied: note != null && copiedNoteId == note.id,
         actions: (
           back: _embedded ? null : () => Navigator.of(context).maybePop(),
+          save: note == null
+              ? null
+              : () {
+                  _reader.currentState?.markReading();
+                  exportTranscriptNote(context, note, strings);
+                },
           share: note == null
               ? null
               : () {

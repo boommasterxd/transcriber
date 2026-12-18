@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/platform.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../data/models/note_history.dart';
 import '../../../../state/history_controller.dart';
@@ -102,7 +103,7 @@ class TranscriptHistory extends StatelessWidget {
             sliver: MotionList<NoteHistoryEntry>(
               items: notes,
               identify: (note) => note.id,
-              swipeToDelete: true,
+              swipeToDelete: !isDesktop,
               builder: (index) => _row(notes[index], index == notes.length - 1),
             ),
           ),

@@ -93,7 +93,7 @@ class _KeyboardAppState extends State<KeyboardApp> with WidgetsBindingObserver {
       GlobalWidgetsLocalizations.delegate,
       GlobalCupertinoLocalizations.delegate,
     ],
-    themeAnimationDuration: AppTheme.motion(context, 260),
+    themeAnimationDuration: AppTheme.motion(context, AppMotion.expand),
     themeAnimationCurve: AppMotion.fade,
     theme: AppTheme.build(Brightness.light, _settings.accent),
     darkTheme: AppTheme.build(Brightness.dark, _settings.accent),

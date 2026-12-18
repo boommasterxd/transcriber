@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/platform.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../data/models/transcript_note.dart';
@@ -71,8 +73,8 @@ class NoteSummary extends StatelessWidget {
     final type = Theme.of(context).textTheme;
     return SliverToBoxAdapter(
       child: Container(
-        padding: const EdgeInsets.all(19),
-        margin: const EdgeInsets.only(bottom: 24),
+        padding: EdgeInsets.all(isDesktop ? 15 : 19),
+        margin: EdgeInsets.only(bottom: isDesktop ? 18 : 24),
         decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topLeft,
@@ -89,9 +91,7 @@ class NoteSummary extends StatelessWidget {
               child: Row(
                 children: [
                   Icon(
-                    generated
-                        ? Icons.auto_awesome_rounded
-                        : Icons.notes_rounded,
+                    generated ? AppIcons.sparkles : AppIcons.notebookText,
                     color: p.accentDeep,
                     size: 19,
                   ),
@@ -125,7 +125,7 @@ class NoteHeading extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SliverToBoxAdapter(
     child: Padding(
-      padding: const EdgeInsets.fromLTRB(2, 0, 2, 13),
+      padding: EdgeInsets.fromLTRB(2, 0, 2, isDesktop ? 9 : 13),
       child: Semantics(
         header: true,
         child: Row(
@@ -208,7 +208,7 @@ class _NoteBullet extends StatelessWidget {
               ),
               child: number == null
                   ? Icon(
-                      Icons.subdirectory_arrow_right_rounded,
+                      AppIcons.cornerDownRight,
                       color: palette.accentDeep,
                       size: 15,
                     )

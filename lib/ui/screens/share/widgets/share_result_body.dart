@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/fade_edges.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../data/models/transcript_note.dart';
 import '../../../../services/processing/processing_profile.dart';
@@ -62,7 +63,7 @@ class ShareResultBody extends ConsumerWidget {
                 else
                   PillButton(
                     label: strings.shSave,
-                    icon: Icons.bookmark_add_outlined,
+                    icon: AppIcons.bookmarkPlus,
                     onTap: busy ? null : onSave,
                   ),
               ],

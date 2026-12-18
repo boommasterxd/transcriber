@@ -12,6 +12,7 @@ import '../../../state/note_summary_controller.dart';
 import '../../../state/processing_controller.dart';
 import '../../../state/settings_controller.dart';
 import '../../navigation.dart';
+import '../../widgets/dialog_heading.dart';
 import '../../widgets/app_bottom_sheet.dart';
 import '../../widgets/motion_transition.dart';
 import '../detail/widgets/reader_layout.dart';
@@ -159,6 +160,12 @@ class _ShareSheetContentState extends ConsumerState<ShareSheetContent>
         padding: EdgeInsets.only(bottom: media.viewInsets.bottom),
         child: AppBottomSheetFrame(
           expand: true,
+          desktopHeader: DialogHeading(
+            Text(
+              ref.watch(stringsProvider).shTranscript,
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+          ),
           child: MotionSwap(
             crossFade: true,
             value: (state.hasError, hasTranscript),

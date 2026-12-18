@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import '../../core/platform.dart';
+
 /// App-private storage locations for temporary and retained audio.
 final class StoragePaths {
   const StoragePaths({required this.supportRoot, required this.cacheRoot});
@@ -13,7 +15,7 @@ final class StoragePaths {
   static Future<StoragePaths> create() async {
     final (support, cache) = await (
       getApplicationSupportDirectory(),
-      getTemporaryDirectory(),
+      isDesktop ? getApplicationCacheDirectory() : getTemporaryDirectory(),
     ).wait;
     return StoragePaths(supportRoot: support, cacheRoot: cache);
   }
@@ -54,27 +56,30 @@ final class StoragePaths {
 
   Future<Directory> recordingCacheDir() => _ensure(cacheRoot, _recording);
 
+  // Desktop cache and application data may be on different filesystems.
+  // Keep promotion an atomic rename next to the retained directory.
   Future<Directory> retentionStagingDir() =>
-      _ensure(cacheRoot, 'audio/retention-staging');
+      _ensure(isDesktop ? supportRoot : cacheRoot, 'audio/retention-staging');
 
   Future<Directory> retainedAudioDir() =>
       _ensure(supportRoot, 'audio/retained');
 
   Future<Directory> _ensure(Directory root, String relativePath) async {
-    final directory = Directory(p.join(root.path, relativePath));
-    final type = await FileSystemEntity.type(
-      directory.path,
-      followLinks: false,
-    );
-    if (type == FileSystemEntityType.notFound) {
-      await directory.create(recursive: true);
-      return directory;
-    }
-    if (type != FileSystemEntityType.directory) {
-      throw FileSystemException(
-        'Storage path is not a directory',
+    var directory = root;
+    for (final part in p.split(relativePath)) {
+      directory = Directory(p.join(directory.path, part));
+      final type = await FileSystemEntity.type(
         directory.path,
+        followLinks: false,
       );
+      if (type == FileSystemEntityType.notFound) {
+        await directory.create(recursive: true);
+      } else if (type != FileSystemEntityType.directory) {
+        throw FileSystemException(
+          'Storage path is not a directory',
+          directory.path,
+        );
+      }
     }
     return directory;
   }

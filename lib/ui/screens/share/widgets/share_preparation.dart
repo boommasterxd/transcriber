@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/fade_edges.dart';
 import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../widgets/app_bottom_sheet.dart';
 import '../../../widgets/glass.dart';
@@ -26,7 +27,7 @@ class SharePreparation extends StatelessWidget {
       alignment: Alignment.bottomCenter,
       child: TweenAnimationBuilder<double>(
         tween: Tween(begin: 0, end: 1),
-        duration: AppTheme.motion(context, 390),
+        duration: AppTheme.motion(context, AppMotion.sheet),
         curve: const Interval(.38, 1, curve: AppMotion.enter),
         builder: (_, value, child) => value == 0
             ? const SizedBox.shrink()
@@ -63,7 +64,7 @@ class SharePreparation extends StatelessWidget {
             ),
             IconButton(
               onPressed: onCancel,
-              icon: const Icon(Icons.close_rounded),
+              icon: const Icon(AppIcons.x),
               tooltip: strings.cancel,
             ),
           ],
@@ -80,7 +81,7 @@ Future<void> showAudioImportFailure(BuildContext context, AppStrings strings) =>
         child: FadingScrollView(
           padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
           child: StateMessage(
-            icon: Icons.audio_file_outlined,
+            icon: AppIcons.fileAudio,
             title: strings.audioUnavailable,
             detail: strings.audioImportFailed,
             action: TextButton(
