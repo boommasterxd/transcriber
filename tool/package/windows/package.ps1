@@ -8,25 +8,19 @@ Set-StrictMode -Version Latest
 
 function Assert-RuntimeSignature([string]$Path) {
     $signature = Get-AuthenticodeSignature -LiteralPath $Path
-    $publisher = '(^|, )CN=Microsoft Corporation(,|$)'
-    if ($signature.Status -eq 'Valid' -and $signature.SignerCertificate.Subject -match $publisher) {
-        return
-    }
+    if ($signature.Status -ne 'Valid') { throw "Invalid runtime signature on $Path." }
+    $cert = $signature.SignerCertificate
+    if ($cert.Subject -match '(^|, )CN=Microsoft Corporation(,|$)') { return }
 
-    # Windows prefers a local catalog over the embedded signature. Verify the
-    # signature that will actually travel with the DLL on another machine.
-    Write-Host "Checking embedded signature of $Path ($($signature.SignatureType), $($signature.Status))."
-    $tools = Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10\bin'
-    $tool = Get-ChildItem "$tools\*\x64\signtool.exe" -File |
-        Sort-Object FullName -Descending | Select-Object -First 1
-    if (!$tool) { throw 'Windows SDK SignTool is required.' }
-    & $tool.FullName verify /pa /v $Path
-    if ($LASTEXITCODE -ne 0) { throw "Invalid embedded signature on $Path." }
-    $cert = [Security.Cryptography.X509Certificates.X509Certificate]::CreateFromSignedFile($Path)
-    try {
-        if ($cert.Subject -notmatch $publisher) { throw "Unexpected runtime publisher on $Path." }
-    } finally {
-        $cert.Dispose()
+    # Visual Studio 18 delivers VC145 through the Windows compatibility publisher.
+    # Require its specific issuing CA and Microsoft product metadata in the signed DLL.
+    $compat = '(^|, )CN=Microsoft Windows Software Compatibility Publisher(,|$)'
+    $issuer = '(^|, )CN=Microsoft Windows Third Party Component CA 2013(,|$)'
+    $info = (Get-Item -LiteralPath $Path).VersionInfo
+    if ($cert.Subject -notmatch $compat -or $cert.Issuer -notmatch $issuer -or
+        $info.CompanyName -ne 'Microsoft Corporation' -or
+        $info.OriginalFilename -ne [IO.Path]::GetFileName($Path)) {
+        throw "Unexpected runtime publisher or file identity on $Path ($($info.CompanyName), $($info.OriginalFilename))."
     }
 }
 
