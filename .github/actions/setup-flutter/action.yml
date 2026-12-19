@@ -94,6 +94,24 @@ runs:
           Write-Host "Incomplete Windows Flutter SDK restore; installing a fresh SDK."
           Remove-Item -LiteralPath $sdk -Recurse -Force
         }
+    - name: Provide the Flutter ZIP extractor on Windows
+      if: runner.os == 'Windows'
+      shell: bash
+      run: |
+        if command -v unzip >/dev/null; then exit 0; fi
+        command -v 7z.exe
+        # The pinned setup action calls unzip ARCHIVE -d DEST after verifying SHA-256.
+        tools=$(mktemp -d "$RUNNER_TEMP/flutter-zip.XXXXXXXX")
+        cat > "$tools/unzip" <<'SCRIPT'
+        #!/usr/bin/env bash
+        set -eu
+        [[ $# == 3 && $2 == -d ]] || exit 2
+        archive=$(cygpath -aw "$1")
+        target=$(cygpath -aw "$3")
+        MSYS2_ARG_CONV_EXCL='*' exec 7z.exe x -y "-o$target" "$archive"
+        SCRIPT
+        chmod +x "$tools/unzip"
+        cygpath -aw "$tools" >> "$GITHUB_PATH"
     - name: Install Flutter
       uses: flutter-actions/setup-flutter@0e3ac53a5126c46be01612423cf26b5d59018adc # v5.0
       with:
