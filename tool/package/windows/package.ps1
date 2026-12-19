@@ -6,6 +6,30 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
+function Assert-RuntimeSignature([string]$Path) {
+    $signature = Get-AuthenticodeSignature -LiteralPath $Path
+    $publisher = '(^|, )CN=Microsoft Corporation(,|$)'
+    if ($signature.Status -eq 'Valid' -and $signature.SignerCertificate.Subject -match $publisher) {
+        return
+    }
+
+    # Windows prefers a local catalog over the embedded signature. Verify the
+    # signature that will actually travel with the DLL on another machine.
+    Write-Host "Checking embedded signature of $Path ($($signature.SignatureType), $($signature.Status))."
+    $tools = Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10\bin'
+    $tool = Get-ChildItem "$tools\*\x64\signtool.exe" -File |
+        Sort-Object FullName -Descending | Select-Object -First 1
+    if (!$tool) { throw 'Windows SDK SignTool is required.' }
+    & $tool.FullName verify /pa /v $Path
+    if ($LASTEXITCODE -ne 0) { throw "Invalid embedded signature on $Path." }
+    $cert = [Security.Cryptography.X509Certificates.X509Certificate]::CreateFromSignedFile($Path)
+    try {
+        if ($cert.Subject -notmatch $publisher) { throw "Unexpected runtime publisher on $Path." }
+    } finally {
+        $cert.Dispose()
+    }
+}
+
 function Copy-AppRuntime([string]$Folder) {
     $locator = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
     $vs = & $locator -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
@@ -20,10 +44,7 @@ function Copy-AppRuntime([string]$Folder) {
     }
     foreach ($dll in $libraries) {
         $path = Join-Path $crt.FullName "$dll.dll"
-        $signature = Get-AuthenticodeSignature -LiteralPath $path
-        if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch '(^|, )CN=Microsoft Corporation(,|$)') {
-            throw "Could not verify the redistributable $dll."
-        }
+        Assert-RuntimeSignature $path
         Copy-Item -LiteralPath $path -Destination $Folder
     }
 }
