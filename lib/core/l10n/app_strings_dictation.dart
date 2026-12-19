@@ -20,21 +20,6 @@ extension KeyboardSetupLabels on AppStrings {
   String noSpeechHint({required bool live}) =>
       _string(live ? _StringKey.noSpeechLiveHint : _StringKey.noSpeechHint);
   String get recordingLiveRetry => _string(_StringKey.recordingLiveRetry);
-  String recordingDelivery(String provider, {required bool? live}) =>
-      switch (live) {
-        true =>
-          isDe
-              ? 'Audio ab Start an $provider'
-              : 'Audio to $provider as you record',
-        false =>
-          isDe
-              ? 'Audio nach Stopp an $provider'
-              : 'Audio to $provider when you stop',
-        null =>
-          isDe
-              ? 'Audio ggf. ab Start an $provider'
-              : 'Audio may go to $provider from the start',
-      };
   String get discardLiveAudio => isDe
       ? 'Bereits gesendetes Audio lässt sich nicht zurückholen.'
       : 'Discarding cannot recall audio already sent.';

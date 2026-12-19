@@ -1,4 +1,3 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/l10n/app_strings.dart';
@@ -7,11 +6,6 @@ import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/hover_icon.dart';
-import '../../../../data/catalog/remote_catalog.dart';
-import '../../../../services/audio/live_recording.dart';
-import '../../../../state/connections_controller.dart';
-import '../../../../state/settings_controller.dart';
-import '../../../../state/speech_preferences_controller.dart';
 import '../../../widgets/glass.dart';
 import '../../../widgets/hover_group.dart';
 import '../../../widgets/motion.dart';
@@ -38,37 +32,31 @@ class CaptureDock extends StatelessWidget {
       final compact =
           constraints.maxWidth < (isDesktop ? 268 : 342) ||
           MediaQuery.textScalerOf(context).scale(16) > 18;
-      return Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _DeliveryLabel(strings),
-          GlassSurface(
-            floating: true,
-            padding: EdgeInsets.all(AppTheme.dockPadding),
-            child: HoverGroup(
-              child: Row(
-                children: [
-                  _ImportButton(
-                    strings: strings,
-                    compact: compact,
-                    onTap: onPickFile,
-                  ),
-                  const SizedBox(width: 4),
-                  Expanded(
-                    child: HoldRecordButton(strings: strings, dock: context),
-                  ),
-                ],
+      return GlassSurface(
+        floating: true,
+        padding: EdgeInsets.all(AppTheme.dockPadding),
+        child: HoverGroup(
+          child: Row(
+            children: [
+              _ImportButton(
+                strings: strings,
+                compact: compact,
+                onTap: onPickFile,
               ),
-            ),
+              const SizedBox(width: 4),
+              Expanded(
+                child: HoldRecordButton(strings: strings, dock: context),
+              ),
+            ],
           ),
-        ],
+        ),
       );
     },
   );
 
   static double clearance(BuildContext context) {
     final scaler = MediaQuery.textScalerOf(context);
-    if (!isDesktop) return 96 + scaler.scale(18) * 3;
+    if (!isDesktop) return 88 + scaler.scale(18) * 2;
     final label =
         scaler.scale(AppTheme.actionFontSize) * 1.5 +
         AppTheme.actionPadding.vertical;
@@ -76,40 +64,7 @@ class CaptureDock extends StatelessWidget {
         ? AppTheme.actionHeight
         : label;
     // Leave room for the floating dock, a gap and the list's edge fade.
-    return AppTheme.dockInset +
-        2 * AppTheme.dockPadding +
-        button +
-        20 +
-        28 +
-        scaler.scale(18);
-  }
-}
-
-class _DeliveryLabel extends ConsumerWidget {
-  const _DeliveryLabel(this.strings);
-
-  final AppStrings strings;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final settings = ref.watch(settingsControllerProvider);
-    final provider = settings.asrProvider;
-    if (ref.watch(connectionsControllerProvider)[provider] != true) {
-      return const SizedBox.shrink();
-    }
-    final speech = ref.watch(speechPreferencesProvider).asData?.value;
-    final label = strings.recordingDelivery(
-      RemoteCatalog.provider(provider).name,
-      live: speech == null ? null : LiveRecording.supported(settings, speech),
-    );
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: Text(
-        label,
-        textAlign: TextAlign.center,
-        style: Theme.of(context).textTheme.bodySmall,
-      ),
-    );
+    return AppTheme.dockInset + 2 * AppTheme.dockPadding + button + 20;
   }
 }
 
