@@ -236,6 +236,14 @@ ANDROID_BUILD_TOOLS="$ANDROID_HOME/build-tools/36.0.0" \
   node --test test/tool/ci/release-package.test.cjs test/tool/ci/apk-signing.integration.cjs
 ```
 
+### Beta Release
+
+Open [Beta Release](../.github/workflows/beta.yml) in Actions as the repository owner. Select **Run workflow** from protected **main**. Enter the source branch (for example, `feat/voice-input-1`), its full reviewed commit ID and a version such as `1.10.1-beta.28`. The branch must include Android, Linux and Windows packaging. Review its build scripts and local actions before dispatch because they run in the default branch’s Actions context. If the branch moved, review the new commit before trying again.
+
+Download the three `beta-` artifacts within three days. They include checksums, signed Android Standard and Full APKs, Linux DEB, RPM and AppImage packages, and the Windows installer. No tag or GitHub Release is created. Anyone signed in with repository read access can download these files. The unsigned Android intermediates expire after one day.
+
+Use a test profile. The signed APKs replace the public app and share its data. They reuse the current Release workflow counter so the next stable update can install. Only signing scripts from protected main run in the signing environment. Choose a [preview APK](#preview-apk) for separate Android data.
+
 ### Preview APK
 
 The manual [Build APK workflow](../.github/workflows/build-apk.yml) builds Standard and Full previews in parallel on separate runners with `TRANSCRIBER_TEST_APK=true`. Like Release, it checks the original `boommasterxd` account ID and the account requesting any rerun. Download `transcriber-preview-standard-android` or `transcriber-preview-full-android` within three days. Each contains the matching APK. It installs alongside the public app as `Transcriber Test` with the separate package ID `com.transcriber.app.preview` and its own local data. It is signed with the runner's debug key. The workflow checks the package ID and validates the APK signature. The runners may use different debug keys. Switching previews can require uninstalling the previous preview, which deletes its local data. Use the protected Release workflow for public releases.

@@ -48,6 +48,28 @@ test('APK build, signing and publication jobs require the owner on dispatch and 
   }
 });
 
+test('beta builds pin the reviewed source and isolate production signing on main', () => {
+  const workflow = fs.readFileSync(path.join(__dirname, '../../../.github/workflows/beta.yml'), 'utf8');
+  const job = (name) => workflow.split(`\n  ${name}:\n`)[1].split(/^ {2}\S/m)[0];
+  const prepare = job('prepare');
+  assert.match(prepare, /if: &owner_dispatch >-/);
+  assert.match(prepare, /github\.ref == 'refs\/heads\/main' && github\.ref_protected/);
+  assert.match(prepare, /github\.actor_id == '62777283' &&\s+github\.triggering_actor == 'boommasterxd'/);
+  assert.ok(prepare.includes('test "$current" = "$SHA"'));
+  for (const name of ['android', 'linux', 'windows', 'sign']) {
+    assert.match(job(name), /^ {4}if: \*owner_dispatch$/m);
+  }
+  for (const name of ['android', 'linux', 'windows']) {
+    assert.match(job(name), /inputs\.source_sha/);
+    assert.doesNotMatch(job(name), /secrets\.|release-signing/);
+  }
+  const signer = job('sign');
+  assert.match(signer, /^ {4}environment: release-signing$/m);
+  assert.ok(signer.includes('ref: ${{ github.sha }}'));
+  assert.doesNotMatch(signer, /inputs\.source_|uses: \.\//);
+  assert.doesNotMatch(workflow, /: write|gh release/);
+});
+
 function runScript(name, args = [], options = {}) {
   return spawnSync('bash', [path.join(scripts, name), ...args], {
     encoding: 'utf8',
@@ -101,7 +123,9 @@ test('workflow changes on main require a new dispatch before publishing', (conte
   assert.equal(stale.stdout, '');
   assert.match(stale.stderr, /Start a new release from current main/);
 
-  const current = runScript('verify_release_tag.sh', ['1.2.3', git('rev-parse', 'HEAD')], { cwd: root });
+  const current = runScript('verify_release_tag.sh', ['1.2.3', git('rev-parse', 'HEAD')], {
+    cwd: root,
+  });
   assert.equal(current.status, 0, current.stderr);
   assert.equal(current.stdout, 'v1.2.3\n');
 });

@@ -1,0 +1,269 @@
+name: Beta Release
+run-name: Beta ${{ inputs.version }} from ${{ inputs.source_branch }} at ${{ inputs.source_sha }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_branch:
+        description: Reviewed branch in this repository (run the workflow itself from main)
+        required: true
+        type: string
+      source_sha:
+        description: Full reviewed branch tip (40 lowercase hex digits). Signed APKs replace the installed app.
+        required: true
+        type: string
+      version:
+        description: Beta version without v or build number, e.g. 1.10.1-beta.28
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  RELEASE_VERSION: ${{ inputs.version }}
+
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      build: ${{ steps.version.outputs.build }}
+    if: &owner_dispatch >-
+      github.event_name == 'workflow_dispatch' &&
+      github.ref == 'refs/heads/main' && github.ref_protected &&
+      github.repository == 'boommasterxd/transcriber' &&
+      github.actor_id == '62777283' &&
+      github.triggering_actor == 'boommasterxd'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - name: Require the reviewed branch head and reserve the next stable update
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ inputs.source_branch }}
+          SHA: ${{ inputs.source_sha }}
+        run: |
+          [[ "$BRANCH" != -* && "$BRANCH" != refs/* ]]
+          git check-ref-format "refs/heads/$BRANCH"
+          [[ "$SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$RELEASE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+-beta\.[1-9][0-9]*$ ]]
+          bash tool/package/validate_version.sh "$RELEASE_VERSION"
+          branch_path=$(jq -rn --arg name "$BRANCH" '$name | split("/") | map(@uri) | join("/")')
+          current=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$branch_path" --jq .object.sha)
+          test "$current" = "$SHA" || { echo 'Branch moved. Review its new tip before dispatch.' >&2; exit 1; }
+          # Reuse the current release counter so frequent betas never outrun stable APKs.
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/release.yml/runs?per_page=1" --jq '.workflow_runs[0].run_number')
+          code=$(bash tool/package/android_release_version_code.sh "$run")
+          echo "build=$code" >> "$GITHUB_OUTPUT"
+
+  android:
+    needs: prepare
+    strategy:
+      fail-fast: false
+      matrix:
+        edition: [standard, full]
+    env:
+      CANDIDATE_BUILD: ${{ needs.prepare.outputs.build }}
+      SOURCE_SHA: ${{ inputs.source_sha }}
+    if: *owner_dispatch
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ env.SOURCE_SHA }}
+
+      - name: Set up Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Flutter
+        uses: ./.github/actions/setup-flutter
+        with:
+          prepare-android: 'true'
+
+      - name: Build the pinned candidate without signing credentials
+        run: |
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          bash tool/package/stamp_version.sh "$RELEASE_VERSION" "$CANDIDATE_BUILD"
+          flutter pub get --enforce-lockfile
+          flutter build apk --release --no-pub --build-name="$RELEASE_VERSION" \
+            --build-number="$CANDIDATE_BUILD" --dart-define=STANDARD_EDITION=${{ matrix.edition == 'standard' }}
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          overwrite: true
+          name: android-unsigned-${{ matrix.edition }}
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 1
+
+  sign:
+    needs: [prepare, android]
+    if: *owner_dispatch
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: release-signing
+    env:
+      CANDIDATE_BUILD: ${{ needs.prepare.outputs.build }}
+      EDITIONS: standard full
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: android-unsigned-standard
+          path: unsigned/android-unsigned-standard
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: android-unsigned-full
+          path: unsigned/android-unsigned-full
+
+      - name: Check the package and version before signing
+        run: |
+          for edition in $EDITIONS; do
+            apk="unsigned/android-unsigned-$edition/app-release.apk"
+            test -s "$apk" && test -f "$apk" && test ! -L "$apk" || exit 1
+            ANDROID_BUILD_TOOLS="$ANDROID_HOME/build-tools/36.0.0" bash tool/package/verify_apk_edition.sh "$apk" "$edition"
+            info=$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk")
+            grep -Fxq "native-code: 'arm64-v8a'" <<< "$info"
+            [[ "$info" == "package: name='com.transcriber.app' versionCode='$CANDIDATE_BUILD' versionName='$RELEASE_VERSION' "* ]]
+          done
+
+      - name: Sign and verify APK
+        env:
+          RELEASE_SIGNER_SHA256: b7577635cc8d1a994551ab4849dfaf155a0e02ab81caf731adbc51996bced005
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+        run: |
+          export ANDROID_BUILD_TOOLS="$ANDROID_HOME/build-tools/36.0.0"
+          mkdir signed
+          for edition in $EDITIONS; do
+            bash tool/package/sign_release_apk.sh \
+              "$RELEASE_VERSION" "unsigned/android-unsigned-$edition/app-release.apk" \
+              "verified-$edition" "$RELEASE_SIGNER_SHA256" "$edition"
+            mv "verified-$edition"/* signed/
+          done
+          bash tool/package/verify_release_assets.sh "$RELEASE_VERSION" signed
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: beta-android-${{ inputs.version }}
+          path: signed/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 3
+          compression-level: 0
+
+  linux:
+    name: Linux x86_64
+    needs: prepare
+    if: *owner_dispatch
+    env:
+      BUILD_NUMBER: ${{ needs.prepare.outputs.build }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.source_sha }}
+      - name: Verify the selected commit
+        shell: bash
+        env:
+          SOURCE_SHA: ${{ inputs.source_sha }}
+        run: test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+      - name: Install Linux build and packaging dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            clang cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev \
+            libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev libatspi2.0-dev at-spi2-core \
+            libx11-dev libgtk-layer-shell-dev libei-dev desktop-file-utils rpm file cpio squashfs-tools zsync \
+            gstreamer1.0-plugins-good dbus-x11 gnome-keyring xvfb xauth xdotool x11-utils libgl1-mesa-dri
+      - uses: ./.github/actions/setup-flutter
+      - name: Build Linux release
+        run: |
+          version=$(bash tool/package/version.sh)
+          bash tool/package/stamp_version.sh "$version" "$BUILD_NUMBER"
+          flutter pub get --enforce-lockfile
+          flutter build linux --no-pub --release
+          echo "BUILD_VERSION=$version" >> "$GITHUB_ENV"
+      - name: Build and verify DEB, RPM and AppImage
+        id: verify
+        run: |
+          bash tool/package/linux/package.sh "$BUILD_VERSION" dist
+          apt-get --simulate --no-install-recommends install ./dist/*.deb
+          bash tool/package/linux/verify.sh "$BUILD_VERSION" dist
+          bash tool/package/desktop_assets.sh "$BUILD_VERSION" linux dist create
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          overwrite: true
+          name: beta-linux-${{ inputs.version }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+
+  windows:
+    name: Windows x64
+    needs: prepare
+    if: *owner_dispatch
+    env:
+      BUILD_NUMBER: ${{ needs.prepare.outputs.build }}
+    runs-on: windows-2025
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.source_sha }}
+      - name: Verify the selected commit
+        shell: bash
+        env:
+          SOURCE_SHA: ${{ inputs.source_sha }}
+        run: test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+      - uses: ./.github/actions/setup-flutter
+      - name: Stamp version
+        shell: bash
+        run: |
+          version=$(bash tool/package/version.sh)
+          bash tool/package/stamp_version.sh "$version" "$BUILD_NUMBER"
+          echo "BUILD_VERSION=$version" >> "$GITHUB_ENV"
+      - name: Build Windows release
+        shell: pwsh
+        run: |
+          flutter pub get --enforce-lockfile
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          flutter build windows --no-pub --release
+      - name: Package, install, launch and uninstall the EXE
+        shell: pwsh
+        run: |
+          ./tool/package/windows/package.ps1 -Version $env:BUILD_VERSION -Destination dist
+          ./tool/package/windows/verify.ps1 -Installer "dist/transcriber-$env:BUILD_VERSION-windows-x64.exe"
+      - name: Verify the exact Windows release set
+        id: verify
+        shell: bash
+        run: bash tool/package/desktop_assets.sh "$BUILD_VERSION" windows dist create
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          overwrite: true
+          name: beta-windows-${{ inputs.version }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
