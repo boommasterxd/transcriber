@@ -2,11 +2,11 @@
 
 ## Toolchain
 
-The supported versions are defined by `.fvmrc`, `pubspec.yaml`, `pubspec.lock`, and the Android Gradle configuration. Use the locked dependency graph and do not edit `pubspec.lock` manually.
+The supported versions are defined by `.fvmrc`, `pubspec.yaml`, `pubspec.lock`, the Android Gradle configuration and [desktop build settings](desktop.md#development). Use the locked dependency graph and do not edit `pubspec.lock` manually.
 
 The UI uses Flutter's official `material_ui` and `cupertino_ui` packages. Import Material widgets from `package:material_ui/material_ui.dart`; localization delegates come from their corresponding design packages and `GlobalWidgetsLocalizations` remains supplied by `flutter_localizations`.
 
-The CI duplication check currently uses Node.js 26.x (`node-version: "26.x"` and `check-latest: true`), the current reviewed LTS baseline. Align these settings with the newest officially released LTS line in each reviewed LTS upgrade. Node.js is tooling only; the application toolchain remains Flutter, Dart, and Android Gradle.
+The CI duplication check currently uses Node.js 26.x (`node-version: "26.x"` and `check-latest: true`), the current reviewed LTS baseline. Align these settings with the newest officially released LTS line in each reviewed LTS upgrade. Node.js runs repository tools. App builds use Flutter, Dart, Android Gradle or desktop CMake.
 
 ### Android Gradle Compatibility
 
@@ -73,11 +73,18 @@ OpenAI text requests use `fast` on Chat Completions or `ultrafast` on Responses 
 
 ## Dictionary and cleanup
 
-The app loads `speech_preferences_v1` from secure storage at the start of each processing or dictation session. It contains at most 200 spelling hints of 48 UTF-16 code units each, two cleanup modes and one approved cleanup provider and model. Recordings, imports and shares default to **Off**. Keyboard and pill default to **Auto**.
+The app loads `speech_preferences_v1` from secure storage at the start of each processing or dictation session. It contains at most 200 spelling hints of 48 UTF-16 code units each, two cleanup modes and one approved cleanup provider and model. **Auto** is the default for both recordings (including imports and shares) and dictation (keyboard and pill). A missing cleanup choice uses **Auto**. Saved choices, including **Off**, take precedence.
+
+On new setups, live recording starts automatically with supported models. Setup and model selection show when audio is sent. Neither screen offers a live switch. Older model-specific choices remain scoped to that model. An earlier opt-out or a missing live recording value on an existing installation keeps streaming off.
+
+[Text formatting](using-transcriber.md#format-transcripts-and-dictation) is shared by recordings, imports, shares and dictation. A missing or unknown `format` selects **Default**. The other values are `structured` and `markdown`. Changing this value leaves the cleanup modes, editor approval and existing live restrictions intact. Compatible speech models receive the style in their existing prompt. With AI editing, only the editor receives it. Dedicated Gemini speech endpoints keep their existing configuration. Local formatting also works without model instructions.
 
 - [GPT Transcribe](https://developers.openai.com/api/docs/guides/speech-to-text) takes repeated `keywords[]` fields. Corresponding realtime sessions take a `keywords` array. GPT-4o transcription uses a prompt, except for diarization. Whisper gets a subset bounded to 220 UTF-8 bytes.
-- [Gemini Transcribe](https://aistudio.google.com/docs/transcribe) uses `custom_vocabulary`. [Gemini Live](https://aistudio.google.com/docs/live-api/live-transcribe) uses `customVocabulary`. The keyboard requests `SMART` in Auto mode when available. Off, AI editing and the append-only pill use `VERBATIM` turns. General audio models receive spelling hints in the transcription instruction.
-- **AI editing** initially offers the summary default for the transcription provider. The app preserves any previously confirmed editing model. Changing the summary model does not change the editor. All channels with AI editing enabled share one editing model. The picker uses the same connected providers and text catalog as summaries. Legacy approvals remain restricted to their original transcription provider. If the selected provider has no key, the app keeps the original transcript instead of switching providers.
+- [Gemini Transcribe](https://aistudio.google.com/docs/transcribe) uses `custom_vocabulary`. [Gemini Live](https://aistudio.google.com/docs/live-api/live-transcribe) uses `customVocabulary`. General audio models receive spelling hints in the transcription instruction.
+- **Off** skips cleanup. The model may still add punctuation or omit words. Your formatting choice still applies.
+- [**Auto**](using-transcriber.md#choose-how-to-clean-up-speech) makes no separate editing request. For files, Gemini Transcribe uses smart mode. General Gemini and OpenAI audio chat models receive cleanup instructions with the audio. Dedicated OpenAI file transcription relies on the app’s local filler filter.
+- With **Auto**, the Android keyboard and desktop pill can request `SMART` revisions from Gemini Live. The Android pill and live recordings require final segments, so the app removes fillers locally. **Off** and **AI editing** use `VERBATIM` turns.
+- **AI editing** makes a separate text request for each chunk or batch of confirmed speech. It initially offers the summary default for the transcription provider. The app preserves any previously confirmed editing model. Changing the summary model does not change the editor. All channels with AI editing enabled share one editing model. The picker uses the same connected providers and text catalog as summaries. Legacy approvals remain restricted to their original transcription provider. If the selected provider has no key, the app keeps the original transcript instead of switching providers.
 
 ## Personal API Keys
 
@@ -97,19 +104,27 @@ Provider marks are bundled locally and are never loaded from a remote host at ru
 
 Drift with SQLite is the active persistence layer. Local tip preferences use `home.feature_tips.v1`. The pill position uses the private Android preferences file `dictation_pill`. SharedPreferences supplies legacy `app_settings` and `notes` values for one-time migration. The `shared_preferences_v1` marker prevents repeated imports. For a mixed note list, the app stores rejected records in a private JSON array under `legacy_unimported_notes_v1` before removing the original list. Recovery records remain in app storage for authorized inspection. See [persistence architecture](architecture.md#persistence).
 
+Desktop preferences use the local key `desktop.actions.v1` for two optional shortcuts, idle visibility, background behavior and clipboard fallback. New setups propose Ctrl+Shift+D for dictation and keep running on close. The show/hide shortcut is initially empty. Existing installations retain their choices. The separate Wayland paste permission starts off. A supported desktop can issue a restoration token for later paste sessions. The operating system can store its own shortcut grants. API keys stay in the platform secure store. All platforms bundle Geist Sans (400, 500, 600 and 700) from the upstream `geist` 1.10.0 package under the [SIL Open Font License](../assets/fonts/geist/LICENSE.txt).
+
+On Linux, [Start at login](desktop.md#start-at-login) is stored separately as `$XDG_CONFIG_HOME/autostart/com.transcriber.app.desktop`. With the default configuration directory this is `~/.config/autostart/com.transcriber.app.desktop`. Setup reads the entry, proposes starting at login and applies the selection only after **Done**. Settings read and change the entry directly. An entry pointing to another installation requires an explicit update.
+
 The database file contains transcript content and may contain personal information. API keys are explicitly excluded.
 
 Transcript segments preserve text and ordering only. Provider timestamps are neither requested nor persisted, and legacy timestamp values are discarded during database migration without changing the transcript text.
 
 ## Release checks
 
-`updates.check_on_launch` in private preferences defaults to enabled. It covers launcher starts and opening Updates. The latter reuses successful results for five minutes. The main app reads the 30 most recent releases from [the public GitHub API](https://api.github.com/repos/boommasterxd/transcriber/releases?per_page=30) and shows up to five stable versions plus a link to the full history. The in-app release notes come from the GitHub release body. The sheet displays up to 8,192 UTF-16 code units and 100 entries. The app can restore a local download even when automatic checks are off.
+**Settings → Updates** lists releases on Android, Windows and Linux. The history is available even when a release has no compatible installer. On desktop, the download button identifies the detected package format or links to GitHub if no matching download is available. See [desktop packages and checksums](desktop.md#installation).
+
+New setups enable `updates.check_on_launch` in private preferences. An existing desktop profile without an explicit value keeps automatic checks off. This setting covers launcher starts and opening Updates. The latter reuses successful results for five minutes.
+
+The app requests up to 30 releases from [the public GitHub API](https://api.github.com/repos/boommasterxd/transcriber/releases?per_page=30) and lists every stable version in that response, newest version first. Scrolling builds rows as needed without another network request. **All releases** opens the full history on GitHub. The in-app release notes come from the GitHub release body. The sheet displays up to 8,192 UTF-16 code units and 100 entries. The app can restore a local download even when automatic checks are off.
 
 Tags must be numeric `vMAJOR.MINOR.PATCH` releases. Drafts and prereleases are ignored. Each release needs Standard (`transcriber-<version>-standard-android.apk`, `SHA256SUMS-standard`) and Full (`transcriber-<version>-android.apk`, `SHA256SUMS`). The updater selects only its own pair. Debug builds and preview packages cannot install an official update. See [update verification](security.md#update-verification).
 
 ## Audio Formats and Limits
 
-In-app recording uses mono 16 kHz PCM16 WAV. Native capture checks the selected batch model's configured upload budget before each write, independent of Flutter timers. It reserves the 44-byte WAV header and rounds the recording budget down to complete seconds. The limit is 3,276 seconds for Gemini, 781 seconds for OpenAI Audio Transcriptions, and 655 seconds for OpenAI inline audio. The UI shows the limit and retains the finished file for explicit processing or discard. Paused time adds no audio.
+In-app recording uses mono 16 kHz PCM16 WAV. Android native capture and the desktop streaming writer check the selected batch model's configured upload budget before each write, independent of Flutter timers. It reserves the 44-byte WAV header and rounds the recording budget down to complete seconds. The limit is 3,276 seconds for Gemini, 781 seconds for OpenAI Audio Transcriptions, and 655 seconds for OpenAI inline audio. The UI shows the limit and retains the finished file for explicit processing or discard. Paused time adds no audio.
 
 Imported and shared files accept FLAC, MP3, MP4, MPEG, MPGA, M4A, OGG/Opus, WAV, and WebM. WhatsApp Opus files keep their original bytes and extension. Gemini receives `audio/opus`; OpenAI's transcription endpoint receives the same bytes with the supported OGG filename and MIME metadata. No FFmpeg conversion is performed.
 
@@ -117,8 +132,8 @@ The application applies separate import and transcription limits. One MiB is 1,0
 
 | Boundary | Maximum audio file size | Applies to |
 |---|---:|---|
-| Import and Android share/open-file input | 100 MiB (104,857,600 bytes) | The app-owned working copy, before provider-specific validation. |
-| Gemini batch transcription | 100 MiB (104,857,600 bytes) | Up to 1 MiB goes directly into the transcription request. Larger inputs use Gemini Files. |
+| Import, desktop open and Android share/open-file input | 100 MiB (104,857,600 bytes) | The app-owned working copy, before provider-specific validation. |
+| Gemini batch transcription | 100 MiB (104,857,600 bytes) | Up to 4 MiB after any lossless compression goes directly into the transcription request. Larger inputs use Gemini Files. |
 | OpenAI file transcription | 25 MB (25,000,000 bytes) | OpenAI Audio Transcriptions requests. |
 | OpenAI inline audio | 20 MiB (20,971,520 bytes) | Chat Completions audio input. |
 

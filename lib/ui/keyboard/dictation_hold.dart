@@ -48,9 +48,7 @@ class _DictationHoldState extends State<DictationHold> {
   }
 
   void _move(Offset point) {
-    final phase = widget.state.phase;
-    if (phase != DictationPhase.recording &&
-        phase != DictationPhase.correcting) {
+    if (!widget.state.isLive) {
       return;
     }
     if (_slide?.reach(point) ?? false) {

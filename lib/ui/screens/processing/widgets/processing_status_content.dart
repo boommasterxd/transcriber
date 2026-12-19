@@ -1,7 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_palette.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../../../../core/theme/hover_icon.dart';
 import '../../../../services/processing/processing_pipeline.dart';
 import '../../../../services/processing/processing_profile.dart';
 import '../../../../state/processing_controller.dart';
@@ -60,7 +63,7 @@ class ProcessingStatusContent extends StatelessWidget {
             padding: EdgeInsets.symmetric(
               horizontal: MediaQuery.textScalerOf(context).scale(17) > 22
                   ? 12
-                  : 20,
+                  : AppTheme.cardInset,
             ),
             child: Column(
               children: [
@@ -71,7 +74,7 @@ class ProcessingStatusContent extends StatelessWidget {
                   completed: !transcribing,
                 ),
                 if (editor != null) ...[
-                  Divider(height: 1, color: context.palette.line),
+                  const Divider(height: 1),
                   _Stage(
                     label: strings.cleanupTitle,
                     info: StageInfo(
@@ -83,7 +86,7 @@ class ProcessingStatusContent extends StatelessWidget {
                   ),
                 ],
                 if (summarize) ...[
-                  Divider(height: 1, color: context.palette.line),
+                  const Divider(height: 1),
                   _Stage(
                     label: strings.shStep2,
                     info: profile.summary,
@@ -140,7 +143,7 @@ class _Stage extends StatelessWidget {
     final size = MediaQuery.textScalerOf(context).scale(17);
     final model = info.displayName;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 17),
+      padding: EdgeInsets.symmetric(vertical: AppTheme.cardInset),
       child: LayoutBuilder(
         builder: (context, bounds) {
           final stacked = bounds.maxWidth < 38 + size * 9.2;
@@ -201,8 +204,8 @@ class _Stage extends StatelessWidget {
         value: (active, completed),
         child: active
             ? const Center(child: BusyDots(width: 24))
-            : Icon(
-                completed ? Icons.check_circle_rounded : Icons.circle_outlined,
+            : MotionIcon(
+                completed ? AppIcons.circleCheck : AppIcons.circle,
                 size: 23,
                 color: completed ? palette.accentDeep : palette.muted,
               ),

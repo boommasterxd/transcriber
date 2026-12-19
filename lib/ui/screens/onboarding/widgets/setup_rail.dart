@@ -2,38 +2,38 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/fade_edges.dart';
 import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/platform.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../widgets/motion_transition.dart';
-import '../../../widgets/surfaces.dart';
+import '../../../widgets/hover_group.dart';
+import '../../../widgets/motion_icons.dart';
+import '../../../widgets/preference_layout.dart';
+import '../../../widgets/selection_track.dart';
 import '../../../widgets/voice_ribbon.dart';
-import '../onboarding_step_gate.dart';
 
 /// Previous choices can be revisited. Later steps still require validation.
 class SetupRail extends StatelessWidget {
   const SetupRail({
     super.key,
-    required this.step,
+    required this.progress,
+    required this.labels,
     required this.strings,
-    required this.onReturn,
     required this.languageSwitch,
+    required this.padding,
   });
 
-  final SetupStep step;
+  final ({int step, ValueChanged<int>? onReturn}) progress;
   final AppStrings strings;
-  final ValueChanged<SetupStep> onReturn;
+  final List<String> labels;
   final Widget languageSwitch;
+  final EdgeInsets padding;
 
   @override
   Widget build(BuildContext context) {
+    final (:step, :onReturn) = progress;
     final type = Theme.of(context).textTheme;
-    final labels = [
-      strings.setupProvider,
-      strings.setupModels,
-      strings.setupPreferences,
-    ];
     return FadingScrollView(
-      padding: const EdgeInsets.symmetric(vertical: 12),
+      padding: padding,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -55,24 +55,28 @@ class SetupRail extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           TweenAnimationBuilder<double>(
-            duration: AppTheme.motion(context, 400),
+            duration: AppTheme.motion(context, AppMotion.expand),
             curve: AppMotion.travel,
-            tween: Tween(end: step.index * 0.1),
+            tween: Tween(end: step * 0.1),
             builder: (_, phase, _) => VoiceRibbon(height: 104, phase: phase),
           ),
           const SizedBox(height: 20),
-          SurfaceCard(
-            padding: const EdgeInsets.all(7),
-            child: Column(
-              children: [
-                for (final item in SetupStep.values)
-                  _StepRow(
-                    step: item,
-                    current: step,
-                    label: labels[item.index],
-                    returnToStep: () => onReturn(item),
-                  ),
-              ],
+          HoverGroup(
+            child: SelectionTrack(
+              value: step,
+              child: Column(
+                children: [
+                  for (var item = 0; item < labels.length; item++)
+                    _StepRow(
+                      step: item,
+                      current: step,
+                      label: labels[item],
+                      returnToStep: onReturn == null
+                          ? null
+                          : () => onReturn(item),
+                    ),
+                ],
+              ),
             ),
           ),
         ],
@@ -89,48 +93,34 @@ class _StepRow extends StatelessWidget {
     required this.returnToStep,
   });
 
-  final SetupStep step;
-  final SetupStep current;
+  final int step;
+  final int current;
   final String label;
-  final VoidCallback returnToStep;
+  final VoidCallback? returnToStep;
 
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    final done = current.index > step.index;
+    final done = current > step;
     final active = current == step;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 1),
-      child: Material(
-        color: active ? palette.accentSoft : Colors.transparent,
-        borderRadius: BorderRadius.circular(17),
-        clipBehavior: Clip.antiAlias,
-        child: ListTile(
-          selected: active,
-          onTap: done ? returnToStep : null,
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 14,
-            vertical: 1,
-          ),
-          leading: CircleAvatar(
-            radius: 14,
-            backgroundColor: active ? palette.action : palette.chip,
-            foregroundColor: active ? palette.onAction : palette.muted,
-            child: MotionSwap(
-              value: done,
-              child: done
-                  ? Icon(
-                      Icons.check_rounded,
-                      color: palette.accentDeep,
-                      size: 19,
-                    )
-                  : FittedBox(child: Text('${step.index + 1}')),
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: PreferenceDestination(
+        selected: active,
+        onTap: done ? returnToStep : null,
+        title: label,
+        leading: CircleAvatar(
+          radius: isDesktop ? 11 : 14,
+          backgroundColor: active ? palette.controlFill : palette.chip,
+          foregroundColor: active ? palette.onControlFill : palette.muted,
+          child: CheckStroke(
+            checked: done,
+            color: palette.accentDeep,
+            size: isDesktop ? 16 : 19,
+            unchecked: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text('${step + 1}'),
             ),
-          ),
-          title: Text(
-            label,
-            style: Theme.of(context).textTheme.titleMedium
-                ?.copyWith(color: active || done ? palette.ink : palette.muted),
           ),
         ),
       ),

@@ -2,8 +2,12 @@ import 'package:flutter/foundation.dart' show precisionErrorTolerance;
 import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_palette.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../../../../core/theme/hover_icon.dart';
 import '../../../../data/models/transcript_note.dart';
+import '../../../widgets/surfaces.dart';
 
 class TranscriptRows extends StatefulWidget {
   const TranscriptRows({
@@ -36,25 +40,18 @@ class _TranscriptRowsState extends State<TranscriptRows> {
   Widget build(BuildContext context) {
     final p = context.palette;
     return DecoratedSliver(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
-        color: p.surface.withValues(alpha: .82),
-      ),
+      decoration: SurfaceCard.decoration(context),
       sliver: SliverPadding(
-        padding: const EdgeInsets.fromLTRB(19, 16, 19, 5),
+        padding: EdgeInsets.all(AppTheme.cardInset),
         sliver: SliverMainAxisGroup(
           slivers: [
             SelectionContainer.disabled(
               child: SliverToBoxAdapter(
                 child: Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
+                  padding: const EdgeInsets.only(bottom: AppTheme.rowGap),
                   child: Row(
                     children: [
-                      Icon(
-                        Icons.format_quote_rounded,
-                        size: 26,
-                        color: p.accentDeep,
-                      ),
+                      MotionIcon(AppIcons.quote, size: 19, color: p.accentDeep),
                       const SizedBox(width: 8),
                       if (widget.heading case final title?)
                         Expanded(
@@ -67,7 +64,7 @@ class _TranscriptRowsState extends State<TranscriptRows> {
                           ),
                         )
                       else
-                        Expanded(child: Divider(color: p.line)),
+                        const Expanded(child: Divider()),
                     ],
                   ),
                 ),
@@ -100,12 +97,7 @@ class _TranscriptRowsState extends State<TranscriptRows> {
             segment.endsLine && segment.line < widget.lines.length - 1
             ? '\n'
             : '';
-        final paragraph = Padding(
-          padding: EdgeInsets.only(
-            bottom: index == _segments.length - 1 ? 16 : 0,
-          ),
-          child: Text('$text$separator', style: style),
-        );
+        final paragraph = Text('$text$separator', style: style);
         final interact = widget.onInteraction;
         if (interact == null) return paragraph;
         // Protect a long press even if the result arrives before selection starts.

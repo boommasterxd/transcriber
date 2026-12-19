@@ -27,8 +27,8 @@ class ImeEventPublisherTest {
         transport.call("app/keyboard/audio", "listen")
         val stalled = publisher.openCapture()
 
-        repeat(12) {
-            assertTrue(stalled.offer(ByteArray(4_800), 0.25))
+        repeat(30) {
+            assertTrue(stalled.offer(ByteArray(1_920), 0.25))
         }
         assertFalse(stalled.offer(byteArrayOf(2), 0.25))
         assertFalse(stalled.offer(byteArrayOf(3), 0.25))

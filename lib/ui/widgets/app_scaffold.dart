@@ -1,6 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/fade_edges.dart';
+import '../../core/platform.dart';
 import '../../core/theme/app_palette.dart';
+import '../../core/theme/app_theme.dart';
 
 /// One opaque canvas per page. The transparent share host stays outside it.
 class AppScaffold extends StatelessWidget {
@@ -13,47 +16,44 @@ class AppScaffold extends StatelessWidget {
   Widget build(BuildContext context) => Scaffold(
     appBar: appBar,
     body: SizedBox.expand(
-      child: DecoratedBox(
-        decoration: BoxDecoration(gradient: accentLight(context)),
-        child: body,
+      child: canvasFades(
+        context,
+        child: DecoratedBox(
+          decoration: context.palette.canvas.decoration,
+          child: body,
+        ),
       ),
     ),
   );
 }
 
-/// The upper fifth catches the accent. The edges return to pure white or black.
-RadialGradient accentLight(BuildContext context) {
-  final palette = context.palette;
-  final alpha = MediaQuery.highContrastOf(context)
-      ? 0.0
-      : palette.isDark
-      ? 0.14
-      : 0.075;
-  Color blend(double weight) => Color.alphaBlend(
-    palette.accent.withValues(alpha: alpha * weight),
-    palette.bg,
-  );
-  return RadialGradient(
-    center: _CanvasEllipse.center,
-    radius: 0.68,
-    transform: const _CanvasEllipse(),
-    colors: [blend(1), blend(0.54), palette.bg],
-    stops: const [0, 0.46, 1],
+/// Paint on the route's Material so the gradient stays behind focus and ink.
+class AppModalSurface extends StatelessWidget {
+  const AppModalSurface({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => canvasFades(
+    context,
+    modal: true,
+    child: Ink(decoration: context.palette.canvas.decoration, child: child),
   );
 }
 
-class _CanvasEllipse extends GradientTransform {
-  const _CanvasEllipse();
-
-  static const center = Alignment(0, -0.6);
-
-  @override
-  Matrix4 transform(Rect bounds, {TextDirection? textDirection}) {
-    if (bounds.isEmpty) return Matrix4.identity();
-    final origin = center.withinRect(bounds);
-    final x = bounds.width / bounds.shortestSide;
-    final y = bounds.height * 0.8 / bounds.shortestSide;
-    return Matrix4.diagonal3Values(x, y, 1)
-      ..setTranslationRaw(origin.dx * (1 - x), origin.dy * (1 - y), 0);
-  }
+/// Keep the same widget tree when a window crosses the tablet breakpoint.
+Widget canvasFades(
+  BuildContext context, {
+  required Widget child,
+  bool modal = false,
+}) {
+  final palette = context.palette;
+  final sample =
+      modal ||
+      isDesktop ||
+      MediaQuery.widthOf(context) >= AppTheme.tabletMinWidth;
+  return FadeBackground(
+    colorAt: sample && !palette.highContrast ? palette.canvas.colorAt : null,
+    child: child,
+  );
 }

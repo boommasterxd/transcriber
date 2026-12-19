@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/platform.dart';
 import '../../../../state/processing_controller.dart';
 
 /// Provides the shared lifecycle for views that own a processing run.
@@ -21,7 +22,10 @@ mixin ProcessingControllerLifecycle<T extends ConsumerStatefulWidget>
     processingController = ref.read(processingControllerProvider.notifier);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+      // Desktop file handoffs can show the window without activating it.
+      // Waiting for keyboard focus would leave the import pending indefinitely.
+      if (isDesktop ||
+          WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
         _startOnce();
       } else {
         _pendingStart = AppLifecycleListener(onResume: _startOnce);

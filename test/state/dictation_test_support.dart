@@ -16,10 +16,12 @@ final class FakeDictationPlatform implements DictationPlatform {
   final List<({String sessionId, String text})> compositions = [];
   final List<({String sessionId, String text})> commits = [];
   final List<String> clears = [];
+  final List<String> stops = [];
   int pauseCount = 0;
   int resumeCount = 0;
   Completer<bool>? compositionGate;
   Completer<bool>? commitGate;
+  Completer<bool>? stopGate;
 
   @override
   Stream<DictationPlatformEvent> get events => controller.stream;
@@ -42,6 +44,8 @@ final class FakeDictationPlatform implements DictationPlatform {
 
   @override
   Future<bool> stopRecording(String sessionId) async {
+    stops.add(sessionId);
+    if (stopGate case final gate?) return gate.future;
     return currentEditor.sessionId == sessionId;
   }
 
@@ -96,6 +100,8 @@ final class FakeLiveTranscriptionClient implements LiveTranscriptionClient {
     sync: true,
   );
   final List<Uint8List> audio = [];
+  final firstAudio = Completer<void>();
+  Future<void>? connectionGate;
   bool closed = false;
 
   @override
@@ -103,11 +109,15 @@ final class FakeLiveTranscriptionClient implements LiveTranscriptionClient {
 
   @override
   Future<void> connect() async {
+    if (connectionGate case final gate?) await gate;
     controller.add(const LiveTranscriptionReady());
   }
 
   @override
-  void addAudio(Uint8List pcm) => audio.add(Uint8List.fromList(pcm));
+  void addAudio(Uint8List pcm) {
+    audio.add(Uint8List.fromList(pcm));
+    if (!firstAudio.isCompleted) firstAudio.complete();
+  }
 
   LiveTranscriptionEvent? onFinish;
 

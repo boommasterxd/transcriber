@@ -1,133 +1,105 @@
 <p align="center">
-  <img src="favicon.png" width="92" alt="">
+  <img src="assets/images/launcher/blue.png" width="80" alt="">
 </p>
 
 <h1 align="center">Transcriber</h1>
 
 <p align="center">
-  <strong>Read a voice message. Dictate your reply.</strong><br>
-  Share audio from a chat, turn a recording into a checklist or speak into any supported text field.
+  <strong>Turn recordings and voice messages into notes, or speak directly into a text field.</strong><br>
+  Android · Windows · Linux · English &amp; German
 </p>
 
 <p align="center">
-  <a href="https://github.com/boommasterxd/transcriber/releases/latest"><strong>Download for Android</strong></a> ·
+  Use your own <a href="docs/provider-setup.md">OpenAI or Gemini API key</a>.<br>
+  Transcription runs online and may cost money.
+</p>
+
+<p align="center">
+  <a href="https://github.com/boommasterxd/transcriber/releases"><strong>Downloads</strong></a> ·
   <a href="#get-started">Get started</a> ·
-  <a href="docs/using-transcriber.md">User guide</a> ·
-  <a href="#development">Build from source</a>
+  <a href="docs/README.md">Guides</a> ·
+  <a href="#development">Build</a>
 </p>
 
-<p align="center">
-  Android 8.0+ · ARM64 · English &amp; German · <a href="LICENSE">MIT license</a><br>
-  Bring your own OpenAI or Google Gemini API key. Provider charges may apply.
-</p>
+## Features
 
-> [!WARNING]
-> **Google Play Protect may block Full when you install it from GitHub.** The floating dictation pill uses an Android Accessibility service. [Google may block apps that declare this access](https://developers.google.com/android/play-protect/warning-dev-guidance) when downloaded via a browser, messaging app or file manager. If installation is blocked, keep Play Protect on and choose **Standard**. You can still dictate with the Transcriber keyboard.
-
-### Choose your APK
-
-| [Release assets](https://github.com/boommasterxd/transcriber/releases/latest) | Which one should I install? |
-| --- | --- |
-| **Standard** · `transcriber-<version>-standard-android.apk` | Recommended for most people. Record, import, summarize and dictate with the Transcriber keyboard. No Accessibility service. |
-| **Full** · `transcriber-<version>-android.apk` | Everything in Standard plus the floating microphone for your usual keyboard on Android 13+. Enable it under **Settings → Dictation pill**. |
-
-Full keeps the original APK filename so earlier installations keep the floating pill when updating. Install **one** edition. Both official APKs share the same app ID and signing key. In-app updates keep your edition. To switch, install the other signed APK at the same or a newer version over the existing app. Uninstalling deletes local notes.
-
-<p align="center">
-  <img src="docs/assets/record.png" width="31%" alt="Recording with a live waveform, timer and pause button">
-  <img src="docs/assets/detail.png" width="31%" alt="A voice note in dark mode with audio playback, key points and two tasks">
-  <img src="docs/assets/home.png" width="31%" alt="Searchable library of recordings, files and voice notes grouped by date">
-</p>
+| Audio and notes | Dictation | Settings |
+| --- | --- | --- |
+| [Recording](docs/using-transcriber.md#record-a-note) | [Windows dictation](docs/desktop.md#windows-dictation) | [Providers and API keys](docs/provider-setup.md) |
+| [Audio import](docs/using-transcriber.md#import-an-audio-file) | [Linux dictation](docs/desktop.md#linux-dictation) | [Model selection](docs/using-transcriber.md#choose-what-gets-sent) |
+| [Voice messages](docs/using-transcriber.md#read-a-shared-voice-message) | [Android keyboard](docs/using-transcriber.md#use-the-transcriber-keyboard) | [Processing speed](docs/using-transcriber.md#choose-a-processing-speed) |
+| [Live transcription](docs/using-transcriber.md#transcribe-during-recording) | [Android dictation pill](docs/using-transcriber.md#keep-your-current-keyboard) | [Languages and appearance](docs/using-transcriber.md#change-the-look-and-language) |
+| [Summaries and tasks](docs/using-transcriber.md#summaries-and-tasks) | [Desktop shortcuts](docs/desktop.md#dictation) | [Audio storage](docs/using-transcriber.md#keep-or-remove-audio) |
+| [Search and playback](docs/using-transcriber.md#read-replay-and-share) | [Personal dictionary](docs/using-transcriber.md#add-names-and-technical-terms) | [Startup and background](docs/desktop.md#start-at-login) |
+| [Copy, share and export](docs/using-transcriber.md#copy-share-and-export) | [Text cleanup](docs/using-transcriber.md#choose-how-to-clean-up-speech) | [Text formatting](docs/using-transcriber.md#format-transcripts-and-dictation) |
+| [Audio limits](docs/configuration.md#audio-formats-and-limits) | [Live dictation](docs/using-transcriber.md#what-changes-while-i-speak) | [Updates](docs/using-transcriber.md#update-transcriber) |
 
 ## What you can do
 
-| Feature | Try it |
-| --- | --- |
-| **[Share directly from a chat](#share-a-voice-message)** | Choose **Share → Transcriber** in WhatsApp or another app. Read the message without playing it aloud. |
-| **[Floating dictation pill](#dictate-where-you-type)** | Keep your usual keyboard and drag the mic within thumb’s reach. Full edition on Android 13+. |
-| **[Transcriber keyboard](#dictate-where-you-type)** | Dictate a longer reply, pause to think and switch back to typing in the same field. |
-| **[Recording and import](docs/using-transcriber.md#get-audio-into-the-app)** | Record an interview or import an audio file. Replay a passage by dragging across the waveform. |
-| **[Summaries on demand](docs/using-transcriber.md#read-replay-and-share)** | Turn a saved transcript into key points and tasks, even after deleting the audio. |
-| **[Dictionary and cleanup](#get-the-names-right)** | Give the model your preferred spellings. Remove fillers from replies while keeping interviews as transcribed. |
-| **[Tablet view](#your-library-and-note-side-by-side)** | Browse notes and read the selected transcript side by side. |
-| **[GitHub updates](docs/using-transcriber.md#update-transcriber)** | Read the changelog before downloading. Switch apps during the download and install when you’re ready. |
+Imagine a friend sends a voice message about a Saturday trip. Share it with Transcriber to read the full message. The optional summary pulls out the meeting time and a checklist of things to bring. Choose **Save** to keep the note and tick off items later.
 
-## Share a voice message
+To reply, place the cursor in your chat and **dictate**. Transcriber puts your words into the text field. You can edit them before sending. Dictation leaves no note or recording in your library.
 
-Can’t play a voice message right now? Share it to **Transcriber**. Start reading as soon as the transcript arrives, while the summary is still being written. Tap **Save** to keep the note or swipe down to return to the chat without saving.
+[Text cleanup](docs/using-transcriber.md#choose-how-to-clean-up-speech) defaults to **Auto** for recordings, imported and shared audio, and dictation. It removes fillers like “uh”. When you import a file, Gemini Transcribe 1 can even turn “Tuesday, no, Wednesday” into “Wednesday” as it transcribes. You can get the same result as **AI editing** without a separate request.
 
-<p align="center">
-  <img src="docs/assets/share-start.png" width="31%" alt="Transcription starts automatically in a panel over the chat">
-  <img src="docs/assets/share-reading.png" width="31%" alt="The full message is readable while the summary is in progress">
-  <img src="docs/assets/share-note.png" width="31%" alt="The finished overview lists the meeting time and what to bring">
-</p>
+Choose **AI editing** if you want a second model to check the text. This can take longer and cost extra. Choose **Off** to keep the speech model’s wording.
 
-## Dictate where you type
+[Text formatting](docs/using-transcriber.md#format-transcripts-and-dictation) can turn a spoken shopping list into bullets. Choose **Structured** for plain text or **Markdown** for apps that understand headings and emphasis. Both work with **Auto** without an extra request.
 
-**Keep your keyboard** with the movable pill in Full, or **switch to Transcriber** for a larger recording surface. You can enable both. The pill steps aside while the Transcriber keyboard is open.
-
-<table>
-  <tr>
-    <td width="38%" align="center"><img src="docs/assets/pill.png" alt="Dictation pill above a regular keyboard and the Android Accessibility setup steps"></td>
-    <td width="62%" align="center">
-      <img src="docs/assets/keyboard-ready.png" width="93%" alt="Transcriber keyboard ready to dictate with GPT Live Transcribe"><br>
-      <img src="docs/assets/keyboard-active.png" width="93%" alt="Dark keyboard showing a live waveform, timer and recording controls">
-    </td>
-  </tr>
-</table>
-
-Both use your selected transcription model or a matching live version from the same provider. Live models can insert phrases as you speak. Other models send audio when you stop or reach the time limit. Only the pill needs Android Accessibility.
-
-[Set up the pill](docs/using-transcriber.md#keep-your-current-keyboard) · [Enable the keyboard](docs/using-transcriber.md#use-the-transcriber-keyboard)
-
-## Get the names right
-
-Add up to **200 names and terms** to your [dictionary](docs/using-transcriber.md#add-names-and-technical-terms). Set [cleanup](docs/using-transcriber.md#choose-how-to-clean-up-speech) separately for recordings and dictation. Pick a different model for each task and choose [Fast or Ultra Fast](docs/using-transcriber.md#choose-a-processing-speed) where supported. Faster processing can cost extra.
-
-<p align="center">
-  <img src="docs/assets/dictionary.png" width="31%" alt="Personal dictionary with seven names and technical terms">
-  <img src="docs/assets/cleanup.png" width="31%" alt="Advanced cleanup for recordings and automatic filler removal for dictation">
-  <img src="docs/assets/models.png" width="31%" alt="Independent model and speed choices for speech, summaries and text cleanup">
-</p>
-
-## Your library and note side by side
-
-On a wide tablet, keep your library open and read the full transcript alongside the overview. Scroll through the transcript while the summary takes shape, or check off a task without losing your place.
-
-![Tablet in dark mode with the transcript list beside a voice note and its checklist](docs/assets/split.png)
-
-## Make it yours
-
-Choose a light or dark theme, or follow Android. Pick one of six accent colors, including wine red, for the controls, waveform and launcher icon. [Set the app and audio languages independently](docs/using-transcriber.md#change-the-look-and-language).
-
-<p align="center">
-  <img src="docs/assets/customize.png" width="31%" alt="Light theme with Magenta selected">
-  <img src="docs/assets/customize-dark.png" width="31%" alt="Dark theme with Violet selected">
-  <img src="docs/assets/custom-detail.png" width="31%" alt="Violet accents on a saved note in dark mode">
-</p>
+![Desktop library with Saturday at the lake open. The summary and checklist sit beside the full transcript.](docs/assets/desktop.png)
 
 ## Get started
 
-You need an ARM64 Android phone or tablet, internet access and an [OpenAI or Gemini API key](docs/provider-setup.md). API billing is separate from ChatGPT and Gemini subscriptions.
+An **API key** is a private code that lets Transcriber use a speech service on your account. API use can cost money even if you already pay for a chat subscription. [Get a key and check billing](docs/provider-setup.md).
 
-1. Open the [latest GitHub release](https://github.com/boommasterxd/transcriber/releases/latest). Under **Assets**, open the [APK you chose](#choose-your-apk). Allow installation from your browser or file manager if Android asks.
-2. On **Connect a provider**, choose your provider, paste your key and tap **Connect**.
-3. Tap **Next** and choose a **Speech to text** model. Choose a **Summary** model or turn summaries off. Tap **Next**, customize the app and tap **Done**.
-4. Tap **Record**, allow microphone access and say a few words. Tap **Transcribe** to create your first note.
+1. [Install the app](#choose-your-download) for your device.
+2. On **Connect a provider**, choose OpenAI or Google Gemini, paste your key and choose **Connect**. One provider is enough.
+3. Choose **Next**. On **Choose models**, pick a **Speech to text** model. Leave **Summary** on for key points and tasks, or turn it off for just the transcript. Under **Text formatting**, try the example or leave **Default** selected.
+4. Set up dictation now or skip it with **Next**. On **Customize Transcriber**, review the default [update checks](docs/using-transcriber.md#update-transcriber) and desktop [startup options](docs/desktop.md#start-at-login). Choose **Done**.
+5. Choose **Record**, allow microphone access and say “Meet at the boat house at nine. Bring the blue bag.” Choose **Transcribe**. Your new note opens and appears in **Transcripts**.
 
-Screenshots show the current source. Check the release notes for what’s in your APK. By default, the app checks GitHub on launch and when you open Updates without a recent result. Turn this off during setup or under [Settings → Updates](docs/using-transcriber.md#update-transcriber).
+<p align="center">
+  <img src="docs/assets/record.png" width="31%" alt="Recording with a timer, waveform, pause and Transcribe controls">
+  <img src="docs/assets/detail.png" width="31%" alt="Saved note with the meeting time and a checklist of two tasks">
+  <img src="docs/assets/home.png" width="31%" alt="Android library with the saved note at the top and Import and Record below">
+</p>
+
+## Choose your download
+
+This guide follows the current source. The screenshots use sample data. Check **Assets** on the [releases page](https://github.com/boommasterxd/transcriber/releases) for available downloads. Some releases, including [1.10.0](https://github.com/boommasterxd/transcriber/releases/tag/v1.10.0), contain only Android packages.
+
+### Choose your APK
+
+An APK installs the app on **Android 8 or later, ARM64**. Pick one edition.
+
+| Edition | File | When to choose it |
+| --- | --- | --- |
+| **Standard** | `transcriber-<version>-standard-android.apk` | Start here for recording, imports, summaries and the [dictation keyboard](docs/using-transcriber.md#use-the-transcriber-keyboard). |
+| **Full** | `transcriber-<version>-android.apk` | Adds a [floating microphone above your usual keyboard](docs/using-transcriber.md#keep-your-current-keyboard) on Android 13 or later. This feature needs Android Accessibility access. |
+
+Open the downloaded APK and review Android’s installation prompt. If [Play Protect blocks Full](https://developers.google.com/android/play-protect/warning-dev-guidance), keep protection on and choose Standard. To switch editions, install the other official signed APK at the same or a newer version over the existing app. Uninstalling first deletes your local notes. In-app updates keep your edition.
+
+### Choose your desktop package
+
+- **[Windows 11 x64](docs/desktop.md#windows-11)** uses an EXE wizard. Review the license, choose an installation folder and decide whether to add a desktop shortcut. The installer is unsigned. [Check the download](docs/desktop.md#check-the-download) before running it.
+- **[Linux x86-64](docs/desktop.md#linux)** offers a DEB for Ubuntu or Debian, an RPM for Fedora and a portable AppImage. The guide covers the keyring, app menu and [Wayland permissions](docs/desktop.md#linux-dictation).
+
+On either desktop, click a text field and press **Ctrl+Shift+D** to start dictating. Press it again to insert your words, or hold the shortcut while speaking and release it to finish. You can keep the app running in the background. [Set up the pill and shortcuts](docs/desktop.md#dictation).
 
 ## Where your audio goes
 
-**Importing, opening or sharing audio starts cloud processing immediately.** Check **Settings → Model selection** first. Your transcription provider receives audio and, where supported, dictionary hints. Automatic summaries are on by default and send the transcript to your summary provider. **AI editing** sends text and dictionary entries to your cleanup provider and can add time and cost.
+**Transcription runs in the cloud.** Check **Settings → Model selection** before your first recording or import.
 
-Notes stay on your device in an unencrypted database. API keys use secure device storage. App data is excluded from Android backup and device transfer. Review AI output before relying on it.
+- On a new setup, [live transcription](docs/using-transcriber.md#transcribe-during-recording) starts automatically with a compatible model. Your provider receives audio **as soon as you start recording**. Cancelling cannot recall audio already sent. Updates keep earlier restrictions.
+- Choosing, sharing or opening an audio file starts processing immediately. **Import** saves the note automatically. In an external preview, **Save** decides whether you keep the result.
+- Automatic summaries send the transcript to the summary provider. **AI editing** separately sends text and dictionary entries to the editing provider, even with summaries off. [See what each provider receives](docs/provider-setup.md#data-transfer).
+- API keys use secure device storage. Notes live in an unencrypted local database. Android excludes app data from backups and device transfers. Desktop backups can include it. Check names, dates and tasks against the original before relying on them.
 
-[Manage audio copies](docs/using-transcriber.md#keep-or-remove-audio) · [Audio limits](docs/configuration.md#audio-formats-and-limits) · [Privacy policy](docs/privacy-policy-en.md) · [Datenschutzerklärung](docs/privacy-policy.md)
+[Manage audio copies](docs/using-transcriber.md#keep-or-remove-audio) · [File limits](docs/configuration.md#audio-formats-and-limits) · [Privacy policy](docs/privacy-policy-en.md) · [Datenschutzerklärung](docs/privacy-policy.md)
 
 ## Development
 
-Use the [pinned Flutter SDK](.fvmrc), JDK 17, the [Android toolchain](docs/configuration.md#toolchain) and an ARM64 Android device or emulator. Check the selected Java runtime with `flutter doctor -v`.
+Use the [pinned Flutter SDK](.fvmrc). Check your setup with `flutter doctor -v`. Android builds need [JDK 17 and the Android tools](docs/configuration.md#toolchain). Desktop builds need the [matching host toolchain](docs/desktop.md#development).
 
 ```bash
 git clone https://github.com/boommasterxd/transcriber.git
@@ -136,21 +108,12 @@ flutter pub get --enforce-lockfile
 flutter run
 ```
 
-Local builds use Full by default. Run `flutter run --dart-define=STANDARD_EDITION=true` to test Standard.
+Use `flutter run -d windows` or `flutter run -d linux` on the corresponding host. Android builds default to Full. Use `flutter run --dart-define=STANDARD_EDITION=true` for Standard.
 
-Run the core checks from the repository root.
-
-```bash
-dart format --output=none --set-exit-if-changed lib test tool
-flutter analyze --fatal-infos
-dart run tool/ci/run_test_plan.dart
-flutter build bundle --debug
-```
-
-The Flutter app uses Riverpod for state and Drift with SQLite for local notes. See [architecture](docs/architecture.md), [quality checks](docs/code-quality.md), [device testing and releases](docs/operations.md) and the [full documentation index](docs/README.md).
+The app uses Riverpod for state and Drift with SQLite for notes. See [architecture](docs/architecture.md), [local checks](docs/code-quality.md#local-commands), [testing and releases](docs/operations.md) and the [documentation index](docs/README.md#documentation-index).
 
 ### Contributing and license
 
-[Report a bug](https://github.com/boommasterxd/transcriber/issues) with your app version, device, Android version and steps to reproduce. Leave out keys, private audio and transcripts. [Report vulnerabilities privately](SECURITY.md). For pull requests, follow the [repository conventions](AGENTS.md).
+[Report a bug](https://github.com/boommasterxd/transcriber/issues) with your app version, device, operating system and steps to reproduce it. Leave out keys, private audio and transcripts. [Report vulnerabilities privately](SECURITY.md). Follow the [repository conventions](AGENTS.md) for pull requests.
 
-Original code and documentation use the [MIT License](LICENSE). Third-party components retain their own licenses. [Provider brand terms](docs/configuration.md#provider-brand-assets) apply to OpenAI and Gemini names and logos.
+Original code and documentation use the [MIT License](LICENSE). Third-party licenses include [Geist](assets/fonts/geist/LICENSE.txt) and [Lucide](assets/fonts/lucide/LICENSE.txt). [Provider brand terms](docs/configuration.md#provider-brand-assets) apply to OpenAI and Gemini names and logos.

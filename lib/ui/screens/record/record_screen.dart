@@ -6,8 +6,9 @@ import 'package:permission_handler/permission_handler.dart';
 
 import '../../../core/fade_edges.dart';
 import '../../../core/l10n/app_strings.dart';
+import '../../../core/platform.dart';
+import '../../../core/theme/app_icons.dart';
 import '../../../core/toast.dart';
-import '../../../data/models/transcript_note.dart';
 import '../../../services/storage/managed_audio_file.dart';
 import '../../../state/providers.dart';
 import '../../../state/recording_controller.dart';
@@ -22,6 +23,31 @@ import 'record_transition.dart';
 import 'widgets/record_body.dart';
 import 'widgets/record_header.dart';
 
+/// A tap can reach the recorder before the first frame of the new route.
+/// If navigation is interrupted before mount, the route owns cancellation.
+final class RecordingLaunch {
+  RecordingLaunch(this._capture);
+
+  final RecordingController _capture;
+  Future<bool>? _opening;
+  bool _claimed = false;
+
+  void begin() {
+    _opening = _capture.start()..ignore();
+  }
+
+  Future<bool>? claim() {
+    _claimed = true;
+    return _opening;
+  }
+
+  Future<void> cancelIfUnclaimed() async {
+    if (_claimed) return;
+    _opening = null;
+    await _capture.cancel();
+  }
+}
+
 /// In-app recording screen with a live timer + waveform. Stopping flows into the
 /// same processing → detail pipeline as file import and share.
 class RecordScreen extends ConsumerStatefulWidget {
@@ -31,12 +57,14 @@ class RecordScreen extends ConsumerStatefulWidget {
     super.key,
     this.onHoldCancel,
     this.slide,
+    this.launch,
   });
 
   final RecordOrigin origin;
   final Animation<double> animation;
   final VoidCallback? onHoldCancel;
   final RecordingSlide? slide;
+  final RecordingLaunch? launch;
 
   @override
   ConsumerState<RecordScreen> createState() => _RecordScreenState();
@@ -58,10 +86,17 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
   void initState() {
     super.initState();
     _checkRelease();
-    if (widget.onHoldCancel == null &&
+    final opening = widget.launch?.claim();
+    if (opening != null) {
+      unawaited(_begin(opening: opening));
+    } else if (widget.onHoldCancel == null &&
         widget.slide == null &&
         ref.read(recordingControllerProvider).path == null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _begin());
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && ModalRoute.isCurrentOf(context) == true) {
+          unawaited(_begin());
+        }
+      });
     }
   }
 
@@ -83,12 +118,29 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
     });
   }
 
-  Future<void> _begin({bool request = false}) async {
+  Future<void> _acceptOpening(Future<bool> opening) async {
+    final granted = await opening;
+    if (!mounted || _cancelling || granted) return;
+    if (isDesktop) {
+      _showPermissionError();
+    } else {
+      _needsMicrophone = true;
+    }
+  }
+
+  Future<void> _begin({bool request = false, Future<bool>? opening}) async {
     if (!mounted || _starting || _cancelling) return;
     setState(() => _starting = true);
     var startFailed = false;
     try {
-      final permission = request
+      if (opening != null) {
+        await _acceptOpening(opening);
+        return;
+      }
+      final permission = isDesktop
+          ? PermissionStatus
+                .granted // The capture backend checks host access.
+          : request
           ? await Permission.microphone.request()
           : await Permission.microphone.status;
       if (!mounted || _cancelling) return;
@@ -169,18 +221,20 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
     var handedOff = false;
     try {
       if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
-      final audio = await cacheManager.registerRecording(result.path);
-      if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
-      final settings = await ref
-          .read(settingsControllerProvider.notifier)
-          .readCurrent();
+      final settingsController = ref.read(settingsControllerProvider.notifier);
+      final (audio, settings) = await (
+        cacheManager.registerRecording(result.path),
+        result.live == null
+            ? settingsController.readCurrent()
+            : Future.value(result.live!.settings),
+      ).wait;
       if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
       final processing = startProcessingRoute(
         context,
-        ProcessingNavigationRequest(
+        ProcessingNavigationRequest.recording(
           audio: audio,
-          source: NoteSource.recording,
           settings: settings,
+          live: result.live,
           knownDurationSec: result.durationSec,
         ),
         replace: true,
@@ -209,7 +263,11 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
     try {
       final captured = ref.read(recordingControllerProvider).path != null;
       if (captured &&
-          !await confirmDiscardRecording(context, ref.read(stringsProvider))) {
+          !await confirmDiscardRecording(
+            context,
+            ref.read(stringsProvider),
+            live: ref.read(recordingControllerProvider.notifier).liveStarted,
+          )) {
         if (mounted) setState(() => _cancelling = false);
         return;
       }
@@ -332,7 +390,7 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
           onCancel: holding || _busy || _cancelling ? null : _cancel,
           holding: holding,
         ),
-        body: Center(child: FadingScrollView(child: body)),
+        body: Center(child: FadingScrollView(contentWidth: 620, child: body)),
       ),
     );
   }
@@ -404,7 +462,7 @@ class _RecordingStartFailure extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => StateMessage(
-    icon: Icons.mic_off_outlined,
+    icon: AppIcons.micOff,
     title: message,
     action: FilledButton(onPressed: onRetry, child: Text(retryLabel)),
   );
@@ -423,7 +481,7 @@ class _MicrophoneRequest extends StatelessWidget {
       padding: const EdgeInsets.all(28),
       child: Column(
         children: [
-          const StateMark(Icons.mic_none_rounded),
+          const StateMark(AppIcons.mic),
           const SizedBox(height: 16),
           Text(
             strings.recordMicHelp,

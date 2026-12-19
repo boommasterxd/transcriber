@@ -1,4 +1,5 @@
 import '../../data/models/speech_preferences.dart';
+import '../audio/recording_tail.dart';
 import '../remote/remote_api_client.dart';
 import 'transcription_service.dart';
 
@@ -15,9 +16,12 @@ class RemoteTranscriptionService implements TranscriptionService {
     String audioPath, {
     String? languageCode,
     RemoteCancellation? cancellation,
+    RecordingTail? tail,
   }) {
     return client.transcribeAudio(
-      AudioUpload.file(audioPath, speech: speech),
+      tail == null
+          ? AudioUpload.file(audioPath, speech: speech)
+          : AudioUpload.recordingTail(audioPath, tail, speech),
       languageCode: languageCode,
       modelId: model,
       cancellation: cancellation,

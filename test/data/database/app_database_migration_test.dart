@@ -8,6 +8,7 @@ import 'package:transcriber/data/repositories/notes_repository.dart';
 void main() {
   _registerLeaseUpgradeTest();
   _registerVersionTests();
+  _registerTitleNormalizationTest();
   _registerFailureMigrationTests();
 }
 
@@ -25,7 +26,8 @@ void _registerLeaseUpgradeTest() {
               "INSERT INTO pending_audio_deletions VALUES ('/fixture/old.wav')",
             );
             db.execute(
-              "CREATE TABLE notes (id TEXT PRIMARY KEY, created_at INTEGER, title_search TEXT)",
+              'CREATE TABLE notes (id TEXT PRIMARY KEY, created_at INTEGER, '
+              'title TEXT, title_search TEXT)',
             );
             db.execute('PRAGMA user_version = 7');
           },
@@ -36,7 +38,7 @@ void _registerLeaseUpgradeTest() {
       expect(await repository.pendingAudioDeletionPaths(), [
         '/fixture/old.wav',
       ]);
-      await database.migration.onUpgrade(database.createMigrator(), 7, 9);
+      await database.migration.onUpgrade(database.createMigrator(), 7, 10);
       expect(await repository.pendingAudioDeletionPaths(), [
         '/fixture/old.wav',
       ]);
@@ -77,7 +79,7 @@ void _registerVersionTests() {
   });
 
   test(
-    'v1 to v9 preserves note content and leaves title provenance unknown',
+    'v1 to v10 preserves note content and leaves title provenance unknown',
     () async {
       final database = AppDatabase(
         NativeDatabase.memory(
@@ -99,7 +101,7 @@ void _registerVersionTests() {
           .customSelect('PRAGMA table_info(transcript_segments)')
           .get();
 
-      expect(database.schemaVersion, 9);
+      expect(database.schemaVersion, 10);
       final match = await NotesRepository(database)
           .loadHistoryPage(query: 'es');
       expect(match.entries.single.id, 'note-1');
@@ -138,6 +140,52 @@ void _registerVersionTests() {
       );
     },
   );
+}
+
+void _registerTitleNormalizationTest() {
+  test('v9 repairs title search without changing displayed titles', () async {
+    final root = await Directory.systemTemp.createTemp('title-normalization-');
+    addTearDown(() => root.delete(recursive: true));
+    final file = File('${root.path}/notes.db');
+    final before = AppDatabase(NativeDatabase(file));
+    try {
+      await before.customSelect('SELECT 1').get();
+      await before.customStatement(
+        'INSERT INTO notes (id, title, title_search, speaker, source, '
+        'duration_sec, created_at, asr_is_local, summary_is_local, asr_name, '
+        'asr_sub, llm_name, llm_sub, gist, audio_ownership) '
+        'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [
+          'note',
+          'Alpha\u0000Zx',
+          'alpha\u0000zx',
+          '',
+          'file',
+          0,
+          0,
+          0,
+          0,
+          '',
+          '',
+          '',
+          '',
+          '',
+          'external',
+        ],
+      );
+      await before.customStatement('PRAGMA user_version = 9');
+    } finally {
+      await before.close();
+    }
+
+    final reopened = AppDatabase(NativeDatabase(file));
+    addTearDown(reopened.close);
+    final repository = NotesRepository(reopened);
+    for (final query in ['z', 'zx', 'a\u0000zx']) {
+      final page = await repository.loadHistoryPage(query: query);
+      expect(page.entries.single.title, 'Alpha\u0000Zx');
+    }
+  });
 }
 
 void _registerFailureMigrationTests() {
@@ -209,7 +257,7 @@ void _registerBackfillRollbackTest() {
     expect(note?.points, ['Original point']);
     expect(note?.todos.single.text, 'Original todo');
     expect(note?.fullTranscriptText, 'Original transcript');
-    expect(restarted.schemaVersion, 9);
+    expect(restarted.schemaVersion, 10);
     expect(
       (await restarted.customSelect('PRAGMA foreign_keys').getSingle())
           .read<int>('foreign_keys'),
@@ -218,7 +266,7 @@ void _registerBackfillRollbackTest() {
     expect(
       (await restarted.customSelect('PRAGMA user_version').getSingle())
           .read<int>('user_version'),
-      9,
+      10,
     );
   });
 }
@@ -246,7 +294,7 @@ void _registerPartialMigrationTests() {
     final note = await NotesRepository(database)
         .loadHistoryPage(query: 'preserved');
     expect(note.entries.single.id, 'note-1');
-    expect(database.schemaVersion, 9);
+    expect(database.schemaVersion, 10);
     expect(
       await database
           .customSelect('SELECT path FROM pending_audio_deletions')

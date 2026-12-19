@@ -3,7 +3,11 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/platform.dart';
+import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_palette.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/hover_icon.dart';
 import '../../../state/app_version_provider.dart';
 import '../../../state/settings_controller.dart';
 import '../../../state/update_controller.dart';
@@ -11,6 +15,7 @@ import '../../widgets/content_loading.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/reserved_space.dart';
 import '../../widgets/surfaces.dart';
+import '../../widgets/preference_layout.dart';
 import 'widgets/release_history.dart';
 import 'widgets/settings_page.dart';
 import 'widgets/update_actions.dart';
@@ -63,7 +68,8 @@ class _UpdatesScreenState extends ConsumerState<UpdatesScreen>
 
   void _track(UpdateStage stage) {
     _progress?.cancel();
-    if (stage != UpdateStage.downloading ||
+    if (isDesktop ||
+        stage != UpdateStage.downloading ||
         WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
       return;
     }
@@ -90,9 +96,19 @@ class _UpdatesScreenState extends ConsumerState<UpdatesScreen>
                 !failed));
     return SettingsPage(
       title: s.updates,
+      list: loading
+          ? SliverFillRemaining(
+              hasScrollBody: false,
+              child: ExcludeSemantics(
+                child: ContentLoading(
+                  label: s.updateChecking,
+                  shape: LoadingShape.releases,
+                ),
+              ),
+            )
+          : ReleaseHistory(releases: releases),
       children: [
         SurfaceCard(
-          padding: const EdgeInsets.all(18),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -101,20 +117,9 @@ class _UpdatesScreenState extends ConsumerState<UpdatesScreen>
             ],
           ),
         ),
-        const SizedBox(height: 14),
+        SizedBox(height: AppTheme.cardGap),
         const UpdateLaunchPreference(),
-        SectionLabel(s.updateHistory),
-        if (loading)
-          SurfaceCard(
-            child: ExcludeSemantics(
-              child: ContentLoading(
-                label: s.updateChecking,
-                shape: LoadingShape.releases,
-              ),
-            ),
-          )
-        else
-          ReleaseHistory(releases: releases),
+        PreferenceHeading(s.updateHistory),
       ],
     );
   }
@@ -177,9 +182,9 @@ class _InstalledVersion extends ConsumerWidget {
                       child: BusyDots(width: 22, label: s.updateChecking),
                     ),
                   )
-                : Icon(Icons.refresh_rounded, color: context.palette.action),
+                : MotionIcon(AppIcons.refreshCw, color: context.palette.action),
           )
-        : const SizedBox.square(dimension: kMinInteractiveDimension);
+        : SizedBox.square(dimension: AppTheme.controlExtent);
     return LayoutBuilder(
       builder: (context, bounds) {
         final labelWidth = MediaQuery.textScalerOf(context).scale(22) * 6;

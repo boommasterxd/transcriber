@@ -1,7 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/platform.dart';
+import '../../core/theme/app_icons.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/theme/hover_icon.dart';
 import 'voice_ribbon.dart';
 
 /// The settings illustration and the floating overlay use the same face.
@@ -9,47 +12,9 @@ class PillFace extends StatelessWidget {
   const PillFace({required this.child, super.key});
   final Widget child;
 
-  static Color baseColor(BuildContext context) =>
-      context.palette.isDark ? const Color(0xff19191c) : context.palette.bg;
-
   @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    final base = baseColor(context);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(32),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            Color.alphaBlend(
-              p.accent.withValues(alpha: p.isDark ? .16 : .09),
-              base,
-            ),
-            base,
-            Color.alphaBlend(p.accent.withValues(alpha: .035), base),
-          ],
-        ),
-        border: Border.all(
-          color: p.isDark ? Colors.white.withValues(alpha: .22) : p.line,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: .12),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-          BoxShadow(
-            color: Colors.black.withValues(alpha: .08),
-            blurRadius: 3,
-            offset: const Offset(0, 1),
-          ),
-        ],
-      ),
-      child: child,
-    );
-  }
+  Widget build(BuildContext context) =>
+      DecoratedBox(decoration: context.palette.pillSurface, child: child);
 }
 
 /// The primary button stays at the same end as the pill grows. The two
@@ -58,7 +23,7 @@ class PillMicrophone extends StatelessWidget {
   const PillMicrophone({
     this.expansion = 0,
     this.waveform = const VoiceRibbon(height: 33),
-    this.symbol = const Icon(Icons.mic_rounded, size: 23),
+    this.symbol = const MotionIcon(AppIcons.mic, size: 23),
     this.discard,
     this.pause,
     super.key,
@@ -73,7 +38,9 @@ class PillMicrophone extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final diameter = 40 + 4 * expansion;
+    final diameter = isDesktop ? AppTheme.desktopControl : 40 + 4 * expansion;
+    final target = isDesktop ? AppTheme.desktopPillHeight : 48.0;
+    final inset = isDesktop ? 0.0 : 4.0;
     return Stack(
       alignment: Alignment.center,
       children: [
@@ -83,13 +50,13 @@ class PillMicrophone extends StatelessWidget {
           child: waveform,
         ),
         if (discard != null)
-          PositionedDirectional(start: 4, child: _reveal(discard!)),
+          PositionedDirectional(start: inset, child: _reveal(discard!)),
         if (pause != null)
-          PositionedDirectional(end: 52, child: _reveal(pause!)),
+          PositionedDirectional(end: target + 4, child: _reveal(pause!)),
         PositionedDirectional(
-          end: 4,
+          end: inset,
           child: SizedBox.square(
-            dimension: 48,
+            dimension: target,
             child: Stack(
               alignment: Alignment.center,
               children: [
@@ -98,11 +65,11 @@ class PillMicrophone extends StatelessWidget {
                   height: diameter,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: p.action,
+                    color: p.controlFill,
                   ),
                 ),
                 IconTheme(
-                  data: IconThemeData(color: p.onAction),
+                  data: IconThemeData(color: p.onControlFill),
                   child: symbol,
                 ),
               ],

@@ -2,8 +2,10 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/l10n/app_strings.dart';
+import '../../core/theme/app_icons.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/theme/hover_icon.dart';
 
 /// One pointer owns the slide. Measure the live target, including safe insets
 /// and the tablet sidebar, rather than assuming a screen edge.
@@ -44,10 +46,8 @@ class HoldRecordingRow extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.center,
       textDirection: slide.pauseOnRight ? TextDirection.rtl : TextDirection.ltr,
       children: [
-        Icon(
-          slide.pauseOnRight
-              ? Icons.chevron_right_rounded
-              : Icons.chevron_left_rounded,
+        MotionIcon(
+          slide.pauseOnRight ? AppIcons.chevronRight : AppIcons.chevronLeft,
           color: colors.action,
         ),
         Flexible(
@@ -69,12 +69,9 @@ class HoldRecordingRow extends StatelessWidget {
         const SizedBox(width: 6),
         Expanded(
           child: Container(
-            constraints: const BoxConstraints(minHeight: AppTheme.actionHeight),
+            constraints: BoxConstraints(minHeight: AppTheme.actionHeight),
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-            decoration: BoxDecoration(
-              color: colors.accentSoft,
-              borderRadius: BorderRadius.circular(AppTheme.radiusPill),
-            ),
+            decoration: colors.softPill,
             child: hint,
           ),
         ),
@@ -87,18 +84,18 @@ class SlidePauseTarget extends StatelessWidget {
   const SlidePauseTarget({
     required this.slide,
     required this.label,
-    this.size = AppTheme.actionHeight,
+    this.size,
     super.key,
   });
 
   final RecordingSlide slide;
   final String label;
-  final double size;
+  final double? size;
 
   @override
   Widget build(BuildContext context) => SizedBox.square(
     key: slide.target,
-    dimension: size,
+    dimension: size ?? AppTheme.actionHeight,
     child: Semantics(
       label: label,
       child: ValueListenableBuilder<double>(
@@ -113,26 +110,19 @@ class SlidePauseTarget extends StatelessWidget {
     final reduced = MediaQuery.disableAnimationsOf(context);
     return TweenAnimationBuilder<double>(
       tween: Tween(end: amount),
-      duration: AppTheme.motion(context, 85),
+      duration: AppTheme.motion(context, AppMotion.press),
       curve: Curves.easeOutCubic,
       builder: (context, t, _) {
-        final fill = Color.lerp(colors.accentSoft, colors.action, t)!;
-        // Interpolating opposite foregrounds would hide the pause bars midway.
-        final bars = fill.computeLuminance() > .179
-            ? Colors.black
-            : Colors.white;
+        final target = colors.pauseTarget(t);
         return Transform.scale(
           scale: reduced ? 1 : 1 + .14 * t,
           child: DecoratedBox(
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: fill,
-              border: Border.all(
-                color: colors.action.withValues(alpha: .25 + .75 * t),
-                width: 1 + 2 * t,
-              ),
+            decoration: target.surface,
+            child: MotionIcon(
+              AppIcons.pause,
+              size: AppTheme.toolbarIconSize,
+              color: target.ink,
             ),
-            child: Icon(Icons.pause_rounded, size: 31, color: bars),
           ),
         );
       },

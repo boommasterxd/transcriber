@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../state/dictation_display.dart';
 import '../../../../state/remote_models_provider.dart';
 import '../../../../services/remote/remote_api_client.dart';
@@ -79,7 +80,7 @@ class RemoteModelOptions extends ConsumerWidget {
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 216),
       child: StateMessage(
-        icon: failed ? Icons.cloud_off_rounded : Icons.search_off_rounded,
+        icon: failed ? AppIcons.cloudOff : AppIcons.searchX,
         title: failed ? strings.modelLoadFailed : strings.noModels,
         detail: failed ? strings.modelLoadHelp : null,
       ),

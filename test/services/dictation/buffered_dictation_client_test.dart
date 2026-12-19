@@ -101,7 +101,7 @@ Future<void> _gemini() async {
   expect(wave.sublist(wave.length - 3), [29, 7, 8]);
   expect(request['model'], _google.modelId);
   expect(request['store'], isFalse);
-  expect(input.first['text'], contains('Language: de.'));
+  expect(input.first['text'], contains('Main language: German.'));
   expect(input.first['text'], contains('Lübeck'));
   expect(request.containsKey('generation_config'), isFalse);
   expect(transport.requests.single.contentLength, bodies.single.length);
@@ -139,7 +139,7 @@ Future<void> _advanced() async {
       credentials: const DictationCredentials('asr', cleanup: 'editor'),
       languageCode: _google.languageCode,
       speech: _google.speech.copyWith(
-        dictation: CleanupMode.advanced,
+        cleanup: const CleanupModes(dictation: CleanupMode.advanced),
         editor: (provider: RemoteProviderId.openai, modelId: 'gpt-4.1-mini'),
       ),
     ),

@@ -1,12 +1,14 @@
 import 'dart:io';
 import 'dart:async';
 
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart';
 import 'package:transcriber/data/database/app_database.dart';
 import 'package:transcriber/data/models/app_settings.dart';
 import 'package:transcriber/data/models/remote_provider.dart';
+import 'package:transcriber/data/models/speech_preferences.dart';
 import 'package:transcriber/data/repositories/settings_repository.dart';
 import 'package:transcriber/services/audio/audio_recorder_service.dart';
 import 'package:transcriber/services/remote/remote_audio_limits.dart';
@@ -77,6 +79,24 @@ void _registerLimitTests(_RecordingFixture fixture) {
 }
 
 void _registerStartTests(_RecordingFixture fixture) {
+  testWidgets('a quick stop owns the take before live approval loads', (
+    tester,
+  ) async {
+    final repository = _DelayedPreferences(fixture.database);
+    fixture.container.dispose();
+    fixture.container = fixture.createContainer(repository);
+    final starting = fixture.controller.start();
+    await tester.idle();
+    expect(fixture.state.active, isTrue);
+    expect(await starting, isTrue);
+    final take = await fixture.controller.stop();
+    expect(take?.path, fixture.recorder.path);
+    expect(take?.live, isNull);
+    repository.pending.complete(SpeechPreferences.fresh);
+    await tester.idle();
+    expect(repository.requestedProviders, isEmpty);
+  });
+
   test('refuses to start without microphone permission', () async {
     fixture.recorder.permission = false;
 
@@ -97,6 +117,15 @@ void _registerStartTests(_RecordingFixture fixture) {
   });
 }
 
+final class _DelayedPreferences extends FakeSettingsRepository {
+  _DelayedPreferences(super.database);
+
+  final pending = Completer<SpeechPreferences>();
+
+  @override
+  Future<SpeechPreferences> speechPreferences() => pending.future;
+}
+
 class _RecordingFixture {
   late Directory root;
   late AppDatabase database;
@@ -104,6 +133,7 @@ class _RecordingFixture {
   late _StartedRecorder recorder;
 
   Future<void> setUp() async {
+    FlutterSecureStorage.setMockInitialValues({});
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
           const MethodChannel('com.llfbandit.record/messages'),
@@ -116,9 +146,17 @@ class _RecordingFixture {
     );
     database = createTestDatabase();
     recorder = _StartedRecorder(AudioCacheManager(paths: Future.value(paths)));
-    container = ProviderContainer(
+    container = createContainer();
+  }
+
+  ProviderContainer createContainer([SettingsRepository? repository]) {
+    return ProviderContainer(
       overrides: [
+        if (repository != null)
+          settingsRepositoryProvider.overrideWithValue(repository),
         audioRecorderProvider.overrideWithValue(recorder),
+        databaseProvider.overrideWithValue(database),
+        initialSettingsProvider.overrideWithValue(const AppSettings()),
         settingsControllerProvider.overrideWith(TestSettingsController.new),
       ],
     );

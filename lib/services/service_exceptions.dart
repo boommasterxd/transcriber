@@ -12,6 +12,12 @@ class RemoteApiException extends ServiceException {
   final int? statusCode;
 }
 
+/// A completed request explicitly returned blank text.
+class EmptyTranscriptException extends RemoteApiException {
+  const EmptyTranscriptException(super.message, {this.live = false});
+  final bool live;
+}
+
 /// No API key configured for the active provider.
 class MissingApiKeyException extends ServiceException {
   const MissingApiKeyException(super.message);

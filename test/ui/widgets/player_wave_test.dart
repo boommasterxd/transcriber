@@ -18,8 +18,10 @@ void main() {
             builder: (context, setState) => PlayerWave(
               progress: position,
               playing: true,
-              label: 'Playback position',
-              semanticFormatterCallback: (value) => '${(value * 60).round()} s',
+              semantics: (
+                label: 'Playback position',
+                format: (value) => '${(value * 60).round()} s',
+              ),
               onSeek: (value) => setState(() => position = value),
             ),
           ),

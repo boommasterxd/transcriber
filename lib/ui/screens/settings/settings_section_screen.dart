@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/l10n/app_strings.dart';
 import '../../../state/settings_controller.dart';
-import '../../widgets/surfaces.dart';
+import '../../widgets/preference_layout.dart';
 import 'widgets/appearance_section.dart';
 import 'widgets/feature_tip_settings.dart';
 import 'widgets/keyboard_section.dart';
@@ -13,14 +13,19 @@ import 'widgets/settings_page.dart';
 
 enum SettingsCategory { keyboard, pill, general }
 
-List<Widget> generalPreferences(AppStrings strings) => [
-  SectionLabel(strings.setAppear),
+List<Widget> appearanceAndLanguage(AppStrings strings) => [
+  PreferenceHeading(strings.setAppear),
+  const SizedBox(height: 6),
   const AppearanceSection(),
-  SectionLabel(strings.setLang),
+  PreferenceHeading(strings.setLang),
   const LanguageSection(),
-  SectionLabel(strings.setPriv),
+];
+
+List<Widget> generalPreferences(AppStrings strings) => [
+  ...appearanceAndLanguage(strings),
+  PreferenceHeading(strings.setPriv),
   const PrivacySection(),
-  SectionLabel(strings.hintTitle),
+  PreferenceHeading(strings.hintTitle),
   const FeatureTipSettings(),
 ];
 

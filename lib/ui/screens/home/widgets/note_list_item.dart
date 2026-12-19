@@ -1,16 +1,21 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/platform.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/theme/hover_icon.dart';
 import '../../../../core/utils/formatting.dart';
 import '../../../../data/models/note_history.dart';
 import '../../../widgets/keyboard_action_target.dart';
 import '../../../widgets/note_source_mark.dart';
+import '../../../widgets/selection_track.dart';
+import '../../../widgets/transcript_title.dart';
 import '../note_presentation.dart';
+import 'note_context_menu.dart';
 
-/// The source, age and duration stay visible. Full model names are available
-/// on long press and in the note's processing details.
+/// The transcript excerpt and timestamp help distinguish similar titles.
 class NoteListItem extends StatelessWidget {
   const NoteListItem({
     super.key,
@@ -29,92 +34,113 @@ class NoteListItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(20);
+    final radius = BorderRadius.circular(isDesktop ? 12 : 20);
     final compact = MediaQuery.textScalerOf(context).scale(17) > 22;
     return MergeSemantics(
       child: Semantics(
         selected: selected,
-        child: Tooltip(
-          message: note.modelShort,
-          child: RowFocusOutline(
-            radius: radius,
-            child: _row(context, radius, compact),
+        label: noteSourceLabel(note.source, strings),
+        child: NoteContextMenu(
+          id: note.id,
+          strings: strings,
+          onOpen: onTap,
+          builder: (menuOpen) => Tooltip(
+            triggerMode: TooltipTriggerMode.manual,
+            message: note.modelShort,
+            child: SelectionTarget(
+              selected: selected,
+              radius: radius,
+              child: KeyboardActionTarget.row(
+                radius: radius,
+                onTap: onTap,
+                child: _row(context, radius, compact, menuOpen),
+              ),
+            ),
           ),
         ),
       ),
     );
   }
 
-  Widget _row(BuildContext context, BorderRadius radius, bool compact) {
-    final p = context.palette;
+  Widget _row(
+    BuildContext context,
+    BorderRadius radius,
+    bool compact,
+    bool menuOpen,
+  ) {
+    final inset = isDesktop ? 10.0 : 12.0;
+    final mark = isDesktop ? 32.0 : 44.0;
+    final gap = isDesktop ? 10.0 : 14.0;
     return Material(
-      color: selected ? p.accentSoft : Colors.transparent,
+      color: menuOpen ? Theme.of(context).hoverColor : Colors.transparent,
       borderRadius: radius,
-      animationDuration: AppTheme.motion(context, 160),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: radius,
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
-              child: Row(
-                children: [
-                  if (!compact) ...[
-                    NoteSourceMark(source: note.source, selected: selected),
-                    const SizedBox(width: 14),
-                  ],
-                  Expanded(
-                    child: _NoteText(note: note, strings: strings),
+      animationDuration: AppTheme.motion(context),
+      child: Column(
+        children: [
+          Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: inset,
+              vertical: isDesktop ? 8 : 13,
+            ),
+            child: Row(
+              children: [
+                if (!compact) ...[
+                  NoteSourceMark(
+                    source: note.source,
+                    selected: selected,
+                    size: mark,
                   ),
-                  const SizedBox(width: 10),
-                  _NoteStats(note: note, strings: strings),
+                  SizedBox(width: gap),
                 ],
-              ),
+                Expanded(child: _NoteText(note: note)),
+                const SizedBox(width: 10),
+                _NoteStats(note: note, strings: strings),
+              ],
             ),
-            Padding(
-              padding: EdgeInsets.only(left: compact ? 12 : 70, right: 12),
-              child: AnimatedOpacity(
-                curve: AppMotion.fade,
-                opacity: isLast || selected ? 0 : 1,
-                duration: AppTheme.motion(context, 160),
-                child: Divider(height: 1, thickness: 0.7, color: p.line),
-              ),
+          ),
+          Padding(
+            padding: EdgeInsets.only(
+              left: compact ? inset : inset + mark + gap,
+              right: inset,
             ),
-          ],
-        ),
+            child: AnimatedOpacity(
+              curve: AppMotion.fade,
+              opacity: isLast || selected ? 0 : 1,
+              duration: AppTheme.motion(context),
+              child: const Divider(height: 1),
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
 class _NoteText extends StatelessWidget {
-  const _NoteText({required this.note, required this.strings});
+  const _NoteText({required this.note});
 
   final NoteHistoryEntry note;
-  final AppStrings strings;
-
   @override
   Widget build(BuildContext context) {
     final type = Theme.of(context).textTheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        TranscriptTitle(note.title, style: type.titleMedium),
+        SizedBox(height: isDesktop ? 2 : 4),
+        if (note.preview.isNotEmpty)
+          Text(
+            note.preview,
+            style: type.bodySmall?.copyWith(color: context.palette.ink),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
         Text(
-          note.title,
-          maxLines: MediaQuery.textScalerOf(context).scale(17) > 22 ? 3 : 2,
-          overflow: TextOverflow.ellipsis,
-          style: type.titleMedium,
-        ),
-        const SizedBox(height: 4),
-        Text(
-          noteSubtitle(note, strings: strings),
+          noteTimestamp(context, note.createdAt),
           style: type.bodySmall,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
-        if (note.titleIsAiGenerated == true)
-          Text(strings.aiGeneratedTitle, style: type.bodySmall),
       ],
     );
   }
@@ -134,17 +160,17 @@ class _NoteStats extends StatelessWidget {
         formatDuration(note.durationSec),
         style: AppTheme.mono(
           color: context.palette.muted,
-          size: 14,
+          size: isDesktop ? 13 : 14,
           weight: FontWeight.w500,
         ),
       ),
       if (note.todoCount > 0) ...[
-        const SizedBox(height: 5),
+        SizedBox(height: isDesktop ? 2 : 5),
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              Icons.checklist_rounded,
+            MotionIcon(
+              AppIcons.listChecks,
               size: 17,
               color: context.palette.accentDeep,
             ),

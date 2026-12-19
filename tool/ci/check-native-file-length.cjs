@@ -18,7 +18,27 @@ function countLines(source) {
 function checkNativeFileLengths(cwd = process.cwd()) {
   const output = childProcess.execFileSync(
     'git',
-    ['ls-files', '--cached', '--others', '--exclude-standard', '-z', '--', '*.kt', '*.kts', '*.java', '*.sh'],
+    [
+      'ls-files',
+      '--cached',
+      '--others',
+      '--exclude-standard',
+      '-z',
+      '--',
+      '*.kt',
+      '*.kts',
+      '*.java',
+      '*.sh',
+      '*.ps1',
+      '*.nsi',
+      '*.cc',
+      '*.cpp',
+      '*.h',
+      '*.cmake',
+      '*/CMakeLists.txt',
+      'tool/package/linux/AppRun',
+      '*.spec',
+    ],
     { cwd, encoding: 'utf8', timeout: 5000, maxBuffer: 256 * 1024, stdio: ['ignore', 'pipe', 'pipe'] },
   );
   if (output && !output.endsWith('\0')) {

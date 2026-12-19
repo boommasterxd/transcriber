@@ -2,31 +2,33 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/app_dictation_focus.dart';
 import '../../../../core/l10n/app_strings.dart';
-import '../../../../core/theme/app_palette.dart';
+import '../../../../core/theme/app_icons.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../../data/models/speech_preferences.dart';
 import '../../../../state/settings_controller.dart';
 import '../../../../state/speech_preferences_controller.dart';
-import '../../../widgets/motion.dart';
-import '../../../widgets/state_message.dart';
-import '../../../widgets/glass.dart';
+import '../../../widgets/buttons.dart';
 import '../../../widgets/motion_transition.dart';
+import '../../../widgets/pill_input.dart';
+import '../../../widgets/state_message.dart';
 
 /// The keyboard action and the trailing button submit the same edit.
 /// New entries keep focus so a list can be entered without reopening a sheet.
 class WordEditor extends ConsumerStatefulWidget {
-  const WordEditor({super.key, this.previous, this.onDone});
+  const WordEditor({super.key, this.previous, required this.onDone});
 
   final String? previous;
-  final VoidCallback? onDone;
+  final VoidCallback onDone;
 
   @override
   ConsumerState<WordEditor> createState() => _WordEditorState();
 }
 
 class _WordEditorState extends ConsumerState<WordEditor> {
-  late final _controller = TextEditingController(text: widget.previous);
-  final _focus = FocusNode();
+  late final _controller = _WordController(text: widget.previous);
+  final _focus = AppDictationFocus();
   String? _error;
   bool _busy = false;
   bool get _editing => widget.previous != null;
@@ -75,7 +77,7 @@ class _WordEditorState extends ConsumerState<WordEditor> {
     });
     if (!saved) return;
     if (_editing) {
-      widget.onDone?.call();
+      widget.onDone();
     } else {
       _controller.clear();
       _focus.requestFocus();
@@ -85,59 +87,31 @@ class _WordEditorState extends ConsumerState<WordEditor> {
   @override
   Widget build(BuildContext context) {
     final s = ref.watch(stringsProvider);
-    final p = context.palette;
-    final content = Row(
-      children: [
-        if (_editing)
-          IconButton(
-            tooltip: s.cancel,
-            onPressed: _busy ? null : widget.onDone,
-            icon: const Icon(Icons.close_rounded, size: 20),
-          )
-        else
-          const SizedBox(width: 19),
-        Expanded(
-          child: CallbackShortcuts(
-            bindings: {
-              const SingleActivator(LogicalKeyboardKey.enter): _submit,
-              const SingleActivator(LogicalKeyboardKey.numpadEnter): _submit,
-            },
-            child: MotionSize(child: _field(s)),
-          ),
-        ),
-        ValueListenableBuilder(
-          valueListenable: _controller,
-          builder: (_, value, _) {
-            final filled = value.text.trim().isNotEmpty;
-            return IconButton.filled(
-              tooltip: _editing ? s.shSave : s.wordAdd,
-              onPressed: _busy ? null : _submit,
-              style: IconButton.styleFrom(
-                backgroundColor: filled ? p.action : p.accentSoft,
-                foregroundColor: filled ? p.onAction : p.accentDeep,
-              ),
-              icon: MotionSwap(
-                value: _busy,
-                child: _busy
-                    ? BusyDots(label: s.loading, width: 23)
-                    : Icon(_editing ? Icons.check_rounded : Icons.add_rounded),
-              ),
-            );
-          },
-        ),
-      ],
-    );
+    final field = _field(s);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (_editing)
-          Padding(padding: const EdgeInsets.all(4), child: content)
-        else
-          GlassSurface(
-            radius: 30,
-            padding: const EdgeInsets.all(5),
-            child: content,
-          ),
+        CallbackShortcuts(
+          bindings: {
+            const SingleActivator(LogicalKeyboardKey.enter): _submit,
+            const SingleActivator(LogicalKeyboardKey.numpadEnter): _submit,
+            if (!_busy)
+              const SingleActivator(LogicalKeyboardKey.escape): widget.onDone,
+          },
+          child: _editing
+              ? field
+              : Row(
+                  spacing: AppTheme.toolbarGap,
+                  children: [
+                    Expanded(child: field),
+                    IconCircleButton(
+                      icon: AppIcons.x,
+                      semanticLabel: s.actionClose,
+                      onTap: widget.onDone,
+                    ),
+                  ],
+                ),
+        ),
         MotionReveal(
           child: _error == null
               ? null
@@ -150,31 +124,119 @@ class _WordEditorState extends ConsumerState<WordEditor> {
     );
   }
 
-  Widget _field(AppStrings s) => TextField(
+  Widget _field(AppStrings s) {
+    final style = AppFields.text(context);
+    final decoration = pillInput(
+      context,
+      hint: _editing ? s.wordEdit : null,
+      leading: _editing
+          ? fieldAction(
+              tooltip: s.cancel,
+              onPressed: _busy ? null : widget.onDone,
+              icon: AppIcons.x,
+            )
+          : fieldIcon(AppIcons.bookOpen),
+      trailing: fieldSubmit(
+        context,
+        tooltip: _editing ? s.shSave : s.wordAdd,
+        loadingLabel: s.loading,
+        onPressed: _busy ? null : _submit,
+      ),
+    );
+    if (_editing) return _input(style, decoration);
+    return TextFieldTapRegion(
+      child: GestureDetector(
+        excludeFromSemantics: true,
+        onTap: _focus.requestFocus,
+        child: ListenableBuilder(
+          listenable: _focus,
+          builder: (context, child) => InputDecorator(
+            decoration: decoration,
+            baseStyle: style,
+            isFocused: _focus.hasFocus,
+            textAlignVertical: AppFields.alignment,
+            child: child,
+          ),
+          child: _terms(style, decoration.hintStyle, s.wordHint),
+        ),
+      ),
+    );
+  }
+
+  // Only the text scrolls. Leave the book and submit button in their slots.
+  Widget _terms(TextStyle? style, TextStyle? hintStyle, String hint) =>
+      LayoutBuilder(
+        builder: (context, bounds) => ScrollConfiguration(
+          behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minWidth: bounds.maxWidth),
+              child: IntrinsicWidth(
+                child: _input(
+                  style,
+                  AppFields.embedded(
+                    ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: bounds.maxWidth),
+                      child: Text(
+                        hint,
+                        style: hintStyle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+  Widget _input(TextStyle? style, InputDecoration decoration) => TextField(
     controller: _controller,
     focusNode: _focus,
-    autofocus: _editing,
+    autofocus: true,
     readOnly: _busy,
     autocorrect: false,
     enableSuggestions: false,
     enableIMEPersonalizedLearning: false,
-    maxLines: _editing ? 1 : 4,
+    textAlignVertical: AppFields.alignment,
+    style: style,
+    maxLines: _editing ? 1 : null,
     minLines: 1,
+    keyboardType: TextInputType.text,
     textInputAction: TextInputAction.done,
     onEditingComplete: _submit,
     onChanged: (_) {
       if (_error != null) setState(() => _error = null);
     },
-    decoration: InputDecoration(
-      isDense: true,
-      filled: false,
-      contentPadding: const EdgeInsets.symmetric(vertical: 13),
-      border: InputBorder.none,
-      focusedBorder: InputBorder.none,
-      enabledBorder: InputBorder.none,
-      hintText: _editing ? s.wordEdit : s.wordHint,
-      hintStyle: Theme.of(context).textTheme.bodyLarge
-          ?.copyWith(color: context.palette.muted),
-    ),
+    decoration: decoration,
   );
+}
+
+/// Flutter's single-line input formatter discards pasted line separators.
+/// Keep them in the value, displaying one glyph per code unit for selection.
+class _WordController extends TextEditingController {
+  _WordController({super.text});
+  static final _breaks = RegExp(r'[\r\n\u0085\u2028\u2029]');
+
+  @override
+  TextSpan buildTextSpan({
+    required BuildContext context,
+    TextStyle? style,
+    required bool withComposing,
+  }) {
+    if (!text.contains(_breaks)) {
+      return super.buildTextSpan(
+        context: context,
+        style: style,
+        withComposing: withComposing,
+      );
+    }
+    return TextSpan(
+      text: text.replaceAll('\r\n', ' ·').replaceAll(_breaks, '·'),
+      style: style,
+    );
+  }
 }

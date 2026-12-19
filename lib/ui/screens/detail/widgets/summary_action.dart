@@ -2,14 +2,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/platform.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_palette.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../../../../core/theme/hover_icon.dart';
 import '../../../../data/catalog/model_name.dart';
 import '../../../../data/models/transcript_note.dart';
 import '../../../../services/processing/processing_profile.dart';
 import '../../../../state/connections_controller.dart';
 import '../../../../state/note_summary_controller.dart';
 import '../../../../state/settings_controller.dart';
-import '../../../route_motion.dart';
+import '../../../navigation_routes.dart';
+import '../../../widgets/hover_group.dart';
 import '../../../widgets/motion.dart';
 import '../../../widgets/motion_transition.dart';
 import '../../../widgets/model_label.dart';
@@ -112,18 +117,21 @@ class SummaryAction extends ConsumerWidget {
         clipBehavior: Clip.antiAlias,
         child: Ink(
           decoration: decoration,
-          child: InkWell(
-            onTap: phase.busy ? null : run,
-            child: _row(
-              _mark(context),
-              MotionSize(
-                alignment: AlignmentDirectional.centerStart,
-                child: MotionPane(
-                  value: (phase, needsKey),
-                  child: _label(context, strings, target, needsKey),
+          child: HoverTarget(
+            enabled: !phase.busy,
+            child: InkWell(
+              onTap: phase.busy ? null : run,
+              child: _row(
+                _mark(context),
+                MotionSize(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: MotionPane(
+                    value: (phase, needsKey),
+                    child: _label(context, strings, target, needsKey),
+                  ),
                 ),
+                _action(context, strings, controller.cancel),
               ),
-              _action(context, strings, controller.cancel),
             ),
           ),
         ),
@@ -132,7 +140,7 @@ class SummaryAction extends ConsumerWidget {
   }
 
   static Widget _row(Widget mark, Widget label, [Widget? trailing]) => Padding(
-    padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
     child: Row(
       children: [
         mark,
@@ -148,21 +156,21 @@ class SummaryAction extends ConsumerWidget {
     AppStrings strings,
     VoidCallback cancel,
   ) => SizedBox.square(
-    dimension: kMinInteractiveDimension,
+    dimension: AppTheme.controlExtent,
     child: MotionSwap(
       value: (phase == SummaryPhase.requesting, phase.busy),
       child: phase == SummaryPhase.requesting
           ? IconButton(
               onPressed: cancel,
               tooltip: strings.cancel,
-              icon: const Icon(Icons.stop_circle_outlined),
+              icon: const MotionIcon(AppIcons.circleStop),
             )
           : !phase.busy
           ? Padding(
-              padding: const EdgeInsets.all(14),
-              child: Icon(
-                Icons.arrow_forward_rounded,
-                size: 20,
+              padding: EdgeInsets.all(isDesktop ? 7 : 14),
+              child: MotionIcon(
+                AppIcons.arrowRight,
+                size: isDesktop ? 18 : 20,
                 color: context.palette.action,
               ),
             )
@@ -177,8 +185,8 @@ class SummaryAction extends ConsumerWidget {
       value: phase.busy,
       child: phase.busy
           ? const VoiceRibbon(height: 40, moving: true)
-          : Icon(
-              Icons.auto_awesome_rounded,
+          : MotionIcon(
+              AppIcons.sparkles,
               color: context.palette.action,
               size: 25,
             ),
@@ -253,8 +261,7 @@ class SummaryAction extends ConsumerWidget {
   }
 
   Future<void> _connect(BuildContext context, WidgetRef ref) async {
-    await Navigator.of(context)
-        .push<void>(fadeSlideRoute(context, const ApiKeysScreen()));
+    await openSettingsRoute(context, initialPage: const ApiKeysScreen());
     if (context.mounted) ref.invalidate(noteSummaryProvider(note.id));
   }
 }

@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/theme/app_icons.dart';
 import '../../core/theme/app_palette.dart';
+import '../../core/theme/hover_icon.dart';
 import '../../data/models/transcript_note.dart';
 
 /// The same source glyph follows each item from the library to its reader.
@@ -20,21 +22,21 @@ class NoteSourceMark extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final icon = switch (source) {
-      NoteSource.recording => Icons.graphic_eq_rounded,
-      NoteSource.shared => Icons.chat_bubble_outline_rounded,
-      NoteSource.file => Icons.audio_file_outlined,
+      NoteSource.recording => AppIcons.audioLines,
+      NoteSource.shared => AppIcons.messageSquare,
+      NoteSource.file => AppIcons.fileAudio,
     };
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: selected ? p.action : p.accentSoft,
+        color: selected ? p.controlFill : p.accentSoft,
       ),
-      child: Icon(
+      child: MotionIcon(
         icon,
         size: size * .53,
-        color: selected ? p.onAction : p.accentDeep,
+        color: selected ? p.onControlFill : p.accentDeep,
       ),
     );
   }

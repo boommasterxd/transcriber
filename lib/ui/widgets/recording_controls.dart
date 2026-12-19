@@ -1,11 +1,16 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/l10n/app_strings.dart';
+import '../../core/platform.dart';
+import '../../core/theme/app_icons.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/theme/hover_icon.dart';
+import 'hover_group.dart';
 import 'motion_transition.dart';
 import 'buttons.dart';
 import 'glass.dart';
+import 'motion_icons.dart';
 import 'recording_slide.dart';
 
 enum RecordControlMode { normal, holding, review, preparing }
@@ -36,7 +41,7 @@ class RecordControls extends StatelessWidget {
       constraints: BoxConstraints(maxWidth: compact ? 380 : AppTheme.dockWidth),
       child: GlassSurface(
         floating: !compact,
-        padding: const EdgeInsets.all(6),
+        padding: EdgeInsets.all(AppTheme.dockPadding),
         child: compact
             ? _buttons(context)
             : MotionSize(
@@ -51,7 +56,7 @@ class RecordControls extends StatelessWidget {
                     ),
                     RecordControlMode.preparing => PillButton(
                       label: strings.tabRecord,
-                      icon: Icons.mic_rounded,
+                      icon: AppIcons.mic,
                       onTap: null,
                     ),
                     _ => _buttons(context),
@@ -65,74 +70,76 @@ class RecordControls extends StatelessWidget {
   Widget _buttons(BuildContext context) {
     final palette = context.palette;
     final pauseLabel = paused ? strings.recResume : strings.recPause;
-    final pauseIcon = paused ? Icons.play_arrow_rounded : Icons.pause_rounded;
-    return Row(
-      children: [
-        if (compact)
-          IconButton(
-            tooltip: strings.recCancel,
-            onPressed: actions.cancel,
-            color: palette.coralInk,
-            icon: const Icon(Icons.delete_outline_rounded),
-          ),
-        if (!compact && paused && !finished)
-          Expanded(
-            flex: 5,
-            child: Padding(
-              padding: const EdgeInsetsDirectional.only(end: 6),
-              child: TextButton.icon(
-                key: actions.resumeKey,
-                style: TextButton.styleFrom(
-                  minimumSize: const Size(
-                    kMinInteractiveDimension,
-                    AppTheme.actionHeight,
+    return HoverGroup(
+      child: Row(
+        children: [
+          if (compact)
+            HoverTarget.pill(
+              child: IconButton(
+                tooltip: strings.recCancel,
+                onPressed: actions.cancel,
+                icon: const MotionIcon.action(AppIcons.trash2),
+              ),
+            ),
+          if (!compact && paused && !finished)
+            Expanded(
+              flex: 5,
+              child: Padding(
+                padding: const EdgeInsetsDirectional.only(end: 6),
+                child: HoverTarget.pill(
+                  child: TextButton.icon(
+                    key: actions.resumeKey,
+                    style: palette.resumeAction,
+                    onPressed: actions.togglePause,
+                    icon: MotionIcon(AppIcons.play, size: isDesktop ? 18 : 23),
+                    label: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(pauseLabel),
+                    ),
                   ),
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  backgroundColor: palette.accentSoft,
-                  foregroundColor: palette.accentDeep,
                 ),
-                onPressed: actions.togglePause,
-                icon: const Icon(Icons.play_arrow_rounded, size: 23),
-                label: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(pauseLabel),
+              ),
+            )
+          else if (!compact)
+            MotionReveal(
+              axis: Axis.horizontal,
+              child: finished
+                  ? null
+                  : Padding(
+                      padding: const EdgeInsetsDirectional.only(end: 6),
+                      child: HoverTarget.pill(
+                        child: IconButton(
+                          tooltip: pauseLabel,
+                          onPressed: actions.togglePause,
+                          style: AppButtons.squareAction,
+                          icon: MotionIcon(
+                            AppIcons.pause,
+                            size: AppTheme.toolbarIconSize,
+                          ),
+                        ),
+                      ),
+                    ),
+            )
+          else
+            const SizedBox(width: 6),
+          Expanded(flex: 6, child: _stopButton(context)),
+          if (compact) ...[
+            const SizedBox(width: 6),
+            PlaybackSymbol(
+              play: paused,
+              size: AppTheme.toolbarIconSize,
+              button: (icon) => HoverTarget.pill(
+                child: IconButton(
+                  key: actions.resumeKey,
+                  tooltip: pauseLabel,
+                  onPressed: actions.togglePause,
+                  icon: icon,
                 ),
               ),
             ),
-          )
-        else if (!compact)
-          MotionReveal(
-            axis: Axis.horizontal,
-            child: finished
-                ? null
-                : Padding(
-                    padding: const EdgeInsetsDirectional.only(end: 6),
-                    child: IconButton(
-                      tooltip: pauseLabel,
-                      onPressed: actions.togglePause,
-                      style: IconButton.styleFrom(
-                        minimumSize: const Size.square(AppTheme.actionHeight),
-                      ),
-                      icon: MotionSwap(
-                        value: paused,
-                        child: Icon(pauseIcon, size: 29),
-                      ),
-                    ),
-                  ),
-          )
-        else
-          const SizedBox(width: 6),
-        Expanded(flex: 6, child: _stopButton(context)),
-        if (compact) ...[
-          const SizedBox(width: 6),
-          IconButton(
-            key: actions.resumeKey,
-            tooltip: pauseLabel,
-            onPressed: actions.togglePause,
-            icon: MotionSwap(value: paused, child: Icon(pauseIcon, size: 26)),
-          ),
+          ],
         ],
-      ],
+      ),
     );
   }
 
@@ -143,16 +150,18 @@ class RecordControls extends StatelessWidget {
           bounds.maxWidth <
           MediaQuery.textScalerOf(context).scale(16) * (compact ? 8 : 10.5);
       if (large && compact) {
-        return IconButton.filled(
-          tooltip: label,
-          onPressed: actions.stop,
-          icon: const Icon(Icons.stop_rounded),
+        return HoverTarget.pill(
+          child: IconButton.filled(
+            tooltip: label,
+            onPressed: actions.stop,
+            icon: const MotionIcon(AppIcons.square),
+          ),
         );
       }
       return PillButton(
         icon: large || finished || (paused && !compact)
             ? null
-            : Icons.stop_rounded,
+            : AppIcons.square,
         label: label,
         compact: compact,
         onTap: actions.stop,

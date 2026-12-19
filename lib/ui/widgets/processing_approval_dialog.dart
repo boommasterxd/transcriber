@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/l10n/app_strings.dart';
+import '../../core/theme/app_icons.dart';
+import '../../core/theme/hover_icon.dart';
 import '../../data/models/app_settings.dart';
 import '../../data/models/speech_preferences.dart';
 import 'app_dialog.dart';
@@ -17,7 +19,7 @@ Future<bool> confirmRecoveredAudio(
     context,
     AppDialog(
       title: strings.recoveredAudioTitle,
-      symbol: const Icon(Icons.audio_file_outlined),
+      symbol: const MotionIcon(AppIcons.fileAudio),
       labels: (cancel: strings.cancel, confirm: strings.recoveredAudioContinue),
       content: Column(
         mainAxisSize: MainAxisSize.min,

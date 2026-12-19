@@ -1,3 +1,5 @@
+import '../../../services/audio/live_recording.dart';
+
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -32,7 +34,16 @@ final class ProcessingNavigationRequest {
     this.fileName,
     this.knownDurationSec,
     this.approvedSpeech,
-  });
+  }) : live = null;
+
+  const ProcessingNavigationRequest.recording({
+    required this.audio,
+    required this.settings,
+    required this.knownDurationSec,
+    required this.live,
+  }) : source = NoteSource.recording,
+       fileName = null,
+       approvedSpeech = null;
 
   final ManagedAudioFile audio;
   final NoteSource source;
@@ -40,9 +51,10 @@ final class ProcessingNavigationRequest {
   final String? fileName;
   final int? knownDurationSec;
   final SpeechPreferences? approvedSpeech;
+  final RecordingTranscript? live;
 }
 
-/// Full-screen processing view that keeps the reader mounted through saving.
+/// Adaptive processing view that keeps the reader mounted through saving.
 class ProcessingScreen extends ConsumerStatefulWidget {
   const ProcessingScreen({super.key, required this.request});
 
@@ -73,11 +85,18 @@ class _ProcessingScreenState extends ConsumerState<ProcessingScreen>
   @override
   void startProcessing() {
     if (_discardedBeforeSubmission) return;
+    final snapshot = widget.request.live;
+    // Both failed and silent live attempts need a file on explicit retry.
+    // Preserve a confirmed prefix when only the remaining audio needs work.
+    final live = _submitted && snapshot?.needsFileRetry == true
+        ? null
+        : snapshot;
     processingController.run(
       ProcessingInput(
         audio: widget.request.audio,
         source: widget.request.source,
         knownDurationSec: widget.request.knownDurationSec,
+        live: live,
         settings: _settings,
         approvedSpeech: _approvedSpeech,
       ),

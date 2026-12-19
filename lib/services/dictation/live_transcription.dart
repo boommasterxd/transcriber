@@ -91,7 +91,10 @@ class LiveTranscriptionConfig {
       languageCode = source.languageCode,
       requireFinalSegments = source.requireFinalSegments,
       speech = inspectSetup && source.speech.words.isNotEmpty
-          ? SpeechPreferences(dictation: source.speech.dictation)
+          ? SpeechPreferences(
+              cleanup: CleanupModes(dictation: source.speech.dictation),
+              format: source.speech.format,
+            )
           : source.speech;
 
   final RemoteProviderId provider;
@@ -130,7 +133,9 @@ class LiveTranscriptionConfig {
       !requireFinalSegments &&
       speech.dictation == CleanupMode.automatic;
 
-  int get sampleRate =>
+  int get sampleRate => captureRate(provider, mode);
+
+  static int captureRate(RemoteProviderId provider, DictationMode mode) =>
       mode.streamsAudio && provider == RemoteProviderId.openai ? 24000 : 16000;
 }
 
@@ -175,3 +180,13 @@ abstract interface class LiveTranscriptionClient {
 typedef LiveTranscriptionClientFactory = LiveTranscriptionClient Function(
   LiveTranscriptionConfig config,
 );
+
+/// A burst of locally buffered audio must not exhaust the socket send queue.
+abstract interface class AudioBackpressure {
+  Future<void> get writesDrained;
+}
+
+Future<void> drainLiveAudio(LiveTranscriptionClient client) =>
+    client is AudioBackpressure
+    ? (client as AudioBackpressure).writesDrained
+    : Future.value();

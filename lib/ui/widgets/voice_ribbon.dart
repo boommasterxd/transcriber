@@ -1,13 +1,18 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/app_palette.dart';
+import '../../core/theme/app_theme.dart';
 import 'motion.dart';
+import 'voice_level.dart';
 
-/// The contours are illustrative. Live input controls their amplitude, while
-/// playback colors the elapsed part of a stationary track.
+/// Live and recorded audio drive the height of illustrative contours.
+/// During playback the horizontal shape stays fixed under the progress fill.
 class VoiceRibbon extends StatelessWidget {
+  static const compactHeight = 80.0;
+
   const VoiceRibbon({
     super.key,
     this.height = 120,
@@ -27,10 +32,9 @@ class VoiceRibbon extends StatelessWidget {
        phase = 0,
        progress = null;
 
-  const VoiceRibbon.track({super.key, required this.progress})
+  const VoiceRibbon.track({super.key, required this.progress, this.level})
     : height = 48,
       phase = 0,
-      level = null,
       moving = false,
       paused = false;
 
@@ -38,7 +42,7 @@ class VoiceRibbon extends StatelessWidget {
   final double phase;
   final bool moving;
   final bool paused;
-  final Animation<double>? level;
+  final ValueListenable<double>? level;
   final Animation<double>? progress;
 
   @override
@@ -50,9 +54,11 @@ class VoiceRibbon extends StatelessWidget {
     );
     return ExcludeSemantics(
       child: RepaintBoundary(
-        child: level != null || moving
+        child: progress == null && (level != null || moving)
             ? MotionLoop(
-                period: Duration(milliseconds: level == null ? 5200 : 3600),
+                period: level == null
+                    ? const Duration(milliseconds: 5200)
+                    : AppMotion.liveWave,
                 enabled: moving,
                 builder: ribbon,
               )
@@ -69,46 +75,67 @@ class _RibbonPainter extends CustomPainter {
   final AppPalette colors;
   final VoiceRibbon ribbon;
   final Animation<double> clock;
-  Size? _trackSize;
-  Path? _trackPath;
+  final _path = Path();
+  final _stroke = Paint()..style = PaintingStyle.stroke;
+  Size? _size;
 
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
-    final paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round
-      ..strokeWidth = size.height < 80 ? 1 : 1.15
-      ..shader = _gradient().createShader(Offset.zero & size);
-    if (ribbon.progress == null) {
-      canvas.drawPath(_trace(size), paint);
+    final playback = ribbon.progress != null;
+    final width = size.height < VoiceRibbon.compactHeight ? 1.0 : 1.15;
+    // Live audio changes the contour, playback changes the gradient. Keep the
+    // other half fixed until a resize or a new delegate (e.g. a theme change).
+    if (_size != size) {
+      _size = size;
+      if (playback) {
+        _trace(size, 1);
+      } else {
+        _stroke
+          ..strokeCap = StrokeCap.round
+          ..strokeWidth = width
+          ..shader = _gradient().createShader(Offset.zero & size);
+      }
+    }
+    if (!playback) {
+      _trace(size, ribbon.level?.value ?? 1);
+      canvas.drawPath(_path, _stroke);
       return;
     }
-    if (_trackSize != size) {
-      _trackSize = size;
-      _trackPath = _trace(size);
-    }
-    canvas.drawPath(_trackPath!, paint);
+    // Scale around the midline without rebuilding the mesh or changing layout.
+    final gain = (ribbon.level?.value ?? 1.0).clamp(
+      minimumVoiceAmplitude,
+      compactVoicePeak,
+    );
+    // Keep the line legible in silence without widening the ends of the track.
+    _stroke
+      ..shader = _gradient().createShader(Offset.zero & size)
+      ..strokeWidth = width / gain;
+    canvas
+      ..save()
+      ..translate(0, size.height * (1 - gain) / 2)
+      ..scale(1, gain)
+      ..drawPath(_path, _stroke)
+      ..restore();
   }
 
-  Path _trace(Size size) {
-    final compact = size.height < 80;
+  void _trace(Size size, double gain) {
+    final compact = size.height < VoiceRibbon.compactHeight;
     final lines = compact ? _compactContours : _contours;
     final angle = (ribbon.phase - clock.value) * 2 * math.pi;
-    final amplitude = (ribbon.level?.value ?? 1) * size.height;
+    final amplitude = gain * size.height;
     final sine = math.sin(angle) * amplitude;
     final cosine = math.cos(angle) * amplitude;
-    final path = Path();
+    _path.reset();
     final center = size.height / 2;
     final stride = size.width / _samples;
     for (final line in lines) {
-      path.moveTo(0, center);
+      _path.moveTo(0, center);
       for (var index = 0; index < _samples; index++) {
         final (a, b) = line[index];
-        path.lineTo(stride * (index + 1), center + a * cosine + b * sine);
+        _path.lineTo(stride * (index + 1), center + a * cosine + b * sine);
       }
     }
-    return path;
   }
 
   LinearGradient _gradient() {

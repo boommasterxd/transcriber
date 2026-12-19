@@ -42,9 +42,11 @@ void main() {
       await tester.enterText(editor, query);
       await tester.pump(const Duration(milliseconds: 180));
       await tester.pumpAndSettle();
-      expect(find.text('Design meeting'), findsNothing);
+      expect(findTranscriptTitle('Design meeting'), findsNothing);
       expect(
-        find.text(layout == 'phone' ? 'Project review' : strings.noResults),
+        layout == 'phone'
+            ? findTranscriptTitle('Project review')
+            : find.text(strings.noResults),
         findsOneWidget,
       );
       expect(tester.widget<EditableText>(editor).focusNode, same(focus));
@@ -55,7 +57,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 200));
       await tester.pumpAndSettle();
       expect(editor, findsNothing);
-      expect(find.text('Design meeting'), findsOneWidget);
+      expect(findTranscriptTitle('Design meeting'), findsOneWidget);
     });
   }
 }

@@ -1,9 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/platform.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../services/remote/remote_api_client.dart';
 import '../../../widgets/model_label.dart';
 import '../../../widgets/pressable_scale.dart';
+import '../../../widgets/preference_layout.dart';
 
 /// Activates a model choice independently of keyboard focus traversal.
 class RemoteModelOption extends StatelessWidget {
@@ -23,7 +26,7 @@ class RemoteModelOption extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    final radius = BorderRadius.circular(18);
+    final radius = PreferenceLayout.radius;
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       child: PressableScale(
@@ -36,8 +39,8 @@ class RemoteModelOption extends StatelessWidget {
           inMutuallyExclusiveGroup: true,
         ),
         child: Container(
-          constraints: const BoxConstraints(minHeight: 54),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          constraints: BoxConstraints(minHeight: PreferenceLayout.rowHeight),
+          padding: PreferenceLayout.padding,
           decoration: BoxDecoration(
             color: selected ? palette.accentSoft : null,
             borderRadius: radius,
@@ -47,7 +50,7 @@ class RemoteModelOption extends StatelessWidget {
               Expanded(child: _label(context)),
               if (selected) ...[
                 const SizedBox(width: 10),
-                Icon(Icons.check_rounded, color: palette.accentDeep, size: 23),
+                PreferenceIcon(AppIcons.check, color: palette.accentDeep),
               ],
             ],
           ),
@@ -64,7 +67,7 @@ class RemoteModelOption extends StatelessWidget {
         model.display,
         modelId: model.id,
         style: TextStyle(
-          fontSize: 16,
+          fontSize: isDesktop ? 14 : 16,
           fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
           letterSpacing: -0.2,
           color: context.palette.ink,

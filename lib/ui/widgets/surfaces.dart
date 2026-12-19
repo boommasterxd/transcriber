@@ -1,61 +1,37 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/platform.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_theme.dart';
 
-/// Keep large headings legible on narrow panes without constraining body text.
-class ScreenTitle extends StatelessWidget {
-  const ScreenTitle(this.title, {super.key, this.large = false});
-  final String title;
-  final bool large;
-
-  @override
-  Widget build(BuildContext context) {
-    final type = Theme.of(context).textTheme;
-    final preferred = large ? type.headlineLarge : type.headlineMedium;
-    final scaled = MediaQuery.textScalerOf(context).scale(large ? 34 : 28);
-    return Semantics(
-      header: true,
-      child: LayoutBuilder(
-        builder: (context, bounds) {
-          final style = bounds.maxWidth < scaled * 6.2
-              ? type.titleLarge
-              : preferred;
-          return Text(title, style: style);
-        },
-      ),
-    );
-  }
-}
-
-/// A quiet group for related controls, with no elevation over the canvas.
+/// One self-contained result, preview or status. Ordinary rows stay flat.
 class SurfaceCard extends StatelessWidget {
   const SurfaceCard({
     super.key,
     required this.child,
     this.padding,
-    this.radius = AppTheme.radiusCard,
+    this.highlighted = false,
     this.clip = false,
   });
 
   final Widget child;
   final EdgeInsetsGeometry? padding;
-  final double radius;
+  final bool highlighted;
   final bool clip;
 
+  /// Slivers use the same surface without wrapping lazy content in a box.
+  static BoxDecoration decoration(
+    BuildContext context, {
+    bool highlighted = false,
+  }) => context.palette.cardSurface(highlighted: highlighted);
+
   @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    return Container(
-      padding: padding,
-      clipBehavior: clip ? Clip.antiAlias : Clip.none,
-      decoration: BoxDecoration(
-        color: palette.surface,
-        borderRadius: BorderRadius.circular(radius),
-      ),
-      child: child,
-    );
-  }
+  Widget build(BuildContext context) => Container(
+    padding: padding ?? EdgeInsets.all(AppTheme.cardInset),
+    clipBehavior: clip ? Clip.antiAlias : Clip.none,
+    decoration: decoration(context, highlighted: highlighted),
+    child: child,
+  );
 }
 
 /// A section heading in the same reading order as its contents.
@@ -69,7 +45,11 @@ class SectionLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: padding ?? const EdgeInsets.fromLTRB(4, 24, 4, 10),
+      padding:
+          padding ??
+          (isDesktop
+              ? const EdgeInsets.fromLTRB(2, 16, 2, 8)
+              : const EdgeInsets.fromLTRB(4, 24, 4, 10)),
       child: Semantics(
         container: true,
         header: true,

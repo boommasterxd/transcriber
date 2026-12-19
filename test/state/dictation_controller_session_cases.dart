@@ -3,7 +3,7 @@ part of 'dictation_controller_test.dart';
 void _registerSpeechConfigurationTest() {
   test('reloads dictionary and uses only the approved cleanup key', () async {
     const speech = SpeechPreferences(
-      dictation: CleanupMode.advanced,
+      cleanup: CleanupModes(dictation: CleanupMode.advanced),
       words: ['Lübeck'],
       editor: (provider: RemoteProviderId.google, modelId: 'gemini-3.8-flash'),
     );
@@ -144,6 +144,16 @@ void _registerAutomaticFinalizationTest() {
 }
 
 void _registerCompositionSessionChangeTest() {
+  test('a rejected preview reports the field error without retrying', () async {
+    platform.compositionGate = Completer<bool>()..complete(false);
+    await controller.start();
+    clients.single.controller.add(const LiveTranscriptionPartial('Test'));
+    await pumpEventQueue();
+    expect(controller.state.errorCode, 'editor_rejected');
+    expect(platform.compositions, hasLength(1));
+    expect(platform.commits, isEmpty);
+  });
+
   test('drops pending old text before composing in the next editor', () async {
     final compositionGate = Completer<bool>();
     platform.compositionGate = compositionGate;

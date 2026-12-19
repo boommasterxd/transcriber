@@ -1,12 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/platform.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../widgets/motion_transition.dart';
-import '../../../widgets/surfaces.dart';
+import '../../../widgets/navigation_title.dart';
+import '../../../widgets/preference_layout.dart';
 import '../../../widgets/voice_ribbon.dart';
-import '../../settings/widgets/appearance_section.dart';
-import '../../settings/widgets/language_section.dart';
+import '../../settings/desktop_settings_screen.dart';
+import '../../settings/settings_section_screen.dart';
+import '../../settings/widgets/keyboard_section.dart';
 import '../../settings/widgets/update_launch_preference.dart';
 import '../onboarding_step_gate.dart';
 import 'onboarding_cloud_step.dart';
@@ -30,11 +33,7 @@ class OnboardingStepContent extends StatelessWidget {
   Widget build(BuildContext context) {
     final first = !split && step == SetupStep.provider;
     final viewport = MediaQuery.sizeOf(context);
-    final title = switch (step) {
-      SetupStep.provider => strings.obConnectStep,
-      SetupStep.models => strings.obModelsT,
-      SetupStep.preferences => strings.obLookT,
-    };
+    final inset = PreferenceLayout.pageInset;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -44,51 +43,74 @@ class OnboardingStepContent extends StatelessWidget {
               : null,
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppTheme.gutter,
-            18,
-            AppTheme.gutter,
-            24,
-          ),
+          padding: EdgeInsets.fromLTRB(inset, 18, inset, AppTheme.rowGap),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              MotionReveal(
-                child: first && !typing
-                    ? Padding(
-                        padding: const EdgeInsets.only(bottom: 6),
-                        child: Text(
-                          strings.appName,
-                          style: Theme.of(context).textTheme.titleMedium,
-                        ),
-                      )
-                    : null,
-              ),
-              MotionSize(
-                child: MotionSwap(
-                  value: title,
-                  alignment: AlignmentDirectional.centerStart,
-                  child: ScreenTitle(title, large: true),
-                ),
-              ),
-              const SizedBox(height: AppTheme.groupGap),
-              switch (step) {
-                SetupStep.provider => const OnboardingCloudStep(),
-                SetupStep.models => const OnboardingModelsStep(),
-                SetupStep.preferences => const Column(
-                  children: [
-                    LanguageSection(),
-                    SizedBox(height: AppTheme.rowGap),
-                    AppearanceSection(),
-                    SizedBox(height: AppTheme.rowGap),
-                    UpdateLaunchPreference(),
-                  ],
-                ),
-              },
+              _heading(context, first && !typing),
+              // Model rows and preference headings include their own inset.
+              if (step == SetupStep.provider || step == SetupStep.dictation)
+                const SizedBox(height: AppTheme.rowGap),
+              _content(),
             ],
           ),
         ),
       ],
     );
   }
+
+  Widget _heading(BuildContext context, bool showBrand) {
+    final title = switch (step) {
+      SetupStep.provider => strings.obConnectStep,
+      SetupStep.models => strings.obModelsT,
+      SetupStep.dictation => strings.setupDictation(desktop: isDesktop),
+      SetupStep.preferences => strings.obLookT,
+    };
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: PreferenceLayout.inset),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          MotionReveal(
+            child: showBrand
+                ? Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Text(
+                      strings.appName,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                  )
+                : null,
+          ),
+          MotionSize(
+            child: MotionSwap(
+              value: title,
+              alignment: AlignmentDirectional.centerStart,
+              child: NavigationTitle(title),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _content() => switch (step) {
+    SetupStep.provider => const OnboardingCloudStep(),
+    SetupStep.models => const OnboardingModelsStep(),
+    SetupStep.dictation =>
+      isDesktop
+          ? const DesktopSetupSection(onboarding: true)
+          : const KeyboardSection(onboarding: true),
+    SetupStep.preferences => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (isDesktop) const DesktopStartupSection(setup: true),
+        ...appearanceAndLanguage(strings),
+        if (!isDesktop) ...[
+          const SizedBox(height: AppTheme.rowGap),
+          const UpdateLaunchPreference(),
+        ],
+      ],
+    ),
+  };
 }

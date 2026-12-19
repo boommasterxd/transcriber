@@ -86,7 +86,7 @@ void _registerDialogTests() {
       ),
     );
     const speech = SpeechPreferences(
-      recordings: CleanupMode.advanced,
+      cleanup: CleanupModes(recordings: CleanupMode.advanced),
       editor: (provider: RemoteProviderId.openai, modelId: 'text-model'),
     );
     FlutterSecureStorage.setMockInitialValues({

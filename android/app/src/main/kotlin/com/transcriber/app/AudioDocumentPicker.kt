@@ -2,10 +2,8 @@ package com.transcriber.app
 
 import android.app.Activity
 import android.content.ActivityNotFoundException
-import android.content.ContentResolver
 import android.content.Intent
 import android.net.Uri
-import android.os.BadParcelableException
 import io.flutter.plugin.common.MethodChannel.Result
 
 /** Main-thread lifetime of a single Android document request. */
@@ -114,17 +112,6 @@ internal class AudioDocumentPicker(
     private companion object {
         val requestCodes = 0x4600..0x46FF
     }
-}
-
-private fun documentUri(data: Intent?): Uri? = try {
-    val uri = data?.data
-    val clip = data?.clipData
-    uri?.takeIf {
-        it.scheme == ContentResolver.SCHEME_CONTENT && !it.authority.isNullOrBlank() &&
-            (clip == null || (clip.itemCount == 1 && clip.getItemAt(0).uri == it))
-    }
-} catch (_: BadParcelableException) {
-    null
 }
 
 private fun documentIntent() = Intent(Intent.ACTION_OPEN_DOCUMENT)

@@ -92,6 +92,7 @@ void _registerQueryTests(_HistoryFixture fixture) {
     final page = await repository.loadHistoryPage(query: r'%_\MEETING');
     expect(page.entries.single.id, 'literal');
     expect(page.entries.single.titleIsAiGenerated, isTrue);
+    expect(page.entries.single.preview, 'First Second');
     expect(page.totalCount, 1);
     expect(await repository.loadHistoryTotal(page), 1);
     final sameFilter = await repository.loadHistoryPage(query: r'%_\meeting');

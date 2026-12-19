@@ -20,6 +20,12 @@ class ConnectionsController extends Notifier<Map<RemoteProviderId, bool>> {
   final _verifiedCatalogs = <RemoteProviderId, _CatalogSeed>{};
   Future<void> _pendingWrite = Future.value();
 
+  bool _resetting = false;
+  Future<void> prepareForReset() {
+    _resetting = true;
+    return _pendingWrite;
+  }
+
   /// Changes only after a stored credential is replaced or removed.
   int catalogRevision(RemoteProviderId provider) =>
       _catalogRevisions[provider] ?? 0;
@@ -95,7 +101,7 @@ class ConnectionsController extends Notifier<Map<RemoteProviderId, bool>> {
     VerifiedModelCatalog? verified,
   }) {
     final write = _pendingWrite.then((_) async {
-      if (!ref.mounted) return;
+      if (!ref.mounted || _resetting) return;
       final repository = ref.read(settingsRepositoryProvider);
       if (key == null) {
         await repository.deleteApiKey(provider);

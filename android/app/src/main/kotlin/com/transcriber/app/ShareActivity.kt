@@ -16,6 +16,7 @@ import java.util.Locale
 class ShareActivity : FlutterActivity() {
     private var ownsShare = false
     private var launcherIconChannel: LauncherIconChannel? = null
+    private var resetChannel: AppResetChannel? = null
     private lateinit var importCoordinator: ShareImportCoordinator
     private var channel: MethodChannel? = null
     private var audioCacheChannel: AudioCacheChannel? = null
@@ -72,6 +73,7 @@ class ShareActivity : FlutterActivity() {
         KeyboardSettingsChannel(this, messenger).register()
         clipboardChannel = SensitiveClipboardChannel(this, messenger).also { it.register() }
         launcherIconChannel = LauncherIconChannel(applicationContext, messenger)
+        resetChannel = AppResetChannel(applicationContext, messenger)
         val owner = AudioCacheQuota.shared.owner(cacheDir)
         audioCacheChannel = AudioCacheChannel(messenger, owner).also { it.register() }
         channel = MethodChannel(messenger, "app/share").also {
@@ -98,6 +100,8 @@ class ShareActivity : FlutterActivity() {
         clipboardChannel?.dispose()
         clipboardChannel = null
         launcherIconChannel?.dispose()
+        resetChannel?.dispose()
+        resetChannel = null
         launcherIconChannel = null
         if (::importCoordinator.isInitialized) importCoordinator.cancel()
         channel?.setMethodCallHandler(null)

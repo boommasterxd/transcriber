@@ -1,14 +1,22 @@
+import 'dart:collection';
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
 
+import '../../core/platform.dart';
+import '../remote/remote_audio_limits.dart';
 import 'audio_cache_quota.dart';
+import 'audio_cache_scan.dart';
+import 'bounded_audio_copy.dart';
+import 'desktop_audio_file.dart';
 import 'managed_audio_file.dart';
 import 'staged_audio_retention.dart';
 import 'storage_paths.dart';
 
 export 'staged_audio_retention.dart';
+
+part 'desktop_cache_budget.dart';
 
 /// Owns app-private audio imports, recordings, retained files, and cleanup.
 final class AudioCacheManager {
@@ -20,7 +28,7 @@ final class AudioCacheManager {
     this.cacheQuotaBytes = 512 * 1024 * 1024,
     this.temporaryTtl = const Duration(hours: 24),
   }) : _paths = paths ?? StoragePaths.create(),
-       _quota = paths == null ? const AudioCacheQuota() : null,
+       _quota = paths == null && !isDesktop ? const AudioCacheQuota() : null,
        _now = now ?? DateTime.now,
        _uuid = uuid ?? const Uuid();
 
@@ -31,7 +39,9 @@ final class AudioCacheManager {
   final int maximumFileBytes;
   final int cacheQuotaBytes;
   final Duration temporaryTtl;
-  final Set<String> _activePaths = {};
+  final _activePaths = <String, int>{};
+  final _reservations = <String, int>{};
+  Future<void> _cacheQueue = Future.value();
 
   static const supportedExtensions = {
     '.flac',
@@ -46,16 +56,78 @@ final class AudioCacheManager {
     '.webm',
   };
 
-  Future<ManagedAudioFile> registerShared(String path) async {
+  // Prepare only app-owned directories during validation. Never read or copy
+  // source bytes until both operations finish. Preserve individual I/O errors.
+  Future<T> _checked<T>(Future<void> check, Future<T> directories) async {
+    late T result;
+    await Future.wait<void>([
+      check,
+      directories.then((value) {
+        result = value;
+      }),
+    ]);
+    return result;
+  }
+
+  Future<ManagedAudioFile> registerShared(String path, {String? name}) async {
     final file = File(path);
-    await _validateSource(file);
-    final sharedDirectory = await (await _paths).sharedCacheDir();
+    final sharedDirectory = await _checked(
+      _validateSource(file),
+      _paths.then((paths) => paths.sharedCacheDir()),
+    );
     if (!await _isWithin(sharedDirectory, file)) {
       throw const FileSystemException('Shared audio is outside app cache');
     }
     await _requireOwnedTemporaryFile(path);
-    return ManagedAudioFile(path: path, ownership: AudioOwnership.temporary);
+    return ManagedAudioFile(
+      path: path,
+      ownership: AudioOwnership.temporary,
+      displayName: name,
+    );
   }
+
+  /// Only the generated copy may enter the temporary-file cleanup boundary.
+  Future<String> importDesktopFile(String path) async {
+    if (!localAudioPath(path)) {
+      throw const FormatException('Expected a local audio file');
+    }
+    final source = File(path);
+    final length = _validateSource(source);
+    final directory = await _checked(
+      length,
+      _paths.then((paths) => paths.sharedCacheDir()),
+    );
+    final bytes = await length;
+    if (bytes > maxRemoteAudioBytes) {
+      throw const FileSystemException('Audio file size is not supported');
+    }
+    final name = '${_uuid.v4()}${_validatedExtension(path)}';
+    final target = File(p.join(directory.path, name));
+    final original = ManagedAudioFile(
+      path: path,
+      ownership: AudioOwnership.external,
+    );
+    markActive(original);
+    void Function()? release;
+    try {
+      release = await _reserveDesktopWrite(target, bytes);
+      await target.create(exclusive: true);
+      try {
+        await copyDesktopAudioWithinLimit(source, target, bytes);
+        return target.path;
+      } on Object {
+        await _tryDeleteQuietly(target);
+        rethrow;
+      }
+    } finally {
+      release?.call();
+      markInactive(original);
+    }
+  }
+
+  /// Hold the complete WAV budget until the desktop writer has closed.
+  Future<void Function()> reserveDesktopRecording(String path, int bytes) =>
+      _reserveDesktopWrite(File(path), bytes);
 
   Future<String> recordingDestination() async {
     final directory = await (await _paths).recordingCacheDir();
@@ -67,8 +139,10 @@ final class AudioCacheManager {
 
   Future<ManagedAudioFile> registerRecording(String path) async {
     final file = File(path);
-    await _validateSource(file);
-    final directory = await (await _paths).recordingCacheDir();
+    final directory = await _checked(
+      _validateSource(file),
+      _paths.then((paths) => paths.recordingCacheDir()),
+    );
     if (!await _isWithin(directory, file)) {
       throw const FileSystemException('Recording is outside app cache');
     }
@@ -77,12 +151,13 @@ final class AudioCacheManager {
   }
 
   Future<StagedAudioRetention> stageRetention(ManagedAudioFile audio) async {
-    await validate(audio);
+    final paths = await _paths;
+    final [retained, staging] = await _checked(
+      validate(audio),
+      Future.wait([paths.retainedAudioDir(), paths.retentionStagingDir()]),
+    );
     final source = File(audio.path);
     final extension = _validatedExtension(source.path);
-    final paths = await _paths;
-    final retained = await paths.retainedAudioDir();
-    final staging = await paths.retentionStagingDir();
     final name = '${_uuid.v4()}$extension';
     final stage = StagedAudioRetention(
       source: source,
@@ -97,11 +172,25 @@ final class AudioCacheManager {
     return stage;
   }
 
-  void markActive(ManagedAudioFile audio) =>
-      _activePaths.add(_canonicalPath(File(audio.path)));
+  void markActive(ManagedAudioFile audio) {
+    final key = _canonicalPath(File(audio.path));
+    _activePaths[key] = (_activePaths[key] ?? 0) + 1;
+  }
 
-  void markInactive(ManagedAudioFile audio) =>
-      _activePaths.remove(_canonicalPath(File(audio.path)));
+  void markInactive(ManagedAudioFile audio) {
+    final key = _canonicalPath(File(audio.path));
+    final count = _activePaths[key] ?? 0;
+    if (count > 1) {
+      _activePaths[key] = count - 1;
+    } else {
+      _activePaths.remove(key);
+    }
+  }
+
+  bool _isActive(File file) {
+    final key = _canonicalPath(file);
+    return _activePaths.containsKey(key) || _reservations.containsKey(key);
+  }
 
   /// Validates size, format, and ownership before an upload starts.
   Future<void> validate(ManagedAudioFile audio) async {
@@ -134,13 +223,14 @@ final class AudioCacheManager {
   Future<bool> tryDiscard(ManagedAudioFile audio) async {
     if (audio.ownership == AudioOwnership.external) return true;
     final file = File(audio.path);
-    if (_activePaths.contains(_canonicalPath(file))) return false;
+    if (_isActive(file)) return false;
     final quota = _quota;
     if (quota != null && audio.ownership == AudioOwnership.temporary) {
       return quota.discard(audio.path);
     }
     if (!await file.exists()) return true;
     if (!await _isOwned(file, audio.ownership)) return false;
+    if (_isActive(file)) return false;
     return _tryDeleteQuietly(file);
   }
 
@@ -165,10 +255,16 @@ final class AudioCacheManager {
       if (quota != null) {
         await quota.cleanup(enforceQuota: enforceQuota);
       } else {
-        await _cleanupFixtureCache(paths, now, enforceQuota: enforceQuota);
+        await _serializeCache(
+          () => _trimDesktopCache(
+            paths,
+            expiry,
+            limit: enforceQuota ? cacheQuotaBytes : null,
+          ),
+        );
       }
     } finally {
-      await for (final file in _cacheFiles([
+      await for (final file in scanAudioCache([
         await paths.retentionStagingDir(),
       ])) {
         if (file.modified.isBefore(expiry)) await _deleteCacheEntry(file);
@@ -176,28 +272,7 @@ final class AudioCacheManager {
     }
   }
 
-  Future<void> _cleanupFixtureCache(
-    StoragePaths paths,
-    DateTime now, {
-    required bool enforceQuota,
-  }) async {
-    final directories = [
-      await paths.importCacheDir(),
-      await paths.sharedCacheDir(),
-      await paths.recordingCacheDir(),
-    ];
-    final expiry = now.subtract(temporaryTtl);
-    final eligible = <_CacheFile>[];
-    await for (final file in _cacheFiles(directories)) {
-      if (file.modified.isBefore(expiry) && await _deleteCacheEntry(file)) {
-        continue;
-      }
-      if (enforceQuota) eligible.add(file);
-    }
-    if (enforceQuota) await _enforceQuota(eligible);
-  }
-
-  Future<void> _validateSource(File file) async {
+  Future<int> _validateSource(File file) async {
     final type = await FileSystemEntity.type(file.path, followLinks: false);
     if (type != FileSystemEntityType.file) {
       throw FileSystemException('Audio file does not exist', file.path);
@@ -207,6 +282,7 @@ final class AudioCacheManager {
     if (size <= 0 || size > maximumFileBytes) {
       throw FileSystemException('Audio file size is not supported', file.path);
     }
+    return size;
   }
 
   String _validatedExtension(String path) {
@@ -218,6 +294,11 @@ final class AudioCacheManager {
   }
 
   static final _legacyName = RegExp(r'^rec_[0-9]{13}\.wav$');
+  static final _legacySharedName = RegExp(r'^[0-9]{13}_.+$');
+  static final _sharedUuidPrefix = RegExp(
+    r'^[0-9]{13}_[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}_',
+    caseSensitive: false,
+  );
 
   /// Recognizes the exact path used by the v1.3.3 private WAV recorder.
   Future<bool> ownsLegacyRecording(String path) async {
@@ -232,6 +313,21 @@ final class AudioCacheManager {
             FileSystemEntityType.file;
   }
 
+  Future<bool> ownsLegacySharedAudio(String path) async {
+    final name = p.basename(path);
+    if (!_legacySharedName.hasMatch(name) || _sharedUuidPrefix.hasMatch(name)) {
+      return false;
+    }
+    final cache = (await _paths).cacheRoot.path;
+    final directory = p.join(cache, 'shared');
+    return p.isAbsolute(path) &&
+        path == p.join(directory, name) &&
+        await _isDirectoryWithoutFollowingLinks(cache) &&
+        await _isDirectoryWithoutFollowingLinks(directory) &&
+        await FileSystemEntity.type(path, followLinks: false) ==
+            FileSystemEntityType.file;
+  }
+
   Future<bool> _isDirectoryWithoutFollowingLinks(String path) async =>
       await FileSystemEntity.type(path, followLinks: false) ==
       FileSystemEntityType.directory;
@@ -240,6 +336,7 @@ final class AudioCacheManager {
     final paths = await _paths;
     if (ownership == AudioOwnership.retained) {
       if (await ownsLegacyRecording(file.path)) return true;
+      if (await ownsLegacySharedAudio(file.path)) return true;
       final root = p.join(paths.supportRoot.path, 'audio', 'retained');
       if (p.dirname(file.path) != root || p.normalize(file.path) != file.path) {
         return false;
@@ -255,8 +352,10 @@ final class AudioCacheManager {
 
   Future<bool> _isWithin(Directory root, File file) async {
     try {
-      final resolvedRoot = await root.resolveSymbolicLinks();
-      final resolvedFile = await file.resolveSymbolicLinks();
+      final [resolvedRoot, resolvedFile] = await Future.wait([
+        root.resolveSymbolicLinks(),
+        file.resolveSymbolicLinks(),
+      ]);
       return p.isWithin(p.normalize(resolvedRoot), p.normalize(resolvedFile));
     } on FileSystemException {
       return false;
@@ -266,54 +365,22 @@ final class AudioCacheManager {
   String _canonicalPath(FileSystemEntity entity) =>
       p.normalize(entity.absolute.path);
 
-  Stream<_CacheFile> _cacheFiles(List<Directory> directories) async* {
-    for (final directory in directories) {
-      await for (final entity in directory.list(followLinks: false)) {
-        if (entity is! File) continue;
-        final stat = await entity.stat();
-        yield _CacheFile(
-          file: entity,
-          size: stat.size,
-          modified: stat.modified,
-        );
-      }
-    }
-  }
-
-  Future<void> _enforceQuota(List<_CacheFile> files) async {
-    var total = files.fold<int>(0, (sum, file) => sum + file.size);
-    if (total <= cacheQuotaBytes) return;
-    files.sort((a, b) => a.modified.compareTo(b.modified));
-    for (final file in files) {
-      if (await _deleteCacheEntry(file)) total -= file.size;
-      if (total <= cacheQuotaBytes) return;
-    }
-  }
-
-  Future<bool> _deleteCacheEntry(_CacheFile entry) async {
-    if (_activePaths.contains(_canonicalPath(entry.file))) return false;
+  Future<bool> _deleteCacheEntry(AudioCacheEntry entry) async {
+    if (_isActive(entry.file)) return false;
     return _tryDeleteQuietly(entry.file);
   }
 
   Future<bool> _tryDeleteQuietly(File file) async {
     try {
-      if (await file.exists()) await file.delete();
+      // Dispatch immediately after the lease check. An extra existence
+      // probe would allow another operation to claim the file in between.
+      await file.delete();
+      return true;
+    } on PathNotFoundException {
       return true;
     } on FileSystemException {
       // Cleanup is best-effort; the next startup pass retries stale files.
       return false;
     }
   }
-}
-
-final class _CacheFile {
-  const _CacheFile({
-    required this.file,
-    required this.size,
-    required this.modified,
-  });
-
-  final File file;
-  final int size;
-  final DateTime modified;
 }

@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import '../../data/models/speech_preferences.dart';
+import '../audio/recording_tail.dart';
 import '../service_exceptions.dart';
 import 'remote_http.dart';
 
@@ -18,9 +19,21 @@ final class AudioUpload {
        _wave = audio,
        _bytes = bytes;
 
+  AudioUpload.lossless(List<int> bytes, this.speech)
+    : path = 'recording.flac',
+      _wave = Stream.value(bytes),
+      _bytes = bytes.length;
+
+  AudioUpload.recordingTail(String source, RecordingTail tail, this.speech)
+    : path = 'recording.wav',
+      _wave = tail.openRead(source),
+      _bytes = tail.length;
+
+  bool get isFile => _wave == null;
   final SpeechPreferences speech;
   CleanupMode get cleanup =>
-      _wave == null ? speech.recordings : speech.dictation;
+      path == 'dictation.wav' && !isFile ? speech.dictation : speech.recordings;
+  TranscriptFormat get recognitionFormat => speech.recognitionFormat(cleanup);
 
   final String path;
   final Stream<List<int>>? _wave;

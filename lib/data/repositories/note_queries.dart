@@ -1,18 +1,16 @@
 part of 'notes_repository.dart';
 
-/// Aggregate reads run inside the caller's transaction for a consistent snapshot.
+/// Read each complete note from one SQLite snapshot.
 extension _NoteQueries on NotesRepository {
   Future<TranscriptNote?> _findById(String id) async {
-    final row = await (_database.select(
-      _database.notesTable,
-    )..where((table) => table.id.equals(id))).getSingleOrNull();
-    if (row == null) return null;
-    // Each child table is indexed by (note_id, position). Merge the three
-    // ordered streams in a single database round trip, without a Cartesian
-    // join repeating the transcript for every to-do and key point.
-    final children = await _database
+    // The single header sorts first (NULL before every non-null position).
+    // Pack only that row, so even very long transcripts cross the worker
+    // boundary as plain, indexed rows without any repeated metadata.
+    final rows = await _database
         .customSelect(
-          "SELECT 'point' AS kind, position, text, 0 AS done "
+          "SELECT 'note' AS kind, NULL AS position, "
+          'json_object($_detailFields) AS text, 0 AS done FROM notes n WHERE n.id = ?1 '
+          "UNION ALL SELECT 'point', position, text, 0 "
           'FROM note_points WHERE note_id = ?1 '
           "UNION ALL SELECT 'todo', position, text, done "
           'FROM note_todos WHERE note_id = ?1 '
@@ -21,10 +19,13 @@ extension _NoteQueries on NotesRepository {
           variables: [Variable.withString(id)],
         )
         .get();
+    if (rows.isEmpty || rows.first.read<String>('kind') != 'note') return null;
+    final header = jsonDecode(rows.first.read<String>('text'));
+    final row = _database.notesTable.map(header as Map<String, dynamic>);
     final points = <String>[];
     final todos = <TodoItem>[];
     final lines = <TranscriptLine>[];
-    for (final item in children) {
+    for (final item in rows.skip(1)) {
       final text = item.read<String>('text');
       switch (item.read<String>('kind')) {
         case 'line':

@@ -135,11 +135,14 @@ class _ExecutionReport {
         'Invalid or unsuccessful runtime test completion.',
       );
     }
-    if (event['hidden'] == false &&
-        event['skipped'] == false &&
-        !test.skipped) {
-      _executed.add(_suites[test.suite]!);
+    if (event['hidden'] == true) return;
+    final suite = _suites[test.suite]!;
+    if (event['skipped'] == true || test.skipped) {
+      throw FormatException(
+        'A visible test was skipped in ${path.relative(suite, from: root)}.',
+      );
     }
+    _executed.add(suite);
   }
 
   void verifyComplete() {

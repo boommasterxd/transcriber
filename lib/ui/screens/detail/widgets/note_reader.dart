@@ -4,11 +4,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/fade_edges.dart';
 import '../../../../core/l10n/app_strings.dart';
-import '../../../../core/theme/app_palette.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/theme/hover_icon.dart';
 import '../../../../data/models/transcript_note.dart';
 import '../../../../services/processing/processing_profile.dart';
 import '../../../../state/note_summary_controller.dart';
+import '../../../widgets/hover_group.dart';
 import '../../../widgets/motion_transition.dart';
 import '../../../widgets/segmented_control.dart';
 import 'detail_audio_player.dart';
@@ -16,6 +18,7 @@ import 'detail_transcript_block.dart';
 import 'note_content_widgets.dart';
 import 'note_title.dart';
 import 'processed_with_card.dart';
+import 'reader_layout.dart';
 import 'summary_action.dart';
 import 'summary_failure_notice.dart';
 import 'transcript_selection.dart';
@@ -29,7 +32,7 @@ class NoteReader extends ConsumerStatefulWidget {
     required this.strings,
     required this.onToggle,
     this.pending,
-    this.split = false,
+    required this.columns,
   }) : saving = false;
 
   const NoteReader.preview({
@@ -38,12 +41,13 @@ class NoteReader extends ConsumerStatefulWidget {
     required this.strings,
     required this.saving,
     this.pending,
-    this.split = false,
+    required this.columns,
   }) : onToggle = null;
 
   final TranscriptNote note;
   final bool saving;
-  final bool split;
+  final ReaderColumns columns;
+  bool get split => columns.split;
   final ({StageInfo summary, bool awaitingAudio})? pending;
   StageInfo? get automaticSummary => pending?.summary;
   bool get awaitingAudio => pending?.awaitingAudio ?? false;
@@ -58,7 +62,7 @@ class NoteReaderState extends ConsumerState<NoteReader>
     with SingleTickerProviderStateMixin {
   late final _reveal = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 180),
+    duration: AppMotion.feedback,
     value: 1,
   );
 
@@ -135,16 +139,18 @@ class NoteReaderState extends ConsumerState<NoteReader>
     }
   }
 
+  // Summary progress and task edits only affect the left viewport.
+  bool _keepTranscript(NoteReader previous) =>
+      widget.split &&
+      widget.columns == previous.columns &&
+      _note.id == previous.note.id &&
+      identical(_note.transcript, previous.note.transcript) &&
+      _strings == previous.strings;
+
   @override
   void didUpdateWidget(NoteReader oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // Summary progress and task edits only affect the left viewport.
-    if (!widget.split ||
-        _note.id != oldWidget.note.id ||
-        !identical(_note.transcript, oldWidget.note.transcript) ||
-        _strings != oldWidget.strings) {
-      _transcriptColumn = null;
-    }
+    if (!_keepTranscript(oldWidget)) _transcriptColumn = null;
     if (widget.split != oldWidget.split || _note.id != oldWidget.note.id) {
       // Stop an in-flight tab switch before its delayed scroll adjustment.
       _outgoingStatus = null;
@@ -182,11 +188,7 @@ class NoteReaderState extends ConsumerState<NoteReader>
     _outgoingStatus = widget.split ? previous : null;
     try {
       await _reveal
-          .animateBack(
-            0,
-            duration: const Duration(milliseconds: 130),
-            curve: AppMotion.fade,
-          )
+          .animateBack(0, duration: AppMotion.press, curve: AppMotion.fade)
           .orCancel;
     } on TickerCanceled {
       return;
@@ -196,11 +198,7 @@ class NoteReaderState extends ConsumerState<NoteReader>
       _outgoingStatus = null;
       _openingOverview = _transcript = false;
     });
-    _reveal.animateTo(
-      1,
-      duration: const Duration(milliseconds: 180),
-      curve: AppMotion.enter,
-    );
+    _reveal.animateTo(1, duration: AppMotion.feedback, curve: AppMotion.enter);
   }
 
   @override
@@ -225,10 +223,10 @@ class NoteReaderState extends ConsumerState<NoteReader>
         controller: controller,
         slivers: [
           SliverPadding(
-            padding: const EdgeInsets.fromLTRB(
+            padding: EdgeInsets.fromLTRB(
               AppTheme.gutter / 2,
               11,
-              AppTheme.gutter,
+              AppTheme.gutter + widget.columns.margin,
               24,
             ),
             sliver: TranscriptRows(
@@ -251,9 +249,11 @@ class NoteReaderState extends ConsumerState<NoteReader>
         slivers: [
           SliverPadding(
             padding: EdgeInsets.fromLTRB(
-              AppTheme.gutter,
+              AppTheme.gutter + widget.columns.margin,
               11,
-              widget.split ? AppTheme.gutter / 2 : AppTheme.gutter,
+              widget.split
+                  ? AppTheme.gutter / 2
+                  : AppTheme.gutter + widget.columns.margin,
               24,
             ),
             sliver: SliverMainAxisGroup(
@@ -285,8 +285,9 @@ class NoteReaderState extends ConsumerState<NoteReader>
           ),
         ],
       );
-      if (widget.split) return view;
-      return _selectableTranscript(view);
+      final group = HoverGroup(child: view);
+      if (widget.split) return group;
+      return _selectableTranscript(group);
     },
   );
 
@@ -318,7 +319,12 @@ class NoteReaderState extends ConsumerState<NoteReader>
         SliverFadeTransition(
           opacity: _reveal,
           sliver: SliverToBoxAdapter(
-            child: SelectionContainer.disabled(child: _models(context)),
+            child: SelectionContainer.disabled(
+              child: Padding(
+                padding: const EdgeInsets.only(top: AppTheme.rowGap),
+                child: ProcessedWithCard(note: _note, strings: _strings),
+              ),
+            ),
           ),
         ),
     ],
@@ -348,9 +354,9 @@ class NoteReaderState extends ConsumerState<NoteReader>
       ),
     MotionReveal(
       child: switch ((_note.summaryError, phase)) {
-        (final error?, SummaryPhase.idle) => Padding(
+        (String(), SummaryPhase.idle) => Padding(
           padding: const EdgeInsets.only(top: 18),
-          child: SummaryFailureNotice(error: error, strings: _strings),
+          child: SummaryFailureNotice(strings: _strings),
         ),
         _ => null,
       },
@@ -404,11 +410,11 @@ class NoteReaderState extends ConsumerState<NoteReader>
           _strings.overview,
           hasUpdate: _overviewReady,
           semanticLabel: _overviewReady ? _strings.overviewReady : null,
-          icon: const Icon(Icons.view_agenda_outlined),
+          icon: const MotionIcon(AppIcons.panelsTopLeft),
         ),
         SegmentOption(
           _strings.shTranscript,
-          icon: const Icon(Icons.subject_rounded),
+          icon: const MotionIcon(AppIcons.textAlignStart),
         ),
       ],
       selectedIndex: _requestedTranscript ? 1 : 0,
@@ -445,11 +451,7 @@ class NoteReaderState extends ConsumerState<NoteReader>
     if (!reduced) {
       try {
         await _reveal
-            .animateBack(
-              0,
-              duration: const Duration(milliseconds: 115),
-              curve: AppMotion.fade,
-            )
+            .animateBack(0, duration: AppMotion.press, curve: AppMotion.fade)
             .orCancel;
       } on TickerCanceled {
         return;
@@ -471,28 +473,9 @@ class NoteReaderState extends ConsumerState<NoteReader>
     } else {
       _reveal.animateTo(
         1,
-        duration: const Duration(milliseconds: 190),
+        duration: AppMotion.feedback,
         curve: AppMotion.enter,
       );
     }
   }
-
-  Widget _models(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: 12),
-    child: ExpansionTile(
-      expansionAnimationStyle: AppTheme.expansionMotion(context),
-      shape: const Border(),
-      collapsedShape: const Border(),
-      tilePadding: const EdgeInsets.symmetric(horizontal: 2),
-      iconColor: context.palette.muted,
-      textColor: context.palette.muted,
-      collapsedTextColor: context.palette.muted,
-      leading: Icon(Icons.tune_rounded, size: 18, color: context.palette.muted),
-      title: Text(
-        _strings.processedWith,
-        style: Theme.of(context).textTheme.titleSmall,
-      ),
-      children: [ProcessedWithCard(note: _note, strings: _strings)],
-    ),
-  );
 }

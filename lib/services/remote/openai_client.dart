@@ -147,6 +147,38 @@ class OpenAiClient
     );
   }
 
+  void _addTranscriptionHints(
+    http.MultipartRequest request,
+    String model,
+    AudioUpload file,
+    String? language,
+  ) {
+    final words = file.speech.words;
+    final hints = TranscriptionHints(language);
+    final languages = hints.languages;
+    final multiple = TranscriptionHints.supportsKeywords(model);
+    if (languages.isNotEmpty) {
+      request.fields[multiple ? 'languages[]' : 'language'] = languages.first;
+      // Multipart fields are a map. Additional values need repeated parts.
+      if (multiple) {
+        for (final code in languages.skip(1)) {
+          request.files.add(http.MultipartFile.fromString('languages[]', code));
+        }
+      }
+    }
+    if (multiple) {
+      for (final word in words) {
+        request.files.add(http.MultipartFile.fromString('keywords[]', word));
+      }
+    }
+    final prompt = hints.openAiPrompt(
+      model,
+      spellingPrompt(model, words),
+      format: file.recognitionFormat,
+    );
+    if (prompt != null) request.fields['prompt'] = prompt;
+  }
+
   Future<TranscriptionResult> _transcribeWithAudioEndpoint(
     AudioUpload file, {
     required int length,
@@ -166,19 +198,7 @@ class OpenAiClient
     if (RegExp(r'(?:^|[._-])diarize(?:$|[._-])').hasMatch(modelId)) {
       request.fields['chunking_strategy'] = 'auto';
     }
-    if (languageCode != null &&
-        languageCode.isNotEmpty &&
-        languageCode != 'auto') {
-      request.fields[modelId == 'gpt-transcribe' ? 'languages[]' : 'language'] =
-          languageCode;
-    }
-    if (modelId == 'gpt-transcribe') {
-      for (final word in file.speech.words) {
-        request.files.add(http.MultipartFile.fromString('keywords[]', word));
-      }
-    } else if (spellingPrompt(modelId, file.speech.words) case final prompt?) {
-      request.fields['prompt'] = prompt;
-    }
+    _addTranscriptionHints(request, modelId, file, languageCode);
     cancellation?.throwIfCancelled();
     final extension = p.extension(file.path).toLowerCase();
     final contentType = extension == '.opus'
@@ -215,7 +235,10 @@ class OpenAiClient
       response.bodyBytes,
       'OpenAI transcription response',
     );
-    final text = (json['text'] as String? ?? '').trim();
+    final text = json['text'];
+    if (text is! String) {
+      throw const RemoteApiException('Missing transcription.');
+    }
     return _transcriptionResult(text);
   }
 
@@ -263,7 +286,12 @@ class OpenAiClient
       remoteTranscribeTimeout,
       cancellation: cancellation,
     );
-    return _transcriptionResult(_messageText(json));
+    if (json case {
+      'choices': [{'message': {'content': final String text}}, ...],
+    }) {
+      return _transcriptionResult(text);
+    }
+    throw const RemoteApiException('Missing transcription.');
   }
 
   TranscriptionResult _transcriptionResult(String rawText) {

@@ -86,8 +86,12 @@ void _expectInlineAudioJson(
           {
             'type': 'text',
             'text':
-                'Transcribe verbatim in the original language. Plain transcript '
-                'only. Language: $languageCode.',
+                'Transcribe in the original language. Punctuate, omit fillers and '
+                'false starts, follow spoken corrections. Preserve meaning, names '
+                'and numbers. Plain transcript only. Language: $languageCode. '
+                'Keep language switches within '
+                'sentences, names and technical terms in their original languages. '
+                'Do not translate.',
           },
           {
             'type': 'input_audio',
@@ -158,6 +162,7 @@ void _registerTranscriptionTest() {
         bytes: [1, 2],
         action: (file) async {
           final words = SpeechPreferences(
+            format: TranscriptFormat.markdown,
             words: [
               'Lübeck',
               'Studio Nord',
@@ -180,12 +185,17 @@ void _registerTranscriptionTest() {
             );
           }
           final requests = transport.requests.cast<http.MultipartRequest>();
+          expect(requests.first.fields['prompt'], contains('Markdown lists'));
           expect(requests.first.files.map((file) => file.field), [
             ...List.filled(200, 'keywords[]'),
             'file',
           ]);
-          expect(requests[1].fields['prompt'], words.words.join(', '));
+          expect(
+            requests[1].fields['prompt'],
+            endsWith(words.words.join(', ')),
+          );
           final shortPrompt = requests[2].fields['prompt']!;
+          expect(shortPrompt, isNot(contains('Markdown')));
           expect(utf8.encode(shortPrompt).length, lessThanOrEqualTo(220));
           expect(shortPrompt, startsWith('Lübeck, Studio Nord'));
           expect(words.words, contains(shortPrompt.split(', ').last));
@@ -244,14 +254,18 @@ Future<void> _testTranscription({
     fileName: fileName,
     bytes: [1, 2],
     action: (file) async {
-      final httpClient = scriptedHttpClient([
-        jsonResponse({
+      late String body;
+      final httpClient = RecordingHttpClient(
+        (_) async => jsonResponse({
           'text': 'result',
           'languages': [
             {'code': 'de'},
           ],
         }),
-      ]);
+        readBody: (stream) async {
+          body = await stream.bytesToString();
+        },
+      );
       final client = OpenAiClient(apiKey: 'secret-key', httpClient: httpClient);
 
       final result = await client.transcribe(
@@ -269,11 +283,17 @@ Future<void> _testTranscription({
         'model': modelId,
         'response_format': 'json',
         if (modelId.contains('diarize')) 'chunking_strategy': 'auto',
-        (modelId == 'gpt-transcribe' ? 'languages[]' : 'language'): 'de',
+        'languages[]': 'de',
+        'prompt': contains('Main language: German.'),
       });
       expect(captured.followRedirects, isFalse);
-      expect(captured.files.single.filename, expectedUploadName);
-      expect(captured.files.single.contentType.toString(), expectedContentType);
+      expect(captured.files.map((part) => part.field), ['languages[]', 'file']);
+      expect(
+        body,
+        matches(RegExp(r'\r\n\r\nde\r\n.*\r\n\r\nen\r\n', dotAll: true)),
+      );
+      expect(captured.files.last.filename, expectedUploadName);
+      expect(captured.files.last.contentType.toString(), expectedContentType);
       expect(result.text, 'result');
       expect(result.segments.single.text, 'result');
     },

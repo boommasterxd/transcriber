@@ -88,9 +88,14 @@ class PcmAudioRecorderTest {
                 `when`(record.read(any(ByteArray::class.java), anyInt(), anyInt(), anyInt()))
                     .thenAnswer { invocation ->
                         val buffer = invocation.getArgument<ByteArray>(0)
+                        assertEquals(160, invocation.getArgument<Int>(2))
+                        assertEquals(1_280, buffer.size)
                         buffer[0] = 1
                         2
-                    }.thenReturn(-1)
+                    }.thenAnswer { invocation ->
+                        assertEquals(1_280, invocation.getArgument<Int>(2))
+                        -1
+                    }
                 doAnswer {
                     released.countDown()
                     null

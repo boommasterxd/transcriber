@@ -47,7 +47,7 @@ extension _DictationNegotiation on DictationController {
     );
   }
 
-  /// This is the only fallback boundary. Nothing has started recording yet.
+  /// This is the only fallback boundary. No audio has been sent yet.
   /// A reconnect always reuses the already negotiated configuration.
   Future<void> _negotiate(
     LiveTranscriptionConfig request,

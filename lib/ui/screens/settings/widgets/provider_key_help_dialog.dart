@@ -16,9 +16,9 @@ class ProviderKeyHelpDialog extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final t = ref.watch(stringsProvider);
-    final steps = provider == RemoteProviderId.openai
-        ? t.keyHelpOpenAiSteps
-        : t.keyHelpGoogleSteps;
+    final google = provider == RemoteProviderId.google;
+    final steps = google ? t.keyHelpGoogleSteps : t.keyHelpOpenAiSteps;
+    final note = Theme.of(context).textTheme.bodySmall;
     return AppDialog(
       title: t.keyHelpTitle(RemoteCatalog.provider(provider).name),
       symbol: ProviderLogo(provider: provider, size: 25),
@@ -27,7 +27,13 @@ class ProviderKeyHelpDialog extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           for (final (index, step) in steps.indexed) _HelpStep(index + 1, step),
-          Text(t.keyHelpNote, style: Theme.of(context).textTheme.bodySmall),
+          Text(t.keyHint, style: note),
+          if (google) ...[
+            const SizedBox(height: 8),
+            Text(t.geminiTerms, style: note),
+          ],
+          const SizedBox(height: 8),
+          Text(t.keyHelpNote, style: note),
         ],
       ),
     );

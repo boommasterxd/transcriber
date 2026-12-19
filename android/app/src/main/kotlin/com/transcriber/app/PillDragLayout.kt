@@ -15,6 +15,13 @@ class PillDragLayout(
     private val threshold = ViewConfiguration.get(context).scaledTouchSlop
     private var x = 0f
     private var y = 0f
+    var onOutside: (() -> Unit)? = null
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked != MotionEvent.ACTION_OUTSIDE) return super.dispatchTouchEvent(event)
+        onOutside?.invoke()
+        return false
+    }
 
     override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {

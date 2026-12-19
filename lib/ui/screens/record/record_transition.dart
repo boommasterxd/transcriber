@@ -29,18 +29,13 @@ class RecordOrigin {
   final ProxyAnimation? pane;
   bool get split => pane != null;
 
-  static const _buttonMs = 365;
-  static const _sheetMs = 470;
-
   Duration duration(BuildContext context) =>
-      AppTheme.motion(context, split ? 290 : _sheetMs);
+      AppTheme.motion(context, split ? AppMotion.page : AppMotion.sheet);
 
-  // Keep the original button timing while the mobile sheet settles above it.
+  // The controls settle just before the rest of the sheet.
   Animation<double> controlsProgress(Animation<double> progress) => split
       ? progress
-      : progress.drive(
-          CurveTween(curve: const Interval(0, _buttonMs / _sheetMs)),
-        );
+      : progress.drive(CurveTween(curve: const Interval(0, .82)));
 
   factory RecordOrigin.from(BuildContext button, BuildContext? dock) {
     final overlay = Overlay.of(button).context.findRenderObject();
@@ -52,7 +47,9 @@ class RecordOrigin {
     return RecordOrigin(
       bounds(dock ?? button),
       bounds(button),
-      button.getInheritedWidgetOfExactType<RecordPaneScope>()?.progress,
+      MediaQuery.widthOf(button) >= AppTheme.tabletMinWidth
+          ? button.getInheritedWidgetOfExactType<RecordPaneScope>()?.progress
+          : null,
     );
   }
 }
@@ -91,7 +88,7 @@ class RecordTransition extends StatelessWidget {
         AppTheme.dockInset,
       ),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: AppTheme.dockWidth),
+        constraints: BoxConstraints(maxWidth: AppTheme.dockWidth),
         child: _DockTransition(
           origin.controlsProgress(progress),
           origin,

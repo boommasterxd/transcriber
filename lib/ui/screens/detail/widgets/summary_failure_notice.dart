@@ -1,18 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_palette.dart';
+import '../../../../core/theme/hover_icon.dart';
 
-/// The transcript remains readable. Keep the provider's safe reason available
-/// without implying that an unsaved preview has already been stored.
+/// The transcript remains readable, including in an unsaved preview.
 class SummaryFailureNotice extends StatelessWidget {
-  const SummaryFailureNotice({
-    super.key,
-    required this.error,
-    required this.strings,
-  });
+  const SummaryFailureNotice({super.key, required this.strings});
 
-  final String error;
   final AppStrings strings;
 
   @override
@@ -35,11 +31,7 @@ class SummaryFailureNotice extends StatelessWidget {
               decoration: BoxDecoration(shape: BoxShape.circle, color: p.bg),
               child: Padding(
                 padding: const EdgeInsets.all(8),
-                child: Icon(
-                  Icons.info_outline_rounded,
-                  color: p.coralInk,
-                  size: 19,
-                ),
+                child: MotionIcon(AppIcons.info, color: p.coralInk, size: 19),
               ),
             ),
             const SizedBox(width: 12),
@@ -54,10 +46,7 @@ class SummaryFailureNotice extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 4),
-                  SelectableText(
-                    error.trim().isEmpty ? strings.summaryFailedBody : error,
-                    style: type.bodySmall,
-                  ),
+                  Text(strings.summaryFailedBody, style: type.bodySmall),
                 ],
               ),
             ),

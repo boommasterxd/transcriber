@@ -28,8 +28,13 @@ class SettingsRepository {
   Future<void> saveSpeechPreferences(SpeechPreferences value) =>
       _secure.write(key: _speechKey, value: value.encode());
 
-  Future<SpeechPreferences> speechPreferences() async {
+  Future<SpeechPreferences> speechPreferences() => _speech(setup: false);
+
+  Future<SpeechPreferences> setupSpeechPreferences() => _speech(setup: true);
+
+  Future<SpeechPreferences> _speech({required bool setup}) async {
     final raw = await _secure.read(key: _speechKey);
+    if (setup && raw == null) return SpeechPreferences.fresh;
     try {
       return SpeechPreferences.decode(raw);
     } on FormatException {
@@ -40,6 +45,14 @@ class SettingsRepository {
   static const _settingsId = 1;
   static String _apiKeyKey(RemoteProviderId provider) =>
       'api_key_${provider.id}';
+
+  static Iterable<String> get storageKeys sync* {
+    yield _speechKey;
+    for (final provider in RemoteProviderId.values) {
+      yield _apiKeyKey(provider);
+      yield DictationCache.storageKey(provider);
+    }
+  }
 
   Future<AppSettings> load() async {
     final row = await (_database.select(

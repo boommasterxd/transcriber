@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:transcriber/core/l10n/app_strings.dart';
 import 'package:transcriber/data/models/app_settings.dart';
 import 'package:transcriber/data/models/remote_provider.dart';
+import 'package:transcriber/data/models/speech_preferences.dart';
 import 'package:transcriber/data/repositories/settings_repository.dart';
 import 'package:transcriber/data/repositories/update_preferences.dart';
 import 'package:transcriber/services/remote/remote_api_client.dart';
@@ -40,22 +41,7 @@ void main() {
         () => rootBundle.loadString('docs/$file'),
       );
       await tester.pumpAndSettle();
-      final chapter = strings.isDe ? 'KI-Anbieter' : 'AI providers';
-      await tester.scrollUntilVisible(
-        find.text(chapter),
-        300,
-        scrollable: find
-            .descendant(
-              of: find.byType(ListView).last,
-              matching: find.byType(Scrollable),
-            )
-            .first,
-      );
-      await _tap(tester, chapter);
-      await _expectPolicyContents(tester, strings, source!, chapter);
-      await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
-      expect(find.text(chapter), findsOneWidget);
+      await _expectPolicyContents(tester, strings, source!);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(find.text(strings.cloudNotice), findsOneWidget);
@@ -63,6 +49,10 @@ void main() {
     });
   }
 
+  _credentialTests();
+}
+
+void _credentialTests() {
   testWidgets('setup stores only verified credentials and usable stages', (
     tester,
   ) async {
@@ -70,6 +60,7 @@ void main() {
     addTearDown(database.close);
     FlutterSecureStorage.setMockInitialValues({});
     SharedPreferences.setMockInitialValues({});
+    final requests = _trackKeyboardRequests(tester);
     final repository = SettingsRepository(database);
     const settings = AppSettings(
       appearance: AppearanceSettings(language: AppLanguage.en),
@@ -77,6 +68,17 @@ void main() {
     await repository.save(settings);
     await _openSetup(tester, repository, settings);
     final strings = AppStrings.of(settings.language);
+
+    await _tap(tester, 'Google Gemini');
+    final geminiNotice = find.text(strings.geminiTerms);
+    expect(geminiNotice, findsNothing);
+    final help = find.byTooltip(strings.keyHelp);
+    await tester.ensureVisible(help);
+    await tester.tap(help);
+    await tester.pumpAndSettle();
+    expect(geminiNotice, findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
 
     await _tap(tester, 'OpenAI');
     final field = find.byType(TextField);
@@ -103,9 +105,20 @@ void main() {
     await _tap(tester, strings.obNext);
     expect(find.text(strings.noModels), findsOneWidget);
     expect(tester.widget<PillButton>(find.byType(PillButton)).onTap, isNull);
+    expect(find.text(strings.recordingLiveHint('OpenAI')), findsOneWidget);
+    await _tap(tester, strings.formatMarkdown);
 
     await _tap(tester, strings.setLlm);
+    // The dictation preview runs continuously while its step is visible.
+    final dispatcher = tester.platformDispatcher;
+    addTearDown(dispatcher.clearAccessibilityFeaturesTestValue);
+    dispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(
+      disableAnimations: true,
+    );
     await _tap(tester, strings.obNext);
+    expect(find.text(strings.setupDictation(desktop: false)), findsOneWidget);
+    await _tap(tester, strings.obNext);
+    expect(requests.toSet(), {'getStatus', 'checkPermissionStatus'});
     expect((await repository.load()).onboarded, isFalse);
     await _tap(tester, strings.updateOnLaunch);
     await _tap(tester, strings.obStart);
@@ -113,6 +126,16 @@ void main() {
     expect(saved.onboarded, isTrue);
     expect(saved.summarizeEnabled, isFalse);
     expect(saved.asrProvider, RemoteProviderId.openai);
+    final speech = await repository.speechPreferences();
+    expect(speech.format, TranscriptFormat.markdown);
+    expect(speech.advanced, isFalse);
+    expect(
+      speech.streamsRecording((
+        provider: saved.asrProvider,
+        modelId: saved.asrModelId(saved.asrProvider),
+      )),
+      isTrue,
+    );
     expect(await repository.apiKey(saved.asrProvider), 'accepted');
     expect(await UpdatePreferences().automatic(), isFalse);
   });
@@ -122,22 +145,23 @@ Future<void> _expectPolicyContents(
   WidgetTester tester,
   AppStrings strings,
   String source,
-  String chapter,
 ) async {
-  final chapterSource = source.split('## $chapter\n\n').last;
-  final paragraph = chapterSource
+  final providers = strings.isDe ? 'KI-Anbieter' : 'AI providers';
+  final paragraph = source
+      .split('## $providers\n\n')
+      .last
       .split('\n')
       .firstWhere((line) => line.isNotEmpty && !line.startsWith('### '));
-  expect(find.text(paragraph), findsOneWidget);
   final dictionary = strings.isDe
       ? 'Wörterbuch und Textbereinigung'
       : 'Dictionary and text cleanup';
-  await tester.scrollUntilVisible(
-    find.text(dictionary),
-    200,
-    scrollable: find.byType(Scrollable).last,
-  );
-  expect(find.text(dictionary), findsOneWidget);
+  final lastHeading = source.split('\n### ').last.split('\n').first;
+  for (final label in [providers, paragraph, dictionary, lastHeading]) {
+    final block = find.text(label);
+    await tester.ensureVisible(block);
+    await tester.pumpAndSettle();
+    expect(block.hitTestable(), findsOneWidget);
+  }
 }
 
 Future<void> _openSetup(
@@ -175,4 +199,22 @@ Future<void> _tap(WidgetTester tester, String label) async {
   await tester.pumpAndSettle();
   await tester.tap(target);
   await tester.pumpAndSettle();
+}
+
+List<String> _trackKeyboardRequests(WidgetTester tester) {
+  final messenger = tester.binding.defaultBinaryMessenger;
+  const channel = MethodChannel('app/keyboard/settings');
+  const permissions = MethodChannel('flutter.baseflow.com/permissions/methods');
+  final requests = <String>[];
+  messenger.setMockMethodCallHandler(channel, (call) async {
+    requests.add(call.method);
+    return {'enabled': false, 'selected': false};
+  });
+  addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+  messenger.setMockMethodCallHandler(permissions, (call) async {
+    requests.add(call.method);
+    return 0;
+  });
+  addTearDown(() => messenger.setMockMethodCallHandler(permissions, null));
+  return requests;
 }

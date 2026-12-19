@@ -39,7 +39,7 @@ class LegacyPreferencesMigrator {
     _settingsKey: '${marker}_cleanup_settings',
     _notesKey: '${marker}_cleanup_notes',
   };
-  static const _obsoleteCredentialKeys = [
+  static const obsoleteCredentialKeys = [
     'hf_token',
     'api_key_anthropic',
     'api_key_openrouter',
@@ -161,7 +161,7 @@ class LegacyPreferencesMigrator {
     try {
       if ((await _readMarkers()).contains(_credentialsCleaned)) return;
       var allRemoved = true;
-      for (final key in _obsoleteCredentialKeys) {
+      for (final key in obsoleteCredentialKeys) {
         if (!await _removeCredential(key)) allRemoved = false;
       }
       if (allRemoved) await _recordMarkers([_credentialsCleaned]);

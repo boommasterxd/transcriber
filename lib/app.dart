@@ -3,17 +3,21 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'core/platform.dart';
 import 'core/theme/app_theme.dart';
 import 'core/toast.dart';
 import 'state/notes_controller.dart';
 import 'state/settings_controller.dart';
 import 'state/update_controller.dart';
 import 'ui/navigation.dart';
-import 'ui/route_motion.dart';
+import 'ui/desktop/desktop_gate.dart';
+import 'ui/desktop/desktop_routes.dart';
+import 'ui/navigation_routes.dart';
 import 'ui/widgets/motion_transition.dart';
 import 'ui/screens/home/audio_import_recovery_gate.dart';
 import 'ui/screens/home/home_screen.dart';
 import 'ui/screens/onboarding/onboarding_screen.dart';
+import 'ui/screens/onboarding/widgets/setup_transition.dart';
 import 'ui/screens/settings/updates_screen.dart';
 import 'ui/screens/share/widgets/transcriber_app_shell.dart';
 import 'ui/screens/tablet/tablet_home_screen.dart';
@@ -32,6 +36,7 @@ class TranscriberApp extends ConsumerWidget {
     });
     return TranscriberAppShell(
       navigatorKey: navigatorKey,
+      observers: [if (isDesktop) desktopRoutes],
       scaffoldMessengerKey: scaffoldMessengerKey,
       home: const _RootGate(),
     );
@@ -55,7 +60,7 @@ class _RootGateState extends ConsumerState<_RootGate>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     // Completing setup is not a new launcher start.
-    if (ref.read(settingsControllerProvider).onboarded) {
+    if (!isDesktop && ref.read(settingsControllerProvider).onboarded) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) unawaited(_checkForUpdate());
       });
@@ -78,15 +83,12 @@ class _RootGateState extends ConsumerState<_RootGate>
               ? strings.updateSaved(release.version)
               : strings.updateNotice(release.version),
         ),
-        duration: const Duration(seconds: 8),
-        persist: false,
         action: SnackBarAction(
           label: strings.updateShow,
           onPressed: () {
             if (mounted && ModalRoute.of(context)?.isCurrent == true) {
               unawaited(
-                Navigator.of(context)
-                    .push<void>(fadeSlideRoute(context, const UpdatesScreen())),
+                openSettingsRoute(context, initialPage: const UpdatesScreen()),
               );
             }
           },
@@ -130,23 +132,34 @@ class _RootGateState extends ConsumerState<_RootGate>
     final onboarded = ref.watch(
       settingsControllerProvider.select((s) => s.onboarded),
     );
-    return AudioImportRecoveryGate(
-      ready: onboarded,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          // The setup wizard runs first on any device; afterwards wide screens use
-          // the split-view, narrow ones the phone home.
-          final isTablet = constraints.maxWidth >= AppTheme.tabletMinWidth;
-          return MotionPane(
-            value: (onboarded, onboarded && isTablet),
-            child: !onboarded
-                ? const OnboardingScreen()
-                : isTablet
-                ? _tablet
-                : const HomeScreen(),
+    final home = LayoutBuilder(
+      builder: (context, constraints) {
+        // Keep the desktop library mounted across resizes. Replaying a page
+        // entrance here would blank the whole window and dismiss search.
+        if (isDesktop) {
+          return SetupTransition.library(
+            ready: onboarded,
+            child: onboarded ? _tablet : const OnboardingScreen(),
           );
-        },
-      ),
+        }
+        final adaptive = constraints.maxWidth >= AppTheme.tabletMinWidth;
+        return MotionPane(
+          value: (onboarded, onboarded && adaptive),
+          child: !onboarded
+              ? const OnboardingScreen()
+              : adaptive
+              ? _tablet
+              : const HomeScreen(),
+        );
+      },
     );
+    if (isDesktop) {
+      return DesktopGate(
+        ready: onboarded,
+        onLaunch: _checkForUpdate,
+        child: home,
+      );
+    }
+    return AudioImportRecoveryGate(ready: onboarded, child: home);
   }
 }

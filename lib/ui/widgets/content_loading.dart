@@ -11,7 +11,7 @@ enum LoadingShape {
   reader(300, 0),
   settings(150, 2),
   models(177, 3),
-  releases(365, 5);
+  releases(73, 1);
 
   const LoadingShape(this.height, this.rows);
   final double height;
@@ -28,25 +28,25 @@ class ContentLoading extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
+    final placeholder = RepaintBoundary(
+      child: MotionLoop(
+        period: const Duration(milliseconds: 1850),
+        builder: (time) => CustomPaint(
+          painter: _PlaceholderPainter(palette, time, shape),
+          size: Size(double.infinity, shape.height),
+        ),
+      ),
+    );
     return Semantics(
       liveRegion: true,
       label: label,
       excludeSemantics: true,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          RepaintBoundary(
-            child: MotionLoop(
-              period: const Duration(milliseconds: 1850),
-              builder: (time) => CustomPaint(
-                painter: _PlaceholderPainter(palette, time, shape),
-                size: Size(double.infinity, shape.height),
-              ),
+      child: shape == LoadingShape.releases
+          ? placeholder
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [placeholder, const BusyDots(width: 32)],
             ),
-          ),
-          if (shape != LoadingShape.releases) const BusyDots(width: 32),
-        ],
-      ),
     );
   }
 }
@@ -70,7 +70,11 @@ class _PlaceholderPainter extends CustomPainter {
         shape == LoadingShape.library || shape == LoadingShape.libraryCompact;
     final textOnly =
         shape == LoadingShape.models || shape == LoadingShape.releases;
-    final count = shape.rows;
+    // The updates page stretches a single painted row to the space left below
+    // the settings. Keep the row spacing stable as the window is resized.
+    final count = shape == LoadingShape.releases
+        ? math.max(1, (size.height / shape.height).round())
+        : shape.rows;
     final inset = history ? 0.0 : 12.0;
     final width = math.max(0.0, size.width - 92 - 2 * inset);
     const lengths = [.68, .84, .54, .74, .6];
@@ -83,7 +87,8 @@ class _PlaceholderPainter extends CustomPainter {
       }
       paint.color = palette.line.withValues(alpha: pulse);
       final x = textOnly ? inset : 58 + inset;
-      _line(canvas, paint, Offset(x, center - 13), width * lengths[index], 11);
+      final length = lengths[index % lengths.length];
+      _line(canvas, paint, Offset(x, center - 13), width * length, 11);
       _line(canvas, paint, Offset(x, center + 7), width * .43, 8);
       _line(canvas, paint, Offset(size.width - 30 - inset, center - 5), 30, 10);
     }

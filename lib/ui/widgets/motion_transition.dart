@@ -9,11 +9,13 @@ class MotionSize extends StatefulWidget {
     required this.child,
     this.alignment = Alignment.topCenter,
     this.clipBehavior = Clip.hardEdge,
+    this.onEnd,
   });
 
   final Widget child;
   final AlignmentGeometry alignment;
   final Clip clipBehavior;
+  final VoidCallback? onEnd;
 
   @override
   State<MotionSize> createState() => _MotionSizeState();
@@ -31,6 +33,7 @@ class _MotionSizeState extends State<MotionSize> {
     return AnimatedSize(
       alignment: widget.alignment,
       clipBehavior: widget.clipBehavior,
+      onEnd: widget.onEnd,
       duration: AppMotion.expand,
       curve: AppMotion.travel,
       child: content,
@@ -152,41 +155,74 @@ class MotionSwap extends StatelessWidget {
     required this.child,
     this.alignment = Alignment.center,
     this.crossFade = false,
-  });
+  }) : _resize = false,
+       onResized = null;
+
+  /// Full-width text can shrink as soon as the replacement starts fading in.
+  const MotionSwap.resizing({
+    super.key,
+    required this.value,
+    required this.child,
+    this.onResized,
+  }) : alignment = AlignmentDirectional.topStart,
+       crossFade = false,
+       _resize = true;
 
   final Object? value;
   final Widget child;
   final AlignmentGeometry alignment;
   final bool crossFade;
+  final bool _resize;
+  final VoidCallback? onResized;
 
   @override
   Widget build(BuildContext context) {
     // Keep pane opacities complementary. Short labels overlap less so the
     // outgoing glyphs do not obscure the new text.
-    final duration = AppTheme.motion(context, crossFade ? 280 : 210);
-    return AnimatedSwitcher(
-      duration: duration,
-      reverseDuration: crossFade ? duration : AppTheme.motion(context, 180),
-      switchInCurve: crossFade
-          ? AppMotion.fade
-          : const Interval(.10, 1, curve: AppMotion.fade),
-      switchOutCurve: crossFade
-          ? AppMotion.fade
-          : const Interval(.12, 1, curve: AppMotion.fade),
-      // A quick A-B-A change can leave two instances of A in flight. Scope
-      // the transition key to its animation, independent of the content key.
-      transitionBuilder: crossFade ? _paneFade : _fade,
-      layoutBuilder: (current, previous) => Stack(
-        alignment: alignment,
-        fit: StackFit.passthrough,
-        children: [
-          for (final entry in previous) motionContent(true, entry),
-          if (current != null) motionContent(false, current),
-        ],
+    final duration = crossFade ? AppMotion.expand : AppMotion.swap;
+    final swap = MotionSwitcher(
+      switcher: AnimatedSwitcher(
+        duration: duration,
+        reverseDuration: crossFade || _resize ? duration : AppMotion.feedback,
+        switchInCurve: _curve(const Interval(.10, 1, curve: AppMotion.fade)),
+        switchOutCurve: _curve(const Interval(.12, 1, curve: AppMotion.fade)),
+        // A quick A-B-A change can leave two instances of A in flight. Scope
+        // the transition key to its animation, independent of the content key.
+        transitionBuilder: crossFade ? _paneFade : _fade,
+        layoutBuilder: _layout,
+        child: KeyedSubtree(key: ValueKey(value), child: child),
       ),
-      child: KeyedSubtree(key: ValueKey(value), child: child),
+    );
+    if (!_resize) return swap;
+    return ClipRect(
+      child: MotionSize(clipBehavior: Clip.none, onEnd: onResized, child: swap),
     );
   }
+
+  Curve _curve(Curve labelCurve) {
+    // Let the old paragraph clear its lines before drawing the next one.
+    if (_resize) return const Interval(.5, 1, curve: AppMotion.fade);
+    return crossFade ? AppMotion.fade : labelCurve;
+  }
+
+  Widget _layout(Widget? current, List<Widget> previous) => Stack(
+    alignment: alignment,
+    fit: StackFit.passthrough,
+    clipBehavior: _resize ? Clip.none : Clip.hardEdge,
+    children: [
+      for (final entry in previous)
+        // Outgoing examples still paint, but only the new one sets the height.
+        if (_resize)
+          Positioned.fill(
+            key: entry.key,
+            bottom: null,
+            child: motionContent(true, entry),
+          )
+        else
+          motionContent(true, entry),
+      if (current != null) motionContent(false, current),
+    ],
+  );
 
   static Widget _fade(Widget child, Animation<double> animation) =>
       FadeTransition(
@@ -201,6 +237,54 @@ class MotionSwap extends StatelessWidget {
         opacity: animation,
         child: FadeTransition(opacity: animation, child: child),
       );
+}
+
+/// Dispose in-flight switcher entries when motion is disabled while keeping
+/// the current child mounted, including its focus and gesture state.
+class MotionSwitcher extends StatefulWidget {
+  const MotionSwitcher({super.key, required this.switcher});
+
+  final AnimatedSwitcher switcher;
+
+  @override
+  State<MotionSwitcher> createState() => _MotionSwitcherState();
+}
+
+class _MotionSwitcherState extends State<MotionSwitcher> {
+  var _current = GlobalKey();
+
+  @override
+  void didUpdateWidget(MotionSwitcher oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final oldChild = oldWidget.switcher.child;
+    final child = widget.switcher.child;
+    if (oldChild == null ||
+        child == null ||
+        !Widget.canUpdate(oldChild, child)) {
+      _current = GlobalKey();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final switcher = widget.switcher;
+    final child = switcher.child;
+    final content = child == null
+        ? null
+        : KeyedSubtree(key: _current, child: child);
+    if (MediaQuery.disableAnimationsOf(context)) {
+      return switcher.layoutBuilder(content, const []);
+    }
+    return AnimatedSwitcher(
+      duration: switcher.duration,
+      reverseDuration: switcher.reverseDuration,
+      switchInCurve: switcher.switchInCurve,
+      switchOutCurve: switcher.switchOutCurve,
+      transitionBuilder: switcher.transitionBuilder,
+      layoutBuilder: switcher.layoutBuilder,
+      child: content,
+    );
+  }
 }
 
 /// An entering or leaving pane accepts input only while it is legible.
@@ -247,6 +331,7 @@ class MotionPane extends StatefulWidget {
     required this.child,
     this.enter = false,
     this.gateInput = false,
+    this.entryOffset = const Offset(0, 5),
   }) : _sliver = false;
 
   /// Lazily display new search results as a unit, never on a scroll tick.
@@ -257,12 +342,14 @@ class MotionPane extends StatefulWidget {
   }) : _sliver = true,
        enter = true,
        gateInput = false,
+       entryOffset = Offset.zero,
        child = sliver;
 
   final Object? value;
   final Widget child;
   final bool enter;
   final bool gateInput;
+  final Offset entryOffset;
   final bool _sliver;
 
   @override
@@ -295,7 +382,7 @@ class _MotionPaneState extends State<MotionPane>
   }
 
   void _play() {
-    _clock.duration = Duration(milliseconds: widget._sliver ? 210 : 250);
+    _clock.duration = widget._sliver ? AppMotion.swap : AppMotion.expand;
     _clock.forward(from: 0);
   }
 
@@ -321,7 +408,7 @@ class _MotionPaneState extends State<MotionPane>
       child: AnimatedBuilder(
         animation: _entry,
         builder: (_, child) => Transform.translate(
-          offset: Offset(0, 5 * (1 - _entry.value)),
+          offset: widget.entryOffset * (1 - _entry.value),
           child: child,
         ),
         child: widget.gateInput

@@ -1,6 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/theme/app_icons.dart';
 import '../../core/theme/app_palette.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/theme/hover_icon.dart';
 
 /// One short status and, when there is a way forward, one action.
 class StateMessage extends StatelessWidget {
@@ -127,7 +130,7 @@ class StateMark extends StatelessWidget {
                     end: Alignment.bottomRight,
                     colors: [p.bg.withValues(alpha: .92), p.accentSoft],
                   ),
-                  border: Border.all(color: p.accent.withValues(alpha: .19)),
+                  border: p.illustrationBorder,
                   boxShadow: [
                     BoxShadow(
                       color: p.accent.withValues(alpha: .08),
@@ -136,7 +139,7 @@ class StateMark extends StatelessWidget {
                     ),
                   ],
                 ),
-                child: Icon(icon, size: 29, color: p.accentDeep),
+                child: MotionIcon(icon, size: 29, color: p.accentDeep),
               ),
             ),
           ],
@@ -151,7 +154,7 @@ class StateAction extends StatelessWidget {
     super.key,
     required this.label,
     required this.onPressed,
-    this.icon = Icons.refresh_rounded,
+    this.icon = AppIcons.refreshCw,
   });
 
   final String label;
@@ -160,12 +163,9 @@ class StateAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => FilledButton.tonalIcon(
-    style: FilledButton.styleFrom(
-      foregroundColor: context.palette.accentDeep,
-      backgroundColor: context.palette.accentSoft,
-    ),
+    style: context.palette.tintedAction,
     onPressed: onPressed,
-    icon: Icon(icon, size: 19),
+    icon: MotionIcon.action(icon, size: 19),
     label: Text(label, textAlign: TextAlign.center),
   );
 }
@@ -189,11 +189,8 @@ class InlineNotice extends StatelessWidget {
           CircleAvatar(
             radius: 16,
             backgroundColor: info ? p.accentSoft : p.coralSoft,
-            child: Icon(
-              icon ??
-                  (info
-                      ? Icons.info_outline_rounded
-                      : Icons.error_outline_rounded),
+            child: MotionIcon(
+              icon ?? (info ? AppIcons.info : AppIcons.circleAlert),
               color: info ? p.accentDeep : p.coralInk,
               size: 19,
             ),

@@ -1,16 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/platform.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../data/models/note_history.dart';
 import '../../../../state/history_controller.dart';
-import '../../../navigation.dart';
 import '../../../widgets/motion_list.dart';
 import '../../../widgets/motion_transition.dart';
 import '../../../widgets/surfaces.dart';
 import '../history_logic.dart';
 import '../note_presentation.dart';
-import 'note_list_item.dart';
 import 'swipe_delete_background.dart';
 
 class TranscriptHistory extends StatelessWidget {
@@ -102,7 +101,7 @@ class TranscriptHistory extends StatelessWidget {
             sliver: MotionList<NoteHistoryEntry>(
               items: notes,
               identify: (note) => note.id,
-              swipeToDelete: true,
+              swipeToDelete: !isDesktop,
               builder: (index) => _row(notes[index], index == notes.length - 1),
             ),
           ),
@@ -114,26 +113,12 @@ class TranscriptHistory extends StatelessWidget {
     padding: const EdgeInsets.fromLTRB(AppTheme.gutter, 16, AppTheme.gutter, 6),
   );
 
-  Widget _row(NoteHistoryEntry note, bool last) => Builder(
-    builder: (context) => DismissibleHistoryNote(
-      key: ValueKey(note.id),
-      note: note,
-      strings: strings,
-      child: NoteListItem(
-        note: note,
-        strings: strings,
-        selected: selectedId == note.id,
-        isLast: last,
-        onTap: () {
-          FocusScope.of(context).unfocus();
-          final select = onSelect;
-          if (select != null) {
-            select(note.id, note.title);
-          } else {
-            AppNavigator.openDetail(context, note.id, note.title);
-          }
-        },
-      ),
-    ),
+  Widget _row(NoteHistoryEntry note, bool last) => DismissibleHistoryNote(
+    key: ValueKey(note.id),
+    note: note,
+    strings: strings,
+    selected: selectedId == note.id,
+    isLast: last,
+    onSelect: onSelect,
   );
 }

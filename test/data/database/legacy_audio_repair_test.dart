@@ -13,6 +13,7 @@ import 'package:transcriber/data/models/audio_ownership.dart';
 import 'package:transcriber/data/models/transcript_note.dart';
 import 'package:transcriber/data/repositories/notes_repository.dart';
 import 'package:transcriber/services/storage/audio_cache_manager.dart';
+import 'package:transcriber/services/storage/legacy_shared_audio.dart';
 import 'package:transcriber/services/storage/storage_paths.dart';
 
 void main() {
@@ -108,6 +109,83 @@ void main() {
       );
     },
   );
+
+  _sharedAudioTests();
+}
+
+void _sharedAudioTests() {
+  test('legacy share copies move only within the managed cache', () async {
+    final root = await Directory.systemTemp.createTemp('legacy-share-');
+    addTearDown(() => root.delete(recursive: true));
+    final paths = StoragePaths(
+      supportRoot: Directory(p.join(root.path, 'support')),
+      cacheRoot: Directory(p.join(root.path, 'cache')),
+    );
+    final shared = await paths.sharedCacheDir();
+    const name = '1712345678901_recorded.wav';
+    final owned = await File(p.join(shared.path, name)).writeAsBytes([1]);
+    final external = await File(p.join(root.path, name)).writeAsBytes([2]);
+    final modern = await File(
+      p.join(
+        shared.path,
+        '1712345678901_77c47ba6-51b0-459e-9799-9f4d84e1a941_recorded.wav',
+      ),
+    ).writeAsBytes([3]);
+    final database = AppDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    final repository = NotesRepository(database);
+    final files = AudioCacheManager(paths: Future.value(paths));
+    await repository.saveAll([
+      for (final (id, file) in [
+        ('owned', owned),
+        ('external', external),
+        ('modern', modern),
+      ])
+        TranscriptNote.fromJson({
+          ..._legacyNote(id, file.path),
+          'source': 'shared',
+        }),
+    ]);
+
+    await repairLegacySharedAudio(database, files);
+    await repairLegacySharedAudio(database, files);
+
+    final moved = (await repository.findById('owned'))!;
+    expect(moved.audioOwnership, AudioOwnership.retained);
+    expect(p.dirname(moved.audioPath!), (await paths.retainedAudioDir()).path);
+    expect(await File(moved.audioPath!).readAsBytes(), [1]);
+    expect(await owned.exists(), isFalse);
+    expect((await repository.findById('external'))?.audioPath, external.path);
+    expect(await external.readAsBytes(), [2]);
+    expect((await repository.findById('modern'))?.audioPath, modern.path);
+    expect(await modern.readAsBytes(), [3]);
+  });
+
+  test('a failed share-audio promotion preserves the old reference', () async {
+    final database = AppDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    final repository = NotesRepository(database);
+    const source = '/fixture/cache/shared/1712345678901_recorded.wav';
+    const destination = '/fixture/retained/attempt.wav';
+    await repository.add(
+      TranscriptNote.fromJson({
+        ..._legacyNote('legacy-share', source),
+        'source': 'shared',
+      }),
+    );
+
+    await expectLater(
+      repository.moveLegacySharedAudio(source, destination, () async {
+        throw const FileSystemException('Injected promotion failure');
+      }),
+      throwsA(isA<FileSystemException>()),
+    );
+
+    final note = (await repository.findById('legacy-share'))!;
+    expect(note.audioPath, source);
+    expect(note.audioOwnership, AudioOwnership.external);
+    expect(await repository.pendingAudioDeletionPaths(), [destination]);
+  });
 }
 
 Map<String, Object> _legacyNote(String id, String path) => {

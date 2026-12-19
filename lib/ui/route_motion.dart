@@ -5,12 +5,55 @@ import '../core/theme/app_theme.dart';
 import 'widgets/motion_transition.dart';
 
 /// A shared fade and slide-up transition for in-app navigation.
-Route<T> fadeSlideRoute<T>(BuildContext context, Widget page) {
+Route<T> fadeSlideRoute<T>(
+  BuildContext context,
+  Widget page, {
+  RouteSettings? settings,
+  bool readerPane = false,
+}) {
   return PageRouteBuilder<T>(
-    transitionDuration: AppTheme.motion(context, 315),
-    reverseTransitionDuration: AppTheme.motion(context, 260),
-    pageBuilder: (_, animation, _) => _FadeSlideTransition(animation, page),
+    settings: settings,
+    opaque: !readerPane,
+    transitionDuration: AppTheme.motion(context, AppMotion.page),
+    reverseTransitionDuration: AppTheme.motion(context, AppMotion.pageExit),
+    pageBuilder: (context, animation, _) {
+      final transition = _FadeSlideTransition(animation, page);
+      if (!readerPane) return transition;
+      return LayoutBuilder(
+        builder: (context, bounds) {
+          final safe = MediaQuery.paddingOf(context);
+          final width = bounds.maxWidth;
+          final split = width >= AppTheme.tabletMinWidth;
+          return ReaderPane(
+            split: split,
+            child: Padding(
+              padding: EdgeInsets.only(
+                left: split
+                    ? safe.left +
+                          AppTheme.libraryWidth(width - safe.horizontal) +
+                          1
+                    : 0,
+              ),
+              child: transition,
+            ),
+          );
+        },
+      );
+    },
   );
+}
+
+/// Use the actual navigation surface even in a constrained host window.
+class ReaderPane extends InheritedWidget {
+  const ReaderPane({super.key, required this.split, required super.child});
+
+  final bool split;
+
+  static bool isSplit(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<ReaderPane>()?.split ?? false;
+
+  @override
+  bool updateShouldNotify(ReaderPane oldWidget) => oldWidget.split != split;
 }
 
 class _FadeSlideTransition extends StatelessWidget {

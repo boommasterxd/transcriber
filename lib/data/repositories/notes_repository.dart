@@ -1,7 +1,10 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart';
 
 import '../database/app_database.dart';
 import '../database/database_error_boundary.dart';
+import '../database/history_search_schema.dart';
 import '../database/tables.dart';
 import '../models/audio_ownership.dart';
 import '../models/note_history.dart';
@@ -26,13 +29,11 @@ class NotesRepository {
     HistoryCursor? cursor,
     bool previous = false,
     int limit = 50,
-  }) => _database.readSnapshot(
-    () => _history.load(
-      query: query,
-      cursor: cursor,
-      previous: previous,
-      limit: limit,
-    ),
+  }) => _history.load(
+    query: query,
+    cursor: cursor,
+    previous: previous,
+    limit: limit,
   );
 
   Future<int?> loadHistoryTotal(HistoryPage page) => _history.loadTotal(page);
@@ -54,8 +55,54 @@ class NotesRepository {
   /// Explicit complete snapshots for imports and test fixtures only.
   Future<List<TranscriptNote>> load() => _database.readSnapshot(_load);
 
-  Future<TranscriptNote?> findById(String id) =>
-      _database.readSnapshot(() => _findById(id));
+  // Only schema names belong in the projection. All note values stay in SQLite.
+  late final String _detailFields = _database.notesTable.$columns
+      .map((column) => "'${column.$name}', n.${column.$name}")
+      .join(', ');
+
+  Future<TranscriptNote?> findById(String id) => _findById(id);
+
+  Expression<bool> _legacyShared(NotesTable row) =>
+      row.source.equals(NoteSource.shared.id) &
+      row.audioOwnership.equals(AudioOwnership.external.id);
+
+  Future<List<String>> legacySharedPaths(String? after) async {
+    final notes = _database.notesTable;
+    final query = _database.selectOnly(notes, distinct: true)
+      ..addColumns([notes.audioPath])
+      ..where(_legacyShared(notes) & notes.audioPath.isNotNull())
+      ..orderBy([OrderingTerm.asc(notes.audioPath)])
+      ..limit(32);
+    if (after != null) query.where(notes.audioPath.isBiggerThanValue(after));
+    return (await query.get())
+        .map((row) => row.read(notes.audioPath)!)
+        .toList();
+  }
+
+  Future<int> markLegacySharedAudioRetained(String path) =>
+      _updateLegacySharedAudio(path, path);
+
+  Future<int> _updateLegacySharedAudio(String source, String destination) =>
+      (_database.update(_database.notesTable)
+            ..where((row) => _legacyShared(row) & row.audioPath.equals(source)))
+          .write(
+            NotesTableCompanion(
+              audioPath: Value(destination),
+              audioOwnership: Value(AudioOwnership.retained.id),
+            ),
+          );
+
+  Future<void> moveLegacySharedAudio(
+    String source,
+    String destination,
+    Future<void> Function() promoteAudio,
+  ) => _withAudioReservation(destination, () async {
+    final updated = await _updateLegacySharedAudio(source, destination);
+    if (updated != 0) {
+      await promoteAudio();
+      await _queuePendingAudioDeletion(source);
+    }
+  });
 
   Expression<bool> _available(PendingAudioDeletionsTable row) =>
       row.reservedUntil.isNull() |
@@ -154,6 +201,16 @@ class NotesRepository {
     if (note.audioOwnership != AudioOwnership.retained || path == null) {
       throw ArgumentError('Staged audio requires a retained path.');
     }
+    return _withAudioReservation(path, () async {
+      await promoteAudio();
+      return _storeNote(note);
+    });
+  }
+
+  Future<T> _withAudioReservation<T>(
+    String path,
+    Future<T> Function() save,
+  ) async {
     // Cover the gap before the writer transaction. A crashed owner leaves a
     // recoverable candidate, never an untracked retained file.
     final table = _database.pendingAudioDeletionsTable;
@@ -181,8 +238,7 @@ class NotesRepository {
       return await _database.transaction(() async {
         final removed = await (_database.delete(table)..where(owned)).go();
         if (removed != 1) throw const DatabaseOperationException();
-        await promoteAudio();
-        return _storeNote(note);
+        return save();
       });
     } catch (_) {
       try {
@@ -375,7 +431,7 @@ class NotesRepository {
       NotesTableCompanion.insert(
         id: note.id,
         title: note.title,
-        titleSearch: Value(note.title.toLowerCase()),
+        titleSearch: Value(normalizeTitleSearch(note.title)),
         speaker: note.speaker,
         source: note.source.id,
         durationSec: note.durationSec,

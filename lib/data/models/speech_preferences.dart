@@ -8,26 +8,64 @@ typedef CleanupEditor = ({RemoteProviderId provider, String modelId});
 
 enum CleanupMode { off, automatic, advanced }
 
+enum TranscriptFormat { standard, structured, markdown }
+
+final class CleanupModes {
+  const CleanupModes({
+    this.recordings = CleanupMode.automatic,
+    this.dictation = CleanupMode.automatic,
+  });
+
+  final CleanupMode recordings;
+  final CleanupMode dictation;
+
+  CleanupModes copyWith({CleanupMode? recordings, CleanupMode? dictation}) =>
+      CleanupModes(
+        recordings: recordings ?? this.recordings,
+        dictation: dictation ?? this.dictation,
+      );
+}
+
 /// Settings shared by the main, share, keyboard and accessibility engines.
 final class SpeechPreferences {
   const SpeechPreferences({
+    this.approvals = (liveRecordingFor: '', legacyProviderLock: false),
     this.speeds = const ProcessingSpeeds(),
-    this.recordings = CleanupMode.off,
-    this.dictation = CleanupMode.automatic,
+    this.cleanup = const CleanupModes(),
+    this.format = TranscriptFormat.standard,
     this.words = const [],
     this.editor,
-    this.legacyProviderLock = false,
   });
 
+  final ({String liveRecordingFor, bool legacyProviderLock}) approvals;
+  String get liveRecordingFor => approvals.liveRecordingFor;
+
+  // Only new setups start with automatic live delivery. Keep older approvals
+  // scoped to the exact provider and model that the user chose.
+  static const automaticLive = 'auto';
+  static const fresh = SpeechPreferences(
+    approvals: (liveRecordingFor: automaticLive, legacyProviderLock: false),
+  );
+
+  bool streamsRecording(RemoteModelSelection model) =>
+      liveRecordingFor == automaticLive ||
+      liveRecordingFor == '${model.provider.id}/${model.modelId}';
+
   final ProcessingSpeeds speeds;
-  final CleanupMode recordings;
-  final CleanupMode dictation;
+  final CleanupModes cleanup;
+  CleanupMode get recordings => cleanup.recordings;
+  CleanupMode get dictation => cleanup.dictation;
+  final TranscriptFormat format;
   final List<String> words;
   final CleanupEditor? editor;
-  final bool legacyProviderLock;
+  bool get legacyProviderLock => approvals.legacyProviderLock;
 
   bool get advanced =>
       recordings == CleanupMode.advanced || dictation == CleanupMode.advanced;
+
+  // When editing is enabled, ask just the editor to format the output.
+  TranscriptFormat recognitionFormat(CleanupMode mode) =>
+      mode == CleanupMode.advanced ? TranscriptFormat.standard : format;
 
   CleanupEditor selection(RemoteProviderId provider) =>
       editor ??
@@ -40,12 +78,19 @@ final class SpeechPreferences {
       return this;
     }
     return SpeechPreferences(
-      recordings: recordings == CleanupMode.advanced
-          ? CleanupMode.off
-          : recordings,
-      dictation: dictation == CleanupMode.advanced
-          ? CleanupMode.automatic
-          : dictation,
+      approvals: (
+        liveRecordingFor: liveRecordingFor,
+        legacyProviderLock: false,
+      ),
+      cleanup: CleanupModes(
+        recordings: recordings == CleanupMode.advanced
+            ? CleanupMode.off
+            : recordings,
+        dictation: dictation == CleanupMode.advanced
+            ? CleanupMode.automatic
+            : dictation,
+      ),
+      format: format,
       speeds: speeds,
       words: words,
     );
@@ -78,22 +123,27 @@ final class SpeechPreferences {
 
   SpeechPreferences copyWith({
     ProcessingSpeeds? speeds,
-    CleanupMode? recordings,
-    CleanupMode? dictation,
+    CleanupModes? cleanup,
+    TranscriptFormat? format,
     List<String>? words,
     CleanupEditor? editor,
   }) => SpeechPreferences(
+    approvals: (
+      liveRecordingFor: liveRecordingFor,
+      legacyProviderLock: editor == null && legacyProviderLock,
+    ),
     speeds: speeds ?? this.speeds,
-    recordings: recordings ?? this.recordings,
-    dictation: dictation ?? this.dictation,
+    cleanup: cleanup ?? this.cleanup,
+    format: format ?? this.format,
     words: words == null ? this.words : List.unmodifiable(words),
     editor: editor ?? this.editor,
-    legacyProviderLock: editor == null && legacyProviderLock,
   );
 
   String encode() => jsonEncode({
+    if (liveRecordingFor.isNotEmpty) 'liveRecordingFor': liveRecordingFor,
     'recordings': recordings.name,
     'dictation': dictation.name,
+    if (format != TranscriptFormat.standard) 'format': format.name,
     'words': words,
     'speeds': speeds.encode(),
     if (editor case final choice?) ...{
@@ -112,7 +162,11 @@ final class SpeechPreferences {
     final legacy = !data.containsKey('editor');
     final editor = _editor(data, legacy);
     CleanupMode mode(String key, CleanupMode fallback) {
-      final value = _mode(data[key], fallback);
+      // Absent choices use the new default. Invalid or unapproved choices
+      // still use the channel's existing fallback.
+      final stored = data[key];
+      if (stored == null) return CleanupMode.automatic;
+      final value = _mode(stored, fallback);
       if (value != CleanupMode.advanced) return value;
       if (editor == null) return fallback;
       if (legacy &&
@@ -124,12 +178,23 @@ final class SpeechPreferences {
     }
 
     return SpeechPreferences(
+      approvals: (
+        legacyProviderLock: legacy || data['legacyProviderLock'] == true,
+        liveRecordingFor: data['liveRecordingFor'] is String
+            ? data['liveRecordingFor'] as String
+            : '',
+      ),
       speeds: ProcessingSpeeds.decode(data['speeds']),
-      recordings: mode('recordings', CleanupMode.off),
-      dictation: mode('dictation', CleanupMode.automatic),
+      cleanup: CleanupModes(
+        recordings: mode('recordings', CleanupMode.off),
+        dictation: mode('dictation', CleanupMode.automatic),
+      ),
+      format: TranscriptFormat.values.firstWhere(
+        (value) => value.name == data['format'],
+        orElse: () => TranscriptFormat.standard,
+      ),
       words: List.unmodifiable(words.take(maxWords)),
       editor: editor,
-      legacyProviderLock: legacy || data['legacyProviderLock'] == true,
     );
   }
 

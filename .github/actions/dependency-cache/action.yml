@@ -2,10 +2,10 @@ name: Shared dependency store
 description: Restore shared public download stores or save a complete trusted seed.
 inputs:
   store:
-    description: One of flutter-sdk, pub, npm, detekt or gradle.
+    description: One of flutter-sdk, flutter-sdk-windows, pub, npm, detekt or gradle.
     required: true
   mode:
-    description: Resolve identity, restore (default), or save during trusted main warmup.
+    description: Resolve identity, restore (default), look up an exact key, or save during trusted main warmup.
     default: restore
   exact-hit:
     description: Skip saving a store already restored by its exact key.
@@ -45,13 +45,19 @@ runs:
         GRADLE_RUNTIME: ${{ hashFiles('.fvmrc', 'android/gradle/wrapper/gradle-wrapper.properties') }}
         GRADLE_INPUTS: ${{ hashFiles('pubspec.lock', 'android/**/*.gradle.kts', 'android/gradle.properties', 'android/**/gradle.lockfile', 'android/**/verification-metadata.xml', 'tool/ci/jvm/*.gradle.kts', 'tool/ci/jvm/gradle.lockfile', 'tool/ci/jvm/gradle/verification-metadata.xml', 'tool/ci/warm-gradle-cache.init.gradle') }}
       run: |
-        [[ "$MODE" == restore || "$MODE" == identity || "$MODE" == save ]]
+        [[ "$MODE" == restore || "$MODE" == identity || "$MODE" == lookup || "$MODE" == save ]]
         prefix="deps-v1-${RUNNER_OS}-${RUNNER_ARCH}"
         case "$STORE" in
-          flutter-sdk)
+          flutter-sdk|flutter-sdk-windows)
             version=$(jq -er '.flutter | select(test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))' .fvmrc)
             prefix="$prefix-flutter-$FLUTTER_INPUTS"
             digest=android
+            if [[ "$STORE" == flutter-sdk-windows ]]; then
+              [[ "$RUNNER_OS" == Windows && "$RUNNER_ARCH" == X64 ]]
+              digest=windows
+            else
+              [[ "$RUNNER_OS" != Windows ]]
+            fi
             paths="$RUNNER_TOOL_CACHE/flutter/$version/stable"
             ;;
           pub)
@@ -82,13 +88,14 @@ runs:
         } >> "$GITHUB_OUTPUT"
     - name: Restore download store
       id: restore
-      if: inputs.mode == 'restore'
+      if: inputs.mode == 'restore' || inputs.mode == 'lookup'
       continue-on-error: true
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ steps.identity.outputs.paths }}
         key: ${{ steps.identity.outputs.key }}
-        restore-keys: ${{ inputs.store != 'detekt' && steps.identity.outputs.prefix || '' }}
+        lookup-only: ${{ inputs.mode == 'lookup' }}
+        restore-keys: ${{ inputs.mode == 'restore' && inputs.store != 'detekt' && inputs.store != 'flutter-sdk-windows' && steps.identity.outputs.prefix || '' }}
     - name: Report restore opportunity
       if: always() && inputs.mode == 'restore' && steps.identity.outcome == 'success'
       shell: bash

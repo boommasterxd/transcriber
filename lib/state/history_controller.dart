@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../data/database/history_search_schema.dart';
 import '../data/models/note_history.dart';
 import '../data/repositories/notes_repository.dart';
 import 'providers.dart';
@@ -74,7 +75,7 @@ class HistoryController extends AsyncNotifier<HistoryFeed> {
 
   HistoryFeed? feedForQuery(AsyncValue<HistoryFeed> value) {
     final feed = value.value;
-    return feed?._page.filter == _query.toLowerCase() ? feed : null;
+    return feed?._page.filter == normalizeTitleSearch(_query) ? feed : null;
   }
 
   @override
@@ -86,7 +87,7 @@ class HistoryController extends AsyncNotifier<HistoryFeed> {
   }
 
   void search(String query) {
-    final changed = query.toLowerCase() != _query.toLowerCase();
+    final changed = normalizeTitleSearch(query) != normalizeTitleSearch(_query);
     _query = query;
     if (changed) retry();
   }

@@ -78,13 +78,35 @@ jobs:
       - name: Test CI classification and final gate
         if: needs.changes.outputs.gitleaks_updater_only != 'true'
         run: node --test test/tool/ci/*.test.cjs test/tool/ci/cache-lifecycle/*.test.cjs
-      - name: Run the proposed Gitleaks integration test
+      - name: Verify the proposed Gitleaks integration inputs
         id: gitleaks-integration
         if: needs.changes.outputs.gitleaks_updater_only != 'true'
         timeout-minutes: 2
         env:
           GITLEAKS_PIN_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
-        run: bash tool/ci/run_gitleaks_integration.sh
+        shell: bash
+        run: |
+          same_gitleaks_inputs() {
+            [[ "$GITHUB_EVENT_NAME" == pull_request && "$GITLEAKS_PIN_SHA" =~ ^[a-f0-9]{40}$ ]] || return 1
+            local inputs=(
+              .github/workflows/ci.yml .github/workflows/gitleaks.yml .gitleaks-version
+              tool/ci/run_gitleaks_integration.sh
+              .gitleaks.toml .gitleaksignore test/tool/ci/gitleaks.integration.cjs
+            )
+            local input proposed trusted
+            for input in "${inputs[@]}"; do
+              [[ -f "$input" && ! -L "$input" ]] || return 1
+              proposed=$(git hash-object --no-filters -- "$input") || return 1
+              trusted=$(git rev-parse --verify "$GITLEAKS_PIN_SHA:$input") || return 1
+              [[ "$proposed" == "$trusted" ]] || return 1
+            done
+          }
+
+          if same_gitleaks_inputs; then
+            echo 'The required gitleaks job tests the same scanner pin, configuration, and fixture.'
+          else
+            bash tool/ci/run_gitleaks_integration.sh
+          fi
       - name: Verify APK signing and publication guards
         if: needs.changes.outputs.gitleaks_updater_only != 'true'
         run: ANDROID_BUILD_TOOLS="$ANDROID_HOME/build-tools/36.0.0" node --test test/tool/ci/apk-signing.integration.cjs
@@ -121,7 +143,21 @@ jobs:
       - name: Check shell scripts
         if: needs.changes.outputs.gitleaks_updater_only != 'true'
         run: |
-          "$SHELLCHECK_PATH" .github/scripts/*.sh tool/package/*.sh tool/quality/*.sh tool/ci/*.sh
+          "$SHELLCHECK_PATH" .github/scripts/*.sh tool/package/*.sh tool/package/linux/*.sh \
+            tool/package/linux/AppRun tool/quality/*.sh tool/ci/*.sh
+      - name: Set up Node 24 for local action compatibility
+        if: needs.changes.outputs.gitleaks_updater_only != 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24.x"
+          check-latest: true
+          package-manager-cache: false
+      - name: Verify dependency-free action entry points on Node 24
+        if: needs.changes.outputs.gitleaks_updater_only != 'true'
+        run: |
+          node -e 'require("node:assert/strict").match(process.version, /^v24\./)'
+          node --test test/tool/ci/detect-change-scope.test.cjs test/tool/ci/require-ci-success.test.cjs \
+            test/tool/ci/parallel-checks.test.cjs test/tool/ci/cache-lifecycle/*.test.cjs
 
   dart-quality:
     name: Dart quality, tests and bundle
@@ -131,6 +167,7 @@ jobs:
     timeout-minutes: 40
     outputs:
       bundle: ${{ steps.bundle.outcome }}
+      dart_tests: ${{ steps.dart-tests.outcome }}
       edition_updates: ${{ steps.edition-updates.outcome }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -300,6 +337,11 @@ jobs:
           echo 'No complete native Flutter debug bundle was found.' >&2
           exit 1
 
+  desktop:
+    needs: changes
+    if: needs.changes.outputs.build == 'true'
+    uses: ./.github/workflows/desktop.yml
+
   dependency-audit:
     name: Dependency audit
     needs: changes
@@ -311,8 +353,8 @@ jobs:
   CI:
     name: CI
     if: always()
-    needs: [changes, workflow-lint, dart-quality, jvm-quality, kotlin-quality, dependency-audit]
-    runs-on: ${{ needs.changes.result == 'success' && needs.changes.outputs.docs_only == 'false' && 'ubuntu-latest' || 'ubuntu-slim' }}
+    needs: [changes, workflow-lint, dart-quality, jvm-quality, kotlin-quality, desktop, dependency-audit]
+    runs-on: ubuntu-slim
     timeout-minutes: 5
     permissions:
       contents: read

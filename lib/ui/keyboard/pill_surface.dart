@@ -5,13 +5,18 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/fade_edges.dart';
 import '../../core/l10n/app_strings.dart';
+import '../../core/theme/app_icons.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/theme/hover_icon.dart';
+import '../../core/theme/hover_intent.dart';
 import '../../data/catalog/model_name.dart';
 import '../../data/catalog/dictation_mode.dart';
 import '../../state/dictation_controller.dart';
 import '../../state/dictation_state.dart';
+import '../widgets/hover_group.dart';
 import '../widgets/motion.dart';
+import '../widgets/motion_icons.dart';
 import '../widgets/motion_transition.dart';
 import '../widgets/pill_face.dart';
 import '../widgets/recording_controls.dart';
@@ -80,7 +85,11 @@ class _PillSurfaceState extends State<PillSurface> {
   @override
   Widget build(BuildContext context) {
     final state = _displayed;
-    final error = state.phase == DictationPhase.error;
+    final layout = switch (state.phase) {
+      DictationPhase.error => PillLayout.error,
+      _ when state.isActive => PillLayout.active,
+      _ => PillLayout.compact,
+    };
     final labels = _labels(context, state);
     return DictationHold(
       state: state,
@@ -91,20 +100,26 @@ class _PillSurfaceState extends State<PillSurface> {
         cancel: controller.cancel,
       ),
       builder: (resume, slide) {
-        final content = error
+        final content = layout == PillLayout.error
             ? _errorPanel(context, state, labels.single)
             : _controls(context, state, resume, slide, labels);
         return PillViewport(
-          expanded: state.isActive,
+          layout: layout,
           shortcut: controller.toggleFromShortcut,
-          error: error,
+          dismissError: () {
+            if (controller.state.phase == DictationPhase.error) {
+              unawaited(controller.cancel());
+            }
+          },
           labels: labels,
-          builder: (expansion, contentHeight) => AnimatedSwitcher(
-            duration: AppTheme.motion(context, 180),
-            switchInCurve: AppMotion.fade,
-            switchOutCurve: AppMotion.fade,
-            layoutBuilder: _layers,
-            child: content(expansion, contentHeight),
+          builder: (expansion, contentHeight) => MotionSwitcher(
+            switcher: AnimatedSwitcher(
+              duration: AppMotion.feedback,
+              switchInCurve: AppMotion.fade,
+              switchOutCurve: AppMotion.fade,
+              layoutBuilder: _layers,
+              child: content(expansion, contentHeight),
+            ),
           ),
         );
       },
@@ -175,25 +190,20 @@ class _PillSurfaceState extends State<PillSurface> {
     List<TextSpan> labels,
   ) {
     final ready = state.phase == DictationPhase.ready;
-    final paused = state.phase == DictationPhase.paused;
-    final busy = switch (state.phase) {
-      DictationPhase.connecting ||
-      DictationPhase.reconnecting ||
-      DictationPhase.stopping => true,
-      _ => false,
-    };
-    final canStop = state.isActive && !busy;
-    final symbol = _symbol(context, ready, canStop);
+    final paused = state.isPaused;
+    final busy = state.isBusy;
+    final canStop = state.canTogglePause;
+    final symbol = Builder(
+      builder: (target) => _symbol(target, ready, canStop),
+    );
     final target = canStop && !paused ? slide : null;
     final discard = target == null
         ? _discard(context, state)
         : SlidePauseTarget(slide: target, label: strings.recPause, size: 44);
     final pause = target == null
         ? _pause(paused, canStop, resume)
-        : Icon(
-            target.pauseOnRight
-                ? Icons.chevron_right_rounded
-                : Icons.chevron_left_rounded,
+        : MotionIcon(
+            target.pauseOnRight ? AppIcons.chevronRight : AppIcons.chevronLeft,
             color: context.palette.action,
           );
     final ribbon = _ribbon(state, busy);
@@ -209,26 +219,31 @@ class _PillSurfaceState extends State<PillSurface> {
       label: label,
       onTap: ready ? controller.start : null,
       customSemanticsActions: actions,
-      child: InkWell(
-        excludeFromSemantics: true,
-        customBorder: const StadiumBorder(),
-        splashFactory: NoSplash.splashFactory,
-        highlightColor: context.palette.action.withValues(alpha: .035),
-        onTap: ready ? controller.start : null,
-        child: Directionality(
-          textDirection: target?.pauseOnRight == true
-              ? TextDirection.rtl
-              : TextDirection.ltr,
-          child: PillMicrophone(
-            expansion: expansion,
-            waveform: labels.isEmpty
-                ? SizedBox(height: 33 + 13 * expansion, child: ribbon)
-                : _labelContent(labels, contentHeight),
-            symbol: symbol,
-            discard: MotionSwap(value: target != null, child: discard),
-            pause: MotionSwap(
-              value: target != null,
-              child: SizedBox.square(dimension: 48, child: pause),
+      child: HoverTarget(
+        enabled: ready,
+        child: InkWell(
+          excludeFromSemantics: true,
+          customBorder: const StadiumBorder(),
+          splashFactory: NoSplash.splashFactory,
+          highlightColor: context.palette.action.withValues(alpha: .035),
+          onTap: ready ? controller.start : null,
+          child: Directionality(
+            textDirection: target?.pauseOnRight == true
+                ? TextDirection.rtl
+                : TextDirection.ltr,
+            child: HoverGroup(
+              child: PillMicrophone(
+                expansion: expansion,
+                waveform: labels.isEmpty
+                    ? SizedBox(height: 33 + 13 * expansion, child: ribbon)
+                    : _labelContent(labels, contentHeight),
+                symbol: symbol,
+                discard: MotionSwap(value: target != null, child: discard),
+                pause: MotionSwap(
+                  value: target != null,
+                  child: SizedBox.square(dimension: 48, child: pause),
+                ),
+              ),
             ),
           ),
         ),
@@ -241,7 +256,7 @@ class _PillSurfaceState extends State<PillSurface> {
         child: ConstrainedBox(
           constraints: BoxConstraints(maxHeight: contentHeight),
           child: FadingScrollView(
-            color: PillFace.baseColor(context),
+            color: context.palette.pillBase,
             primary: false,
             padding: const EdgeInsets.symmetric(vertical: 4),
             child: Column(
@@ -276,13 +291,11 @@ class _PillSurfaceState extends State<PillSurface> {
     return {
       if (canPause)
         CustomSemanticsAction(
-          label: state.phase == DictationPhase.paused
-              ? strings.recResume
-              : strings.recPause,
+          label: state.isPaused ? strings.recResume : strings.recPause,
         ): whileCurrent(
           source.togglePause,
         ),
-      CustomSemanticsAction(label: _discardLabel(state)): whileCurrent(
+      CustomSemanticsAction(label: strings.recCancel): whileCurrent(
         source.cancel,
       ),
     };
@@ -294,42 +307,49 @@ class _PillSurfaceState extends State<PillSurface> {
         : busy
         ? WaveStandby.waiting
         : null;
-    return ValueListenableBuilder(
-      valueListenable: controller.waveformLevels,
-      builder: (_, levels, _) => RecordWave(
-        levels: levels,
-        standby: standby,
-        paused: state.phase == DictationPhase.paused,
-        height: 46,
-      ),
+    return RecordWave(
+      level: controller.waveformLevel,
+      standby: standby,
+      paused: state.isPaused,
+      height: 46,
     );
   }
 
   Widget _symbol(BuildContext context, bool ready, bool canStop) {
-    final color = context.palette.onAction;
+    final color = context.palette.onControlFill;
+    final owner = HoverIntent.of(context);
     return IgnorePointer(
       ignoring: !canStop,
       child: ExcludeSemantics(
         excluding: !canStop,
-        child: IconButton(
-          tooltip: canStop ? strings.recStopShort : null,
-          onPressed: canStop ? controller.stop : null,
-          color: color,
-          disabledColor: color,
-          icon: AnimatedSwitcher(
-            duration: AppTheme.motion(context, 160),
-            switchInCurve: AppMotion.fade,
-            switchOutCurve: AppMotion.fade,
-            transitionBuilder: _swapSymbol,
-            child: ready
-                ? const Icon(Icons.mic_rounded, size: 23, key: ValueKey('mic'))
-                : canStop
-                ? const Icon(
-                    Icons.stop_rounded,
-                    size: 25,
-                    key: ValueKey('stop'),
-                  )
-                : BusyDots(color: color, width: 23),
+        child: HoverTarget.pill(
+          enabled: ready || canStop,
+          child: IconButton(
+            tooltip: canStop ? strings.recStopShort : null,
+            onPressed: canStop ? controller.stop : null,
+            color: color,
+            disabledColor: color,
+            icon: MotionSwitcher(
+              switcher: AnimatedSwitcher(
+                duration: AppMotion.feedback,
+                switchInCurve: AppMotion.fade,
+                switchOutCurve: AppMotion.fade,
+                transitionBuilder: _swapSymbol,
+                child: ready && owner != null
+                    ? HoverIntent(
+                        key: const ValueKey('mic'),
+                        hovered: owner,
+                        child: const MotionIcon(AppIcons.mic, size: 23),
+                      )
+                    : canStop
+                    ? const MotionIcon(
+                        AppIcons.square,
+                        size: 24,
+                        key: ValueKey('stop'),
+                      )
+                    : BusyDots(color: color, width: 23),
+              ),
+            ),
           ),
         ),
       ),
@@ -345,31 +365,30 @@ class _PillSurfaceState extends State<PillSurface> {
         ),
       );
 
-  String _discardLabel(DictationState state) => state.mode.streamsAudio
-      ? strings.keyboardCancel
-      : strings.discardRecording;
+  Widget _discard(BuildContext context, DictationState state) =>
+      HoverTarget.pill(
+        enabled: state.isActive,
+        child: IconButton(
+          tooltip: strings.recCancel,
+          onPressed: state.isActive ? controller.cancel : null,
+          icon: MotionIcon.action(
+            AppIcons.trash2,
+            color: context.palette.muted,
+            size: 22,
+          ),
+        ),
+      );
 
-  Widget _discard(BuildContext context, DictationState state) => IconButton(
-    tooltip: _discardLabel(state),
-    onPressed: state.isActive ? controller.cancel : null,
-    icon: Icon(
-      state.mode.streamsAudio
-          ? Icons.close_rounded
-          : Icons.delete_outline_rounded,
-      color: context.palette.muted,
-      size: 22,
-    ),
-  );
-
-  Widget _pause(bool paused, bool enabled, GlobalKey resume) => IconButton(
-    key: paused ? resume : null,
-    tooltip: paused ? strings.recResume : strings.recPause,
-    onPressed: enabled ? controller.togglePause : null,
-    icon: MotionSwap(
-      value: paused,
-      child: Icon(
-        paused ? Icons.play_arrow_rounded : Icons.pause_rounded,
-        size: 24,
+  Widget _pause(bool paused, bool enabled, GlobalKey resume) => PlaybackSymbol(
+    play: paused,
+    size: 24,
+    button: (icon) => HoverTarget.pill(
+      enabled: enabled,
+      child: IconButton(
+        key: paused ? resume : null,
+        tooltip: paused ? strings.recResume : strings.recPause,
+        onPressed: enabled ? controller.togglePause : null,
+        icon: icon,
       ),
     ),
   );
@@ -381,11 +400,11 @@ class _PillSurfaceState extends State<PillSurface> {
         IconButton(
           tooltip: strings.cancel,
           onPressed: controller.cancel,
-          icon: const Icon(Icons.close_rounded),
+          icon: const MotionIcon(AppIcons.x),
         ),
         Expanded(
           child: FadingScrollView(
-            color: PillFace.baseColor(context),
+            color: context.palette.pillBase,
             primary: false,
             child: Semantics(
               container: true,
@@ -398,7 +417,7 @@ class _PillSurfaceState extends State<PillSurface> {
           tooltip: mic ? strings.setTitle : strings.keyboardRetry,
           onPressed: mic ? widget.openAppSettings : controller.start,
           color: context.palette.action,
-          icon: Icon(mic ? Icons.settings_outlined : Icons.refresh_rounded),
+          icon: MotionIcon(mic ? AppIcons.settings : AppIcons.refreshCw),
         ),
       ],
     );

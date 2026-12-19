@@ -63,3 +63,44 @@ for (const [mode, checks] of Object.entries({
     }
   });
 }
+
+test('the restore action falls back on download failure and requires successful NDK setup', (context) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'restore-action-'));
+  context.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const entrypoint = path.resolve(__dirname, '../../../tool/ci/restore/restore.cjs');
+  const mockFetch = 'globalThis.fetch = async () => ({ ok: false, status: 503 });';
+  const summary = path.join(root, 'summary');
+  fs.writeFileSync(
+    path.join(root, 'bash'),
+    '#!/bin/sh\ncase "$1" in */setup_android_ndk.sh) exit "$NDK_STATUS";; *) exit 99;; esac\n',
+    { mode: 0o700 },
+  );
+  for (const status of [0, 42]) {
+    fs.writeFileSync(summary, '');
+    const result = childProcess.spawnSync(
+      process.execPath,
+      ['--import', `data:text/javascript,${encodeURIComponent(mockFetch)}`, entrypoint],
+      {
+        cwd: root,
+        encoding: 'utf8',
+        timeout: 5000,
+        env: {
+          PATH: root,
+          TMPDIR: root,
+          GITHUB_STEP_SUMMARY: summary,
+          NDK_KEY: '',
+          NDK_STATUS: String(status),
+        },
+      },
+    );
+    assert.equal(result.status, status === 0 ? 0 : 1, result.stderr);
+    if (status === 0) {
+      assert.match(
+        fs.readFileSync(summary, 'utf8'),
+        /- GRADLE: cold-or-error\n- FLUTTER: cold-or-error\n- NDK: preinstalled\n/,
+      );
+    } else {
+      assert.match(result.stderr, /Could not prepare the pinned Android NDK/);
+    }
+  }
+});

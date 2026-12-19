@@ -31,7 +31,7 @@ Future<void> withGeminiFileUpload({
   required AudioTestAction action,
 }) => withTemporaryAudio(
   prefix: prefix,
-  bytes: Uint8List(1024 * 1024 + 1),
+  bytes: Uint8List(4 * 1024 * 1024 + 1),
   action: action,
 );
 

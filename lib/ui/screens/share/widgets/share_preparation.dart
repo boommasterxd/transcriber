@@ -2,10 +2,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/fade_edges.dart';
 import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/theme/hover_icon.dart';
 import '../../../widgets/app_bottom_sheet.dart';
+import '../../../widgets/app_dialog.dart';
+import '../../../widgets/dialog_heading.dart';
 import '../../../widgets/glass.dart';
-import '../../../widgets/state_message.dart';
 import '../../../widgets/voice_ribbon.dart';
 
 /// Show feedback on a slow share handoff while leaving fast imports quiet.
@@ -26,7 +29,7 @@ class SharePreparation extends StatelessWidget {
       alignment: Alignment.bottomCenter,
       child: TweenAnimationBuilder<double>(
         tween: Tween(begin: 0, end: 1),
-        duration: AppTheme.motion(context, 390),
+        duration: AppTheme.motion(context, AppMotion.sheet),
         curve: const Interval(.38, 1, curve: AppMotion.enter),
         builder: (_, value, child) => value == 0
             ? const SizedBox.shrink()
@@ -63,7 +66,7 @@ class SharePreparation extends StatelessWidget {
             ),
             IconButton(
               onPressed: onCancel,
-              icon: const Icon(Icons.close_rounded),
+              icon: const MotionIcon(AppIcons.x),
               tooltip: strings.cancel,
             ),
           ],
@@ -76,17 +79,30 @@ class SharePreparation extends StatelessWidget {
 Future<void> showAudioImportFailure(BuildContext context, AppStrings strings) =>
     showAppBottomSheet<void>(
       context,
+      useSafeArea: true,
+      maxWidth: 420,
       builder: (context) => AppBottomSheetFrame(
         child: FadingScrollView(
-          padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
-          child: StateMessage(
-            icon: Icons.audio_file_outlined,
-            title: strings.audioUnavailable,
-            detail: strings.audioImportFailed,
-            action: TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: Text(strings.actionClose),
-            ),
+          padding: AppTheme.modalSides.copyWith(bottom: 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 16,
+            children: [
+              DialogHeading.icon(
+                strings.audioUnavailable,
+                icon: AppIcons.fileAudio,
+              ),
+              Text(strings.audioImportFailed),
+              DecisionActions(
+                actions: [
+                  (
+                    label: strings.actionClose,
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                ],
+              ),
+            ],
           ),
         ),
       ),

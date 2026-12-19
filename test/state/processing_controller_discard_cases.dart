@@ -55,6 +55,27 @@ void _registerRunningDiscardTests() {
     expect(note.title, 'Interview.m4a');
     expect(await input.exists(), isTrue);
   });
+
+  test('a late duration is retained without blocking the summary', () async {
+    final metadata = _PendingAudioMetadata();
+    final harness = await _Harness.create(metadata: metadata);
+    addTearDown(harness.dispose);
+    final stage = _pauseStage(harness, ProcessingStep.summarizing);
+    final run = harness.run(save: true, knownDurationSec: null);
+    try {
+      await stage.started.future.timeout(const Duration(seconds: 5));
+      expect(harness.state.preview?.fullTranscriptText, 'Transcript');
+      expect(await harness.notesRepository.load(), isEmpty);
+    } finally {
+      stage.resume.complete();
+      metadata.result.complete(const Duration(seconds: 37));
+      await run;
+    }
+    final note = (await harness.notesRepository.load()).single;
+    expect(note.durationSec, 37);
+    expect(note.fullTranscriptText, 'Transcript');
+    expect(note.hasOverview, isTrue);
+  });
 }
 
 final class _PendingAudioMetadata extends AudioMetadata {

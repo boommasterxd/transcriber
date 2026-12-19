@@ -8,40 +8,78 @@ class ImeEditorContext(
     private val service: TranscriberInputMethodService,
 ) : DictationEditor {
     private val gate = EditorSessionGate()
-    private var visible = false
+    private var startedField: Field? = null
+    private var connectionAtStart: InputConnection? = null
+    var visible = false
+        set(value) {
+            field = value
+            gate.setVisible(value)
+        }
+
     private var composition: Pair<InputConnection, Int>? = null
     private var compositionConfirmed = false
     private var draft: String? = null
 
-    private var safeSelection = true
+    private var safeSelection = false
+    internal var hasSelection: Boolean? = null
     private var anchor = -1
     private val pendingLengths = ArrayDeque<Int>()
 
     override val sessionId: String
         get() = gate.sessionId
 
+    override val canInsert: Boolean
+        get() = safeSelection && composition == null
+
+    internal val deletionConnection: InputConnection?
+        get() = service.currentInputConnection?.takeIf { it === connectionAtStart }
+
     fun start(editorInfo: EditorInfo?) {
         clearComposition()
-        safeSelection = editorInfo?.initialSelStart == editorInfo?.initialSelEnd
+        startedField = editorInfo?.identity()
+        connectionAtStart = service.currentInputConnection
+        safeSelection = EditorFieldPolicy.hasCaret(editorInfo)
+        hasSelection = selectionAt(editorInfo?.initialSelStart ?: -1, editorInfo?.initialSelEnd ?: -1)
         anchor = editorInfo?.initialSelStart ?: -1
         pendingLengths.clear()
         gate.startEditor(EditorFieldPolicy.isSupported(editorInfo))
     }
 
-    fun setVisible(isVisible: Boolean) {
-        visible = isVisible
-        gate.setVisible(isVisible)
+    // Android can restart input in the same editor while the microphone opens.
+    // Never carry a composing range across a restart: EditorInfo has no span ID.
+    fun refresh(info: EditorInfo?): Boolean {
+        val current = info?.identity() ?: return false
+        val connection = service.currentInputConnection
+        val unchanged = current == startedField && info.initialSelStart == anchor
+        val attached = connection != null && (connection === connectionAtStart || current.hasStableId)
+        val eligible = gate.accepts(sessionId) && canInsert && EditorFieldPolicy.isSupported(info)
+        val keep = eligible && unchanged && attached && EditorFieldPolicy.hasCaret(info)
+        if (keep) connectionAtStart = connection
+        return keep
     }
 
     override fun invalidate() {
         clearComposition()
+        safeSelection = false
+        hasSelection = null
         visible = false
+        connectionAtStart = null
+        startedField = null
         gate.invalidate()
     }
 
     override fun write(text: String, composing: Boolean): Boolean {
         val connection = service.currentInputConnection ?: return false
-        return if (composing) setComposition(connection, text) else commitComposition(connection, text)
+        hasSelection = null
+        return when {
+            !safeSelection -> false
+            composition == null && text.isEmpty() -> true
+            // A previous keyboard or take may have left a composing span.
+            // Close it in place before starting our own range at the caret.
+            composition == null && !connection.finishComposingText() -> false
+            composing -> setComposition(connection, text)
+            else -> commitComposition(connection, text)
+        }
     }
 
     fun setComposition(connection: InputConnection, text: String): Boolean {
@@ -65,6 +103,7 @@ class ImeEditorContext(
         if (changed) {
             draft = null
             composition = null
+            compositionConfirmed = false
             pendingLengths.clear()
             anchor = -1
         }
@@ -74,6 +113,7 @@ class ImeEditorContext(
     override fun clearComposition(): Boolean {
         draft = null
         val (connection) = composition ?: return false
+        hasSelection = null
         composition = null
         pendingLengths.clear()
         anchor = -1
@@ -85,6 +125,11 @@ class ImeEditorContext(
     }
 
     fun updateSelection(selectionStart: Int, selectionEnd: Int, candidatesStart: Int, candidatesEnd: Int) {
+        hasSelection = if (composition == null && candidatesStart < 0 && candidatesEnd < 0) {
+            selectionAt(selectionStart, selectionEnd)
+        } else {
+            null
+        }
         val collapsed = selectionStart >= 0 && selectionStart == selectionEnd
         val expected = composition?.second
         if (expected == null) {
@@ -122,5 +167,15 @@ class ImeEditorContext(
     }
 }
 
+private fun selectionAt(start: Int, end: Int): Boolean? =
+    if (start >= 0 && end >= 0) start != end else null
+
 private fun Pair<InputConnection, Int>?.belongsTo(connection: InputConnection): Boolean =
     this == null || first === connection
+
+// Snapshot scalar metadata only. EditorInfo itself can contain surrounding text.
+private data class Field(val owner: String?, val id: Int, val name: String?, val type: Int) {
+    val hasStableId: Boolean get() = !owner.isNullOrBlank() && id > 0
+}
+
+private fun EditorInfo.identity() = Field(packageName, fieldId, fieldName, inputType)

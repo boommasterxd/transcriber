@@ -1,6 +1,6 @@
 # Operations
 
-For everyday use, see [Using Transcriber](using-transcriber.md). For a new installation, start with the [Android download and setup guide](../README.md#get-started).
+For everyday use, see [Using Transcriber](using-transcriber.md). For a new installation, start with the [download and setup guide](../README.md#get-started). For Windows and Linux, follow the [desktop build and installation guide](desktop.md).
 
 ## Interrupted Android Audio Selection
 
@@ -9,6 +9,8 @@ When Android recreates the app while the system document picker is open, the nor
 For device verification, open the system picker with synthetic audio and simulate OS process recreation while the picker remains in the foreground. Then select the file and verify that the recreated app offers exactly one confirmation. Verify that cancellation sends no provider request and confirmation processes once. Repeat with microphone permission revoked to verify the picker and recovery remain usable. Use OS process recreation because a force-stop can suppress result delivery.
 
 ## Prerequisites
+
+For Android use the following prerequisites. Desktop hosts use [the same SDK and their native build tools](desktop.md#development).
 
 - Flutter from `.fvmrc` and `jq` for the local SDK launcher
 - Android SDK and a supported Java runtime
@@ -54,13 +56,15 @@ Select an icon under **Accent color & app icon** to change the app accent and th
 
 On a test installation, change the color after opening the app from the launcher. Settings must stay open. Check that the selected icon reopens the existing task, survives a cold start and leaves one target for audio sharing. If `flutter run` tries to start the disabled blue alias on a development install, open the active icon and select blue before relaunching with Flutter.
 
-For dictation, open **Settings > Dictation keyboard**. Check the default model, then follow **Allow microphone**, **Open keyboard list** and **Choose keyboard**. Test **Settings > Dictation pill** separately and confirm that **Open Accessibility** appears only after granting microphone access. Android owns the input-method picker. The same page displays the current status and offers a collapsible dictation guide.
+For Android dictation, open **Settings > Dictation keyboard**. Check the default model, then follow **Allow microphone**, **Open keyboard list** and **Choose keyboard**. Test **Settings > Dictation pill** separately and confirm that **Open Accessibility** appears only after granting microphone access. Android owns the input-method picker. The same page displays the current status and offers a collapsible dictation guide.
 
 Check the audio and transcript recipients under **Model selection**. Selecting a file, opening it with Transcriber or sharing it from another app starts processing automatically. Verify that each stage shows its provider and model. Save the finished share result to keep it. With another unsaved result, use Android Back, tap outside the sheet or drag down from the start of the list. Verify that the sheet closes without a prompt and no note is saved. If saving fails, tap **Save** again to retry without resending the audio.
 
 ## Validation
 
-Run the static and build checks in [code quality](code-quality.md). Run the affected critical tests and exercise each changed app flow on a supported Android device or emulator with `flutter run`. For a complete Dart run after locked dependency resolution:
+Before the first desktop run, use a separate disposable OS user on Windows. On Linux, use an isolated `HOME` and isolated XDG data, config, cache and state directories. Use synthetic data; see [desktop validation](desktop.md#validation).
+
+Run the applicable static and build checks in [code quality](code-quality.md) and the affected critical tests. Exercise each changed flow on its target platform. Use `flutter run` on a supported Android device or emulator for Android changes. For Linux and Windows follow the [desktop validation steps](desktop.md#validation). For a complete Dart run after locked dependency resolution:
 
 ```bash
 bash tool/sdk/run.sh dart format --output=none --set-exit-if-changed lib test tool
@@ -175,7 +179,9 @@ Use non-production audio without personal information. Test all selected combina
 
 Also test summary disabled, key replacement failure, provider throttling, network timeout, malformed provider responses, cancellation, and retry.
 
-With a mock provider, paste a list of synthetic names under **Cleanup & dictionary**. Check case-insensitive duplicates, the 200-entry limit and persistence after restarting. Exercise recordings, sharing, keyboard and pill with cleanup off and on. Verify that only **AI editing** sends an extra text request for cleanup, that live previews never trigger one and that a change of editor requires a new confirmation. Reject a cleanup request and check that the original text survives.
+With a mock provider, paste a list of synthetic names under **Cleanup & dictionary**. Check case-insensitive duplicates, the 200-entry limit and persistence after restarting. Import a list from the empty state and from the menu. Check that cancelling the picker or preview leaves the list unchanged. Round-trip TXT and CSV with accented characters, commas and quotation marks. Verify that invalid or oversized files cannot partially update the dictionary and that no provider request occurs during file transfer.
+
+Exercise recordings, sharing, keyboard and pill with cleanup off and on. Verify that only **AI editing** sends an extra text request for cleanup, that live previews never trigger one and that a change of editor requires a new confirmation. Reject a cleanup request and check that the original text survives.
 
 Force a summary failure after successful transcription and verify that the regular screen saves a transcript-only note with a visible warning and immediately readable transcript. In the share popup, verify both explicit save and discard. Reopen a saved note and confirm that the warning and sanitized diagnostic remain, summary sections are hidden, and the full transcript is readable. Check phone and tablet layouts, keyboard operation, and TalkBack. With long transcript text and task lists, verify scrolling and full-text copy. For retained audio, verify play, pause and seeking with touch, keyboard and TalkBack. Transcription failures must still show the processing error screen without creating a note.
 
@@ -191,14 +197,14 @@ Force a summary failure after successful transcription and verify that the regul
 - The keyboard does not appear in the picker: open **Settings > Dictation keyboard > Open keyboard list** first.
 - Live setup is rejected: follow the keyboard's specific authentication, quota, model-access, configuration, or timeout message. Gemini language hints must use supported BCP-47 values such as `de-DE` and `en-US`; OpenAI live transcription may require billing or model access beyond basic key validation.
 - Live setup cannot connect on a proxy-only network: the keyboard uses a direct TLS connection to its provider. Try a network that permits that connection.
-- Live text stops updating: stop the session and retry on a stable network. Switching fields or hiding the keyboard intentionally terminates the current session.
+- Live text stops updating: stop the session and retry on a stable network. On Android, switching fields or hiding the keyboard ends the session. On Linux and Windows, see [desktop dictation](desktop.md#dictation) if the pill waits for a destination.
 - Startup or migration fails: retry from the startup error screen. Preserve the original data if the error persists. The share startup screen also offers a way to close the overlay.
 
 ## Release
 
 ### Signing prerequisites
 
-The [Release workflow](../.github/workflows/release.yml) builds Standard and Full in parallel, signs both in `release-signing`, and publishes them in `release`. Configure both GitHub environments to accept only the `main` branch. Keep repository write access exclusive to the owner so GitHub restricts manual workflow dispatch and direct release creation to that account. With this access policy, configure both environments without required reviewers so signing and publication proceed automatically. Store the established Android signing key only in the `release-signing` environment using these secrets.
+The [Release workflow](../.github/workflows/release.yml) builds Standard and Full in parallel, signs both in `release-signing`, and publishes them with the desktop assets in `release`. Desktop builds run with read-only repository permissions and require no Windows signing secret. Configure both GitHub environments to accept only the `main` branch. Keep repository write access exclusive to the owner so GitHub restricts manual workflow dispatch and direct release creation to that account. With this access policy, configure both environments without required reviewers so signing and publication proceed automatically. Store the established Android signing key only in the `release-signing` environment using these secrets.
 
 | Secret | Value |
 |---|---|
@@ -219,7 +225,13 @@ Publication jobs are serialized by the normalized version without interrupting a
 
 ### Artifacts and verification
 
-The matrix produces `android-unsigned-standard` and `android-unsigned-full`. Standard sets `--dart-define=STANDARD_EDITION=true` to remove the pill service from the merged manifest and hide its controls. Full sets it to false. The signing job checks both manifests and signs each APK with the established key. The publisher requires exactly the [two APKs](../README.md#choose-your-apk) and both matching checksum files in `android-signed`. The GitHub CLI then creates a draft with generated release notes, uploads all four files, and publishes GitHub Release `v<version>`. This order also supports [immutable releases](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases). An already published version is rejected. The workflow attempts to delete the intermediate Actions artifacts after publication. Any remaining artifacts expire after three days.
+The matrix produces `android-unsigned-standard` and `android-unsigned-full`. Standard sets `--dart-define=STANDARD_EDITION=true` to remove the pill service from the merged manifest and hide its controls. Full sets it to false. The signing job checks both manifests and signs each APK with the established key. The publisher requires exactly the [two APKs](../README.md#choose-your-apk) and both matching checksum files in `android-signed`.
+
+The [desktop workflow](../.github/workflows/desktop.yml) builds Linux and Windows packages in parallel after the Android matrix validates the source and version. The `desktop-linux` artifact contains a DEB, RPM, AppImage, its `.zsync` and `.blocks` metadata and `SHA256SUMS-linux`. The `desktop-windows` artifact contains a per-user EXE installer and `SHA256SUMS-windows`. Only the Android APKs have the project's release signature. Each platform must report a successful verification. The publisher rechecks the exact [desktop file sets](../tool/package/desktop_assets.sh) and the APK files separately. See [desktop filenames and verification](desktop.md#installation).
+
+To rehearse only the desktop builds, use **Actions → Desktop packages → Run workflow** on the desired branch. This entry point uses the version in `pubspec.yaml` and the run number. Leave **Keep installers and checksums for three days** selected to download both artifacts from the run. It does not sign Android builds, create tags or publish a release.
+
+The GitHub CLI then creates a draft with generated release notes, uploads all ten files, and publishes GitHub Release `v<version>`. This order also supports [immutable releases](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases). An already published version is rejected. The workflow attempts to delete the intermediate Actions artifacts after publication. Any remaining artifacts expire after three days.
 
 Download your APK and its checksum file (`SHA256SUMS-standard` for Standard or `SHA256SUMS` for Full) from the same release into one directory. From that directory, verify the download before installing:
 

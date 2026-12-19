@@ -1,37 +1,82 @@
 import 'dart:async';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../core/theme/app_palette.dart';
-import '../../../../core/theme/app_theme.dart';
-import '../../../widgets/motion_transition.dart';
+import '../../core/app_dictation_focus.dart';
+import '../../core/platform.dart';
+import '../../state/settings_controller.dart';
+import '../../core/theme/app_icons.dart';
+import '../../core/theme/app_theme.dart';
+import 'buttons.dart';
+import 'motion_transition.dart';
+import 'pill_input.dart';
 
 /// Rounded search field for transcripts and dictionary entries.
-class HomeSearchBar extends StatefulWidget {
-  const HomeSearchBar({
+class AppSearchBar extends ConsumerWidget {
+  const AppSearchBar({
     super.key,
     required this.hint,
     required this.onChanged,
+    required this.onToggle,
     this.query = '',
-    this.autofocus = false,
+    this.collapsedTitle,
   });
 
-  final bool autofocus;
+  final Widget? collapsedTitle;
+  final VoidCallback onToggle;
   final String hint;
   final ValueChanged<String> onChanged;
   final String query;
 
   @override
-  State<HomeSearchBar> createState() => _HomeSearchBarState();
+  Widget build(BuildContext context, WidgetRef ref) => Row(
+    spacing: AppTheme.toolbarGap,
+    children: [
+      Expanded(
+        child: MotionSize(
+          child: MotionPane(
+            value: collapsedTitle == null,
+            child:
+                collapsedTitle ??
+                _SearchInput(hint: hint, query: query, onChanged: onChanged),
+          ),
+        ),
+      ),
+      IconCircleButton(
+        icon: collapsedTitle == null ? AppIcons.x : AppIcons.search,
+        semanticLabel: collapsedTitle == null
+            ? ref.watch(stringsProvider).closeSearch
+            : hint,
+        onTap: onToggle,
+      ),
+    ],
+  );
 }
 
-class _HomeSearchBarState extends State<HomeSearchBar> {
+class _SearchInput extends StatefulWidget {
+  const _SearchInput({
+    required this.hint,
+    required this.query,
+    required this.onChanged,
+  });
+
+  final String hint;
+  final String query;
+  final ValueChanged<String> onChanged;
+
+  @override
+  State<_SearchInput> createState() => _SearchInputState();
+}
+
+class _SearchInputState extends State<_SearchInput> {
   late final _controller = TextEditingController(text: widget.query);
+  final _focus = AppDictationFocus();
   Timer? _pendingSearch;
   String? _forwardedQuery;
 
   @override
-  void didUpdateWidget(HomeSearchBar oldWidget) {
+  void didUpdateWidget(_SearchInput oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.query == widget.query) return;
     if (widget.query == _forwardedQuery) {
@@ -50,6 +95,7 @@ class _HomeSearchBarState extends State<HomeSearchBar> {
   @override
   void dispose() {
     _pendingSearch?.cancel();
+    _focus.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -70,54 +116,40 @@ class _HomeSearchBarState extends State<HomeSearchBar> {
 
   @override
   Widget build(BuildContext context) {
-    final palette = context.palette;
+    final narrow = isDesktop && MediaQuery.widthOf(context) < 480;
     return ValueListenableBuilder(
       valueListenable: _controller,
       builder: (context, value, _) => TextField(
         controller: _controller,
-        autofocus: widget.autofocus,
+        focusNode: _focus,
+        autofocus: true,
         enableIMEPersonalizedLearning: false,
         onChanged: _scheduleSearch,
         onSubmitted: _submitSearch,
         textInputAction: TextInputAction.search,
-        style: TextStyle(fontSize: 16, color: palette.ink),
-        cursorColor: palette.action,
-        decoration: InputDecoration(
-          hintText: widget.hint,
-          hintStyle: Theme.of(context).textTheme.bodyLarge
-              ?.copyWith(color: palette.muted),
-          filled: true,
-          fillColor: palette.surface,
-          contentPadding: const EdgeInsets.symmetric(
-            vertical: 12,
-            horizontal: 18,
-          ),
-          prefixIcon: const Icon(Icons.search_rounded, size: 23),
-          suffixIcon: MotionReveal(
+        textAlignVertical: AppFields.alignment,
+        style: AppFields.text(context),
+        decoration: pillInput(
+          context,
+          hint: widget.hint,
+          leading: narrow ? null : fieldIcon(AppIcons.search),
+          trailing: MotionReveal(
             axis: Axis.horizontal,
             alignment: AlignmentDirectional.centerEnd,
             child: value.text.isEmpty
                 ? null
-                : IconButton(
+                : fieldAction(
                     tooltip: MaterialLocalizations.of(context)
                         .clearButtonTooltip,
                     onPressed: () {
                       _controller.clear();
                       _submitSearch('');
                     },
-                    icon: const Icon(Icons.cancel_rounded, size: 20),
+                    icon: AppIcons.circleX,
                   ),
           ),
-          border: _outline(BorderSide.none),
-          focusedBorder: _outline(palette.fieldFocus(context)),
-          constraints: const BoxConstraints(minHeight: 48),
         ),
       ),
     );
   }
-
-  OutlineInputBorder _outline(BorderSide border) => OutlineInputBorder(
-    borderRadius: BorderRadius.circular(AppTheme.radiusPill),
-    borderSide: border,
-  );
 }

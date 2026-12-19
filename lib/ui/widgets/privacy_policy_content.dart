@@ -2,29 +2,27 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/l10n/app_strings.dart';
 import '../../core/theme/app_palette.dart';
-import 'surfaces.dart';
+import '../../core/theme/app_theme.dart';
+import 'privacy_policy_paragraph.dart';
 
-/// The two bundled policies use chapters, subheadings, paragraphs and links.
-/// Only links in these packaged documents are eligible to open externally.
-class PolicyChapter {
-  PolicyChapter(this.title, this.paragraphs);
+/// The bundled policies use a title, headings, paragraphs and inline links.
+class PolicyDocument {
+  const PolicyDocument._(this.title, this.blocks);
 
   final String title;
-  final List<String> paragraphs;
+  final List<String> blocks;
 
-  String get anchor => title.toLowerCase().replaceAll(' ', '-');
-
-  static List<PolicyChapter> parse(String text) {
-    final chapters = <PolicyChapter>[];
-    for (final section
-        in text.replaceAll('\r\n', '\n').split('\n## ').skip(1)) {
-      final blocks = section.trim().split(RegExp(r'\n\s*\n'));
-      chapters.add(PolicyChapter(blocks.first, blocks.skip(1).toList()));
+  static PolicyDocument parse(String text) {
+    final blocks = text
+        .replaceAll('\r\n', '\n')
+        .trim()
+        .split(RegExp(r'\n\s*\n'));
+    if (blocks.length < 2 ||
+        !blocks.first.startsWith('# ') ||
+        !blocks[1].startsWith('## ')) {
+      throw const FormatException('Missing policy title or text');
     }
-    if (chapters.isEmpty) {
-      throw const FormatException('Missing policy chapters');
-    }
-    return chapters;
+    return PolicyDocument._(blocks.first.substring(2), blocks.sublist(1));
   }
 }
 
@@ -35,19 +33,32 @@ class PolicyTitle extends StatelessWidget {
     super.key,
     required this.strings,
     required this.style,
-    this.inToolbar = false,
+    this.documentTitle,
   });
 
   final AppStrings strings;
   final TextStyle style;
-  final bool inToolbar;
+  final String? documentTitle;
+
+  static const _compoundWidth = 10.3;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, bounds) {
-      final em = MediaQuery.textScalerOf(context).scale(style.fontSize!);
-      final compact = strings.isDe && bounds.maxWidth < em * 10.3;
-      final short = inToolbar ? strings.setPriv : strings.privacyPolicyNarrow;
+      final scaler = MediaQuery.textScalerOf(context);
+      bool fits(TextStyle type) =>
+          bounds.maxWidth >= scaler.scale(type.fontSize!) * _compoundWidth;
+      final title = documentTitle;
+      if (title != null && MediaQuery.heightOf(context) >= 400) {
+        final type = fits(style)
+            ? style
+            : Theme.of(context).textTheme.titleLarge!;
+        if (fits(type)) return Text(title, style: type);
+      }
+      final compact = strings.isDe && !fits(style);
+      final short = title == null
+          ? strings.privacyPolicyNarrow
+          : strings.setPriv;
       return Align(
         alignment: AlignmentDirectional.centerStart,
         child: FittedBox(
@@ -55,7 +66,7 @@ class PolicyTitle extends StatelessWidget {
           child: Text(
             compact ? short : strings.privacyPolicy,
             style: style,
-            semanticsLabel: strings.privacyPolicy,
+            semanticsLabel: title ?? strings.privacyPolicy,
           ),
         ),
       );
@@ -63,141 +74,111 @@ class PolicyTitle extends StatelessWidget {
   );
 }
 
-/// Keep paragraphs readable at large font sizes. Group the links immediately
-/// below their subsection so each has a full keyboard and touch target.
-class PolicyContent extends StatelessWidget {
-  const PolicyContent({super.key, required this.chapter, required this.onLink});
-
-  final PolicyChapter chapter;
-  final ValueChanged<Uri> onLink;
-
-  static final _link = RegExp(r'\[([^\]]+)\]\(([^)]+)\)');
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Padding(
-        padding: const EdgeInsets.only(top: 8, bottom: 10),
-        child: Semantics(
-          container: true,
-          header: true,
-          headingLevel: 2,
-          child: Text(
-            chapter.title,
-            style: Theme.of(context).textTheme.titleLarge,
-          ),
-        ),
-      ),
-      ..._paragraphs(context),
-    ],
-  );
-
-  Iterable<Widget> _paragraphs(BuildContext context) sync* {
-    final links = <Uri, String>{};
-    for (final block in chapter.paragraphs) {
-      final nested = block.startsWith('#### ');
-      if (nested || block.startsWith('### ')) {
-        yield* _references(links);
-        links.clear();
-        if (nested) {
-          yield Padding(
-            padding: const EdgeInsets.only(left: 12, top: 6, bottom: 8),
-            child: Semantics(
-              container: true,
-              header: true,
-              headingLevel: 4,
-              child: Text(
-                block.substring(5),
-                style: Theme.of(context).textTheme.titleSmall,
-              ),
-            ),
-          );
-        } else {
-          yield SectionLabel(
-            headingLevel: 3,
-            block.substring(4),
-            padding: const EdgeInsets.symmetric(vertical: 12),
-          );
-        }
-        continue;
-      }
-      final text = block.replaceAllMapped(_link, (match) {
-        final uri = Uri.parse(match[2]!);
-        final label = match[1]!;
-        links[uri] = label;
-        return label;
-      });
-      if (block.replaceAll(_link, '').replaceAll('·', '').trim().isEmpty) {
-        yield* _references(links);
-        links.clear();
-        continue;
-      }
-      yield Padding(
-        padding: const EdgeInsets.only(bottom: 14),
-        child: Semantics(
-          container: true,
-          child: Text(
-            text,
-            style: Theme.of(context).textTheme.bodyLarge
-                ?.copyWith(fontFamilyFallback: const ['Noto Sans Symbols']),
-          ),
-        ),
-      );
-    }
-    yield* _references(links);
-  }
-
-  Iterable<Widget> _references(Map<Uri, String> links) sync* {
-    for (final entry in links.entries) {
-      yield PolicyLinkButton(
-        uri: entry.key,
-        title: entry.value,
-        onLink: onLink,
-      );
-    }
-  }
-}
-
-class PolicyLinkButton extends StatelessWidget {
-  const PolicyLinkButton({
+/// Keep the bundled text in one reading order, including for selection and
+/// keyboard navigation. A reference moves focus to the existing heading.
+class PolicyContent extends StatefulWidget {
+  const PolicyContent({
     super.key,
-    required this.uri,
-    required this.title,
+    required this.document,
     required this.onLink,
   });
 
-  final Uri uri;
-  final String title;
+  final PolicyDocument document;
   final ValueChanged<Uri> onLink;
 
   @override
-  Widget build(BuildContext context) {
-    final icon = switch (uri.scheme) {
-      'https' => Icons.open_in_new_rounded,
-      'mailto' => Icons.mail_outline_rounded,
-      _ => Icons.article_outlined,
-    };
-    return MergeSemantics(
-      child: Semantics(
-        link: true,
-        linkUrl: uri.hasScheme ? uri : null,
-        child: TextButton(
-          isSemanticButton: false,
-          style: TextButton.styleFrom(
-            foregroundColor: context.palette.accentDeep,
-            alignment: AlignmentDirectional.centerStart,
-          ),
-          onPressed: () => onLink(uri),
-          child: Row(
-            spacing: 10,
-            children: [
-              Icon(icon, size: 18),
-              Expanded(child: Text(title)),
-            ],
-          ),
-        ),
+  State<PolicyContent> createState() => _PolicyContentState();
+}
+
+class _PolicyContentState extends State<PolicyContent> {
+  final _selection = FocusNode(skipTraversal: true);
+  final _targets = <String, FocusNode>{};
+  static final _heading = RegExp(r'^(#{2,4}) (.+)$');
+
+  @override
+  void dispose() {
+    _selection.dispose();
+    for (final node in _targets.values) {
+      node.dispose();
+    }
+    super.dispose();
+  }
+
+  void _follow(Uri uri) {
+    final target = uri.hasScheme ? null : _targets[uri.fragment];
+    final location = target?.context;
+    if (target == null || location == null) {
+      widget.onLink(uri);
+      return;
+    }
+    target.requestFocus();
+    Scrollable.ensureVisible(
+      location,
+      alignment: .06,
+      duration: AppTheme.motion(context, AppMotion.pageExit),
+      curve: AppMotion.travel,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => SelectionArea(
+    focusNode: _selection,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (index, block) in widget.document.blocks.indexed)
+          _block(context, block, index),
+      ],
+    ),
+  );
+
+  Widget _block(BuildContext context, String block, int index) {
+    final heading = _heading.firstMatch(block);
+    if (heading == null) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: PolicyParagraph(text: block, onLink: _follow),
+      );
+    }
+    final level = heading[1]!.length;
+    final title = heading[2]!;
+    final type = Theme.of(context).textTheme;
+    final style = switch (level) {
+      2 => type.titleLarge,
+      3 => type.titleMedium!.copyWith(color: context.palette.accentDeep),
+      _ => type.bodyLarge!.copyWith(
+        fontWeight: FontWeight.w700,
+        color: context.palette.ink,
       ),
+    };
+    Widget label = Semantics(
+      container: true,
+      header: true,
+      headingLevel: level,
+      child: Text(title, style: style),
+    );
+    if (level == 2) {
+      final anchor = title.toLowerCase().replaceAll(' ', '-');
+      label = Focus(
+        focusNode: _targets.putIfAbsent(
+          anchor,
+          () => FocusNode(skipTraversal: true),
+        ),
+        child: label,
+      );
+    }
+    return Padding(
+      padding: EdgeInsets.only(
+        top: index == 0
+            ? 0
+            : switch (level) {
+                2 => 16,
+                3 => 10,
+                _ => 4,
+              },
+        bottom: level == 4 ? 5 : 10,
+      ),
+      child: label,
     );
   }
 }

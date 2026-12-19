@@ -1,0 +1,136 @@
+name: Desktop packages
+
+on:
+  workflow_dispatch:
+    inputs:
+      keep_artifacts:
+        description: Keep installers and checksums for three days
+        type: boolean
+        default: true
+  workflow_call:
+    inputs:
+      version:
+        description: A validated release version. Empty for CI verification.
+        type: string
+        default: ''
+    outputs:
+      linux:
+        value: ${{ jobs.linux.outputs.verified }}
+      windows:
+        value: ${{ jobs.windows.outputs.verified }}
+
+permissions:
+  contents: read
+
+env:
+  RELEASE_VERSION: ${{ inputs.version }}
+
+jobs:
+  linux:
+    name: Linux x86_64
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      verified: ${{ steps.verify.outcome }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-node-tools
+      - name: Enforce desktop complexity and check the metric guards
+        run: |
+          node tool/ci/check-native-file-length.cjs
+          node tool/quality/node/check-cpp-quality.mjs
+          pwsh -NoLogo -NoProfile -NonInteractive -File tool/quality/check-powershell-quality.ps1
+          node --test test/tool/quality/cpp_quality.test.cjs test/tool/quality/powershell_quality.test.cjs
+      - name: Install Linux build and packaging dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            clang cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev \
+            libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev libatspi2.0-dev at-spi2-core \
+            libx11-dev libgtk-layer-shell-dev libei-dev desktop-file-utils rpm file cpio squashfs-tools zsync \
+            gstreamer1.0-plugins-good dbus-x11 gnome-keyring xvfb xauth xdotool x11-utils libgl1-mesa-dri
+      - uses: ./.github/actions/setup-flutter
+      - name: Build Linux release
+        run: |
+          version=$(bash tool/package/version.sh)
+          bash tool/package/stamp_version.sh "$version" "$GITHUB_RUN_NUMBER"
+          flutter pub get --enforce-lockfile
+          flutter build linux --no-pub --release
+          echo "BUILD_VERSION=$version" >> "$GITHUB_ENV"
+      - name: Verify cold and second-launch audio previews on Linux
+        run: |
+          flutter build linux --debug --no-pub --target test/desktop/audio_handoff_app.dart
+          xvfb-run -a dart tool/desktop/check_audio_handoff.dart build/linux/x64/debug/bundle/transcriber
+      - name: Build and verify DEB, RPM and AppImage
+        id: verify
+        run: |
+          bash tool/package/linux/package.sh "$BUILD_VERSION" dist
+          apt-get --simulate --no-install-recommends install ./dist/*.deb
+          bash tool/package/linux/verify.sh "$BUILD_VERSION" dist
+          bash tool/package/desktop_assets.sh "$BUILD_VERSION" linux dist create
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: inputs.version != '' || inputs.keep_artifacts
+        with:
+          name: desktop-linux
+          path: dist/
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0
+
+  windows:
+    name: Windows x64
+    runs-on: windows-2025
+    timeout-minutes: 40
+    outputs:
+      verified: ${{ steps.verify.outcome }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-flutter
+        with:
+          windows-sdk-cache: ${{ vars.ENABLE_WINDOWS_FLUTTER_SDK_CACHE == 'true' }}
+      - name: Stamp version
+        shell: bash
+        run: |
+          version=$(bash tool/package/version.sh)
+          bash tool/package/stamp_version.sh "$version" "$GITHUB_RUN_NUMBER"
+          echo "BUILD_VERSION=$version" >> "$GITHUB_ENV"
+      - name: Build Windows release
+        shell: pwsh
+        run: |
+          flutter pub get --enforce-lockfile
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          flutter build windows --no-pub --release
+      - name: Package, install, launch and uninstall the EXE
+        shell: pwsh
+        run: |
+          ./tool/package/windows/package.ps1 -Version $env:BUILD_VERSION -Destination dist
+          ./tool/package/windows/verify.ps1 -Installer "dist/transcriber-$env:BUILD_VERSION-windows-x64.exe"
+      - name: Verify native editor safety and audio previews on Windows
+        shell: pwsh
+        run: |
+          $build = Join-Path $env:RUNNER_TEMP 'transcriber-editor-test'
+          cmake -S test/windows -B $build -A x64
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cmake --build $build --config Release
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          ctest --test-dir $build -C Release --output-on-failure --no-tests=error
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          flutter build windows --debug --no-pub --target test/desktop/audio_handoff_app.dart
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dart tool/desktop/check_audio_handoff.dart build/windows/x64/runner/Debug/transcriber.exe
+      - name: Verify the exact Windows release set
+        id: verify
+        shell: bash
+        run: bash tool/package/desktop_assets.sh "$BUILD_VERSION" windows dist create
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: inputs.version != '' || inputs.keep_artifacts
+        with:
+          name: desktop-windows
+          path: dist/
+          if-no-files-found: error
+          retention-days: 3
+          compression-level: 0

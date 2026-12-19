@@ -131,13 +131,17 @@ class PcmAudioRecorder(
         captureGeneration: Int,
         events: PcmCaptureEvents,
     ) {
+        // Deliver the first 5 ms immediately. Batch subsequent reads in
+        // 40 ms frames to bound stop latency without a 100 Hz UI event rate.
         val buffer = ByteArray(sampleRate / chunksPerSecond * BYTES_PER_SAMPLE)
+        var requested = sampleRate / firstChunkDivisor * BYTES_PER_SAMPLE
         fun isCurrent(): Boolean = running.get() && generation.get() == captureGeneration && !events.isCancelled
         try {
             events.awaitStart()
             while (isCurrent()) {
-                val count = audioRecord.read(buffer, 0, buffer.size, AudioRecord.READ_BLOCKING)
+                val count = audioRecord.read(buffer, 0, requested, AudioRecord.READ_BLOCKING)
                 if (!isCurrent() || !events.dispatchRead(buffer, count)) break
+                if (count > 0) requested = buffer.size
             }
         } catch (_: InterruptedException) {
             Thread.currentThread().interrupt()
@@ -166,7 +170,8 @@ class PcmAudioRecorder(
     }
 
     private companion object {
-        const val chunksPerSecond = 10
+        const val firstChunkDivisor = 200
+        const val chunksPerSecond = 25
         const val workerName = "transcriber-pcm-recorder"
     }
 }

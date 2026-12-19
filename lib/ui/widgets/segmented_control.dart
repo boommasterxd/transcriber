@@ -1,8 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/platform.dart';
+import '../../core/theme/app_icons.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/theme/hover_icon.dart';
+import 'hover_group.dart';
 import 'keyboard_action_target.dart';
+import 'selection_track.dart';
 
 class SegmentOption {
   const SegmentOption(
@@ -21,8 +26,12 @@ class SegmentOption {
   final bool hasUpdate;
 }
 
+double get _choicePadding => isDesktop ? 9 : 12;
+const _verticalInset = 14.0;
+const _checkSize = 24.0;
+
 /// Use full-width rows when enlarged labels no longer fit side by side.
-class AnimatedSegmentedControl extends StatelessWidget {
+class AnimatedSegmentedControl extends StatefulWidget {
   const AnimatedSegmentedControl({
     super.key,
     required this.options,
@@ -39,79 +48,110 @@ class AnimatedSegmentedControl extends StatelessWidget {
   final bool keepIcons;
 
   @override
-  Widget build(BuildContext context) => RepaintBoundary(
-    child: LayoutBuilder(
-      builder: (context, bounds) {
-        final labelWidth = _longestLabel(context);
-        final slot = (bounds.maxWidth - 8) / options.length;
-        if (compact && slot >= labelWidth + 12) return _compactBar(context);
-        final vertical = slot < labelWidth + (keepIcons ? 36 : 14);
-        final showIcons = vertical || slot >= labelWidth + 36;
-        final palette = context.palette;
-        return DecoratedBox(
-          decoration: BoxDecoration(
-            color: palette.chip,
-            borderRadius: BorderRadius.circular(
-              vertical ? 22 : AppTheme.radiusPill,
-            ),
+  State<AnimatedSegmentedControl> createState() => _SegmentedControlState();
+}
+
+class _SegmentedControlState extends State<AnimatedSegmentedControl> {
+  double? _width;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _width = null;
+  }
+
+  @override
+  void didUpdateWidget(AnimatedSegmentedControl oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.compact != oldWidget.compact ||
+        widget.options.length != oldWidget.options.length ||
+        widget.options.indexed.any(
+          (item) =>
+              item.$2.label != oldWidget.options[item.$1].label ||
+              item.$2.hasUpdate != oldWidget.options[item.$1].hasUpdate,
+        )) {
+      _width = null;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // The available slot changes on resize, but label widths depend only on
+    // the text, font, direction and scaling. Never measure on hover or travel.
+    final labelWidth = _width ??= _longestLabel(context);
+    return RepaintBoundary(
+      child: HoverGroup(
+        child: LayoutBuilder(
+          builder: (context, bounds) {
+            final inset = _Layout.horizontal.trackPadding;
+            final slot = (bounds.maxWidth - 2 * inset) / widget.options.length;
+            if (widget.compact && slot >= labelWidth + 18) {
+              return _bar(context, _Layout.compact, showIcons: false);
+            }
+            // Leave room inside the hover contour, including the update dot.
+            final space = slot - 2 * _choicePadding - labelWidth;
+            if (space >= (widget.keepIcons ? 21 : 0)) {
+              return _bar(context, _Layout.horizontal, showIcons: space >= 21);
+            }
+            return DecoratedBox(
+              decoration: context.palette.segmentTrack,
+              child: Padding(
+                padding: EdgeInsets.all(inset),
+                child: _vertical(),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _vertical() => SelectionTrack(
+    value: widget.selectedIndex,
+    trailing: Padding(
+      padding: const EdgeInsetsDirectional.only(end: _verticalInset),
+      child: MotionIcon(
+        AppIcons.check,
+        color: context.palette.accentDeep,
+        size: _checkSize,
+      ),
+    ),
+    child: Column(
+      children: [
+        for (int i = 0; i < widget.options.length; i++)
+          SelectionTarget(
+            selected: i == widget.selectedIndex,
+            radius: AppButtons.segmentRadius,
+            child: _choice(i, _Layout.vertical, showIcon: true),
           ),
-          child: Padding(
-            padding: const EdgeInsets.all(4),
-            child: vertical
-                ? Column(
-                    children: [
-                      for (int i = 0; i < options.length; i++)
-                        _choice(i, vertical: true, showIcon: showIcons),
-                    ],
-                  )
-                : Stack(
-                    children: [
-                      Positioned.fill(child: _thumb(context)),
-                      Row(
-                        children: [
-                          for (int i = 0; i < options.length; i++)
-                            Expanded(
-                              child: _choice(
-                                i,
-                                vertical: false,
-                                showIcon: showIcons,
-                              ),
-                            ),
-                        ],
-                      ),
-                    ],
-                  ),
-          ),
-        );
-      },
+      ],
     ),
   );
 
-  /// Abbreviations keep their full touch targets outside the visual track.
-  Widget _compactBar(BuildContext context) {
-    final palette = context.palette;
+  /// The row determines the hit area. Only the painted track is inset.
+  Widget _bar(BuildContext context, _Layout layout, {required bool showIcons}) {
     return Stack(
       alignment: Alignment.center,
       children: [
         Positioned.fill(
-          top: 6,
-          bottom: 6,
+          top: layout.trackMargin,
+          bottom: layout.trackMargin,
           child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: palette.isDark ? palette.chip : palette.surface,
-              borderRadius: BorderRadius.circular(AppTheme.radiusPill),
-            ),
+            decoration: context.palette.segmentTrack,
             child: Padding(
-              padding: const EdgeInsets.all(3),
+              padding: EdgeInsets.all(layout.trackPadding),
               child: _thumb(context),
             ),
           ),
         ),
-        Row(
-          children: [
-            for (var i = 0; i < options.length; i++)
-              Expanded(child: _choice(i, vertical: false, showIcon: false)),
-          ],
+        Padding(
+          padding: layout.rowPadding,
+          child: Row(
+            children: [
+              for (var i = 0; i < widget.options.length; i++)
+                Expanded(child: _choice(i, layout, showIcon: showIcons)),
+            ],
+          ),
         ),
       ],
     );
@@ -124,46 +164,51 @@ class AnimatedSegmentedControl extends StatelessWidget {
       maxLines: 1,
     );
     double width = 0;
-    for (final option in options) {
+    for (final option in widget.options) {
       painter.text = TextSpan(
         text: option.label,
-        style: compact ? _compactLabelStyle : _labelStyle,
+        style: widget.compact
+            ? AppButtons.compactLabel
+            : AppButtons.segmentLabel,
       );
       painter.layout();
-      if (painter.width > width) width = painter.width;
+      final extent = painter.width + (option.hasUpdate ? 9 : 0);
+      if (extent > width) width = extent;
     }
     painter.dispose();
     return width;
   }
 
-  Widget _choice(int index, {required bool vertical, required bool showIcon}) {
-    final selected = index == selectedIndex;
-    final option = options[index];
-    return KeyboardActionTarget(
-      key: option.key,
-      liveRegion: option.hasUpdate,
-      action: (
-        label: option.semanticLabel ?? option.label,
-        onActivate: option.enabled ? () => onChanged(index) : null,
-        focusBorderRadius: BorderRadius.circular(
-          vertical ? 18 : AppTheme.radiusPill,
-        ),
-        selected: selected,
-        inMutuallyExclusiveGroup: true,
-      ),
-      child: _Segment(
-        option: option,
-        selected: selected,
-        vertical: vertical,
+  Widget _choice(int index, _Layout layout, {required bool showIcon}) =>
+      _Segment(
+        option: widget.options[index],
+        selected: index == widget.selectedIndex,
         showIcon: showIcon,
-        compact: compact && !vertical,
-      ),
+        layout: layout,
+        hoverInset: _hoverInset(index, layout),
+        onActivate: () => widget.onChanged(index),
+      );
+
+  // Keep the entire cell interactive. Tint the selected thumb edge to edge,
+  // leaving a small gap when the pointer is over a neighbouring option.
+  EdgeInsetsGeometry _hoverInset(int index, _Layout layout) {
+    final selected = index == widget.selectedIndex;
+    if (layout == _Layout.vertical) return EdgeInsets.zero;
+    final y = layout.thumbInset;
+    if (layout == _Layout.horizontal) {
+      return EdgeInsets.symmetric(horizontal: selected ? 0 : 2, vertical: y);
+    }
+    return EdgeInsetsDirectional.fromSTEB(
+      selected && index > 0 ? 0 : 3,
+      y,
+      selected && index < widget.options.length - 1 ? 0 : 3,
+      y,
     );
   }
 
   Widget _thumb(BuildContext context) {
     final palette = context.palette;
-    final count = options.length;
+    final count = widget.options.length;
     final dx = Directionality.of(context) == TextDirection.ltr ? 1.0 : -1.0;
     return Align(
       key: ValueKey(count),
@@ -171,24 +216,10 @@ class AnimatedSegmentedControl extends StatelessWidget {
       child: FractionallySizedBox(
         widthFactor: 1 / count,
         heightFactor: 1,
-        child: AnimatedSlide(
-          offset: Offset(selectedIndex * dx, 0),
-          duration: AppTheme.motion(context, 270),
-          curve: AppMotion.travel,
+        child: SelectionSlide(
+          offset: Offset(widget.selectedIndex * dx, 0),
           child: RepaintBoundary(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: palette.elevated,
-                borderRadius: BorderRadius.circular(AppTheme.radiusPill),
-                boxShadow: [
-                  BoxShadow(
-                    color: palette.shadow,
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
-              ),
-            ),
+            child: DecoratedBox(decoration: palette.selectedSegment),
           ),
         ),
       ),
@@ -196,70 +227,96 @@ class AnimatedSegmentedControl extends StatelessWidget {
   }
 }
 
-const _labelStyle = TextStyle(
-  fontFamily: 'Roboto',
-  fontSize: 14,
-  fontWeight: FontWeight.w600,
-);
-final _compactLabelStyle = _labelStyle.copyWith(fontSize: 13);
+enum _Layout {
+  horizontal,
+  compact,
+  vertical;
+
+  double get trackPadding => isDesktop || this == compact ? 3 : 4;
+
+  // A 48 dp touch row paints a 44 dp track, or 36 dp for short labels.
+  double get trackMargin => isDesktop ? 0 : (this == compact ? 6 : 2);
+
+  double get _rowInset => isDesktop && this == horizontal ? trackPadding : 0;
+  double get thumbInset => trackMargin + trackPadding - _rowInset;
+
+  // Let large type expand the thumb before focus or the update dot overlap it.
+  double get labelPadding {
+    if (isDesktop) return 5;
+    return this == vertical ? 9 : thumbInset + 5;
+  }
+
+  EdgeInsets get rowPadding => this == compact
+      ? EdgeInsets.zero
+      : EdgeInsets.symmetric(horizontal: trackPadding, vertical: _rowInset);
+}
 
 class _Segment extends StatelessWidget {
-  const _Segment({
+  _Segment({
     required this.option,
     required this.selected,
-    required this.vertical,
     required this.showIcon,
-    required this.compact,
-  });
+    required this.layout,
+    required this.hoverInset,
+    required this.onActivate,
+  }) : super(key: option.key);
 
   final SegmentOption option;
   final bool selected;
-  final bool vertical;
   final bool showIcon;
-  final bool compact;
+  final _Layout layout;
+  final EdgeInsetsGeometry hoverInset;
+  final VoidCallback onActivate;
+
+  bool get vertical => layout == _Layout.vertical;
 
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    if (compact) return _compact(context, palette);
-    final color = option.enabled
-        ? palette.ink
-        : palette.muted.withValues(alpha: 0.62);
-    final row = _row(context, option.hasUpdate ? palette.accentDeep : color);
-    if (!vertical) {
-      return ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 48),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 9),
-          child: row,
-        ),
-      );
-    }
-    return AnimatedContainer(
-      duration: AppTheme.motion(context, 180),
-      curve: AppMotion.travel,
-      constraints: const BoxConstraints(minHeight: 48),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-      decoration: BoxDecoration(
-        color: selected
-            ? palette.elevated
-            : palette.elevated.withValues(alpha: 0),
-        borderRadius: BorderRadius.circular(18),
+    return KeyboardActionTarget(
+      liveRegion: option.hasUpdate,
+      hoverInset: hoverInset.resolve(Directionality.of(context)),
+      action: (
+        label: option.semanticLabel ?? option.label,
+        onActivate: option.enabled ? onActivate : null,
+        focusBorderRadius: AppButtons.segmentRadius,
+        selected: selected,
+        inMutuallyExclusiveGroup: true,
       ),
-      child: row,
+      child: layout == _Layout.compact
+          ? _compact(context, palette)
+          : _regular(context, palette),
+    );
+  }
+
+  Widget _regular(BuildContext context, AppPalette palette) {
+    final color = option.enabled ? palette.ink : palette.secondaryDisabled;
+    return Container(
+      constraints: BoxConstraints(minHeight: AppTheme.controlExtent),
+      padding: EdgeInsets.symmetric(
+        horizontal: vertical ? _verticalInset : _choicePadding,
+        vertical: layout.labelPadding,
+      ),
+      child: _row(
+        context,
+        option.hasUpdate || selected ? palette.accentDeep : color,
+      ),
     );
   }
 
   Widget _compact(BuildContext context, AppPalette palette) => ConstrainedBox(
-    constraints: const BoxConstraints(minHeight: 48),
+    constraints: BoxConstraints(minHeight: AppTheme.controlExtent),
     child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+      padding: EdgeInsets.symmetric(
+        horizontal: 9,
+        vertical: layout.labelPadding,
+      ),
       child: Center(
         heightFactor: 1,
         child: AnimatedDefaultTextStyle(
           curve: AppMotion.fade,
-          duration: AppTheme.motion(context, 160),
-          style: _compactLabelStyle.copyWith(
+          duration: AppTheme.motion(context),
+          style: AppButtons.compactLabel.copyWith(
             color: option.enabled && selected
                 ? palette.accentDeep
                 : palette.muted,
@@ -293,16 +350,7 @@ class _Segment extends StatelessWidget {
             fit: vertical ? FlexFit.tight : FlexFit.loose,
             child: _label(context, ink),
           ),
-          if (vertical)
-            AnimatedOpacity(
-              curve: AppMotion.fade,
-              opacity: selected ? 1 : 0,
-              duration: AppTheme.motion(context, 150),
-              child: Icon(
-                Icons.check_rounded,
-                color: context.palette.accentDeep,
-              ),
-            ),
+          if (vertical) const SizedBox.square(dimension: _checkSize),
         ],
       ),
     );
@@ -311,7 +359,7 @@ class _Segment extends StatelessWidget {
   Widget _label(BuildContext context, Color ink) {
     final text = Text(
       option.label,
-      style: _labelStyle.copyWith(color: ink),
+      style: AppButtons.segmentLabel.copyWith(color: ink),
       textAlign: vertical ? TextAlign.start : TextAlign.center,
     );
     if (!option.hasUpdate) return text;
@@ -325,7 +373,7 @@ class _Segment extends StatelessWidget {
           top: 1,
           child: TweenAnimationBuilder<double>(
             tween: Tween(begin: 0, end: 1),
-            duration: AppTheme.motion(context, 420),
+            duration: AppTheme.motion(context, AppMotion.expand),
             curve: const Interval(.18, 1, curve: AppMotion.enter),
             builder: (_, scale, child) =>
                 Transform.scale(scale: scale, child: child),

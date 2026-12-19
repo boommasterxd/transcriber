@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/fade_edges.dart';
+import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../data/models/app_settings.dart';
 import '../../../data/models/transcript_note.dart';
@@ -12,6 +13,7 @@ import '../../../state/note_summary_controller.dart';
 import '../../../state/processing_controller.dart';
 import '../../../state/settings_controller.dart';
 import '../../navigation.dart';
+import '../../widgets/dialog_heading.dart';
 import '../../widgets/app_bottom_sheet.dart';
 import '../../widgets/motion_transition.dart';
 import '../detail/widgets/reader_layout.dart';
@@ -159,6 +161,10 @@ class _ShareSheetContentState extends ConsumerState<ShareSheetContent>
         padding: EdgeInsets.only(bottom: media.viewInsets.bottom),
         child: AppBottomSheetFrame(
           expand: true,
+          header: DialogHeading.icon(
+            ref.watch(stringsProvider).shTranscript,
+            icon: AppIcons.fileText,
+          ),
           child: MotionSwap(
             crossFade: true,
             value: (state.hasError, hasTranscript),
@@ -173,22 +179,20 @@ class _ShareSheetContentState extends ConsumerState<ShareSheetContent>
     if (state.hasError) {
       final strings = ref.watch(stringsProvider);
       return Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: AppTheme.readingWidth),
-          child: FadingScrollView(
-            padding: const EdgeInsets.fromLTRB(28, 12, 28, 24),
-            child: ProcessingErrorContent(
-              presentation: ProcessingErrorPresentation.resolve(
-                state.error!,
-                strings,
-              ),
-              actions: ProcessingErrorActions(
-                onRetry: startProcessing,
-                onClose: widget.onFinished,
-                onOpenSettings: _openSettings,
-              ),
-              layout: ProcessingErrorLayout.sheet,
+        child: FadingScrollView(
+          contentWidth: AppTheme.readingWidth,
+          padding: const EdgeInsets.fromLTRB(28, 12, 28, 24),
+          child: ProcessingErrorContent(
+            presentation: ProcessingErrorPresentation.resolve(
+              state.error!,
+              strings,
             ),
+            actions: ProcessingErrorActions(
+              onRetry: startProcessing,
+              onClose: widget.onFinished,
+              onOpenSettings: _openSettings,
+            ),
+            layout: ProcessingErrorLayout.sheet,
           ),
         ),
       );
@@ -227,21 +231,19 @@ class _ShareProcessingBody extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final strings = ref.watch(stringsProvider);
     final inset = MediaQuery.textScalerOf(context).scale(17) > 22 ? 16.0 : 34.0;
-    return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: AppTheme.readingWidth),
-      child: FadingScrollView(
-        padding: EdgeInsets.fromLTRB(
-          inset,
-          MediaQuery.heightOf(context) * .09,
-          inset,
-          28,
-        ),
-        child: ProcessingStatusContent(
-          state: state,
-          profile: ProcessingProfile.resolve(settings),
-          summarize: settings.summarizeEnabled,
-          strings: strings,
-        ),
+    return FadingScrollView(
+      contentWidth: AppTheme.readingWidth,
+      padding: EdgeInsets.fromLTRB(
+        inset,
+        MediaQuery.heightOf(context) * .09,
+        inset,
+        28,
+      ),
+      child: ProcessingStatusContent(
+        state: state,
+        profile: ProcessingProfile.resolve(settings),
+        summarize: settings.summarizeEnabled,
+        strings: strings,
       ),
     );
   }

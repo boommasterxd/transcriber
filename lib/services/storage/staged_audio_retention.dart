@@ -18,16 +18,12 @@ final class StagedAudioRetention {
   final int _maximumBytes;
 
   /// Reuses an intact stage or recreates it after rollback and startup recovery.
-  Future<void> prepare() async {
-    if (await _stage.exists() || await File(destination.path).exists()) return;
-    final partial = File('${_stage.path}.partial');
-    try {
-      await copyAudioWithinLimit(_source, partial, _maximumBytes);
-      await partial.rename(_stage.path);
-    } finally {
-      await _deleteStageFile(partial);
-    }
-  }
+  Future<void> prepare() => stageAudioWithinLimit(
+    _source.path,
+    _stage.path,
+    destination.path,
+    _maximumBytes,
+  );
 
   /// Publishes the file inside the repository's guarded save transaction.
   Future<void> promote() async {
@@ -35,11 +31,9 @@ final class StagedAudioRetention {
     await _stage.rename(destination.path);
   }
 
-  Future<void> discardStage() => _deleteStageFile(_stage);
-
-  Future<void> _deleteStageFile(File file) async {
+  Future<void> discardStage() async {
     try {
-      if (await file.exists()) await file.delete();
+      if (await _stage.exists()) await _stage.delete();
     } on FileSystemException {
       // Startup also expires interrupted staging copies.
     }

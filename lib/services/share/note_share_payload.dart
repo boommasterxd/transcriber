@@ -3,7 +3,7 @@ import 'dart:convert';
 import '../../core/l10n/app_strings.dart';
 import '../../data/models/transcript_note.dart';
 
-/// Android shares Markdown as text. Direct clipboard actions use the unmodified
+/// Share Markdown as text. Direct clipboard actions use the unmodified
 /// transcript or selection and never pass through this formatter.
 String noteShareText(TranscriptNote note, AppStrings strings) {
   final sections = <String>[];

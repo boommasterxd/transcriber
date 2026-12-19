@@ -23,14 +23,19 @@ final class DictationCache {
   static final _safeRevision = RegExp(r'^[a-z0-9._/-]*$');
   static final _writes = <RemoteProviderId, Future<void>>{};
 
-  String _key(RemoteProviderId provider) => 'dictation_v1_${provider.id}';
+  static Future<void> drain() async {
+    await Future.wait(_writes.values.toList());
+  }
+
+  static String storageKey(RemoteProviderId provider) =>
+      'dictation_v1_${provider.id}';
 
   Future<DictationEvidence> read(RemoteProviderId provider) async =>
       (await _load(provider)).forUse(provider);
 
   Future<DictationEvidence> _load(RemoteProviderId provider) async {
     try {
-      final raw = await _storage.read(key: _key(provider));
+      final raw = await _storage.read(key: storageKey(provider));
       if (raw == null || raw.length > _maxBytes) {
         return const DictationEvidence();
       }
@@ -228,7 +233,7 @@ final class DictationCache {
       },
     });
     if (raw.length <= _maxBytes) {
-      await _storage.write(key: _key(provider), value: raw);
+      await _storage.write(key: storageKey(provider), value: raw);
     }
   }
 
@@ -237,7 +242,7 @@ final class DictationCache {
     Future<void> Function() work,
   ) {
     final next = (_writes[provider] ?? Future<void>.value()).then(
-      (_) => DictationLease.serialize(_key(provider), work),
+      (_) => DictationLease.serialize(storageKey(provider), work),
     );
     final tail = next.catchError((Object _) {});
     _writes[provider] = tail;

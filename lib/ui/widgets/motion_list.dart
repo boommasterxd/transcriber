@@ -28,19 +28,25 @@ class _MotionListState<T> extends State<MotionList<T>>
   var _list = GlobalKey<SliverAnimatedListState>();
   late final _opacity = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 165),
-    reverseDuration: const Duration(milliseconds: 85),
+    duration: AppMotion.feedback,
+    reverseDuration: AppMotion.press,
     value: 1,
   )..addStatusListener(_finishReplacement);
   MotionList<T>? _leaving;
+  bool _reduced = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (!MediaQuery.disableAnimationsOf(context)) return;
-    if (_leaving != null) _list = GlobalKey<SliverAnimatedListState>();
-    _leaving = null;
-    _opacity.value = 1;
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    if (reduced && !_reduced && _list.currentState != null) {
+      // The sliver owns its row controllers. Mount the current items to
+      // dispose pending insertions and exits, keeping the outer viewport.
+      _list = GlobalKey<SliverAnimatedListState>();
+      _leaving = null;
+      _opacity.value = 1;
+    }
+    _reduced = reduced;
   }
 
   @override
@@ -52,7 +58,7 @@ class _MotionListState<T> extends State<MotionList<T>>
   // Keep the previous rows only for the fade-out. During rapid typing, swap
   // directly to the latest result at the midpoint without queuing searches.
   void _replace(MotionList<T> old) {
-    if (MediaQuery.disableAnimationsOf(context)) {
+    if (_reduced) {
       _list = GlobalKey<SliverAnimatedListState>();
     } else if (old.items.isEmpty || _opacity.isDismissed) {
       _list = GlobalKey<SliverAnimatedListState>();
@@ -100,7 +106,10 @@ class _MotionListState<T> extends State<MotionList<T>>
     }
 
     if (delta > 0) {
-      state.insertItem(index, duration: AppTheme.motion(context, 265));
+      state.insertItem(
+        index,
+        duration: AppTheme.motion(context, AppMotion.expand),
+      );
     } else {
       state.removeItem(
         index,
@@ -112,7 +121,7 @@ class _MotionListState<T> extends State<MotionList<T>>
             hide: oldWidget.swipeToDelete,
           ),
         ),
-        duration: AppTheme.motion(context, 230),
+        duration: AppTheme.motion(context, AppMotion.collapse),
       );
     }
   }

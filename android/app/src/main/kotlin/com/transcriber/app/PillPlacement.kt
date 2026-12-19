@@ -26,7 +26,7 @@ internal class PillPlacement(private val context: Context) {
     private var pillHeight = 0
     private val touchBounds = Rect()
 
-    fun bind(messenger: BinaryMessenger, window: View) {
+    fun bind(messenger: BinaryMessenger, window: View, watchOutside: (Boolean) -> Unit) {
         channel = MethodChannel(messenger, "app/dictation/pillWindow").apply {
             setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -34,7 +34,8 @@ internal class PillPlacement(private val context: Context) {
                     "size" -> {
                         val size = call.arguments as List<*>
                         pillWidth = size.first() as Int
-                        pillHeight = size.last() as Int
+                        pillHeight = size[1] as Int
+                        watchOutside(size[2] == true)
                         updateTouches(window)
                         result.success(null)
                     }
@@ -57,6 +58,10 @@ internal class PillPlacement(private val context: Context) {
         channel?.invokeMethod("anchor", anchor)
     }
 
+    fun outside() {
+        channel?.invokeMethod("outside", null)
+    }
+
     fun shortcut(sessionId: String) {
         channel?.invokeMethod("shortcut", sessionId)
     }
@@ -65,13 +70,9 @@ internal class PillPlacement(private val context: Context) {
         prefs.edit().putFloat("horizontal", horizontal).putFloat("vertical", vertical).apply()
     }
 
-    // A reattached Flutter view gets a new surface even if its bounds did not change.
-    fun attached(window: View) {
-        touchBounds.setEmpty()
-        updateTouches(window, force = true)
-    }
-
     fun updateTouches(window: View, force: Boolean = false) {
+        // A reattached Flutter view has a new surface even at identical bounds.
+        if (force) touchBounds.setEmpty()
         val surface = window.rootSurfaceControl ?: return
         val width = pillWidth.coerceAtMost(window.width)
         val height = pillHeight.coerceAtMost(window.height)

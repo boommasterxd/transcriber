@@ -12,6 +12,18 @@ void _registerPillTests() {
       expect(configurations.single.mode.streamsAudio, isTrue);
     });
 
+    test('a revoked recorder cannot append a concurrent final', () async {
+      final stop = platform.stopGate = Completer<bool>();
+      clients.single.onFinish = const LiveTranscriptionFinal('Last word');
+      final stopping = controller.stop();
+      await pumpEventQueue();
+      expect(platform.commits, isEmpty);
+      stop.complete(false);
+      await stopping;
+      expect(platform.commits, isEmpty);
+      expect(controller.state.phase, DictationPhase.ready);
+    });
+
     test(
       'only inserts confirmed suffixes and drains the tail exactly once',
       () async {

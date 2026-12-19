@@ -1,9 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/platform.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/theme/hover_icon.dart';
 import '../../../../data/models/transcript_note.dart';
+import '../../../widgets/surfaces.dart';
 import '../../../widgets/todo_tile.dart';
 
 class NoteOverview extends StatelessWidget {
@@ -70,47 +74,39 @@ class NoteSummary extends StatelessWidget {
     final p = context.palette;
     final type = Theme.of(context).textTheme;
     return SliverToBoxAdapter(
-      child: Container(
-        padding: const EdgeInsets.all(19),
-        margin: const EdgeInsets.only(bottom: 24),
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [p.accentSoft, p.surface],
-          ),
-          borderRadius: BorderRadius.circular(AppTheme.radiusCard),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Semantics(
-              header: true,
-              child: Row(
-                children: [
-                  Icon(
-                    generated
-                        ? Icons.auto_awesome_rounded
-                        : Icons.notes_rounded,
-                    color: p.accentDeep,
-                    size: 19,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      label,
-                      style: type.titleSmall?.copyWith(
-                        color: p.accentDeep,
-                        fontWeight: FontWeight.w700,
+      child: Padding(
+        padding: EdgeInsets.only(bottom: AppTheme.cardGap),
+        child: SurfaceCard(
+          highlighted: true,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Semantics(
+                header: true,
+                child: Row(
+                  children: [
+                    MotionIcon(
+                      generated ? AppIcons.sparkles : AppIcons.notebookText,
+                      color: p.accentDeep,
+                      size: 19,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        label,
+                        style: type.titleMedium?.copyWith(
+                          color: p.accentDeep,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(height: 10),
-            Text(text, style: type.bodyLarge?.copyWith(color: p.ink)),
-          ],
+              const SizedBox(height: AppTheme.rowGap),
+              Text(text, style: type.bodyLarge?.copyWith(color: p.ink)),
+            ],
+          ),
         ),
       ),
     );
@@ -125,7 +121,7 @@ class NoteHeading extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SliverToBoxAdapter(
     child: Padding(
-      padding: const EdgeInsets.fromLTRB(2, 0, 2, 13),
+      padding: EdgeInsets.fromLTRB(2, 0, 2, isDesktop ? 9 : 13),
       child: Semantics(
         header: true,
         child: Row(
@@ -172,13 +168,10 @@ class NoteTodos extends StatelessWidget {
       final todo = todos[index];
       final toggle = onToggle;
       if (toggle == null) return _NoteBullet(text: todo.text);
-      return Padding(
-        padding: const EdgeInsets.only(bottom: 7),
-        child: TodoTile(
-          text: todo.text,
-          done: todo.done,
-          onToggle: () => toggle(index),
-        ),
+      return TodoTile(
+        text: todo.text,
+        done: todo.done,
+        onToggle: () => toggle(index),
       );
     },
   );
@@ -199,7 +192,10 @@ class _NoteBullet extends StatelessWidget {
         children: [
           ExcludeSemantics(
             child: Container(
-              constraints: const BoxConstraints(minWidth: 25, minHeight: 25),
+              constraints: const BoxConstraints(
+                minWidth: AppTheme.noteMarkerSize,
+                minHeight: AppTheme.noteMarkerSize,
+              ),
               alignment: Alignment.center,
               padding: const EdgeInsets.symmetric(horizontal: 6),
               decoration: BoxDecoration(
@@ -207,8 +203,8 @@ class _NoteBullet extends StatelessWidget {
                 borderRadius: BorderRadius.circular(12),
               ),
               child: number == null
-                  ? Icon(
-                      Icons.subdirectory_arrow_right_rounded,
+                  ? MotionIcon(
+                      AppIcons.cornerDownRight,
                       color: palette.accentDeep,
                       size: 15,
                     )
@@ -218,7 +214,7 @@ class _NoteBullet extends StatelessWidget {
                     ),
             ),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: AppTheme.rowGap),
           Expanded(
             child: Text(text, style: Theme.of(context).textTheme.bodyLarge),
           ),

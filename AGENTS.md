@@ -2,13 +2,19 @@
 
 ## Project Scope
 
-Transcriber is a Flutter Android application that records, imports, or receives shared audio and turns it into transcript notes with optional summaries. Transcription and summarization independently use OpenAI or Google Gemini with personal API keys.
+Transcriber is a Flutter application for Android, Linux and Windows. It records, imports or receives shared audio and turns it into transcript notes with optional summaries. Transcription and summarization independently use OpenAI or Google Gemini with personal API keys.
 
-The application toolchain is defined by `.fvmrc`, `pubspec.yaml`, and the Android Gradle configuration. Do not introduce another application platform, state-management system, persistence layer, or provider abstraction unless a current requirement justifies it.
+The application toolchain is defined by `.fvmrc`, `pubspec.yaml`, Android Gradle and the desktop CMake projects. Do not introduce another application platform, state-management system, persistence layer, or provider abstraction unless a current requirement justifies it.
 
-Repository-owned Node.js tooling must use the newest officially released Node.js LTS line. The current reviewed baseline is Node.js 26.x. In each reviewed LTS upgrade, keep the tooling package's `engines.node`, CI `node-version` selectors, and Node tooling documentation aligned with the newest released LTS line. `check-latest: true` keeps a selector current within its configured major; it does not satisfy the policy after a newer LTS major is released, and must not be treated as a permanent exemption. Node.js is for repository tooling; Flutter, Dart, and Android remain the application toolchain.
+Repository-owned Node.js tooling must use the newest officially released Node.js LTS line. The current reviewed baseline is Node.js 26.x. In each reviewed LTS upgrade, keep the tooling package's `engines.node`, CI `node-version` selectors, and Node tooling documentation aligned with the newest released LTS line. `check-latest: true` keeps a selector current within its configured major; it does not satisfy the policy after a newer LTS major is released, and must not be treated as a permanent exemption. Node.js is only for repository tooling.
 
 The dependency-free local CI and cache lifecycle actions use GitHub’s built-in Node 24 JavaScript action runtime without installing a toolchain. Validate their entry points on Node 24 and 26. Local CLI use, repository checks and all project tooling selectors remain on Node 26.x.
+
+## Platform parity
+
+Keep Android, Linux and Windows on the same release version and maintain equivalent user outcomes in every feature change and bug fix. Check shared Flutter code, native handlers, plugins and packaging on all three platforms. Compare Windows and Linux directly, including X11 and Wayland where relevant. Update affected implementations together.
+
+Use platform-appropriate controls. Android offers the keyboard and, in the full edition, the dictation pill. Desktop uses global shortcuts and the pill. Preserve platform safeguards. Document unavoidable differences and available alternatives in the relevant guide. Verify each affected flow as described under Testing Requirements and report remaining gaps and untested platforms separately.
 
 ## Architecture
 
@@ -21,6 +27,7 @@ The dependency-free local CI and cache lifecycle actions use GitHub’s built-in
 - `lib/state/` exposes application state and dependency wiring through Riverpod.
 - `lib/ui/` renders state and delegates work to controllers and services.
 - `android/` contains the native Android entry points and build configuration.
+- `linux/runner/` and `windows/runner/` own desktop launch, keyboard shortcuts, the overlay and editor access. Keep the dictation session and provider logic in Dart.
 
 Dependency direction is `UI -> state -> services/repositories -> models and external integrations`. Keep provider-specific behavior behind `TranscriptionProviderClient`, `SummaryProviderClient`, and `ModelCatalogClient`, transcription behind `TranscriptionService`, and summarization behind `SummarizationService`. Preserve the dedicated share entry point and explicit audio-ownership boundary.
 
@@ -65,6 +72,7 @@ Run the checks documented in [`docs/code-quality.md`](docs/code-quality.md). Pul
 - workflow syntax and embedded shell checks with pinned `actionlint`;
 - OSV dependency vulnerability scanning, including the locked Android release and test runtime graphs;
 - a Flutter asset-bundle build and nonempty kernel and asset manifest checks;
+- Linux and Windows release builds, startup, second launch and clean exit from each extracted Linux package and the installed Windows build, Windows uninstallation, and the exact checksummed asset set when the build gate applies;
 - the existing gitleaks workflow for secret scanning.
 
 Apply the mappings and conservative fallbacks in [`docs/ci-test-selection.md`](docs/ci-test-selection.md). Global CI, dependency, framework, security, or test-setup changes and empty, unknown, or unreliable impact require full checks. Pure changes under root `docs/` may skip application checks while receiving a real successful final `CI` check. Every other PR retains a fresh dependency audit; gitleaks and PR-title validation remain required. Keep inexpensive Dart gates repository-wide when Dart checks apply, and preserve every selected gate's thresholds. The final `CI` check must validate the complete plan and reject failed, cancelled, missing, or unexpectedly skipped work.
@@ -80,14 +88,14 @@ Keep permanent tests focused on critical outcomes. Add or update deterministic t
 - Audio capture respects permissions and byte limits. The system picker can recover an interrupted import. Choosing, opening or sharing audio starts processing automatically. Only a recovered picker result requires confirmation of all applicable recipients before processing.
 - Transcription and optional summarization use the configured providers. A summary failure preserves the transcript. Credentials stay in secure storage and out of errors.
 - Note writes, retries, deletions, and legacy migrations preserve data integrity. File cleanup respects ownership and preserves external originals.
-- Live dictation delivers text to the active editor, clears discarded text, and blocks input in sensitive fields.
+- Live dictation preserves existing text and rejects sensitive fields and active selections. On Android discard on focus loss. Desktop dictation continues across focus changes. Keep revisions in the pill, bind a verified destination at stop and insert once. A changed or missing destination requires explicit confirmation in a safe field. Never retry an uncertain insertion. Never log editor text or read surrounding content.
 - CI fails on stale plans, unsupported skips, or failed required jobs. Scanner and APK checks protect credentials, signing identity, and release assets.
 
 Use isolated fixtures and mock external integrations at their boundaries. Keep device tests for outcomes that require Android, including external share intents, document-picker recovery after process death, and input-method behavior. Avoid fixed sleeps, order-dependent state, real provider requests, and production credentials.
 
-Run affected suites locally after locked dependency resolution. `dart run tool/ci/run_test_plan.dart` discovers the complete Dart suite. The [CI selection guide](docs/ci-test-selection.md) explains affected selection and full fallback. See [code quality](docs/code-quality.md#local-commands) for Kotlin, device, Node, and release checks.
+After locked dependency resolution, run only the smallest set of local tests required for the changed behavior and affected callers. Skip behavioral tests when no behavior is affected. Prefer named tests or individual files and reuse current results. Run a whole group or suite only when strictly necessary, for example when a mandatory runner requires the group or impact cannot be reliably narrowed. State the reason before expanding. Keep output to outcomes and relevant failures. Required CI gates remain unchanged. The [CI selection guide](docs/ci-test-selection.md) explains affected selection and full fallback. See [code quality](docs/code-quality.md#local-commands) for Kotlin, device, Node, and release checks.
 
-During implementation and on the final revision, exercise each changed app flow with `flutter run` on a supported Android device or emulator. Use isolated synthetic data and check affected layouts, input modes, accessibility, motion, recovery, and performance. Follow the [local validation guide](docs/operations.md#validation) and report the results and gaps in chat.
+During implementation and on the final revision, exercise each changed app flow with `flutter run` on the affected Android device or emulator, or `flutter run -d linux` and `flutter run -d windows` on their respective hosts. Use isolated synthetic data and check affected layouts, input modes, accessibility, motion, recovery, and performance. Follow the [local validation guide](docs/operations.md#validation) and [desktop checks](docs/desktop.md#validation) and report results and gaps in chat.
 
 ## Security and Privacy
 
@@ -107,7 +115,7 @@ See [`docs/security.md`](docs/security.md) for trust boundaries and current resi
 - Stream large provider uploads where supported and keep network calls bounded.
 - Bound uploads, response bodies, request timeouts, retries, file sizes, memory use, and retained audio.
 - Avoid repeated model initialization, unnecessary rebuilds, duplicate storage reads, and unbounded collections.
-- Preserve the arm64-only packaging decision unless supported platforms change.
+- Preserve arm64-only Android builds and x86-64 desktop packages unless supported platforms change.
 
 ## Documentation Rules
 
@@ -126,10 +134,11 @@ See [`docs/security.md`](docs/security.md) for trust boundaries and current resi
 | [`docs/ci-test-selection.md`](docs/ci-test-selection.md) | Explains impacted-test selection, conservative fallbacks, runner reuse, and dependency-cache policy. |
 | [`docs/code-quality.md`](docs/code-quality.md) | Defines strict quality gates, local verification commands, and CI behavior. |
 | [`docs/configuration.md`](docs/configuration.md) | Documents supported toolchains, runtime settings, external services, and secret handling. |
-| [`docs/decisions/accessibility-limitations.md`](docs/decisions/accessibility-limitations.md) | Records accepted limitations of pill placement, waveforms and focus borders. |
+| [`docs/decisions/accessibility-limitations.md`](docs/decisions/accessibility-limitations.md) | Records accepted limitations of pill placement, waveforms, focus borders and button contrast. |
 | [`docs/decisions/bounded-native-recording.md`](docs/decisions/bounded-native-recording.md) | Explains native WAV byte limits, capture ownership, and lifecycle synchronization. |
 | [`docs/decisions/cloud-byok-and-drift.md`](docs/decisions/cloud-byok-and-drift.md) | Records the cloud-only BYOK and Drift persistence decision. |
 | [`docs/decisions/repository-admin-bypass.md`](docs/decisions/repository-admin-bypass.md) | Records the owner's accepted admin bypass and its effect on required checks. |
+| [`docs/desktop.md`](docs/desktop.md) | Explains desktop installation, dictation, packaging and platform verification. |
 | [`docs/operations.md`](docs/operations.md) | Provides local development, validation, build, and release operating procedures. |
 | [`docs/privacy-policy-en.md`](docs/privacy-policy-en.md) | Contains the English privacy policy for Transcriber. |
 | [`docs/privacy-policy.md`](docs/privacy-policy.md) | Contains the German privacy policy for Transcriber. |

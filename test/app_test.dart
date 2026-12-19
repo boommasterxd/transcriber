@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:transcriber/app.dart';
 import 'package:transcriber/core/l10n/app_strings.dart';
+import 'package:transcriber/core/theme/app_icons.dart';
 import 'package:transcriber/data/database/app_database.dart';
 import 'package:transcriber/data/models/app_settings.dart';
 import 'package:transcriber/data/models/audio_ownership.dart';
@@ -47,11 +48,11 @@ void _registerUndoAcrossRoutesTest() {
     final other = _sharedNote(id: 'another', title: 'Second transcript');
     await repository.saveAll([note, other]);
     await _pumpApp(tester, settings, database: database);
-    final title = find.text(note.title);
+    final title = findTranscriptTitle(note.title);
     Future<void> delete(Finder item) async {
       await tester.tap(item);
       await tester.pumpAndSettle();
-      await tester.tap(find.byIcon(Icons.delete_outline_rounded));
+      await tester.tap(find.byIcon(AppIcons.trash2).hitTestable());
       await tester.pumpAndSettle();
       await tester.tap(find.widgetWithText(TextButton, strings.delete));
       await tester.pumpAndSettle();
@@ -62,10 +63,10 @@ void _registerUndoAcrossRoutesTest() {
     expect(find.byType(TranscriptDetailScreen), findsNothing);
     expect(title, findsNothing);
     expect(await repository.findById(note.id), isNull);
-    await delete(find.text(other.title));
+    await delete(findTranscriptTitle(other.title));
     expect(await repository.findById(other.id), isNull);
     expect(find.text(strings.notesDeleted(2)), findsOneWidget);
-    expect(find.byIcon(Icons.undo_rounded), findsOneWidget);
+    expect(find.byIcon(AppIcons.undo2), findsOneWidget);
     await tester.tap(find.byTooltip(strings.undo));
     await tester.pumpAndSettle();
 
@@ -99,7 +100,7 @@ void _registerRevokedMicrophoneTest(
     await tester.pump();
 
     expect(find.byType(OnboardingScreen), findsNothing);
-    await tester.tap(find.text('Shared WhatsApp audio'));
+    await tester.tap(findTranscriptTitle('Shared WhatsApp audio'));
     await tester.pumpAndSettle();
     expect(find.byType(TranscriptDetailScreen), findsOneWidget);
   });
@@ -116,7 +117,7 @@ void _registerResumeRefreshTest() {
       database: database,
       textScale: 0.7,
     );
-    expect(find.text('Shared WhatsApp audio'), findsNothing);
+    expect(findTranscriptTitle('Shared WhatsApp audio'), findsNothing);
 
     await NotesRepository(database).saveAll([_sharedNote()]);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
@@ -124,7 +125,7 @@ void _registerResumeRefreshTest() {
     await tester.pump();
     await tester.pump();
 
-    expect(find.text('Shared WhatsApp audio'), findsOneWidget);
+    expect(findTranscriptTitle('Shared WhatsApp audio'), findsOneWidget);
   });
 }
 
@@ -132,7 +133,8 @@ void _registerContinuousHistoryTests() {
   for (final (layout, size, fitsWithoutScrolling) in [
     ('phone', const Size(400, 900), false),
     ('tablet', const Size(1000, 900), false),
-    ('a tablet with a taller viewport', const Size(1000, 4200), true),
+    // Fit all 52 rows including their transcript preview and timestamp.
+    ('a tablet with a taller viewport', const Size(1000, 5200), true),
   ]) {
     testWidgets('history scrolls continuously on $layout', (tester) async {
       final database = testDatabase();
@@ -148,9 +150,9 @@ void _registerContinuousHistoryTests() {
       );
       await tester.pumpAndSettle();
       expect(find.text('52'), findsOneWidget);
-      expect(find.text('Sample 51'), findsOneWidget);
+      expect(findTranscriptTitle('Sample 51'), findsOneWidget);
       if (fitsWithoutScrolling) {
-        expect(find.text('Sample 0').hitTestable(), findsOneWidget);
+        expect(findTranscriptTitle('Sample 0').hitTestable(), findsOneWidget);
       } else {
         await _scrollThroughHistory(tester);
       }
@@ -161,7 +163,7 @@ void _registerContinuousHistoryTests() {
 Future<void> _scrollThroughHistory(WidgetTester tester) async {
   final scrollable = _historyScrollable();
   for (final (title, delta) in [('Sample 0', 500.0), ('Sample 51', -500.0)]) {
-    final note = find.text(title);
+    final note = findTranscriptTitle(title);
     await tester.scrollUntilVisible(note, delta, scrollable: scrollable);
     await tester.pumpAndSettle();
     expect(note.hitTestable(), findsOneWidget);
@@ -206,13 +208,13 @@ void _registerBoundedHistoryTest() {
       if (offset == 0) {
         tester.state<ScrollableState>(_historyScrollable()).position.jumpTo(0);
         await tester.pumpAndSettle();
-        final retry = find.byIcon(Icons.refresh_rounded).hitTestable();
+        final retry = find.byIcon(AppIcons.refreshCw).hitTestable();
         expect(retry, findsOneWidget);
         await tester.tap(retry);
         await tester.pumpAndSettle();
         expect(retry, findsNothing);
       }
-      final note = find.text(title);
+      final note = findTranscriptTitle(title);
       await tester.scrollUntilVisible(
         note,
         delta,

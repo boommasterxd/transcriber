@@ -12,7 +12,12 @@ Future<void> startProcessingRoute(
   ProcessingNavigationRequest request, {
   bool replace = false,
 }) {
-  final route = fadeSlideRoute(context, ProcessingScreen(request: request));
+  final route = fadeSlideRoute<void>(
+    context,
+    ProcessingScreen(request: request),
+    readerPane: true,
+    settings: RouteSettings(arguments: request.audio),
+  );
   final nav = Navigator.of(context);
   return replace ? nav.pushReplacement(route) : nav.push(route);
 }

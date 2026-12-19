@@ -71,6 +71,12 @@ final class TestPermissionChannel {
 
 AppDatabase testDatabase() => AppDatabase(NativeDatabase.memory());
 
+// A narrow list shortens the visible title but keeps its full accessible name.
+Finder findTranscriptTitle(String title) => find.byWidgetPredicate(
+  (widget) => widget is Text && widget.semanticsLabel == title,
+  description: 'transcript title "$title"',
+);
+
 Widget appScope({
   required AppDatabase database,
   required AppSettings settings,

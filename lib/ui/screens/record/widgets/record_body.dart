@@ -2,8 +2,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/theme/hover_icon.dart';
 import '../../../../core/utils/formatting.dart';
 import '../../../../state/recording_controller.dart';
 import '../../../widgets/motion_transition.dart';
@@ -11,7 +13,7 @@ import '../../../widgets/waveforms.dart';
 import 'record_limit_hint.dart';
 
 /// Main recording content, including status, timer, waveform, and limits.
-class RecordBody extends StatelessWidget {
+class RecordBody extends ConsumerWidget {
   const RecordBody({
     super.key,
     required this.active,
@@ -26,7 +28,7 @@ class RecordBody extends StatelessWidget {
   final RecordingState? closing;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final short = MediaQuery.sizeOf(context).height < 480;
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 620),
@@ -47,10 +49,12 @@ class RecordBody extends StatelessWidget {
             const SizedBox(height: 6),
             RecordLimitHint(strings: strings, closing: closing),
             SizedBox(height: short ? 10 : 42),
-            _RecordWaveform(
+            RecordWave(
+              level: ref
+                  .watch(recordingControllerProvider.notifier)
+                  .waveformLevel,
               paused: paused || !active,
-              short: short,
-              closing: closing,
+              height: short ? 62 : 148,
             ),
           ],
         ),
@@ -88,7 +92,7 @@ class RecordStatusPill extends StatelessWidget {
         : palette.coralSoft;
     return AnimatedContainer(
       curve: AppMotion.fade,
-      duration: AppTheme.motion(context, 180),
+      duration: AppTheme.motion(context),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
       decoration: BoxDecoration(
         color: background,
@@ -104,11 +108,11 @@ class RecordStatusPill extends StatelessWidget {
               child: MotionSwap(
                 value: finished,
                 child: finished
-                    ? Icon(Icons.check_rounded, color: color, size: 16)
+                    ? MotionIcon(AppIcons.check, color: color, size: 16)
                     : Center(
                         child: AnimatedContainer(
                           curve: AppMotion.fade,
-                          duration: AppTheme.motion(context, 180),
+                          duration: AppTheme.motion(context),
                           width: 9,
                           height: 9,
                           decoration: BoxDecoration(
@@ -171,27 +175,5 @@ class _RecordTimer extends ConsumerWidget {
         ).copyWith(letterSpacing: -2.6, height: 1.1),
       ),
     );
-  }
-}
-
-class _RecordWaveform extends ConsumerWidget {
-  const _RecordWaveform({
-    required this.paused,
-    required this.short,
-    required this.closing,
-  });
-  final RecordingState? closing;
-  final bool short;
-
-  final bool paused;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final levels =
-        closing?.levels ??
-        ref.watch<List<double>>(
-          recordingControllerProvider.select((state) => state.levels),
-        );
-    return RecordWave(levels: levels, paused: paused, height: short ? 62 : 148);
   }
 }

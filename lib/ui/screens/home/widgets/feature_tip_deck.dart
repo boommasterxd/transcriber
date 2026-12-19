@@ -4,9 +4,15 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/fade_edges.dart';
 import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/platform.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/theme/hover_icon.dart';
 import '../../../../data/models/feature_tips.dart';
+import '../../../widgets/hover_group.dart';
+import '../../../widgets/hover_menu.dart';
+import '../../../widgets/page_dots.dart';
 import '../../../widgets/reserved_space.dart';
 import 'feature_tip_layer.dart';
 
@@ -51,6 +57,23 @@ class _FeatureTipDeckState extends State<FeatureTipDeck> {
     initialPage: _reverse(_index),
     keepPage: false,
   );
+  bool _reduced = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    if (reduced && !_reduced && _pages.hasClients) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !_reduced || !_pages.hasClients) return;
+        final page = _pages.page;
+        if (page != null) {
+          _pages.jumpToPage(page.round().clamp(0, widget.tips.length - 1));
+        }
+      });
+    }
+    _reduced = reduced;
+  }
 
   @override
   void dispose() {
@@ -63,12 +86,12 @@ class _FeatureTipDeckState extends State<FeatureTipDeck> {
     if (!_pages.hasClients) return;
     final page = _index + delta;
     if (page < 0 || page >= widget.tips.length) return;
-    if (MediaQuery.disableAnimationsOf(context)) {
+    if (_reduced) {
       _pages.jumpToPage(_reverse(page));
     } else {
       _pages.animateToPage(
         _reverse(page),
-        duration: const Duration(milliseconds: 350),
+        duration: AppMotion.sheet,
         curve: AppMotion.travel,
       );
     }
@@ -124,6 +147,8 @@ class _FeatureTipDeckState extends State<FeatureTipDeck> {
                 PageView.builder(
                   reverse: true,
                   controller: _pages,
+                  pageSnapping: !_reduced,
+                  physics: _reduced ? const _ReducedPagePhysics() : null,
                   itemCount: widget.tips.length,
                   onPageChanged: (page) {
                     _index = _reverse(page);
@@ -151,7 +176,6 @@ class _FeatureTipDeckState extends State<FeatureTipDeck> {
   );
 
   Widget _page(EdgeInsets inset, int page) {
-    final reduce = MediaQuery.disableAnimationsOf(context);
     return AnimatedBuilder(
       animation: _pages,
       child: _card(widget.strings, _reverse(page)),
@@ -165,7 +189,7 @@ class _FeatureTipDeckState extends State<FeatureTipDeck> {
           translation: Offset(-behind, 0),
           child: FeatureTipLayer(
             inset: inset,
-            depth: reduce ? 0 : AppMotion.fade.transform(behind),
+            depth: _reduced ? 0 : AppMotion.fade.transform(behind),
             child: ExcludeSemantics(
               excluding: !active,
               child: ExcludeFocus(
@@ -186,32 +210,52 @@ class _FeatureTipDeckState extends State<FeatureTipDeck> {
       color: context.palette.accentSoft,
       borderRadius: BorderRadius.circular(AppTheme.radiusCard),
       clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => widget.actions.open(tip),
-        child: LayoutBuilder(
-          builder: (_, bounds) => FadingScrollView(
-            color: context.palette.accentSoft,
-            primary: false,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: bounds.minHeight),
-              child: _TipContent(
-                tip: tip,
-                strings: strings,
-                multiple: multiple,
-                menu: PopupMenuButton<bool>(
-                  popUpAnimationStyle: AppTheme.overlayMotion(context),
-                  tooltip: strings.hintMenu,
-                  icon: const Icon(Icons.more_horiz_rounded),
-                  onSelected: (permanent) =>
-                      widget.actions.hide(tip, permanent),
-                  itemBuilder: (_) => [
-                    PopupMenuItem(value: false, child: Text(strings.hintLater)),
-                    PopupMenuItem(value: true, child: Text(strings.hintNever)),
-                  ],
+      child: HoverTarget(
+        child: InkWell(
+          onTap: () => widget.actions.open(tip),
+          child: LayoutBuilder(
+            builder: (_, bounds) => FadingScrollView(
+              color: context.palette.accentSoft,
+              primary: false,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: bounds.minHeight),
+                child: _TipContent(
+                  tip: tip,
+                  strings: strings,
+                  multiple: multiple,
+                  menu: PopupMenuButton<bool>(
+                    padding: EdgeInsets.all(isDesktop ? 6 : 8),
+                    iconSize: AppTheme.toolbarIconSize,
+                    popUpAnimationStyle: AppTheme.overlayMotion(context),
+                    tooltip: strings.hintMenu,
+                    icon: const MotionIcon(AppIcons.ellipsis),
+                    onSelected: (permanent) =>
+                        widget.actions.hide(tip, permanent),
+                    itemBuilder: (_) => [
+                      HoverMenu<bool>(
+                        items: [
+                          PopupMenuItem(
+                            value: false,
+                            child: Text(strings.hintLater),
+                          ),
+                          PopupMenuItem(
+                            value: true,
+                            child: Text(strings.hintNever),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                  pager: multiple
+                      ? _Controls(
+                          index,
+                          widget.tips.length,
+                          _move,
+                          strings,
+                          _pages,
+                        )
+                      : null,
                 ),
-                pager: multiple
-                    ? _Controls(index, widget.tips.length, _move, strings)
-                    : null,
               ),
             ),
           ),
@@ -241,17 +285,14 @@ class _TipContent extends StatelessWidget {
     final p = context.palette;
     final type = Theme.of(context).textTheme;
     final (icon, body) = switch (tip) {
-      FeatureTip.pill => (Icons.mic_none_rounded, strings.hintPill),
-      FeatureTip.keyboard => (Icons.keyboard_rounded, strings.hintKeyboard),
-      FeatureTip.summary => (Icons.auto_awesome_rounded, strings.hintSummary),
-      FeatureTip.dictionary => (
-        Icons.menu_book_rounded,
-        strings.hintDictionary,
-      ),
-      FeatureTip.cleanup => (Icons.spellcheck_rounded, strings.hintCleanup),
+      FeatureTip.pill => (AppIcons.mic, strings.hintPill),
+      FeatureTip.keyboard => (AppIcons.keyboard, strings.hintKeyboard),
+      FeatureTip.summary => (AppIcons.sparkles, strings.hintSummary),
+      FeatureTip.dictionary => (AppIcons.bookOpen, strings.hintDictionary),
+      FeatureTip.cleanup => (AppIcons.spellCheck, strings.hintCleanup),
     };
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 4, 5),
+      padding: EdgeInsets.fromLTRB(isDesktop ? 12 : 16, 4, 4, 5),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -263,17 +304,18 @@ class _TipContent extends StatelessWidget {
               Row(
                 spacing: 8,
                 children: [
-                  Icon(icon, color: p.accentDeep, size: 21),
+                  MotionIcon(
+                    icon,
+                    color: p.accentDeep,
+                    size: isDesktop ? 18 : 21,
+                  ),
                   Expanded(
                     child: Text(
                       strings.featureTipTitle(tip),
                       style: type.titleMedium,
                     ),
                   ),
-                  menu ??
-                      const SizedBox.square(
-                        dimension: kMinInteractiveDimension,
-                      ),
+                  menu ?? SizedBox.square(dimension: AppTheme.controlExtent),
                 ],
               ),
               Padding(
@@ -305,24 +347,24 @@ class _TipContent extends StatelessWidget {
                 ?.copyWith(color: color),
           ),
         ),
-        Icon(Icons.chevron_right_rounded, color: color, size: 19),
+        MotionIcon(AppIcons.chevronRight, color: color, size: 19),
       ],
     );
     return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: kMinInteractiveDimension),
+      constraints: BoxConstraints(minHeight: AppTheme.controlExtent),
       child: OverflowBar(
         alignment: MainAxisAlignment.spaceBetween,
         overflowAlignment: OverflowBarAlignment.end,
         children: [
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: 10),
+            padding: EdgeInsets.symmetric(vertical: isDesktop ? 5 : 10),
             child: link,
           ),
           if (multiple)
             pager ??
-                const SizedBox(
+                SizedBox(
                   width: _Controls.width,
-                  height: kMinInteractiveDimension,
+                  height: AppTheme.controlExtent,
                 ),
         ],
       ),
@@ -330,12 +372,58 @@ class _TipContent extends StatelessWidget {
   }
 }
 
+/// Keep direct dragging and page selection, then settle in a single frame.
+class _ReducedPagePhysics extends PageScrollPhysics {
+  const _ReducedPagePhysics({super.parent});
+
+  @override
+  _ReducedPagePhysics applyTo(ScrollPhysics? ancestor) =>
+      _ReducedPagePhysics(parent: buildParent(ancestor));
+
+  @override
+  Simulation? createBallisticSimulation(
+    ScrollMetrics position,
+    double velocity,
+  ) {
+    if (!position.hasViewportDimension || !position.hasContentDimensions) {
+      return null;
+    }
+    final extent = position.viewportDimension;
+    if (extent <= 0) return null;
+    final page = position.pixels / extent;
+    final bias = velocity.abs() > toleranceFor(position).velocity
+        ? velocity.sign * .5
+        : 0.0;
+    final target = ((page + bias).roundToDouble() * extent).clamp(
+      position.minScrollExtent,
+      position.maxScrollExtent,
+    );
+    return target == position.pixels ? null : _PageSnap(target.toDouble());
+  }
+}
+
+class _PageSnap extends Simulation {
+  _PageSnap(this.target);
+
+  final double target;
+
+  @override
+  double x(double time) => target;
+
+  @override
+  double dx(double time) => 0;
+
+  @override
+  bool isDone(double time) => true;
+}
+
 class _Controls extends StatelessWidget {
-  const _Controls(this.index, this.count, this.move, this.strings);
+  const _Controls(this.index, this.count, this.move, this.strings, this.pages);
 
   final AppStrings strings;
+  final PageController pages;
 
-  static const width = 142.0;
+  static double get width => 2 * AppTheme.controlExtent + 46;
   final int index;
   final int count;
   final ValueChanged<int> move;
@@ -352,34 +440,20 @@ class _Controls extends StatelessWidget {
             tooltip: strings.hintPrevious,
             onPressed: index > 0 ? () => move(-1) : null,
             color: p.accentDeep,
-            icon: const Icon(Icons.chevron_left_rounded, size: 21),
+            icon: const MotionIcon(AppIcons.chevronLeft, size: 21),
           ),
           Expanded(
             child: Semantics(
               liveRegion: true,
               label: strings.hintProgress(index + 1, count),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                spacing: 4,
-                children: [
-                  for (var i = 0; i < count; i++)
-                    Container(
-                      width: i == index ? 12 : 4.5,
-                      height: 5,
-                      decoration: BoxDecoration(
-                        color: i == index ? p.accentDeep : p.muted,
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                    ),
-                ],
-              ),
+              child: PageDots.tips(index: index, count: count, pages: pages),
             ),
           ),
           IconButton(
             tooltip: strings.hintNext,
             onPressed: index + 1 < count ? () => move(1) : null,
             color: p.accentDeep,
-            icon: const Icon(Icons.chevron_right_rounded, size: 21),
+            icon: const MotionIcon(AppIcons.chevronRight, size: 21),
           ),
         ],
       ),

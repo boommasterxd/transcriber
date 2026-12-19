@@ -1,6 +1,8 @@
 import 'package:flutter/gestures.dart' show LongPressGestureRecognizer;
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/recording_gesture.dart';
+
 /// Hold is a pointer shortcut. Assistive technology uses the explicit buttons.
 /// Keep this recognizer above the animated control while its face changes.
 class RecordHold extends StatefulWidget {
@@ -66,14 +68,14 @@ class _RecordHoldState extends State<RecordHold> {
           LongPressGestureRecognizer:
               GestureRecognizerFactoryWithHandlers<LongPressGestureRecognizer>(
                 () => LongPressGestureRecognizer(
-                  duration: widget.slide == null
-                      ? null
-                      : const Duration(milliseconds: 350),
+                  duration: widget.slide == null ? null : recordingHoldDelay,
                 ),
                 (recognizer) {
                   recognizer.onLongPressStart = _start;
                   recognizer.onLongPressMoveUpdate = (details) {
-                    if (_held) widget.slide?.onMove(details.globalPosition);
+                    if (_held) {
+                      widget.slide?.onMove(details.globalPosition);
+                    }
                   };
                   recognizer.onLongPressEnd = (_) => _end(false);
                   recognizer.onLongPressCancel = () => _end(true);

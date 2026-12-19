@@ -2,11 +2,17 @@ package com.transcriber.app
 
 import java.io.File
 import java.io.IOException
+import java.nio.file.DirectoryIteratorException
 import java.nio.file.Files
 
 /** Validates managed cache roots and filenames before any cache operation. */
 internal class AudioCachePaths(private val cacheDirectory: File) {
-    fun files(): List<File> = roots.flatMap(::listFiles)
+    fun forEachFile(visit: (File) -> Unit) {
+        for (kind in roots) {
+            val directory = root(kind)?.takeIf { it.exists() } ?: continue
+            visitDirectory(directory, kind, visit)
+        }
+    }
 
     fun sharedDirectory(): File? = root(sharedRoot)?.takeIf {
         (it.exists() || it.mkdirs()) && it.isDirectory
@@ -22,10 +28,21 @@ internal class AudioCachePaths(private val cacheDirectory: File) {
         return root(kind)?.let { File(it, file.name).takeIf { leaf -> isManagedLeaf(leaf, kind) } }
     }
 
-    private fun listFiles(kind: Root): List<File> {
-        val directory = root(kind)?.takeIf { it.exists() } ?: return emptyList()
-        return directory.listFiles { file -> isManagedLeaf(file, kind) && file.isFile }?.toList()
-            ?: throw IOException("Unable to inspect the audio cache")
+    private fun visitDirectory(directory: File, kind: Root, visit: (File) -> Unit) {
+        try {
+            Files.newDirectoryStream(directory.toPath()).use { entries ->
+                for (path in entries) {
+                    val file = path.toFile()
+                    visitManaged(file, kind, visit)
+                }
+            }
+        } catch (failure: DirectoryIteratorException) {
+            throw IOException("Unable to inspect the audio cache", failure)
+        }
+    }
+
+    private fun visitManaged(file: File, kind: Root, visit: (File) -> Unit) {
+        if (isManagedLeaf(file, kind) && file.isFile) visit(file)
     }
 
     private fun root(kind: Root): File? {

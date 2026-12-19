@@ -1,3 +1,4 @@
+import '../audio/live_recording.dart';
 import '../../core/l10n/app_strings.dart';
 import '../../data/models/app_settings.dart';
 import '../../data/models/speech_preferences.dart';
@@ -16,21 +17,26 @@ final class ProcessingInput {
     required this.audio,
     required this.source,
     this.knownDurationSec,
-    this.settings,
-    this.approvedSpeech,
+    this._settings,
+    this.live,
+    this._approvedSpeech,
   });
 
   final ManagedAudioFile audio;
   final NoteSource source;
   final int? knownDurationSec;
 
-  /// A snapshot for this run. The share engine reads current settings on start.
-  final AppSettings? settings;
+  final AppSettings? _settings;
+  final SpeechPreferences? _approvedSpeech;
+  final RecordingTranscript? live;
 
-  /// A recovered upload uses the speech options shown at confirmation.
-  final SpeechPreferences? approvedSpeech;
+  /// A live take and its file tail share the original providers and speech
+  /// choices. A recovered upload uses the options shown at confirmation.
+  AppSettings? get settings => live?.settings ?? _settings;
+  SpeechPreferences? get approvedSpeech => live?.speech ?? _approvedSpeech;
 
   String get audioPath => audio.path;
+  bool get needsAudioUpload => live == null || live!.tail != null;
 }
 
 /// Credentials required by the independently configured cloud stages.

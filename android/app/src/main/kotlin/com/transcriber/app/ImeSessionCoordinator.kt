@@ -56,30 +56,32 @@ class ImeSessionCoordinator(
     }
 
     fun windowShown() {
-        editor.setVisible(true)
+        editor.visible = true
         engine.lifecycleChannel.appIsResumed()
         events.emitEditorState(recorder)
     }
 
     fun windowHidden() {
-        editor.setVisible(false)
+        editor.visible = false
         methodHandler.stopCapture()
         editor.invalidate()
         events.emitEditorState(recorder)
         engine.lifecycleChannel.appIsInactive()
     }
 
-    fun startInput(attribute: EditorInfo?) {
+    fun startInput(attribute: EditorInfo?, restarting: Boolean) {
+        if (restarting && editor.refresh(attribute)) return
         methodHandler.stopCapture()
-        editor.setVisible(false)
+        editor.visible = false
         editor.start(attribute)
         events.emitEditorState(recorder)
     }
 
-    fun startInputView() {
+    fun startInputView(info: EditorInfo?, restarting: Boolean) {
+        if (restarting && editor.refresh(info)) return
         methodHandler.stopCapture()
         editor.start(service.currentInputEditorInfo)
-        editor.setVisible(true)
+        editor.visible = true
         events.emitEditorState(recorder)
     }
 

@@ -39,7 +39,7 @@ class ImeMethodHandler(
             "setComposingText" -> editText(call, result, composing = true)
             "commitText" -> editText(call, result, composing = false)
             "clearComposingText" -> clearComposingText(call, result)
-            "deleteBackward" -> deleteBackward(call, result)
+            "deleteBackward" -> result.success(deleteBackward(call.argument("sessionId")))
             "switchToPreviousInputMethod" -> result.success(switchBack())
             else -> result.notImplemented()
         }
@@ -69,9 +69,9 @@ class ImeMethodHandler(
         }
         when (call.method) {
             "startRecording" -> {
-                val sampleRate = call.argument<Int>("sampleRate")
+                val sampleRate = call.captureRate(editor)
                 when {
-                    sampleRate == null || sampleRate !in supportedSampleRates -> result.invalidSession()
+                    sampleRate == null -> result.invalidSession()
                     !recorder.hasPermission() ->
                         result.error("microphone_denied", "Microphone permission is not granted.", null)
                     else -> recording.start(sampleRate) { started ->
@@ -105,27 +105,19 @@ class ImeMethodHandler(
         result.success(changed)
     }
 
-    private fun deleteBackward(call: MethodCall, result: MethodChannel.Result) {
-        val deletedCodePoints = if (editor.accepts(call.argument("sessionId"))) {
-            service?.currentInputConnection?.let(::deleteBackward) ?: 0
-        } else {
-            0
+    private fun deleteBackward(sessionId: String?): Int {
+        val ime = editor as? ImeEditorContext
+        val connection = ime?.deletionConnection
+        if (ime == null || connection == null || !ime.accepts(sessionId)) return 0
+        val selection = ime.hasSelection
+        ime.hasSelection = null
+        val deleted = when (selection) {
+            true -> connection.commitText("", 1)
+            false -> connection.deleteSurroundingTextInCodePoints(1, 0)
+            // Let the host resolve its selection when the offsets are unknown.
+            null -> false
         }
-        result.success(deletedCodePoints)
-    }
-
-    private fun deleteBackward(connection: InputConnection): Int {
-        val selection = connection.getSelectedText(0)
-        return when {
-            !selection.isNullOrEmpty() && connection.commitText("", cursorPosition) ->
-                Character.codePointCount(selection, 0, selection.length)
-            connection.deleteSurroundingTextInCodePoints(1, 0) -> 1
-            else -> {
-                val down = connection.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DEL))
-                val up = connection.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DEL))
-                if (down || up) 1 else 0
-            }
-        }
+        return if (deleted || connection.sendDeleteKey()) 1 else 0
     }
 
     private fun switchBack(): Boolean = if (service == null) {
@@ -140,9 +132,17 @@ class ImeMethodHandler(
 
     private companion object {
         const val channelName = "app/keyboard/ime"
-        const val cursorPosition = 1
         val supportedSampleRates = setOf(16_000, 24_000)
+
+        fun MethodCall.captureRate(editor: DictationEditor): Int? =
+            argument<Int>("sampleRate")?.takeIf { editor.canInsert && it in supportedSampleRates }
     }
+}
+
+private fun InputConnection.sendDeleteKey(): Boolean {
+    val down = sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DEL))
+    val up = sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DEL))
+    return down || up
 }
 
 private fun MethodChannel.Result.invalidSession() =

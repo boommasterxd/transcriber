@@ -84,7 +84,12 @@ Future<void> _verifiedTransportError() async {
   limited = true;
   await controller.start();
   expect(controller.state.phase, DictationPhase.error);
-  expect(platform.starts, hasLength(1));
+  expect(platform.starts, hasLength(2));
+  expect(platform.stops, hasLength(2));
+  expect(
+    sockets.last.sent.any((s) => s.contains('input_audio_buffer.append')),
+    isFalse,
+  );
   limited = false;
   await controller.start();
   expect(controller.state.phase, DictationPhase.recording);

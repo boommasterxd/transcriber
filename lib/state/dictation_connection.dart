@@ -16,6 +16,7 @@ extension _DictationConnection on DictationController {
     if (generation != _connectionGeneration || !_isCurrent(sessionId)) return;
     _connected = true;
     _reconnectAttempt = 0;
+    _pendingSourceBytes = 0;
     while (_pendingAudio.isNotEmpty) {
       client.addAudio(_pendingAudio.removeFirst());
     }
@@ -83,6 +84,13 @@ extension _DictationConnection on DictationController {
   }
 
   void _queueEdit(String sessionId, String text) {
+    // Stop commits the latest snapshot once both the provider and recorder
+    // have finished. Don't send another preview or append to a revoked field.
+    // An empty SMART correction must still clear our composing range.
+    if (_state.phase == DictationPhase.stopping && text.isNotEmpty) {
+      _pendingEdit = null;
+      return;
+    }
     _pendingEdit = (
       sessionId: sessionId,
       text: text,
@@ -130,14 +138,17 @@ extension _DictationConnection on DictationController {
   // The queue coalesces cumulative snapshots. Reserve only the new suffix
   // before awaiting Android, which cannot acknowledge delivery to the host.
   Future<bool> _insertConfirmed(String sessionId, String text) {
+    final continuation = _insertedLength > 0;
     final suffix = text.substring(_insertedLength);
     if (suffix.isEmpty) return Future.value(true);
+    // Offsets always count provider characters, never generated markers.
     _insertedLength = text.length;
-    return _platform.commitText(sessionId, suffix);
+    return _commitOutput(sessionId, suffix, continuation: continuation);
   }
 
   void _cancelEditIfCurrent(int generation) {
-    if (generation == _textGeneration) unawaited(cancel());
+    if (generation != _textGeneration) return;
+    unawaited(_appendConfirmed ? cancel() : _abortWithError('editor_rejected'));
   }
 
   Future<void> _reconnect(String sessionId, int generation) async {
@@ -216,6 +227,19 @@ extension _DictationConnection on DictationController {
     DictationPhase.stopping => _state.phase,
     _ => hasPartial ? DictationPhase.correcting : DictationPhase.recording,
   };
+
+  // Only committed takes can release their transports off the input path.
+  // Leave room for a second short take. A third waits for the first free
+  // slot rather than waiting on its own (usually slowest) close handshake.
+  static final _retiring = <Future<void>>{};
+
+  Future<void> _releaseCompletedClient() async {
+    final closing = _disconnectClient();
+    _clientCleanup = Future.value();
+    _retiring.add(closing);
+    unawaited(closing.then<void>((_) => _retiring.remove(closing)));
+    if (_retiring.length > 2) await Future.any(_retiring);
+  }
 
   Future<void> _disconnectClient() {
     _connected = false;

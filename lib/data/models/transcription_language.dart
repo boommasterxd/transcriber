@@ -7,9 +7,10 @@ enum TranscriptionLanguage {
   const TranscriptionLanguage(this.code);
   final String code;
 
-  static TranscriptionLanguage fromCode(String? code) =>
-      TranscriptionLanguage.values.firstWhere(
-        (l) => l.code == code,
-        orElse: () => TranscriptionLanguage.auto,
-      );
+  // The retired bilingual preset used German as its primary language.
+  static TranscriptionLanguage fromCode(String? code) => switch (code) {
+    'de' || 'de+en' => de,
+    'en' => en,
+    _ => auto,
+  };
 }

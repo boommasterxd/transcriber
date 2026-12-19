@@ -3,7 +3,17 @@ part of 'dictation_controller_test.dart';
 /// Exercise the production model selection, WebSocket protocol, cleanup and
 /// editor queue together. Only the transport and Android editor are fakes.
 void _registerGeminiTests() {
+  test(
+    'a repeated SMART snapshot at stop cannot swallow the next words',
+    _repeatedSnapshotAtStop,
+  );
+
   test('AI editing sees only confirmed Gemini turns', _advancedGemini);
+  test(
+    'formatting appends only the new confirmed pill suffix',
+    _formattedPillSuffix,
+  );
+
   test('Gemini streams drafts and revises earlier words before stop', () async {
     final sockets = await _startGemini();
     final socket = sockets.single;
@@ -11,7 +21,7 @@ void _registerGeminiTests() {
     final setup = jsonDecode(socket.sent.single)['setup'];
     expect(setup['model'], 'models/gemini-transcribe-live-1');
     expect(setup['inputAudioTranscription'], {
-      'languageCodes': ['de-DE'],
+      'languageCodes': ['de-DE', 'en-US'],
       'mode': 'SMART',
       'customVocabulary': ['Lübeck'],
     });
@@ -87,9 +97,44 @@ void _registerGeminiTests() {
   });
 }
 
+Future<void> _formattedPillSuffix() async {
+  final socket = (await _startGemini(
+    pill: true,
+    format: TranscriptFormat.markdown,
+  )).single;
+  await _geminiText(socket, 'Einkaufsliste: Tee, Brot und Obst.');
+  await _geminiText(socket, 'Wichtig: Milch.', interim: true);
+  expect(
+    platform.commits.single.text,
+    '## Einkaufsliste\n\n- Tee\n- Brot\n- Obst.',
+  );
+  await _geminiText(socket, 'Wichtig: Hafermilch.');
+  await _finishGemini(socket);
+  expect(platform.commits, hasLength(2));
+  expect(platform.commits.last.text, '\n\n**Wichtig:** Hafermilch.');
+}
+
+Future<void> _repeatedSnapshotAtStop() async {
+  final socket = (await _startGemini(format: TranscriptFormat.structured))
+      .single;
+  await _geminiText(socket, 'Wir treffen uns.');
+  await _geminiText(socket, 'Am Freitag', interim: true);
+  expect(platform.compositions.last.text, 'Wir treffen uns. Am Freitag');
+  final stopping = controller.stop();
+  await pumpEventQueue();
+  await _geminiText(socket, 'Wir treffen uns.');
+  await _geminiText(socket, 'Wir treffen uns. Am Freitag. Außerdem reden wir.');
+  await stopping;
+  expect(
+    platform.commits.single.text,
+    'Wir treffen uns. Am Freitag.\n\nAußerdem reden wir.',
+  );
+}
+
 Future<List<FakeLiveSocket>> _startGemini({
   bool pill = false,
   CleanupMode mode = CleanupMode.automatic,
+  TranscriptFormat format = TranscriptFormat.standard,
 }) async {
   await repository.setApiKey(RemoteProviderId.google, 'synthetic-google-key');
   await repository.update(
@@ -102,7 +147,8 @@ Future<List<FakeLiveSocket>> _startGemini({
   );
   await repository.saveSpeechPreferences(
     SpeechPreferences(
-      dictation: mode,
+      cleanup: CleanupModes(dictation: mode),
+      format: format,
       words: const ['Lübeck'],
       editor: mode == CleanupMode.advanced
           ? (provider: RemoteProviderId.openai, modelId: 'gpt-4.1-mini')
@@ -153,7 +199,10 @@ Future<void> _advancedGemini() async {
     );
   });
   await http.runWithClient(() async {
-    final socket = (await _startGemini(mode: CleanupMode.advanced)).single;
+    final socket = (await _startGemini(
+      mode: CleanupMode.advanced,
+      format: TranscriptFormat.markdown,
+    )).single;
     final setup = jsonDecode(socket.sent.single)['setup'];
     expect(setup['inputAudioTranscription']['mode'], 'VERBATIM');
     await _geminiText(socket, 'Morgen', interim: true);
@@ -163,6 +212,7 @@ Future<void> _advancedGemini() async {
     await _finishGemini(socket);
     expect(requests.single.url.host, 'api.openai.com');
     expect(jsonDecode(requests.single.body)['model'], 'gpt-4.1-mini');
+    expect(requests.single.body, contains('Markdown lists'));
     expect(platform.commits.single.text, 'Morgen um acht.');
   }, () => editor);
 }

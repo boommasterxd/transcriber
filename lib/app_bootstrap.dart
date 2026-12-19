@@ -1,19 +1,27 @@
 import 'dart:async';
+import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/l10n/device_language.dart';
+import 'core/platform.dart';
 import 'data/database/app_database.dart';
 import 'data/database/legacy_audio_repair.dart';
 import 'data/database/legacy_preferences_migrator.dart';
 import 'data/models/app_settings.dart';
 import 'data/models/remote_provider.dart';
 import 'data/models/transcript_note.dart';
+import 'data/repositories/read_preferences.dart';
 import 'data/repositories/settings_repository.dart';
+import 'services/desktop/window_host.dart';
 import 'services/storage/audio_cache_manager.dart';
+import 'services/storage/desktop_reset.dart';
+import 'services/storage/legacy_shared_audio.dart';
+import 'state/app_shutdown.dart';
 import 'state/notes_controller.dart';
 import 'state/providers.dart';
 import 'ui/screens/startup/bootstrap_status.dart';
@@ -48,15 +56,16 @@ final class AppBootstrapData {
 }
 
 final class BootstrapShutdown {
-  const BootstrapShutdown({required this.drain, required this.finish});
+  const BootstrapShutdown({
+    required this.drain,
+    required this.finish,
+    this.reset,
+  });
 
   final Future<void> Function(ProviderContainer) drain;
   final Future<void> Function() finish;
+  final DesktopReset? reset;
 }
-
-final closeBootstrappedAppProvider = Provider<Future<void> Function()>((ref) {
-  throw StateError('This app has no explicit shutdown.');
-});
 
 /// Mounts the startup view and exposes dependencies once loading succeeds.
 Future<void> runBootstrappedApp({
@@ -67,19 +76,32 @@ Future<void> runBootstrappedApp({
   BootstrapShutdown? shutdown,
 }) async {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(
-    _BootstrapGate(
-      app: app,
-      load:
-          loadBootstrap ??
-          () => loadAppBootstrap(
-            recoverPendingAudioDeletes: recoverPendingAudioDeletes,
-            enforceAudioCacheQuota: enforceAudioCacheQuota,
-          ),
-      shutdown: shutdown,
-    ),
+  final gate = _BootstrapGate(
+    app: app,
+    load:
+        loadBootstrap ??
+        () => loadAppBootstrap(
+          recoverPendingAudioDeletes: recoverPendingAudioDeletes,
+          enforceAudioCacheQuota: enforceAudioCacheQuota,
+        ),
+    shutdown: shutdown,
   );
+  runApp(isDesktop ? withDesktopMotion(gate) : gate);
 }
+
+Widget withDesktopMotion(Widget child) => ValueListenableBuilder<bool>(
+  valueListenable: WindowHost.reducedMotion,
+  child: child,
+  builder: (context, reduced, app) {
+    final media = MediaQuery.of(context);
+    return MediaQuery(
+      data: media.copyWith(
+        disableAnimations: reduced || media.disableAnimations,
+      ),
+      child: app!,
+    );
+  },
+);
 
 class _BootstrapGate extends StatefulWidget {
   const _BootstrapGate({
@@ -104,7 +126,10 @@ class _BootstrapGateState extends State<_BootstrapGate> {
   Future<void>? _closing;
   late Future<void> _attempt;
   bool _failed = false;
+  bool _keyringUnavailable = false;
   bool _detached = false;
+  bool _resetting = false;
+  bool _resetFailed = false;
 
   @override
   void initState() {
@@ -117,14 +142,26 @@ class _BootstrapGateState extends State<_BootstrapGate> {
 
   Future<void> _load() async {
     try {
+      final reset = widget.shutdown?.reset;
+      if (reset != null) await reset.resume();
       final data = await widget.load();
       if (mounted && _closing == null) {
         setState(() => _bootstrap = data);
       } else {
         _bootstrap = data;
       }
-    } catch (_) {
-      if (mounted && _closing == null) setState(() => _failed = true);
+    } on Object catch (error) {
+      if (!mounted || _closing != null) return;
+      setState(() {
+        _failed = true;
+        _keyringUnavailable =
+            error is PlatformException &&
+            const {
+              'KeyringLocked',
+              'Libsecret error',
+              'SecretNotFound',
+            }.contains(error.code);
+      });
     }
   }
 
@@ -166,6 +203,42 @@ class _BootstrapGateState extends State<_BootstrapGate> {
 
   Future<void> _requestClose() => _closing ??= _close();
 
+  Future<void> _reset() async {
+    final shutdown = widget.shutdown!;
+    final reset = shutdown.reset!;
+    final data = _bootstrap!;
+    if (_closing != null || !data.lifecycle.ownsDatabase) {
+      throw StateError('Cannot reset an unowned database');
+    }
+    await reset.begin();
+    if (!mounted || _closing != null) return;
+    _closing = _erase(shutdown, data);
+    await _closing;
+  }
+
+  Future<void> _erase(BootstrapShutdown shutdown, AppBootstrapData data) async {
+    try {
+      await _maintenance;
+      final container = _container!;
+      await shutdown.drain(container);
+      await drainResetWrites(container);
+      // Unmount the reader and release playback and provider subscriptions
+      // before removing files. A failed reset resumes before the next load.
+      if (!mounted) return;
+      setState(() => _resetting = true);
+      await WidgetsBinding.instance.endOfFrame;
+      await data.database.close();
+      await shutdown.reset!.resume();
+      await shutdown.finish();
+    } on Object {
+      if (!mounted) return;
+      setState(() {
+        _resetting = true;
+        _resetFailed = true;
+      });
+    }
+  }
+
   Future<void> _close() async {
     final shutdown = widget.shutdown;
     await _attempt;
@@ -199,10 +272,19 @@ class _BootstrapGateState extends State<_BootstrapGate> {
 
   @override
   Widget build(BuildContext context) {
-    if (widget.shutdown != null) return _page();
+    if (_resetting) {
+      return BootstrapStatus(
+        failed: _resetFailed,
+        resetFailed: _resetFailed,
+        retry: () => unawaited(widget.shutdown!.finish()),
+      );
+    }
+    if (widget.shutdown != null && !isDesktop) return _page();
+    final loading = _bootstrap == null && !_failed;
     return LaunchTransition(
       animate: !_failed,
-      child: _bootstrap == null && !_failed ? null : _page(),
+      loading: loading && isDesktop ? _page() : null,
+      child: loading ? null : _page(),
     );
   }
 
@@ -211,8 +293,9 @@ class _BootstrapGateState extends State<_BootstrapGate> {
     if (data == null || (_closing != null && _container == null)) {
       return BootstrapStatus(
         failed: _failed,
+        keyringUnavailable: _keyringUnavailable,
         retry: _retry,
-        close: widget.shutdown == null ? null : _requestClose,
+        close: widget.shutdown == null || isDesktop ? null : _requestClose,
       );
     }
     return ProviderScope(
@@ -224,6 +307,8 @@ class _BootstrapGateState extends State<_BootstrapGate> {
         audioCacheManagerProvider.overrideWithValue(data.cacheManager),
         if (widget.shutdown != null)
           closeBootstrappedAppProvider.overrideWithValue(_requestClose),
+        if (widget.shutdown?.reset != null)
+          resetDesktopProvider.overrideWithValue(_reset),
       ],
       child: Builder(
         builder: (context) {
@@ -246,16 +331,17 @@ Future<AppBootstrapData> loadAppBootstrap({
 }) async {
   final resolvedDatabase = database ?? AppDatabase.defaults();
   try {
-    final legacyPreferences =
-        preferences ?? await SharedPreferences.getInstance();
+    final legacyPreferences = preferences ?? await readPreferences();
     final defaultLanguage = deviceLanguage;
-    final migrator = LegacyPreferencesMigrator(
-      database: resolvedDatabase,
-      preferences: legacyPreferences,
-      defaultLanguage: defaultLanguage,
-      secureStorage: secureStorage,
-    );
-    final cleanupLegacyCredentials = await migrator.migrate();
+    final migrator = legacyPreferences == null
+        ? null
+        : LegacyPreferencesMigrator(
+            database: resolvedDatabase,
+            preferences: legacyPreferences,
+            defaultLanguage: defaultLanguage,
+            secureStorage: secureStorage,
+          );
+    final cleanupLegacyCredentials = await migrator?.migrate() ?? false;
     final settingsRepository = SettingsRepository(
       resolvedDatabase,
       secureStorage: secureStorage,
@@ -266,10 +352,19 @@ Future<AppBootstrapData> loadAppBootstrap({
       resolvedDatabase,
       resolvedCacheManager.ownsLegacyRecording,
     );
+    if (Platform.isAndroid && recoverPendingAudioDeletes) {
+      await repairLegacySharedAudio(resolvedDatabase, resolvedCacheManager);
+    }
+    // Both the main app and the share engine need these independent stores.
+    // Start only once migration and repair have settled.
+    final (settings, connections) = await (
+      settingsRepository.load(),
+      settingsRepository.connectedProviders(),
+    ).wait;
     return AppBootstrapData(
       database: resolvedDatabase,
-      settings: await settingsRepository.load(),
-      connections: await settingsRepository.connectedProviders(),
+      settings: settings,
+      connections: connections,
       notes: const [],
       cacheManager: resolvedCacheManager,
       lifecycle: (
@@ -277,7 +372,8 @@ Future<AppBootstrapData> loadAppBootstrap({
         recoverPendingAudioDeletes: recoverPendingAudioDeletes,
         runMaintenance: () async {
           await Future.wait<void>([
-            if (cleanupLegacyCredentials) migrator.cleanupObsoleteCredentials(),
+            if (cleanupLegacyCredentials)
+              migrator!.cleanupObsoleteCredentials(),
             resolvedCacheManager.cleanup(enforceQuota: enforceAudioCacheQuota),
           ]);
         },

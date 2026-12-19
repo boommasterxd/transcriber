@@ -6,10 +6,14 @@ import '../../data/catalog/dictation_mode.dart';
 import '../../data/catalog/dictation_plan.dart';
 import '../../data/models/speech_preferences.dart';
 import '../remote/transcription_prompt.dart';
+import 'dictation_timing.dart';
 import 'live_failure_classifier.dart';
 import 'live_socket.dart';
 import 'live_transcription.dart';
 import 'setup_rejection.dart';
+import 'speech_activity.dart';
+
+part 'openai_live_turns.dart';
 
 /// OpenAI Realtime transcription client using header-based BYOK authentication.
 final class OpenAiLiveTranscriptionClient
@@ -41,20 +45,24 @@ final class OpenAiLiveTranscriptionClient
       );
 
   final LiveTranscriptionConfig _config;
+  static final _audio = LiveAudioEnvelope(
+    '{"type":"input_audio_buffer.append","audio":"',
+    '"}',
+  );
   final Duration _finalizationTimeout;
   final Map<String, StringBuffer> _partials = {};
   final _completed = <String>{};
   final _seenDeltas = <String>{};
   bool _sentAudio = false;
-  String? _committedItemId;
+  bool _confirmedText = false;
+  final _commits = <_ManualTurn>[];
+  ({String id, String text})? _earlyTranscript;
   int _partialCharacters = 0;
   bool _audioPending = false;
   final _turn = _SpeechTurn();
-  bool _awaitingCommit = false;
+  bool _stopping = false;
   int _commitSequence = 0;
-  String? _commitEventId;
   Completer<void>? _finalization;
-  Future<void>? _finishing;
 
   @override
   Future<void> connect() => connectWithSetup(
@@ -65,13 +73,13 @@ final class OpenAiLiveTranscriptionClient
 
   @override
   void addAudio(Uint8List pcm) {
-    if (activeSocket == null || pcm.isEmpty || isClosed) return;
+    if (activeSocket == null || pcm.isEmpty || isClosed || _stopping) return;
     _audioPending = true;
     _sentAudio = true;
-    send({'type': 'input_audio_buffer.append', 'audio': base64Encode(pcm)});
+    sendAudio(_audio, pcm);
     // Even continuous transcription corrects its draft only on commit.
     // Finalize at a speech pause while later audio keeps streaming.
-    if (_turn.add(pcm, _config.sampleRate) && _finishing == null) {
+    if (_turn.add(pcm, _config.sampleRate) && _commits.isEmpty) {
       unawaited(_commitWhileRecording());
     }
   }
@@ -80,55 +88,56 @@ final class OpenAiLiveTranscriptionClient
     try {
       await _commit();
     } on TimeoutException {
-      if (!isClosed) failSetupOrEmit('connection_timeout');
+      if (!isClosed && !_stopping) failSetupOrEmit('connection_timeout');
     } on LiveConnectionException {
       // The socket has already notified the controller.
     }
   }
 
   @override
-  Future<void> finish() async {
-    // The last samples can arrive while a previous turn is being transcribed.
-    final previous = _finishing;
-    if (previous != null) await previous;
-    if (_audioPending) await _commit();
-  }
+  Future<void> finish() => DictationTiming.transcription.measure(_finish);
 
-  Future<void> _commit() {
-    if (_finishing case final pending?) return pending;
-    if (isClosed || activeSocket == null || !_audioPending) {
-      return Future.value();
+  bool get _canDeferSilence => _turn.digitalSilence && _partials.isEmpty;
+
+  Future<void> _finish() async {
+    // A silent suffix cannot extend an already confirmed transcript. Never
+    // skip an outstanding turn, draft, or even a single non-zero sample.
+    if (_commits.isEmpty &&
+        _canDeferSilence &&
+        (_confirmedText || _commitSequence == 0)) {
+      return;
     }
-    _audioPending = false;
-    _turn.reset();
-    _awaitingCommit = true;
-    final completion = _finalization = Completer<void>();
-    _commitEventId = 'finish-${++_commitSequence}';
-    final finishing = _finishing = completion.future
-        .timeout(_finalizationTimeout)
-        .whenComplete(() {
-          _finalization = null;
-          _finishing = null;
-          _awaitingCommit = false;
-          _committedItemId = null;
-        });
-    send({'type': 'input_audio_buffer.commit', 'event_id': _commitEventId});
-    return finishing;
+    _stopping = true;
+    try {
+      await _commit();
+      // Recheck after the pending turn. A late draft or an empty response
+      // still needs a separate acknowledgement for the deferred buffer.
+      if (_audioPending && (!_confirmedText || !_canDeferSilence)) {
+        await _commit();
+      }
+    } finally {
+      _stopping = false;
+    }
   }
 
   Map<String, Object> _sessionUpdate() {
     final continuous = _config.mode == DictationMode.live;
-    final keywords = RegExp(r'^gpt-(?:live-)?transcribe(?:-|$)')
-        .hasMatch(_config.modelId);
-    final language = _config.languageCode;
-    final words = _config.speech.words;
+    final keywords = TranscriptionHints.supportsKeywords(_config.modelId);
+    final hints = TranscriptionHints(_config.languageCode);
+    final languages = hints.languages;
+    final speech = _config.speech;
+    final words = speech.words;
     final transcription = <String, Object>{
       'model': _config.modelId,
       if (continuous) 'delay': 'low',
-      if (language != null)
-        if (keywords) 'languages': [language] else 'language': language,
+      if (languages.isNotEmpty)
+        if (keywords) 'languages': languages else 'language': languages.first,
       if (keywords && words.isNotEmpty) 'keywords': words,
-      'prompt': ?_context(words, keywords),
+      'prompt': ?hints.openAiPrompt(
+        _config.modelId,
+        _context(words),
+        format: speech.recognitionFormat(speech.dictation),
+      ),
     };
     return {
       'type': 'session.update',
@@ -145,14 +154,10 @@ final class OpenAiLiveTranscriptionClient
     };
   }
 
-  String? _context(List<String> words, bool keywords) {
+  String? _context(List<String> words) {
     final id = _config.modelId;
     final spelling = spellingPrompt(id, words);
-    final freeText =
-        keywords ||
-        (id.startsWith('gpt-4o-') &&
-            id.contains('transcribe') &&
-            !id.contains('diarize'));
+    final freeText = TranscriptionHints.supportsContext(id);
     if (!freeText || _config.speech.dictation != CleanupMode.automatic) {
       return spelling;
     }
@@ -217,10 +222,7 @@ final class OpenAiLiveTranscriptionClient
       rejectMalformedResponse();
       return;
     }
-    if (!_awaitingCommit || _completed.contains(itemId)) return;
-    _committedItemId = itemId as String;
-    // With server VAD disabled, the next acknowledgement is our manual commit.
-    _awaitingCommit = false;
+    _acknowledgeCommit(itemId as String);
   }
 
   bool _validItemId(Object? itemId) =>
@@ -235,11 +237,16 @@ final class OpenAiLiveTranscriptionClient
       rejectMalformedResponse();
       return;
     }
-    if (delta.isEmpty || _completed.contains(itemId)) return;
+    if (delta.isEmpty ||
+        _completed.contains(itemId) ||
+        _commits.any((turn) => turn.id == itemId && turn.text != null)) {
+      return;
+    }
     final event = message['event_id'];
     if (_validItemId(event) && !_remember(_seenDeltas, event as String)) return;
     _config.observed?.call(DictationFeature.partial);
-    if (!_awaitingCommit && itemId != _committedItemId && _audioPending) {
+    final first = _commits.firstOrNull?.id;
+    if (_awaitingAck == null && itemId != first && _audioPending) {
       _config.observed?.call(DictationFeature.continuous);
     }
     if ((!_partials.containsKey(itemId) &&
@@ -254,7 +261,7 @@ final class OpenAiLiveTranscriptionClient
     _partialCharacters += delta.length;
     // A following turn can stream before the previous final arrives.
     // Keep its draft behind the pending edit instead of overwriting it.
-    if (_committedItemId != null && itemId != _committedItemId) return;
+    if (first != null && itemId != first) return;
     emit(LiveTranscriptionPartial(partial.toString()));
   }
 
@@ -268,39 +275,30 @@ final class OpenAiLiveTranscriptionClient
       rejectMalformedResponse();
       return;
     }
-    if (itemId != _committedItemId) return;
-    _remember(_completed, itemId as String);
+    _receiveTranscript(itemId as String, transcript.trim());
+  }
+
+  void _publishTranscript(String itemId, String normalizedTranscript) {
+    _remember(_completed, itemId);
     final partial = _partials.remove(itemId);
     if (partial != null) _partialCharacters -= partial.length;
-    _committedItemId = null;
-    final normalizedTranscript = transcript.trim();
     _config.observed?.call(DictationFeature.finalText);
     if (partial != null &&
         !normalizedTranscript.startsWith(partial.toString().trim())) {
       _config.observed?.call(DictationFeature.correction);
     }
     if (normalizedTranscript.isNotEmpty) {
+      _confirmedText = true;
       emit(LiveTranscriptionFinal(normalizedTranscript));
     } else if (partial != null) {
       emit(const LiveTranscriptionPartial(''));
     }
-    if (_partials.isNotEmpty) {
-      emit(LiveTranscriptionPartial(_partials.values.last.toString()));
-    }
-    _completeFinalization();
   }
 
   bool _remember(Set<String> ids, String id) {
     if (!ids.add(id)) return false;
     if (ids.length > 512) ids.remove(ids.first);
     return true;
-  }
-
-  void _completeFinalization() {
-    final completion = _finalization;
-    if (completion != null && !completion.isCompleted) {
-      completion.complete();
-    }
   }
 
   void _handleError(Map<String, dynamic> message) {
@@ -318,11 +316,7 @@ final class OpenAiLiveTranscriptionClient
     }
     final code = rawCode?.toString();
     if (code == 'input_audio_buffer_commit_empty') {
-      final eventId = error['event_id'];
-      if (_awaitingCommit && (eventId == null || eventId == _commitEventId)) {
-        _awaitingCommit = false;
-        _completeFinalization();
-      }
+      _emptyCommit(error['event_id']);
       return;
     }
     final kind = error['type'];
@@ -340,13 +334,6 @@ final class OpenAiLiveTranscriptionClient
     _failFinalization(failure);
   }
 
-  void _failFinalization(String code) {
-    final completion = _finalization;
-    if (completion != null && !completion.isCompleted) {
-      completion.completeError(LiveConnectionException(code));
-    }
-  }
-
   @override
   void handleTransportFailure(String? code) {
     super.handleTransportFailure(code);
@@ -359,7 +346,6 @@ final class OpenAiLiveTranscriptionClient
     _completed.clear();
     _seenDeltas.clear();
     _partialCharacters = 0;
-    _committedItemId = null;
     _audioPending = false;
     _failFinalization('connection_cancelled');
   }
@@ -368,24 +354,22 @@ final class OpenAiLiveTranscriptionClient
 /// Manual turns keep server acknowledgements ordered. Prefer a speech pause,
 /// but bound uninterrupted dictation so interim text still reaches the IME.
 final class _SpeechTurn {
+  final _activity = SpeechActivity();
   int _bytes = 0;
   int _quietBytes = 0;
   bool _speech = false;
+  bool digitalSilence = true;
 
   bool add(Uint8List pcm, int rate) {
     _bytes += pcm.length;
-    final samples = ByteData.sublistView(pcm);
-    var quiet = true;
-    for (var i = 0; i + 1 < pcm.length; i += 16) {
-      if (samples.getInt16(i, Endian.little).abs() > 420) {
-        quiet = false;
-        break;
-      }
-    }
+    final activity = _activity.classify(pcm, rate);
+    if (activity != AudioActivity.silent) digitalSilence = false;
+    final quiet = activity != AudioActivity.possibleSpeech;
     _speech = _speech || !quiet;
     _quietBytes = quiet ? _quietBytes + pcm.length : 0;
     final second = rate * 2;
-    return (_speech && _bytes >= second && _quietBytes >= second ~/ 3) ||
+    final pause = activity == AudioActivity.silent ? second ~/ 4 : second ~/ 3;
+    return (_speech && _bytes >= second && _quietBytes >= pause) ||
         _bytes >= second * 12;
   }
 
@@ -393,5 +377,6 @@ final class _SpeechTurn {
     _bytes = 0;
     _quietBytes = 0;
     _speech = false;
+    digitalSilence = true;
   }
 }

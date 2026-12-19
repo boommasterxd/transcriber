@@ -28,36 +28,34 @@ class RecordSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final lift = progress.drive(CurveTween(curve: AppMotion.travel));
-    final surface = _SheetSurface(
-      start,
-      lift,
-      accentLight(context),
-      context.palette,
-    );
+    final surface = _SheetSurface(start, lift, context.palette);
     return Scaffold(
       backgroundColor: Colors.transparent,
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          RepaintBoundary(child: CustomPaint(painter: surface)),
-          SafeArea(
-            child: Column(
-              children: [
-                Expanded(
-                  child: ClipRect(
-                    child: SlideTransition(
-                      position: lift.drive(
-                        Tween(begin: const Offset(0, 1), end: Offset.zero),
+      body: canvasFades(
+        context,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            RepaintBoundary(child: CustomPaint(painter: surface)),
+            SafeArea(
+              child: Column(
+                children: [
+                  Expanded(
+                    child: ClipRect(
+                      child: SlideTransition(
+                        position: lift.drive(
+                          Tween(begin: const Offset(0, 1), end: Offset.zero),
+                        ),
+                        child: _sheetContent(),
                       ),
-                      child: _sheetContent(),
                     ),
                   ),
-                ),
-                dock,
-              ],
+                  dock,
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -89,12 +87,10 @@ class RecordSheet extends StatelessWidget {
 /// The surface changes shape in paint only. The content is laid out at its
 /// final width throughout, including when a held pointer becomes a route.
 class _SheetSurface extends CustomPainter {
-  _SheetSurface(this.start, this.lift, this.gradient, this.palette)
-    : super(repaint: lift);
+  _SheetSurface(this.start, this.lift, this.palette) : super(repaint: lift);
 
   final Rect start;
   final Animation<double> lift;
-  final RadialGradient gradient;
   final AppPalette palette;
 
   @override
@@ -114,27 +110,25 @@ class _SheetSurface extends CustomPainter {
     final sheet = RRect.fromRectAndRadius(bounds, Radius.circular(corner));
     final paint = Paint();
     if (t > 0 && t < 1) {
-      paint.color = Colors.black.withValues(alpha: .18 * spread);
+      paint.color = Color.lerp(null, AppPalette.expandingBarrier, spread)!;
       canvas.drawRect(Offset.zero & size, paint);
     }
     paint
       ..color = Colors.white
-      ..shader = gradient.createShader(Offset(0, top) & size);
+      ..shader = palette.canvas.gradient.createShader(Offset(0, top) & size);
     canvas.drawRRect(sheet, paint);
     if (t < 1) {
+      final edge = palette.controlOutline;
       paint
         ..shader = null
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1
-        ..color = palette.ink.withValues(alpha: .18 * (1 - t));
+        ..strokeWidth = edge.width
+        ..color = edge.color.withValues(alpha: edge.color.a * (1 - t));
       canvas.drawRRect(sheet, paint);
     }
   }
 
   @override
   bool shouldRepaint(_SheetSurface old) =>
-      old.start != start ||
-      old.lift != lift ||
-      old.gradient != gradient ||
-      old.palette != palette;
+      old.start != start || old.lift != lift || old.palette != palette;
 }

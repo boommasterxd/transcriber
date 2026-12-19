@@ -1,5 +1,5 @@
-# Release build: builds the release-signed Android APK and publishes it as a
-# GitHub Release. Release assets do NOT count against the Actions artifact
+# Build the signed APKs and desktop packages for a single GitHub Release.
+# Release assets do NOT count against the Actions artifact
 # storage quota, so this is how versions are kept long-term (build-apk.yml stays
 # for throwaway test builds with 3-day retention).
 #
@@ -102,6 +102,13 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
+  desktop:
+    needs: android
+    if: *owner_dispatch
+    uses: ./.github/workflows/desktop.yml
+    with:
+      version: ${{ needs.android.outputs.version }}
+
   sign:
     name: Sign Android APK
     needs: android
@@ -147,7 +154,7 @@ jobs:
 
   release:
     name: Publish GitHub Release
-    needs: [android, sign]
+    needs: [android, sign, desktop]
     if: *owner_dispatch
     concurrency:
       group: release-${{ needs.android.outputs.version }}
@@ -175,6 +182,23 @@ jobs:
           BUILD_VERSION: ${{ needs.android.outputs.version }}
         run: bash tool/package/verify_release_assets.sh "$BUILD_VERSION" dist
 
+      - name: Download desktop packages
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: desktop-*
+          path: packages
+
+      - name: Verify the exact desktop release sets
+        env:
+          BUILD_VERSION: ${{ needs.android.outputs.version }}
+          LINUX_RESULT: ${{ needs.desktop.outputs.linux }}
+          WINDOWS_RESULT: ${{ needs.desktop.outputs.windows }}
+        run: |
+          test "$LINUX_RESULT" = success
+          test "$WINDOWS_RESULT" = success
+          bash tool/package/desktop_assets.sh "$BUILD_VERSION" linux packages/desktop-linux
+          bash tool/package/desktop_assets.sh "$BUILD_VERSION" windows packages/desktop-windows
+
       - name: Verify release tag and workflow files
         id: tag
         env:
@@ -195,7 +219,10 @@ jobs:
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TAG" \
             --target "$BUILT_COMMIT" --generate-notes \
             "dist/transcriber-$BUILD_VERSION-android.apk" dist/SHA256SUMS \
-            "dist/transcriber-$BUILD_VERSION-standard-android.apk" dist/SHA256SUMS-standard
+            "dist/transcriber-$BUILD_VERSION-standard-android.apk" dist/SHA256SUMS-standard \
+            "packages/desktop-linux/transcriber-$BUILD_VERSION-linux-x86_64."{deb,rpm,AppImage,AppImage.zsync,AppImage.blocks} \
+            "packages/desktop-windows/transcriber-$BUILD_VERSION-windows-x64.exe" \
+            packages/desktop-linux/SHA256SUMS-linux packages/desktop-windows/SHA256SUMS-windows
 
       - name: Delete build artifacts (now published on the release)
         # Retention removes any artifacts left after a cleanup error.
