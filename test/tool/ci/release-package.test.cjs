@@ -48,6 +48,32 @@ test('APK build, signing and publication jobs require the owner on dispatch and 
   }
 });
 
+test('beta builds pin the reviewed source and isolate production signing on main', () => {
+  const workflow = fs.readFileSync(path.join(__dirname, '../../../.github/workflows/beta.yml'), 'utf8');
+  const job = (name) => workflow.split(`\n  ${name}:\n`)[1].split(/^ {2}\S/m)[0];
+  const prepare = job('prepare');
+  assert.match(prepare, /if: &owner_dispatch >-/);
+  assert.match(prepare, /github\.ref_type == 'branch'/);
+  assert.match(prepare, /github\.actor_id == '62777283' &&\s+github\.triggering_actor == 'boommasterxd'/);
+  assert.ok(prepare.includes('test "$GITHUB_SHA" = "$SHA"'));
+  for (const name of ['android', 'linux', 'windows']) {
+    assert.match(job(name), /^ {4}if: \*owner_dispatch$/m);
+  }
+  assert.doesNotMatch(workflow, /secrets\.|release-signing|^\s+ref:/m);
+  const signer = fs.readFileSync(path.join(__dirname, '../../../.github/workflows/beta-sign.yml'), 'utf8');
+  assert.match(signer, /workflows: \[Beta Release\]/);
+  assert.match(signer, /github\.ref == 'refs\/heads\/main' && github\.ref_protected/);
+  assert.ok(signer.includes("github.event.workflow_run.event == 'workflow_dispatch'"));
+  assert.ok(signer.includes('github.event.workflow_run.head_repository.full_name == github.repository'));
+  assert.ok(signer.includes('github.event.workflow_run.actor.id == 62777283'));
+  assert.ok(signer.includes('github.event.workflow_run.triggering_actor.id == 62777283'));
+  assert.ok(signer.includes('git rev-parse HEAD:.github/workflows/beta.yml'));
+  assert.equal(signer.split('run-id: ${{ github.event.workflow_run.id }}').length - 1, 2);
+  assert.match(signer, /^ {4}environment: release-signing$/m);
+  assert.doesNotMatch(signer, /^\s+ref:|uses: \.\/|: write|gh release/m);
+  assert.doesNotMatch(workflow, /: write|gh release/);
+});
+
 function runScript(name, args = [], options = {}) {
   return spawnSync('bash', [path.join(scripts, name), ...args], {
     encoding: 'utf8',
@@ -101,7 +127,9 @@ test('workflow changes on main require a new dispatch before publishing', (conte
   assert.equal(stale.stdout, '');
   assert.match(stale.stderr, /Start a new release from current main/);
 
-  const current = runScript('verify_release_tag.sh', ['1.2.3', git('rev-parse', 'HEAD')], { cwd: root });
+  const current = runScript('verify_release_tag.sh', ['1.2.3', git('rev-parse', 'HEAD')], {
+    cwd: root,
+  });
   assert.equal(current.status, 0, current.stderr);
   assert.equal(current.stdout, 'v1.2.3\n');
 });

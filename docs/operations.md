@@ -248,6 +248,16 @@ ANDROID_BUILD_TOOLS="$ANDROID_HOME/build-tools/36.0.0" \
   node --test test/tool/ci/release-package.test.cjs test/tool/ci/apk-signing.integration.cjs
 ```
 
+### Beta Release
+
+Open [Beta Release](../.github/workflows/beta.yml) in Actions as the repository owner. Under **Run workflow**, choose the source branch, then enter its full reviewed commit ID and a version such as `1.10.1-beta.28`. The branch needs the current beta build workflow from main and packaging for all three platforms. Review its build scripts and local actions before dispatch. If the branch moved, review the new commit before trying again.
+
+Builds run on the chosen branch without signing credentials. Download the Linux DEB, RPM and AppImage packages and Windows installer from that run. After all builds succeed, [Sign Android Beta](../.github/workflows/beta-sign.yml) runs automatically on protected main. It checks the original dispatch, owner, workflow revision and APK metadata. Download the signed Standard and Full APKs from the signing run with the matching build ID. If a new public release run or a workflow change invalidates the checks, start a fresh beta build after reviewing the changes.
+
+Keep the checksum files with each download. The finished artifacts expire after three days and unsigned intermediates after one day. Anyone signed in with repository read access can download them. Neither workflow creates a tag or GitHub Release.
+
+Use a test profile. The signed APKs replace the public app and share its data. They reuse the current Release workflow counter so the next stable update can install. Choose a [preview APK](#preview-apk) for separate Android data.
+
 ### Preview APK
 
 The manual [Build APK workflow](../.github/workflows/build-apk.yml) builds Standard and Full previews in parallel on separate runners with `TRANSCRIBER_TEST_APK=true`. Like Release, it checks the original `boommasterxd` account ID and the account requesting any rerun. Download `transcriber-preview-standard-android` or `transcriber-preview-full-android` within three days. Each contains the matching APK. It installs alongside the public app as `Transcriber Test` with the separate package ID `com.transcriber.app.preview` and its own local data. It is signed with the runner's debug key. The workflow checks the package ID and validates the APK signature. The runners may use different debug keys. Switching previews can require uninstalling the previous preview, which deletes its local data. Use the protected Release workflow for public releases.
