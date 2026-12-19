@@ -1,3 +1,7 @@
+#include <windows.h>
+// Instantiate the MSAA property GUIDs from oleacc.h in this translation unit.
+#include <initguid.h>
+
 #include "pill_accessibility.h"
 
 #include <utility>
