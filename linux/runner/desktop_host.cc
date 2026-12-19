@@ -169,13 +169,15 @@ void DesktopHost::RequestField(const std::string& action, bool can_wait) {
   Send(action.c_str(), result);
 }
 
+void DesktopHost::DictationShortcut(const std::string& action) {
+  if (dictating_ || (waiting_ && action == "shortcutDiscard"))
+    Send(action.c_str());
+}
+
 void DesktopHost::Activate(const std::string& action, gint64 elapsed) {
   if (!ready_ || setup_ || quitting_) return;
-  if (action == "shortcutPause" || action == "shortcutDiscard") {
-    if (dictating_ || (waiting_ && action == "shortcutDiscard"))
-      Send(action.c_str());
-    return;
-  }
+  if (action == "shortcutPause" || action == "shortcutDiscard")
+    return DictationShortcut(action);
   if (action == "pasteAllow" || action == "pasteDismiss")
     return Send(action.c_str());
   if (action == "press" || action == "click") {

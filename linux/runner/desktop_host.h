@@ -25,6 +25,7 @@ class DesktopHost {
                    FlValue* args);
   void ConfigureTray(FlValue* args);
   void Activate(const std::string& action, gint64 elapsed = 0);
+  void DictationShortcut(const std::string& action);
   void Send(const char* method, FlValue* value = nullptr);
   void Ready(FlMethodCall* call);
   void Access(FlMethodCall* call, FlValue* args);

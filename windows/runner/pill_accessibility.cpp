@@ -2,6 +2,11 @@
 
 #include <utility>
 
+namespace {
+// MSAA property methods take a DWORD, while NotifyWinEvent expects a LONG.
+constexpr DWORD kClientObject = static_cast<DWORD>(OBJID_CLIENT);
+}  // namespace
+
 void PillAccessibility::Update(HWND window, std::wstring description) {
   if (!window || description == description_) return;
   if (description.empty()) {
@@ -13,7 +18,7 @@ void PillAccessibility::Update(HWND window, std::wstring description) {
                               IID_PPV_ARGS(properties_.GetAddressOf())))) {
     return;
   }
-  if (FAILED(properties_->SetHwndPropStr(window, OBJID_CLIENT, CHILDID_SELF,
+  if (FAILED(properties_->SetHwndPropStr(window, kClientObject, CHILDID_SELF,
                                          PROPID_ACC_DESCRIPTION,
                                          description.c_str()))) {
     Clear(window);
@@ -27,7 +32,7 @@ void PillAccessibility::Update(HWND window, std::wstring description) {
 void PillAccessibility::Clear(HWND window) {
   if (!properties_ || !window) return;
   const MSAAPROPID property = PROPID_ACC_DESCRIPTION;
-  properties_->ClearHwndProps(window, OBJID_CLIENT, CHILDID_SELF, &property, 1);
+  properties_->ClearHwndProps(window, kClientObject, CHILDID_SELF, &property, 1);
   description_.clear();
   properties_.Reset();
   NotifyWinEvent(EVENT_OBJECT_DESCRIPTIONCHANGE, window, OBJID_CLIENT,

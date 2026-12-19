@@ -5,6 +5,7 @@
 
 #include "clipboard_formats.h"
 #include "editor.h"
+#include "editor_window.h"
 #include "field_identifier.h"
 
 namespace {
@@ -337,6 +338,29 @@ void TestClipboardSelection() {
   }
 }
 
+// GTK focus can precede publication on the private accessibility bus. Wait
+// for the fixture window before starting the late listener, never retry Begin.
+void WaitForPublishedWindow(GSubprocess* child) {
+  if (!atspi_is_initialized()) g_assert_cmpint(atspi_init(), ==, 0);
+  const auto pid =
+      g_ascii_strtoull(g_subprocess_get_identifier(child), nullptr, 10);
+  const auto deadline = g_get_monotonic_time() + 2 * G_TIME_SPAN_SECOND;
+  while (g_get_monotonic_time() < deadline) {
+    auto* window = field::FindWindow(deadline);
+    if (window) {
+      const auto owner = atspi_accessible_get_process_id(window, nullptr);
+      g_object_unref(window);
+      if (owner == pid) return;
+    }
+    // Let registration events run without spinning if the bus is still idle.
+    const auto wake = g_timeout_add(
+        10, [](gpointer) -> gboolean { return G_SOURCE_CONTINUE; }, nullptr);
+    g_main_context_iteration(nullptr, TRUE);
+    g_source_remove(wake);
+  }
+  g_error("Test editor did not publish its active window");
+}
+
 void RunCase(const char* executable, const char* mode,
              void (*check)(GSubprocess*)) {
   const auto flags = static_cast<GSubprocessFlags>(
@@ -345,6 +369,7 @@ void RunCase(const char* executable, const char* mode,
       g_subprocess_new(flags, nullptr, executable, mode, nullptr);
   g_assert_nonnull(child);
   Expect(child, 'r');
+  WaitForPublishedWindow(child);
   check(child);
   g_assert_true(g_output_stream_close(g_subprocess_get_stdin_pipe(child),
                                       nullptr, nullptr));
