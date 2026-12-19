@@ -238,11 +238,13 @@ ANDROID_BUILD_TOOLS="$ANDROID_HOME/build-tools/36.0.0" \
 
 ### Beta Release
 
-Open [Beta Release](../.github/workflows/beta.yml) in Actions as the repository owner. Select **Run workflow** from protected **main**. Enter the source branch (for example, `feat/voice-input-1`), its full reviewed commit ID and a version such as `1.10.1-beta.28`. The branch must include Android, Linux and Windows packaging. Review its build scripts and local actions before dispatch because they run in the default branch’s Actions context. If the branch moved, review the new commit before trying again.
+Open [Beta Release](../.github/workflows/beta.yml) in Actions as the repository owner. Under **Run workflow**, choose the source branch, then enter its full reviewed commit ID and a version such as `1.10.1-beta.28`. The branch needs the current beta build workflow from main and packaging for all three platforms. Review its build scripts and local actions before dispatch. If the branch moved, review the new commit before trying again.
 
-Download the three `beta-` artifacts within three days. They include checksums, signed Android Standard and Full APKs, Linux DEB, RPM and AppImage packages, and the Windows installer. No tag or GitHub Release is created. Anyone signed in with repository read access can download these files. The unsigned Android intermediates expire after one day.
+Builds run on the chosen branch without signing credentials. Download the Linux DEB, RPM and AppImage packages and Windows installer from that run. After all builds succeed, [Sign Android Beta](../.github/workflows/beta-sign.yml) runs automatically on protected main. It checks the original dispatch, owner, workflow revision and APK metadata. Download the signed Standard and Full APKs from the signing run with the matching build ID. If a new public release run or a workflow change invalidates the checks, start a fresh beta build after reviewing the changes.
 
-Use a test profile. The signed APKs replace the public app and share its data. They reuse the current Release workflow counter so the next stable update can install. Only signing scripts from protected main run in the signing environment. Choose a [preview APK](#preview-apk) for separate Android data.
+Keep the checksum files with each download. The finished artifacts expire after three days and unsigned intermediates after one day. Anyone signed in with repository read access can download them. Neither workflow creates a tag or GitHub Release.
+
+Use a test profile. The signed APKs replace the public app and share its data. They reuse the current Release workflow counter so the next stable update can install. Choose a [preview APK](#preview-apk) for separate Android data.
 
 ### Preview APK
 

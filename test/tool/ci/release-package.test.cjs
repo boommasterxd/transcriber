@@ -53,20 +53,24 @@ test('beta builds pin the reviewed source and isolate production signing on main
   const job = (name) => workflow.split(`\n  ${name}:\n`)[1].split(/^ {2}\S/m)[0];
   const prepare = job('prepare');
   assert.match(prepare, /if: &owner_dispatch >-/);
-  assert.match(prepare, /github\.ref == 'refs\/heads\/main' && github\.ref_protected/);
+  assert.match(prepare, /github\.ref_type == 'branch'/);
   assert.match(prepare, /github\.actor_id == '62777283' &&\s+github\.triggering_actor == 'boommasterxd'/);
-  assert.ok(prepare.includes('test "$current" = "$SHA"'));
-  for (const name of ['android', 'linux', 'windows', 'sign']) {
+  assert.ok(prepare.includes('test "$GITHUB_SHA" = "$SHA"'));
+  for (const name of ['android', 'linux', 'windows']) {
     assert.match(job(name), /^ {4}if: \*owner_dispatch$/m);
   }
-  for (const name of ['android', 'linux', 'windows']) {
-    assert.match(job(name), /inputs\.source_sha/);
-    assert.doesNotMatch(job(name), /secrets\.|release-signing/);
-  }
-  const signer = job('sign');
+  assert.doesNotMatch(workflow, /secrets\.|release-signing|^\s+ref:/m);
+  const signer = fs.readFileSync(path.join(__dirname, '../../../.github/workflows/beta-sign.yml'), 'utf8');
+  assert.match(signer, /workflows: \[Beta Release\]/);
+  assert.match(signer, /github\.ref == 'refs\/heads\/main' && github\.ref_protected/);
+  assert.ok(signer.includes("github.event.workflow_run.event == 'workflow_dispatch'"));
+  assert.ok(signer.includes('github.event.workflow_run.head_repository.full_name == github.repository'));
+  assert.ok(signer.includes('github.event.workflow_run.actor.id == 62777283'));
+  assert.ok(signer.includes('github.event.workflow_run.triggering_actor.id == 62777283'));
+  assert.ok(signer.includes('git rev-parse HEAD:.github/workflows/beta.yml'));
+  assert.equal(signer.split('run-id: ${{ github.event.workflow_run.id }}').length - 1, 2);
   assert.match(signer, /^ {4}environment: release-signing$/m);
-  assert.ok(signer.includes('ref: ${{ github.sha }}'));
-  assert.doesNotMatch(signer, /inputs\.source_|uses: \.\//);
+  assert.doesNotMatch(signer, /^\s+ref:|uses: \.\/|: write|gh release/m);
   assert.doesNotMatch(workflow, /: write|gh release/);
 });
 
