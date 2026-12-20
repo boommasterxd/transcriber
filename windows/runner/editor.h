@@ -22,7 +22,8 @@ class Editor {
   using Prepared = std::function<void(const std::string&)>;
   using Inserted = std::function<void(InsertResult)>;
   using Notify = std::function<void(const std::string&, const std::string&)>;
-  explicit Editor(HWND owner, Notify notify);
+  using Locate = std::function<void(HMONITOR)>;
+  Editor(HWND owner, Notify notify, Locate locate);
   ~Editor();
 
   void Press(const std::string& action, bool clipboard);
@@ -43,6 +44,7 @@ class Editor {
     Reply reply;
   };
   void Enqueue(Task task, Reply reply);
+  void EnqueueField(Task task, Reply reply);
   void Run();
   void ProcessJobs(bool available);
   void Complete();
@@ -61,6 +63,7 @@ class Editor {
 
   HWND owner_;
   Notify notify_;
+  Locate locate_;
   std::atomic_uint epoch_{0};
   std::string id_;
   std::string original_;
@@ -74,8 +77,10 @@ class Editor {
   int release_ = -1;
   HWINEVENTHOOK idle_focus_ = nullptr;
   HWINEVENTHOOK idle_window_ = nullptr;
+  HWINEVENTHOOK move_end_ = nullptr;
   bool automatic_ = false;
   bool visible_ = false;
+  bool following_ = false;
   bool probing_ = false;
   unsigned revision_ = 0;
 

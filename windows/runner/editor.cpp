@@ -13,8 +13,8 @@ thread_local Editor* watcher = nullptr;
 thread_local Editor* observer = nullptr;
 }  // namespace
 
-Editor::Editor(HWND owner, Notify notify)
-    : owner_(owner), notify_(std::move(notify)) {}
+Editor::Editor(HWND owner, Notify notify, Locate locate)
+    : owner_(owner), notify_(std::move(notify)), locate_(std::move(locate)) {}
 
 Editor::~Editor() {
   StopObserving();
@@ -36,6 +36,25 @@ void Editor::Enqueue(Task task, Reply reply) {
     jobs_.push_back({std::move(task), std::move(reply)});
   }
   signal_.notify_one();
+}
+
+void Editor::EnqueueField(Task task, Reply reply) {
+  // Read geometry on the automation worker. Only the monitor handle crosses
+  // back to the window thread, subject to the same revocation as the target.
+  const auto token = epoch_.load();
+  auto monitor = std::make_shared<HMONITOR>(nullptr);
+  Enqueue(
+      [task = std::move(task), monitor](EditorTarget& target) {
+        if (!task(target)) return false;
+        if (GetSystemMetrics(SM_CMONITORS) > 1)
+          *monitor = target.FieldMonitor();
+        return true;
+      },
+      [this, token, monitor, reply = std::move(reply)](bool ok) {
+        if (ok && token == epoch_ && watched_ == FocusedControl())
+          locate_(*monitor);
+        reply(ok);
+      });
 }
 
 void Editor::Run() {
@@ -82,6 +101,12 @@ void Editor::Complete() {
 void CALLBACK Editor::Changed(HWINEVENTHOOK hook, DWORD, HWND window,
                               LONG object, LONG, DWORD, DWORD) {
   // WINEVENT_OUTOFCONTEXT delivers callbacks on this window's message loop.
+  if (observer && hook == observer->move_end_) {
+    // Moving the window changes placement without revoking its active field.
+    if (observer->following_ && window == GetForegroundWindow())
+      SetTimer(observer->owner_, kPreview, 100, nullptr);
+    return;
+  }
   if (observer && (hook == observer->idle_focus_ ||
                    hook == observer->idle_window_)) {
     observer->FocusChanged();
@@ -106,7 +131,8 @@ void Editor::StopObserving() {
   KillTimer(owner_, kPreview);
   if (idle_focus_) UnhookWinEvent(idle_focus_);
   if (idle_window_) UnhookWinEvent(idle_window_);
-  idle_focus_ = idle_window_ = nullptr;
+  if (move_end_) UnhookWinEvent(move_end_);
+  idle_focus_ = idle_window_ = move_end_ = nullptr;
   observer = nullptr;
 }
 
@@ -114,6 +140,7 @@ void Editor::Observe(bool automatic, bool visible) {
   const bool enable = automatic && !automatic_;
   automatic_ = automatic;
   visible_ = visible;
+  following_ = visible;
   if (!automatic && !visible) return StopObserving();
   if (!idle_focus_) {
     observer = this;
@@ -122,6 +149,9 @@ void Editor::Observe(bool automatic, bool visible) {
     idle_window_ = SetWinEventHook(EVENT_SYSTEM_FOREGROUND,
                                    EVENT_SYSTEM_FOREGROUND, nullptr, Changed,
                                    0, 0, WINEVENT_OUTOFCONTEXT);
+    move_end_ = SetWinEventHook(EVENT_SYSTEM_MOVESIZEEND,
+                                EVENT_SYSTEM_MOVESIZEEND, nullptr, Changed,
+                                0, 0, WINEVENT_OUTOFCONTEXT);
     if (!idle_focus_ || !idle_window_) {
       StopObserving();
       if (visible_) notify_("fieldLeft", "");
@@ -133,11 +163,12 @@ void Editor::Observe(bool automatic, bool visible) {
 
 void Editor::FocusChanged() {
   ++revision_;
+  locate_(nullptr);
   if (visible_) {
     visible_ = false;
     notify_("fieldLeft", "");
   }
-  if (automatic_) SetTimer(owner_, kPreview, 100, nullptr);
+  if (automatic_ || following_) SetTimer(owner_, kPreview, 100, nullptr);
 }
 
 void Editor::TogglePill() {
@@ -158,18 +189,23 @@ void Editor::Probe(bool requested) {
     return;
   }
   probing_ = true;
+  auto monitor = std::make_shared<HMONITOR>(nullptr);
   Enqueue(
-      [focus](EditorTarget&) {
+      [focus, monitor](EditorTarget&) {
         EditorTarget candidate;
-        return candidate.Capture(focus);
+        if (!candidate.Capture(focus)) return false;
+        if (GetSystemMetrics(SM_CMONITORS) > 1)
+          *monitor = candidate.FieldMonitor();
+        return true;
       },
-      [this, requested, focus, revision = revision_](bool ok) {
+      [this, requested, focus, monitor, revision = revision_](bool ok) {
         probing_ = false;
         if (revision != revision_) {
-          if (automatic_ && !visible_) SetTimer(owner_, kPreview, 100, nullptr);
+          if (automatic_ || following_) SetTimer(owner_, kPreview, 100, nullptr);
           return;
         }
         if (pending_ || !id_.empty() || FocusedControl() != focus) return;
+        if (ok) locate_(*monitor);
         if (requested)
           notify_(ok ? "show" : "noField", "");
         else if (ok && automatic_ && !visible_)
@@ -215,6 +251,7 @@ void Editor::Press(const std::string& action, bool clipboard) {
     notify_("finish", "");
     return;
   }
+  locate_(nullptr);
   HWND focus = FocusedControl();
   if (!focus || !Watch(focus)) {
     notify_(action, "");
@@ -224,7 +261,7 @@ void Editor::Press(const std::string& action, bool clipboard) {
   pending_ = true;
   release_ = -1;
   auto outcome = std::make_shared<std::string>(action);
-  Enqueue(
+  EnqueueField(
       [this, focus, token, clipboard, outcome](EditorTarget& target) {
         if (token != epoch_) return false;
         if (!target.Capture(focus)) {
@@ -275,7 +312,7 @@ void Editor::Validate(std::string id, Reply reply) {
     return;
   }
   const auto token = epoch_.load();
-  Enqueue(
+  EnqueueField(
       [this, token](EditorTarget& target) {
         return token == epoch_ && target.Matches() && token == epoch_;
       },
@@ -331,7 +368,7 @@ bool Editor::Message(UINT message, WPARAM wparam) {
   }
   if (message == WM_TIMER && wparam == kPreview) {
     KillTimer(owner_, kPreview);
-    if (automatic_ && !visible_) Probe(false);
+    if ((automatic_ && !visible_) || following_) Probe(false);
     return true;
   }
   if (message != WM_TIMER || wparam != kCheck) return false;

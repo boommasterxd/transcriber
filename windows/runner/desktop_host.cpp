@@ -22,7 +22,8 @@ DesktopHost::DesktopHost(HWND window, flutter::BinaryMessenger* messenger,
                 } else {
                   Event(method, Value(id));
                 }
-              }),
+              },
+              [this](HMONITOR monitor) { overlay_.Follow(monitor); }),
       overlay_([this](const std::string& action) { Activate(action); }),
       share_(window),
       keys_(window, [this](const std::string& action, int millis) {

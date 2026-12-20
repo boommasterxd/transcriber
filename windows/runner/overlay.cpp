@@ -260,6 +260,12 @@ void Overlay::Reset() {
   if (showing_) Layout(true);
 }
 
+void Overlay::Follow(HMONITOR monitor) {
+  if (field_monitor_ == monitor) return;
+  field_monitor_ = monitor;
+  if (monitor && showing_ && !dragging_ && monitor != monitor_) Layout(true);
+}
+
 POINT Overlay::Origin(const RECT& area, SIZE extent) const {
   const auto preset = Text(painter_.style, "position");
   const LONG margin = painter_.Pixels(30);
@@ -274,8 +280,9 @@ POINT Overlay::Origin(const RECT& area, SIZE extent) const {
 
 void Overlay::Layout(bool align) {
   if (align) {
-    monitor_ =
-        MonitorFromWindow(GetForegroundWindow(), MONITOR_DEFAULTTOPRIMARY);
+    monitor_ = field_monitor_ ? field_monitor_
+                              : MonitorFromWindow(GetForegroundWindow(),
+                                                  MONITOR_DEFAULTTOPRIMARY);
   }
   const auto area = WorkArea(monitor_);
   const auto dpi = GetDpiForWindow(window_);
@@ -436,6 +443,8 @@ LRESULT Overlay::Handle(UINT message, WPARAM wparam, LPARAM lparam) {
       Drag(message, lparam);
       return 0;
     case WM_DISPLAYCHANGE:
+      field_monitor_ = nullptr;
+      [[fallthrough]];
     case WM_DPICHANGED:
       if (showing_) PostMessageW(window_, WM_APP + 16, 0, 0);
       return 0;

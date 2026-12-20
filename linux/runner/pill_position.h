@@ -1,7 +1,9 @@
 #pragma once
 
 #include <gtk/gtk.h>
+#include <optional>
 #include <string>
+#include "field_point.h"
 #include "pill_preview.h"
 
 // The pill must not steal focus from the field being chosen or confirmed.
@@ -16,6 +18,7 @@ class PillPosition {
   void Reveal(GtkWidget* surface, PillReveal frame);
   const PillReveal& reveal() const { return reveal_; }
   void Place(bool first);
+  void Follow(std::optional<FieldPoint> point);
   void SetPreset(const std::string& preset);
   void Reset();
 
@@ -24,6 +27,9 @@ class PillPosition {
   void Update(int width, int height);
   void PlaceLayer(int x, int y, int height);
   void AlignPopup();
+  GdkMonitor* FieldMonitor() const;
+  GdkMonitor* FocusMonitor() const;
+  void UseMonitor(GdkMonitor* monitor, bool from_field);
   void Monitor();
   void ApplyPreset(int width, int height);
   static gboolean Press(GtkWidget*, GdkEventButton*, gpointer);
@@ -37,6 +43,7 @@ class PillPosition {
   bool dragging_ = false;
   std::string preset_ = "bottomCenter";
   GdkRectangle area_{};
+  std::optional<FieldPoint> field_;
   int x_ = 0;
   int y_ = 0;
   int grab_x_ = 0;

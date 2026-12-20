@@ -48,7 +48,7 @@ void Editor::BindDestination(HWND focus, bool restored, Prepared reply) {
   }
   pending_ = true;
   const unsigned token = ++epoch_;
-  Enqueue(
+  EnqueueField(
       [this, focus, restored, token](EditorTarget& target) {
         return token == epoch_ &&
                (restored ? target.Matches() : target.Capture(focus));

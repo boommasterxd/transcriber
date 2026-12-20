@@ -194,6 +194,11 @@ class EditorSession {
       : target_(owner, [this](const std::string& action, const std::string& id) {
           notification_ = action;
           capture_ = id;
+        }, [](HMONITOR monitor) {
+          if (monitor)
+            Require(monitor == MonitorFromWindow(GetForegroundWindow(),
+                                                  MONITOR_DEFAULTTONEAREST),
+                    "The fixture field was located on the wrong screen.");
         }) {
     editor = &target_;
   }

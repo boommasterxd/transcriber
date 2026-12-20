@@ -6,6 +6,24 @@
 #include <utility>
 
 namespace paste {
+namespace {
+// Mutter claims the XWayland selection for every native clipboard owner,
+// including one that refuses TARGETS. An unanswered request alone is never
+// evidence of an empty clipboard.
+bool EmptyOnGnome(GdkDisplay* display) {
+  auto* screen = gdk_display_get_default_screen(display);
+  if (g_strcmp0(gdk_x11_screen_get_window_manager_name(screen), "GNOME Shell"))
+    return false;
+  auto* x11 = GDK_DISPLAY_XDISPLAY(display);
+  int opcode, first, error;
+  if (!XQueryExtension(x11, "XWAYLAND", &opcode, &first, &error)) return false;
+  gdk_x11_display_error_trap_push(display);
+  const Atom selection = XInternAtom(x11, "CLIPBOARD", False);
+  const auto owner = XGetSelectionOwner(x11, selection);
+  return !gdk_x11_display_error_trap_pop(display) && selection && owner == None;
+}
+}  // namespace
+
 Clipboard::Clipboard(GDBusConnection* bus, std::string session,
                      std::weak_ptr<Keyboard> keyboard)
     : bus_(bus), keyboard_(std::move(keyboard)), session_(std::move(session)) {}
@@ -46,12 +64,16 @@ void Clipboard::Discover(std::function<void()> ready) {
   using Probe = std::pair<std::weak_ptr<Clipboard>, std::function<void()>>;
   gtk_clipboard_request_targets(
       gtk_clipboard_get_for_display(display, GDK_SELECTION_CLIPBOARD),
-      [](GtkClipboard*, GdkAtom* types, gint count, gpointer data) {
+      [](GtkClipboard* board, GdkAtom* types, gint count, gpointer data) {
         std::unique_ptr<Probe> probe(static_cast<Probe*>(data));
         auto self = probe->first.lock();
         if (!self) return;
-        if (!self->inspected_ && types && count > 0)
-          self->TargetsFound(types, count);
+        if (!self->inspected_) {
+          if (types && count > 0)
+            self->TargetsFound(types, count);
+          else if (EmptyOnGnome(gtk_clipboard_get_display(board)))
+            self->Formats(nullptr, 0);
+        }
         probe->second();
       },
       new Probe(weak_from_this(), std::move(ready)));

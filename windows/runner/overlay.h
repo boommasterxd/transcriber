@@ -16,6 +16,7 @@ class Overlay {
   void Configure(const Map& values);
   bool Present(const Map& values);
   void Reset();
+  void Follow(HMONITOR monitor);
 
  private:
   static LRESULT CALLBACK Procedure(HWND window, UINT message, WPARAM wparam,
@@ -45,6 +46,7 @@ class Overlay {
   Action action_;
   HWND window_ = nullptr;
   HMONITOR monitor_ = nullptr;
+  HMONITOR field_monitor_ = nullptr;
   bool showing_ = false;
   bool dragging_ = false;
   bool ticking_ = false;

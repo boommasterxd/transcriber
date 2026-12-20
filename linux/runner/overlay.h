@@ -4,6 +4,9 @@
 
 #include <functional>
 #include <memory>
+#include <optional>
+
+#include "field_point.h"
 
 class Overlay {
  public:
@@ -12,6 +15,7 @@ class Overlay {
   ~Overlay();
   void Configure(FlValue* values);
   void Present(FlValue* values);
+  void Follow(std::optional<FieldPoint> point);
   bool Available();
   void Reset();
 

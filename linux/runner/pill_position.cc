@@ -28,6 +28,10 @@ struct Layer {
       Get<decltype(init)>("gtk_layer_init_for_window");
   decltype(&gtk_layer_set_layer) layer =
       Get<decltype(layer)>("gtk_layer_set_layer");
+  decltype(&gtk_layer_set_monitor) monitor =
+      Get<decltype(monitor)>("gtk_layer_set_monitor");
+  decltype(&gtk_layer_get_monitor) current =
+      Get<decltype(current)>("gtk_layer_get_monitor");
   decltype(&gtk_layer_set_anchor) anchor =
       Get<decltype(anchor)>("gtk_layer_set_anchor");
   decltype(&gtk_layer_set_margin) margin =
@@ -124,8 +128,7 @@ PillPosition::PillPosition() {
     Shell().init(window);
     Shell().layer(window, GTK_LAYER_SHELL_LAYER_OVERLAY);
     Shell().keyboard(window, GTK_LAYER_SHELL_KEYBOARD_MODE_NONE);
-    // Let the compositor choose the active output and center the surface.
-    // Wayland clients cannot query the global cursor position reliably.
+    // Leave the output to the compositor until a field supplies a position.
     Shell().anchor(window, GTK_LAYER_SHELL_EDGE_BOTTOM, TRUE);
   }
 #endif
@@ -171,22 +174,62 @@ PillPosition::~PillPosition() {
   if (window_) gtk_widget_destroy(window_);
 }
 
+GdkMonitor* PillPosition::FieldMonitor() const {
+  if (!field_) return nullptr;
+  // Native Wayland windows can report their own origin as (0, 0) on
+  // every output. Never treat those offsets as a point on output one.
+  if (field_->space == FieldPoint::Space::kWindow) return nullptr;
+  const bool pixels = field_->space == FieldPoint::Space::kScreenPixels;
+  const int scale = pixels && GDK_IS_X11_DISPLAY(display_)
+                        ? gtk_widget_get_scale_factor(window_)
+                        : 1;
+  const int x = static_cast<int>(std::floor(double(field_->x) / scale));
+  const int y = static_cast<int>(std::floor(double(field_->y) / scale));
+  auto* monitor = gdk_display_get_monitor_at_point(display_, x, y);
+  if (!monitor) return nullptr;
+  // GDK also returns the nearest monitor for points in a gap or off screen.
+  GdkRectangle bounds{};
+  gdk_monitor_get_geometry(monitor, &bounds);
+  return x >= bounds.x && x < bounds.x + bounds.width && y >= bounds.y &&
+                 y < bounds.y + bounds.height
+             ? monitor
+             : nullptr;
+}
+
+GdkMonitor* PillPosition::FocusMonitor() const {
+  ::Window id = 0;
+  int revert = 0;
+  XGetInputFocus(GDK_DISPLAY_XDISPLAY(display_), &id, &revert);
+  if (id == None || id == PointerRoot) return nullptr;
+  auto* active = gdk_x11_window_foreign_new_for_display(display_, id);
+  if (!active) return nullptr;
+  auto* monitor = gdk_display_get_monitor_at_window(display_, active);
+  g_object_unref(active);
+  return monitor;
+}
+
+void PillPosition::Follow(std::optional<FieldPoint> point) {
+  const bool changed_focus = !field_ && point;
+  field_ = point;
+  if (!point || dragging_ || !gtk_widget_get_mapped(window_)) return;
+  auto* monitor = FieldMonitor();
+  if (!monitor) {
+    if (changed_focus) Place(true);
+    return;
+  }
+  const auto previous = area_;
+  UseMonitor(monitor, true);
+  if (!gdk_rectangle_equal(&area_, &previous)) AlignPopup();
+}
+
 void PillPosition::Monitor() {
-  GdkMonitor* monitor = nullptr;
-  if (layered_) {
+  auto* monitor = FieldMonitor();
+  const bool from_field = monitor != nullptr;
+  if (!monitor && layered_) {
     auto* surface = gtk_widget_get_window(window_);
     if (surface) monitor = gdk_display_get_monitor_at_window(display_, surface);
-  } else {
-    ::Window id = 0;
-    int revert = 0;
-    XGetInputFocus(GDK_DISPLAY_XDISPLAY(display_), &id, &revert);
-    auto* active = id != None && id != PointerRoot
-                       ? gdk_x11_window_foreign_new_for_display(display_, id)
-                       : nullptr;
-    if (active) {
-      monitor = gdk_display_get_monitor_at_window(display_, active);
-      g_object_unref(active);
-    }
+  } else if (!monitor) {
+    monitor = FocusMonitor();
   }
   if (!monitor && !layered_) {
     auto* seat = gdk_display_get_default_seat(display_);
@@ -199,6 +242,20 @@ void PillPosition::Monitor() {
   }
   if (!monitor) monitor = gdk_display_get_monitor(display_, 0);
   if (!monitor) return;
+  UseMonitor(monitor, from_field);
+}
+
+void PillPosition::UseMonitor(GdkMonitor* monitor, bool from_field) {
+#ifdef HAS_LAYER_SHELL
+  if (layered_ && Shell().monitor) {
+    auto* preferred = from_field ? monitor : nullptr;
+    auto* window = GTK_WINDOW(window_);
+    if (!Shell().current || Shell().current(window) != preferred)
+      Shell().monitor(window, preferred);
+  }
+#else
+  (void)from_field;
+#endif
   const auto old = area_;
   gdk_monitor_get_workarea(monitor, &area_);
   if (custom_ && old.width) {

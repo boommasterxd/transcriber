@@ -15,6 +15,7 @@ class EditorTarget {
  public:
   bool Capture(HWND expected);
   bool Matches();
+  HMONITOR FieldMonitor() const;
   bool HasSelection() const { return selected_; }
   bool NoField() const { return no_field_; }
   bool NeedsPaste() const { return !native_; }

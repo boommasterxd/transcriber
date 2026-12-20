@@ -55,6 +55,7 @@ Editor::Editor(Invalidated invalidated, Presence presence)
     : invalidated_(std::move(invalidated)), presence_(std::move(presence)) {}
 
 Editor::~Editor() {
+  locate_ = {};
   ForgetOrigin();
   Clear();
   Listen(false);
@@ -88,6 +89,7 @@ AtspiAccessible* Editor::Resolve() {
   if (!object || (focused_ != current && focused_ != object) ||
       (window_ && ATSPI_OBJECT(window_)->app != ATSPI_OBJECT(object)->app))
     return nullptr;
+  if (focused_ != object) verified_ = false;
   g_set_object(&focused_, object);
   return static_cast<AtspiAccessible*>(g_object_ref(object));
 }
@@ -99,8 +101,10 @@ bool Editor::CanStart() {
   int caret = -1;
   int length = -1;
   const auto status = field::Inspect(object, &caret, &length);
-  return epoch == focus_epoch_ && object == focused_ &&
-         (status == field::Status::kReady || status == field::Status::kAddress);
+  if (status != field::Status::kReady && status != field::Status::kAddress)
+    return false;
+  if (epoch == focus_epoch_) Locate(object);
+  return epoch == focus_epoch_ && object == focused_;
 }
 
 std::string Editor::Begin() {
@@ -152,6 +156,7 @@ std::string Editor::Bind(AtspiAccessible* object, bool starting) {
   }
   g_autoptr(AtspiEditableText) editor =
       atspi_accessible_get_editable_text_iface(object);
+  if (epoch == focus_epoch_) Locate(object);
   if (epoch != focus_epoch_ || object != focused_) return {};
   needs_paste_ = !editor;
   x11_focus_ = needs_paste_ ? X11Focus() : 0;
@@ -162,8 +167,21 @@ std::string Editor::Bind(AtspiAccessible* object, bool starting) {
   return session_;
 }
 
+std::function<bool()> Editor::PasteCheck(const std::string& id, bool reconnect) {
+  // Only the interval between a verified request and the first check after
+  // reconnecting can contain a synthetic keyboard focus cycle.
+  return [this, id, reconnect]() mutable {
+    if (id != session_) return false;
+    opening_keyboard_ = false;
+    if (!Validate(id)) return false;
+    opening_keyboard_ = std::exchange(reconnect, false) && window_;
+    return true;
+  };
+}
+
 bool Editor::Validate(const std::string& id) {
-  if (id.empty() || id != session_ || !target_ || focused_ != target_) {
+  if (reactivation_ || id.empty() || id != session_ || !target_ ||
+      focused_ != target_) {
     return false;
   }
   g_autoptr(AtspiAccessible) object =
@@ -181,8 +199,9 @@ bool Editor::Validate(const std::string& id) {
     return false;
   int caret = -1;
   int length = -1;
-  return ReadPosition(object, &caret, &length) && id == session_ &&
-         object == focused_ && caret == caret_ && length == length_;
+  return ReadPosition(object, &caret, &length) && !reactivation_ &&
+         id == session_ && object == focused_ && caret == caret_ &&
+         length == length_;
 }
 
 InsertResult Editor::Commit(const std::string& id, const char* text,
@@ -242,6 +261,8 @@ void Editor::Lost() {
 }
 
 void Editor::Clear() {
+  opening_keyboard_ = false;
+  if (reactivation_) g_source_remove(std::exchange(reactivation_, 0u));
   missed_check_ = false;
   needs_paste_ = false;
   x11_focus_ = 0;

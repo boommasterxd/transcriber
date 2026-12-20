@@ -3,19 +3,23 @@
 #include <atspi/atspi.h>
 
 #include <functional>
+#include <optional>
 #include <string>
 #include <utility>
 
+#include "field_point.h"
 #include "insert_result.h"
 
 class Editor {
  public:
   using Invalidated = std::function<void(const std::string&)>;
   using Presence = std::function<void(bool)>;
+  using Located = std::function<void(std::optional<FieldPoint>)>;
   explicit Editor(Invalidated invalidated, Presence presence = {});
   ~Editor();
   void Listen(bool enabled);
   void Observe(bool automatic, bool visible);
+  void OnLocation(Located locate) { locate_ = std::move(locate); }
   void OnNoticeInteraction(std::function<void()> dismiss) {
     dismiss_notice_ = std::move(dismiss);
   }
@@ -28,6 +32,7 @@ class Editor {
   bool Waiting() const { return wait_ != 0; }
   void CancelWait();
   bool Validate(const std::string& id);
+  std::function<bool()> PasteCheck(const std::string& id, bool reconnect);
   bool NeedsPaste() const { return needs_paste_; }
   bool Active() const { return target_ != nullptr; }
   bool Selected() const { return selected_; }
@@ -51,11 +56,13 @@ class Editor {
   void ForgetOrigin();
   void Schedule(bool discover = false);
   void Check();
+  void Locate(AtspiAccessible* object);
   void Lost();
   void Clear();
 
   Invalidated invalidated_;
   Presence presence_;
+  Located locate_;
   std::function<void()> dismiss_notice_;
   guint check_ = 0;
   guint wait_ = 0;
@@ -63,6 +70,8 @@ class Editor {
   bool loading_ = false;
   bool automatic_ = false;
   bool watching_ = false;
+  bool verified_ = false;
+  bool visible_ = false;
   bool missed_check_ = false;
   bool dismissed_ = false;
   bool selected_ = false;
@@ -82,5 +91,7 @@ class Editor {
   int caret_ = -1;
   int length_ = -1;
   bool needs_paste_ = false;
+  bool opening_keyboard_ = false;
+  guint reactivation_ = 0;
   unsigned long x11_focus_ = 0;
 };

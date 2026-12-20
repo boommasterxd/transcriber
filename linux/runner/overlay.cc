@@ -455,19 +455,15 @@ struct Overlay::Window {
       return;
     }
     if (!showing && fade) content->Clear();
-    const bool was_active = active;
-    const bool was_waiting = waiting;
-    const bool was_dismissible = dismissible;
-    const bool was_paused = paused;
-    dismissible = Flag(values, "dismissible");
-    active = Flag(values, "active");
-    waiting = Flag(values, "waiting");
-    paused = Flag(values, "paused");
+    const bool was_active = std::exchange(active, Flag(values, "active"));
+    const bool was_waiting = std::exchange(waiting, Flag(values, "waiting"));
+    const bool was_dismissible =
+        std::exchange(dismissible, Flag(values, "dismissible"));
+    const bool was_paused = std::exchange(paused, Flag(values, "paused"));
     const bool offer = Flag(values, "offer") && !active;
     RenderContent(values, was_active, offer);
     RenderControls(values, was_active != active || was_paused != paused ||
-                               was_waiting != waiting ||
-                               was_dismissible != dismissible);
+                       was_waiting != waiting || was_dismissible != dismissible);
     if (!showing || was_active != active || was_waiting != waiting || offer)
       position.Place(!showing);
     if (!showing) Transition(true);
@@ -488,6 +484,10 @@ void Overlay::Configure(FlValue* values) {
 void Overlay::Present(FlValue* values) {
   if (Flag(values, "visible") && !Available()) return;
   if (window_) window_->Render(values);
+}
+
+void Overlay::Follow(std::optional<FieldPoint> point) {
+  if ((point || window_) && Available()) window_->position.Follow(point);
 }
 
 bool Overlay::Available() {

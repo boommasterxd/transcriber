@@ -127,7 +127,7 @@ Moving the cursor or editing the field after you stop can trigger the countdown.
 ### Customize the pill
 
 - **Pause or resume dictation** and **Discard active dictation** can each have a shortcut. They keep the editor focused. Discarding an active take leaves any earlier result waiting for insertion available.
-- **Dictation pill position** offers left, center and right at the top or bottom. Drag outside the controls to fine-tune the position for this session. Choose the preset again to restore it.
+- **Dictation pill position** defaults to the bottom center of the display containing the focused field. This can differ from the display containing most of the window. Choose a top or bottom preset or drag outside the controls to fine-tune the position for this session. Choose the preset again to restore it.
 - **Show pill in text fields** displays the microphone when you focus a supported field. You can also assign **Show or hide the pill**. The pill stays visible while you dictate or a result is waiting.
 - Close an error with **×** or focus another field. Most notices fade after 2.5 seconds. An outside click that keeps the same focus may go undetected. Permission requests and waiting text have their own controls.
 
@@ -150,8 +150,14 @@ Try [the shortcut](#dictation) in an empty document in your desktop text editor.
 | Environment | Where to look |
 | --- | --- |
 | GNOME Wayland | A [Global Shortcuts portal](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.GlobalShortcuts.html), such as the one in [GNOME 48](https://release.gnome.org/48/), handles shortcuts. The pill uses XWayland. Older versions including stock Ubuntu 24.04 can use the idle pill or an X11 session. |
-| KDE Plasma Wayland | Use the KDE desktop portal and GTK Layer Shell. Choose **Open system settings** when the portal supports editing assignments. The compositor chooses the display. |
-| Windows 11 and X11 | The pill uses the active window’s display where possible. GNOME’s XWayland fallback can use the pointer display or the first monitor. |
+| KDE Plasma Wayland | Use the KDE desktop portal and GTK Layer Shell. Choose **Open system settings** when the portal supports editing assignments. The compositor chooses the display when the field has no usable screen coordinates. |
+| Windows 11 and X11 | The pill follows the focused field and falls back to the active window when field geometry is unavailable. |
+
+#### Multiple displays on GNOME Wayland
+
+Some native Wayland apps report field coordinates relative to the window. Transcriber uses the window positions reported by GNOME through AT-SPI to locate the center of the field. This needs no extra installation or screen capture permission.
+
+Placement is approximate when windows overlap or report incompatible sizes. If the desktop does not expose a matching window, the pill falls back to the focused X11 window, the pointer or the first monitor. Browser paste permission is separate.
 
 ### Which fields work?
 
@@ -162,6 +168,8 @@ Transcriber’s own search and dictionary fields accept text directly after anot
 **Paste via clipboard** starts enabled. If direct insertion fails and the destination is still verified, it permits a single paste. Other apps can read the temporary text. Transcriber tries to restore the previous text, formatting or image from memory and leaves a new copy alone. File lists, protected or unknown formats and large items can prevent pasting. Turn the option off to require direct insertion. See [desktop safeguards](security.md#desktop-dictation-and-sharing).
 
 ### Browsers and Electron apps
+
+Web search fields and editable page content can use a different input path from the address bar. Transcriber checks the browser controls and the focused document separately. When a page is still loading, wait for the cursor to appear before dictating.
 
 **If the field is missing**, click inside an editable area with a visible cursor. On Linux, some browsers select the entire address on the first click. For a recognized address bar, starting dictation puts the cursor at the end. Click again to choose a different position. Clear other selections first.
 
@@ -242,6 +250,8 @@ To isolate preview latency, replay timed synthetic drafts. Measure from receipt 
 The Linux package check runs a GTK editor in a separate process on a private X11 display and accessibility bus. It focuses the field before the listener starts, checks one insertion in the middle of existing text and switches to a password field during the next take. A second fixture checks that a late notification from a different window leaves the active field intact. It then reports simultaneous focus in a web page and the native toolbar. It checks that an old take cannot write, that preview preserves the selected address and that a fresh take appends to it.
 
 Repeat the late-start case with an existing Qt field, browser address bar and Electron editor on GNOME and KDE Wayland. Check automatic display and both shortcuts. With the caret in a web field, press Ctrl+L before the first dictation. Verify that the entire address survives the insertion and that the web field is unchanged. An unverified target must never receive a draft.
+
+Span a browser window across two displays. Focus search fields on opposite sides in turn and move the window while the pill is visible. Check that the selected preset follows the field without stealing focus. On GNOME Wayland, check native and XWayland windows and switch between equal-sized windows on different displays. Test a long page, a restored keyboard grant, an empty clipboard and a protected clipboard. Verify one insertion into the original field and no insertion after switching windows during reconnection.
 
 With an isolated Linux profile, switch off **Start at login** and finish setup. Check that no login entry appears. In a second fresh profile, keep the default and verify that the entry appears only after **Done**. Confirm that settings reflect the choice. With AT-SPI unavailable, verify that completing setup and using the shortcut leave the app running without recording. Start with `--autostart`, verify the window stays in the background, then reopen normally. Test launch with no tray and no shortcuts as well. Turn the switch off and check that a stale login command exits. Test both launch orders with Brave and an Electron editor.
 

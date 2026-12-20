@@ -175,7 +175,12 @@ class Picker : public std::enable_shared_from_this<Picker> {
     // Listen before sending. A fast response can precede the method reply.
     subscription_ = g_dbus_connection_signal_subscribe(
         bus_, kPortal, kRequest, "Response", nullptr, nullptr,
-        G_DBUS_SIGNAL_FLAGS_NONE, Response, this, nullptr);
+        G_DBUS_SIGNAL_FLAGS_NONE,
+        [](GDBusConnection*, const char*, const char* path, const char*,
+           const char*, GVariant* args, gpointer data) {
+          static_cast<Picker*>(data)->Response(path, args);
+        },
+        this, nullptr);
     auto* args = fl_method_call_get_args(call_);
     auto* params = g_variant_new("(ss@a{sv})", parent.c_str(),
                                  Label(args, "title"),
@@ -220,12 +225,10 @@ class Picker : public std::enable_shared_from_this<Picker> {
     self->Finish();
   }
 
-  static void Response(GDBusConnection*, const char*, const char* path,
-                       const char*, const char*, GVariant* args, gpointer data) {
-    auto* self = static_cast<Picker*>(data);
-    if (self->path_ != path) return;
-    Answer(self->call_, args);
-    self->Finish();
+  void Response(const char* path, GVariant* args) {
+    if (path_ != path) return;
+    Answer(call_, args);
+    Finish();
   }
 
   void Finish() {

@@ -45,7 +45,7 @@ GArray* Match(AtspiCollection* collection, AtspiMatchRule* rule, int limit) {
   return matches;
 }
 
-GArray* MatchFocus(AtspiCollection* collection) {
+GArray* MatchFocus(AtspiCollection* collection, int limit = 3) {
   g_autoptr(AtspiStateSet) states = atspi_state_set_new(nullptr);
   atspi_state_set_add(states, ATSPI_STATE_FOCUSED);
   // Ask the active application's bridge for focus, never enumerate document
@@ -53,7 +53,7 @@ GArray* MatchFocus(AtspiCollection* collection) {
   constexpr auto all = ATSPI_Collection_MATCH_ALL;
   g_autoptr(AtspiMatchRule) rule = atspi_match_rule_new(
       states, all, nullptr, all, nullptr, all, nullptr, all, FALSE);
-  return Match(collection, rule, 3);
+  return Match(collection, rule, limit);
 }
 
 AtspiAccessible* FirstPage(AtspiCollection* collection) {
@@ -208,6 +208,19 @@ GArray* WindowMatches(AtspiAccessible* active, AtspiAccessible* current,
   if (page) {
     g_autoptr(GArray) native = OutsidePage(active, page, nullptr, deadline);
     if (!native || native->len) return g_steal_pointer(&native);
+    // The toolbar and all other branches have already been checked. Asking
+    // Chromium for additional matches here walks the rest of the document,
+    // even when its focused control is the very first item on a long page.
+    g_autoptr(AtspiCollection) document =
+        atspi_accessible_get_collection_iface(page);
+    if (!document || g_get_monotonic_time() >= deadline) return nullptr;
+    g_autoptr(GArray) fields = MatchFocus(document, 1);
+    if (fields && fields->len) {
+      auto* field = g_array_index(fields, AtspiAccessible*, 0);
+      g_autoptr(AtspiAccessible) owner = PageOf(active, field, deadline);
+      if (owner != page) return nullptr;
+    }
+    return g_steal_pointer(&fields);
   }
   if (g_get_monotonic_time() >= deadline) return nullptr;
   return MatchFocus(collection);

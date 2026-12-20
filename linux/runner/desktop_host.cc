@@ -19,6 +19,7 @@ DesktopHost::DesktopHost(GtkWindow* window, FlEngine* engine, bool login)
       keys_(
           [this](const std::string& key, gint64 time) { Activate(key, time); },
           [this](FlValue* labels) { Send("bindingsChanged", labels); }) {
+  editor_.OnLocation([this](auto point) { overlay_.Follow(point); });
   if (GDK_IS_WAYLAND_DISPLAY(gdk_display_get_default())) {
     paste_ = std::make_shared<paste::WaylandPaste>(
         [this] { AccessLost(); }, [this](const std::string& token) {
@@ -265,7 +266,7 @@ void DesktopHost::Commit(FlMethodCall* call, FlValue* args) {
     g_object_ref(call);
     const auto since = id == prepared_id_ ? prepared_at_ : g_get_monotonic_time();
     paste_->Paste(
-        text, since, [this, id] { return editor_.Validate(id); },
+        text, since, editor_.PasteCheck(id, !paste_->Active()),
         [this, id, call](InsertResult done) {
           editor_.End(id);
           g_autoptr(FlValue) result = fl_value_new_string(InsertName(done));

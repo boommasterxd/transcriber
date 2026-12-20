@@ -34,6 +34,7 @@ class WaylandPaste : public std::enable_shared_from_this<WaylandPaste> {
   enum class Step { kCreate, kDevices, kClipboard, kStart };
   bool Opening() const { return request_ || pending_; }
   void Open();
+  void KeyboardReady();
   void Deliver();
   void Retire();
   void Subscribe();

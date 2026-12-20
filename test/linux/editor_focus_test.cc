@@ -111,6 +111,14 @@ void DeactivateOtherWindow(GtkWidget* entry) {
 gboolean Command(gint, GIOCondition, gpointer data) {
   auto* fields = static_cast<Fields*>(data);
   switch (std::getchar()) {
+    case 'c': {
+      auto* window = gtk_widget_get_toplevel(fields->entry);
+      auto* frame = gtk_widget_get_accessible(window);
+      g_signal_emit_by_name(frame, "deactivate");
+      g_signal_emit_by_name(frame, "activate");
+      Reply('c');
+      break;
+    }
     case 'd':
       DeactivateOtherWindow(fields->entry);
       Reply('d');
@@ -296,7 +304,7 @@ void TestPeerField(GSubprocess* child) {
   Expect(child, 't');
 }
 
-void WaitForDeactivation(GSubprocess* child) {
+void WaitForWindow(GSubprocess* child, char command, const char* event) {
   bool received = false;
   auto* listener = atspi_event_listener_new(
       [](AtspiEvent* event, gpointer data) {
@@ -304,9 +312,8 @@ void WaitForDeactivation(GSubprocess* child) {
         g_boxed_free(ATSPI_TYPE_EVENT, event);
       },
       &received, nullptr);
-  constexpr char event[] = "window:deactivate";
   g_assert_true(atspi_event_listener_register(listener, event, nullptr));
-  Expect(child, 'd');
+  Expect(child, command);
   while (!received) g_main_context_iteration(nullptr, TRUE);
   atspi_event_listener_deregister(listener, event, nullptr);
   g_object_unref(listener);
@@ -318,9 +325,15 @@ void TestAddressBar(GSubprocess* child) {
   const auto page = editor.Begin();
   g_assert_true(editor.Validate(page));
   g_assert_true(editor.Prepare(page) == page);
-  WaitForDeactivation(child);
-  g_assert_true(editor.Validate(page));
+  WaitForWindow(child, 'd', "window:deactivate");
+  auto check = editor.PasteCheck(page, true);
+  g_assert_true(check());
+  // Reattaching a virtual keyboard can cycle the active frame. Only the
+  // original field is still eligible. The address bar must invalidate it.
+  WaitForWindow(child, 'c', "window:activate");
+  g_assert_true(check());
   Expect(child, 'a');
+  g_assert_false(check());
   g_assert_true(editor.Commit(page, "X", false) == InsertResult::kNotSent);
   g_assert_true(editor.Prepare(page).empty());
   editor.End(page);

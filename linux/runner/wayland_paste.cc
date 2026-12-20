@@ -304,9 +304,23 @@ void WaylandPaste::Confirm(GVariant* options) {
     board->Discover([weak, serial] {
       auto current = weak.lock();
       if (current && current->serial_ == serial && current->Opening())
-        current->Deliver();
+        current->KeyboardReady();
     });
   });
+}
+
+void WaylandPaste::KeyboardReady() {
+  if (!pending_) return Deliver();
+  // GNOME can report the browser frame as inactive for one event turn
+  // when the new keyboard joins the seat. Let AT-SPI settle before
+  // validating the pinned field. No clipboard data has been read yet.
+  if (idle_) return;
+  idle_ = g_timeout_add(32, [](gpointer data) -> gboolean {
+    auto session = static_cast<WaylandPaste*>(data)->shared_from_this();
+    session->idle_ = 0;
+    session->Deliver();
+    return G_SOURCE_REMOVE;
+  }, this);
 }
 
 void WaylandPaste::Paste(const char* text, gint64 since, Clipboard::Check check,

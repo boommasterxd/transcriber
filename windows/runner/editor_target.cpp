@@ -50,6 +50,13 @@ bool IsSupportedField(IUIAutomationElement* field, bool* no_field) {
   return !*no_field && Unprotected(field);
 }
 
+bool HasKeyboardFocus(IUIAutomationElement* field) {
+  BOOL enabled = FALSE;
+  BOOL focused = FALSE;
+  return SUCCEEDED(field->get_CurrentIsEnabled(&enabled)) && enabled &&
+         SUCCEEDED(field->get_CurrentHasKeyboardFocus(&focused)) && focused;
+}
+
 bool MayLeaveControl(HWND current) {
   wchar_t type[64] = {};
   if (!GetClassNameW(current, type, 64)) return false;
@@ -128,15 +135,11 @@ bool EditorTarget::NativeCaret(DWORD* position) {
 }
 
 bool EditorTarget::CheckElement(const Element& element, Range* range) {
-  BOOL enabled = FALSE;
-  BOOL focused = FALSE;
   if (!IsSupportedField(element.Get(), &no_field_)) return false;
   // Standard Edit controls own an HWND. GUIThreadInfo and IsWindowEnabled
   // identify that exact control, even if the UIA focus proxy is a parent pane.
   if (native_) return true;
-  if (FAILED(element->get_CurrentIsEnabled(&enabled)) || !enabled ||
-      FAILED(element->get_CurrentHasKeyboardFocus(&focused)) || !focused)
-    return false;
+  if (!HasKeyboardFocus(element.Get())) return false;
   ComPtr<IUIAutomationTextPattern> text;
   ComPtr<IUIAutomationTextRangeArray> selection;
   int count = 0;
@@ -185,6 +188,19 @@ bool EditorTarget::Capture(HWND expected) {
     return true;
   Reset();
   return false;
+}
+
+HMONITOR EditorTarget::FieldMonitor() const {
+  // A browser can share one HWND across the toolbar and the entire page.
+  // UI Automation reports the actual field bounds in physical screen pixels.
+  if (!field_ || !focus_ || FocusedControl() != focus_) return nullptr;
+  RECT rect{};
+  if (SUCCEEDED(field_->get_CurrentBoundingRectangle(&rect)) &&
+      !IsRectEmpty(&rect)) {
+    if (auto monitor = MonitorFromRect(&rect, MONITOR_DEFAULTTONULL))
+      return monitor;
+  }
+  return MonitorFromWindow(focus_, MONITOR_DEFAULTTONEAREST);
 }
 
 bool EditorTarget::Matches() {
