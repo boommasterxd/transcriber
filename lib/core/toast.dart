@@ -262,6 +262,7 @@ class _NoticeBody extends StatelessWidget {
                   .hideCurrentSnackBar(reason: SnackBarClosedReason.dismiss),
         ),
     ];
+    final gap = buttons.length > 1 ? AppTheme.toolbarGap : 0.0;
     return FadingScrollView(
       color: SnackBarTheme.of(context).backgroundColor,
       padding: EdgeInsets.fromLTRB(14, 6, close ? 4 : 12, 6),
@@ -271,13 +272,15 @@ class _NoticeBody extends StatelessWidget {
           final minimum = undo
               ? 48 * buttons.length + 52 + em * 5
               : em * (close ? 21 : 18);
-          if (buttons.isNotEmpty && bounds.maxWidth < minimum) {
+          if (buttons.isNotEmpty && bounds.maxWidth < minimum + gap) {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 text,
                 OverflowBar(
                   alignment: MainAxisAlignment.end,
+                  spacing: gap,
+                  overflowSpacing: gap,
                   children: buttons,
                 ),
               ],
@@ -286,7 +289,7 @@ class _NoticeBody extends StatelessWidget {
           return Row(
             children: [
               Expanded(child: text),
-              ...buttons,
+              if (buttons.isNotEmpty) Row(spacing: gap, children: buttons),
             ],
           );
         },

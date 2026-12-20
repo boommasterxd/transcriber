@@ -45,6 +45,8 @@ For an AppImage, turn on **Show AppImage in applications menu** during setup or 
 <details>
 <summary>AppImage libraries and desktop icons</summary>
 
+Linux uses the XDG FileChooser portal for audio imports, dictionary imports and exports, and transcript exports. The desktop session chooses the dialog. If the portal is unavailable, Transcriber opens a GTK 3 dialog with overwrite confirmation for saves. Cancelling ends the operation. Files must be accessible through a local path.
+
 The AppImage includes Flutter, its plugins and the libei sender library. It has the Ubuntu build’s runtime requirements. It uses system GTK 3, AT-SPI, OpenGL, EGL, OpenGL ES 2, X11 client libraries, libsecret, GStreamer with the base and good plugins and a PulseAudio-compatible server such as PipeWire with pipewire-pulse.
 
 **Settings → General → Accent color & app icon** changes the window, tray and applications menu icons on X11 and Wayland. DEB and RPM use a launcher for your account with the same desktop ID. Blue removes this override. An AppImage needs an existing menu registration. The downloaded file keeps its original icon.
