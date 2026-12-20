@@ -138,12 +138,12 @@ class _Badge extends StatelessWidget {
     return ExcludeSemantics(
       child: SizedBox(
         height: AppTheme.controlExtent,
-        width: compact ? AppTheme.controlExtent : 102,
+        width: compact ? AppTheme.controlExtent : 90,
         child: Center(
           child: AnimatedContainer(
             duration: AppTheme.motion(context),
             curve: AppMotion.fade,
-            width: compact ? (isDesktop ? AppTheme.controlExtent : 42) : 100,
+            width: compact ? (isDesktop ? AppTheme.controlExtent : 42) : 88,
             padding: EdgeInsets.symmetric(
               horizontal: isDesktop && compact ? 3 : 6,
               vertical: isDesktop ? 5 : 7,

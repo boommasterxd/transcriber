@@ -34,11 +34,15 @@ class SelectionTrack extends StatefulWidget {
     required this.value,
     required this.child,
     this.trailing,
+    this.onCards = false,
   });
 
   final Object? value;
   final Widget child;
   final Widget? trailing;
+
+  /// Move the tint over opaque cards so it stays visible between rows.
+  final bool onCards;
 
   @override
   State<SelectionTrack> createState() => _SelectionTrackState();
@@ -144,23 +148,28 @@ class _SelectionTrackState extends State<SelectionTrack>
         child: Stack(
           fit: StackFit.passthrough,
           children: [
+            if (widget.onCards) SizeChangedLayoutNotifier(child: widget.child),
             if (_travel case final travel?)
               Positioned.fill(
                 child: IgnorePointer(
                   child: RepaintBoundary(
                     child: CustomPaint(
-                      painter: _TintPainter(travel, context.palette.accentSoft),
+                      painter: _TintPainter(travel, _tint(context)),
                       child: _trailing(travel),
                     ),
                   ),
                 ),
               ),
-            SizeChangedLayoutNotifier(child: widget.child),
+            if (!widget.onCards) SizeChangedLayoutNotifier(child: widget.child),
           ],
         ),
       ),
     ),
   );
+
+  Color _tint(BuildContext context) => widget.onCards
+      ? context.palette.cardSelection
+      : context.palette.accentSoft;
 
   Widget? _trailing(_Travel travel) {
     final mark = widget.trailing;
@@ -303,7 +312,9 @@ class _SelectionTargetState extends State<SelectionTarget> {
     final mark = _track?.widget.trailing;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: active ? context.palette.accentSoft : null,
+        color: active
+            ? _track?._tint(context) ?? context.palette.accentSoft
+            : null,
         borderRadius: widget.radius,
       ),
       child: mark == null

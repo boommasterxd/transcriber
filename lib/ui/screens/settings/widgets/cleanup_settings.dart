@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_palette.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../../core/toast.dart';
 import '../../../../data/catalog/model_name.dart';
 import '../../../../data/models/remote_provider.dart';
@@ -12,7 +13,6 @@ import '../../../../services/remote/provider_model_capabilities.dart';
 import '../../../../state/settings_controller.dart';
 import '../../../../state/speech_preferences_controller.dart';
 import '../../../widgets/model_label.dart';
-import '../../../widgets/preference_layout.dart';
 import '../../../widgets/provider_logo.dart';
 import '../../../widgets/surfaces.dart';
 import 'editor_confirmation.dart';
@@ -37,7 +37,12 @@ class CleanupSettings extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: PreferenceLayout.padding.copyWith(top: 0),
+          padding: EdgeInsets.fromLTRB(
+            AppTheme.cardInset,
+            0,
+            AppTheme.cardInset,
+            AppTheme.cardGap,
+          ),
           child: Text.rich(
             TextSpan(
               children: [
@@ -58,16 +63,19 @@ class CleanupSettings extends ConsumerWidget {
               provider == RemoteProviderId.google ||
               ProviderModelCapabilities.usesOpenAiAudioChat(id),
         ),
-        const SizedBox(height: 14),
+        SizedBox(height: AppTheme.cardGap),
         _CorrectionMode(
           mode: active.dictation,
           editor: active.selection(provider),
           dictation: true,
         ),
-        const SizedBox(height: 14),
+        SizedBox(height: AppTheme.cardGap),
         TextFormatChoice(value: active.format),
         Padding(
-          padding: PreferenceLayout.padding.copyWith(top: 22, bottom: 4),
+          padding: EdgeInsets.symmetric(
+            horizontal: AppTheme.cardInset,
+            vertical: AppTheme.cardGap,
+          ),
           child: Row(
             children: [
               Flexible(

@@ -16,17 +16,7 @@ class UpdateLaunchPreference extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final preference = ref.watch(updatePreferenceProvider);
-    final control = _control(context, ref, preference);
-    return grouped ? control : PreferenceLayout(child: control);
-  }
-
-  Widget _control(
-    BuildContext context,
-    WidgetRef ref,
-    AsyncValue<bool> preference,
-  ) {
     final s = ref.watch(stringsProvider);
-    final type = Theme.of(context).textTheme;
     if (preference.hasError && !preference.isLoading) {
       return LoadFailure(
         message: s.updateReadFailed,
@@ -35,7 +25,8 @@ class UpdateLaunchPreference extends ConsumerWidget {
         retry: () => ref.invalidate(updatePreferenceProvider),
       );
     }
-    return PreferenceSwitch(
+    final type = Theme.of(context).textTheme;
+    final control = PreferenceSwitch(
       title: Text(s.updateOnLaunch, style: grouped ? null : type.titleMedium),
       subtitle: Text(s.updateOnLaunchHint, style: type.bodySmall),
       loadingLabel: s.loading,
@@ -51,5 +42,6 @@ class UpdateLaunchPreference extends ConsumerWidget {
               }
             },
     );
+    return grouped ? control : PreferenceLayout.card(child: control);
   }
 }

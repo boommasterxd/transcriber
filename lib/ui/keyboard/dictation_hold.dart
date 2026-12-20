@@ -17,7 +17,7 @@ class DictationHold extends StatefulWidget {
   });
 
   final DictationState state;
-  final VoidCallback start;
+  final VoidCallback? start;
   final RecordingActions actions;
   final Widget Function(GlobalKey resume, RecordingSlide? slide) builder;
 
@@ -41,10 +41,12 @@ class _DictationHoldState extends State<DictationHold> {
 
   void _start() {
     final paused = widget.state.phase == DictationPhase.paused;
+    final action = paused ? widget.actions.togglePause : widget.start;
+    if (action == null) return;
     // A second pause can arrive while the old Resume button is fading out.
     if (paused) _resume = GlobalKey();
     setState(() => _slide = RecordingSlide(pauseOnRight: _right));
-    (paused ? widget.actions.togglePause! : widget.start)();
+    action();
   }
 
   void _move(Offset point) {
@@ -74,7 +76,9 @@ class _DictationHoldState extends State<DictationHold> {
         }
       },
       child: RecordHold(
-        start: phase == DictationPhase.ready || paused ? _start : null,
+        start: (phase == DictationPhase.ready && widget.start != null) || paused
+            ? _start
+            : null,
         stop: () => _end(widget.actions.stop),
         cancel: () => _end(widget.actions.cancel),
         slide: (startArea: paused ? _resume : null, onMove: _move),

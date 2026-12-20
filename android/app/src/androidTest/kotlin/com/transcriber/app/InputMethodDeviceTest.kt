@@ -223,8 +223,15 @@ class InputMethodDeviceTest {
             assertTrue(editor.setComposition(connection, draft))
         }
         ui.requireEditorText(fixturePackage, prefix + draft)
-        awaitOnMain("Could not commit the dictation") {
-            assertTrue(editor.commitComposition(activeConnection(), transcript))
+        awaitOnMain("The external editor did not acknowledge the initial draft") {
+            val connection = activeConnection()
+            if (editor.confirmedCaret != prefix.length + draft.length) return@awaitOnMain null
+            assertTrue(connection.setSelection(2, 2))
+        }
+        awaitOnMain("Could not commit after moving the cursor outside the draft") {
+            val connection = activeConnection()
+            if (editor.confirmedCaret != 2) return@awaitOnMain null
+            assertTrue(editor.commitComposition(connection, transcript))
         }
         ui.requireEditorText(fixturePackage, committed)
         val second = " second"
@@ -246,10 +253,9 @@ class InputMethodDeviceTest {
             assertTrue(editor.write(discarded, composing = true))
         }
         ui.requireEditorText(fixturePackage, prefix + middle + discarded + transcript + second)
-        val confirmation = ImeEditorContext::class.java.fixtureField("compositionConfirmed")
         awaitOnMain("The external editor did not acknowledge the composing span") {
             activeConnection()
-            if (!confirmation.getBoolean(editor)) return@awaitOnMain null
+            if (editor.confirmedCaret == null) return@awaitOnMain null
             assertTrue(editor.clearComposition())
         }
         ui.requireEditorText(fixturePackage, preserved)

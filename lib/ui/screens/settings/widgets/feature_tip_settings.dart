@@ -8,7 +8,6 @@ import '../../../../state/feature_tips_controller.dart';
 import '../../../../state/settings_controller.dart';
 import '../../../widgets/app_switch.dart';
 import '../../../widgets/load_failure.dart';
-import '../../../widgets/preference_layout.dart';
 import 'preference_switch.dart';
 import 'settings_rows.dart';
 
@@ -22,13 +21,11 @@ class FeatureTipSettings extends ConsumerWidget {
     final tips = state.value;
     final controller = ref.read(featureTipsProvider.notifier);
     if (state.hasError && !state.isLoading) {
-      return PreferenceLayout(
-        child: LoadFailure(
-          message: strings.tipsReadFailed,
-          retry: () => ref.invalidate(featureTipsProvider),
-          strings: strings,
-          compact: true,
-        ),
+      return LoadFailure(
+        message: strings.tipsReadFailed,
+        retry: () => ref.invalidate(featureTipsProvider),
+        strings: strings,
+        compact: true,
       );
     }
     return SettingsRows(

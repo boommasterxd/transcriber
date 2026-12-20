@@ -82,7 +82,7 @@ Choose **Delete** and confirm. Use **Undo** within five seconds to restore up to
 
 ## Keep or remove audio
 
-Open **Settings** on a phone or **Settings → General** if you see a sidebar. Under **Privacy**, leave **Delete audio copy** off if you want to replay audio. Turn it on to remove the app’s copy after successful processing of new audio. It leaves earlier notes and original files alone.
+Open **Settings → General → Privacy**. Leave **Delete audio copy** off if you want to replay audio. Turn it on to remove the app’s copy after successful processing of new audio. It leaves earlier notes and original files alone.
 
 ## Choose what gets sent
 
@@ -131,6 +131,8 @@ Both [Android editions](../README.md#choose-your-apk) include the Transcriber ke
 2. Tap **Choose keyboard** and select Transcriber. The app checks each step when you return.
 3. In your messaging app, tap a text field. On the Transcriber keyboard, tap **Start dictation**, speak and tap **Stop**. Or hold **Start dictation** and release it to finish.
 4. To take a break, tap pause or slide to the pause icon while holding. Tap or hold the play button to continue. Review the text and use **Previous keyboard** to switch back.
+
+An accidental tap in the same field keeps dictation going as long as the app still marks your draft. If the app removes that mark or you select text, check what is already in the field. Place the cursor where you want to continue and start dictation again. You can keep the same keyboard open.
 
 <p align="center">
   <img src="assets/keyboard-ready.png" width="48%" alt="Transcriber keyboard with Start dictation and the keyboard switcher">
@@ -248,7 +250,7 @@ One choice applies to new recordings, imports, shared audio and dictation. Exist
 
 ## Change the look and language
 
-Open **Settings** or **Settings → General** on wider screens.
+Open **Settings → General**.
 
 - **Appearance** follows the system or stays light or dark. Under **Accent color & app icon**, choose Violet, Blue, Emerald, Amber, Magenta or Wine red. Android controls the icon shape and may take a moment to refresh it.
 - **Language & region → App language** changes the menus. On first use, the app starts in German if that is your device’s primary language. Otherwise it starts in English.
@@ -262,7 +264,7 @@ Open **Settings** or **Settings → General** on wider screens.
 
 ## Choose which tips appear
 
-The library can show weekly tips for features you have yet to set up. Swipe, use the arrows or press the left and right arrow keys while the cards have focus. Select the front card to open its settings. In **⋯**, choose **Later** for this visit or **Never show again** for one tip. **Feature tips** in Settings lets you hide individual tips or all of them without turning off the features.
+The library can show weekly tips for features you have yet to set up. Swipe, use the arrows or press the left and right arrow keys while the cards have focus. Select the front card to open its settings. In **⋯**, choose **Later** for this visit or **Never show again** for one tip. Open **Settings → General → Feature tips** to hide individual tips or all of them without turning off the features.
 
 ## Update Transcriber
 
@@ -284,4 +286,4 @@ For an interrupted transfer, choose **Resume download**. The app can reuse a mat
 
 **Delete all data** permanently removes local notes, managed audio, saved keys, dictionary terms and preferences. Save any [notes](#copy-share-and-export) and [dictionary entries](#import-and-export-a-dictionary) you need first. Original files, exports and provider accounts remain. To invalidate a key, [revoke it with your provider](provider-setup.md#rotate-or-revoke-a-key).
 
-Open **Settings**, choose **General** if the sidebar is visible, select **Delete all data** and confirm. The app closes. Reopen it to start setup again.
+Open **Settings → General → Privacy**, select **Delete all data** and confirm. The app closes. Reopen it to start setup again.

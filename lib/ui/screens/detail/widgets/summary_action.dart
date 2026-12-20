@@ -19,6 +19,7 @@ import '../../../widgets/motion.dart';
 import '../../../widgets/motion_transition.dart';
 import '../../../widgets/model_label.dart';
 import '../../../widgets/provider_logo.dart';
+import '../../../widgets/surfaces.dart';
 import '../../../widgets/voice_ribbon.dart';
 import '../../settings/api_keys_screen.dart';
 
@@ -64,11 +65,7 @@ class SummaryAction extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final palette = context.palette;
     final strings = ref.watch(stringsProvider);
-    final corners = BorderRadius.circular(24);
-    final decoration = BoxDecoration(
-      borderRadius: corners,
-      gradient: LinearGradient(colors: [palette.accentSoft, palette.surface]),
-    );
+    final decoration = SurfaceCard.decoration(context, highlighted: true);
     // The automatic step is a read-only status. Do not mount another summary
     // controller, ripple, focus handler or label transition for this note.
     if (automaticTarget case final target?) {
@@ -112,11 +109,12 @@ class SummaryAction extends ConsumerWidget {
     return Semantics(
       liveRegion: phase != SummaryPhase.idle,
       child: Material(
-        color: palette.surface,
-        borderRadius: corners,
+        color: palette.card,
+        borderRadius: decoration.borderRadius,
         clipBehavior: Clip.antiAlias,
         child: Ink(
           decoration: decoration,
+          padding: EdgeInsets.zero,
           child: HoverTarget(
             enabled: !phase.busy,
             child: InkWell(

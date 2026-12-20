@@ -392,7 +392,6 @@ enum _StringKey {
   keyboardConfigurationError,
   keyboardTimeoutError,
   keyboardRetry,
-  keyboardCancel,
   keyboardSwitchBack,
   keyboardDeleteCharacter,
   keyboardSetupEnableTitle,

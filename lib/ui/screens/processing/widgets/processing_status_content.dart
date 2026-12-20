@@ -57,7 +57,12 @@ class ProcessingStatusContent extends StatelessWidget {
           ),
         const SizedBox(height: 28),
         if (state.progress == null)
-          BusyDots(label: strings.loading)
+          StartupFeedback(
+            pending: true,
+            builder: (visible) => visible
+                ? BusyDots(label: strings.loading)
+                : const SizedBox.shrink(),
+          )
         else
           SurfaceCard(
             padding: EdgeInsets.symmetric(

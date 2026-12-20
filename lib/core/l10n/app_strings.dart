@@ -454,7 +454,6 @@ class AppStrings {
       _string(_StringKey.keyboardConfigurationError);
   String get keyboardTimeoutError => _string(_StringKey.keyboardTimeoutError);
   String get keyboardRetry => _string(_StringKey.keyboardRetry);
-  String get keyboardCancel => _string(_StringKey.keyboardCancel);
   String get keyboardSwitchBack => _string(_StringKey.keyboardSwitchBack);
   String get keyboardDeleteCharacter =>
       _string(_StringKey.keyboardDeleteCharacter);

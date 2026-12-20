@@ -50,7 +50,7 @@ bash tool/sdk/run.sh flutter run
 
 Later, use **Settings → Model selection** to change models and **Settings → Providers & API keys** to manage connections. Tap a model or focus it and press Enter or Space to save it. Dismissing the picker without selecting a model preserves the current choice. Use **Refresh models**, F5 or the TalkBack refresh action to reload the list.
 
-Appearance, language and privacy are on the settings overview on phones and under **General** on tablets. The overview footer shows the installed app version and build number.
+Open **Settings → General** to check appearance, language, privacy and feature tips. The settings overview footer shows the installed app version and build number.
 
 Select an icon under **Accent color & app icon** to change the app accent and the Android launcher icon together. The launcher controls the icon outline, refresh timing and optional system tint.
 
@@ -130,6 +130,7 @@ Use non-production speech without personal information. Verify the complete matr
 - use Samsung Keyboard and Gboard as the previous keyboard;
 - dictate in WhatsApp, a browser text field, and a multiline editor;
 - verify partial and finalized segments remain one composing transcript without duplication until stop commits it once;
+- tap inside the draft and in earlier text while speaking. Check that the draft keeps updating in place, then stop and start again in the same field. If the editor removes the composing range, verify that a late result cannot overwrite text and that a new take works at a free cursor without switching keyboards;
 - discard after multiple finalized segments and confirm the editor clears the confirmed composing region while pre-existing text remains. Check editors that delay or omit composition updates for unexplained changes to surrounding text;
 - tap backspace to delete one code point, delete a selected range, and hold it to verify accelerated repeat deletion stops immediately on release;
 - pause and resume dictation within one minute, confirming the timer and waveform freeze, no paused audio is sent, and the existing live session continues;

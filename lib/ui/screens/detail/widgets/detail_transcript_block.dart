@@ -39,41 +39,36 @@ class _TranscriptRowsState extends State<TranscriptRows> {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    return DecoratedSliver(
-      decoration: SurfaceCard.decoration(context),
-      sliver: SliverPadding(
-        padding: EdgeInsets.all(AppTheme.cardInset),
-        sliver: SliverMainAxisGroup(
-          slivers: [
-            SelectionContainer.disabled(
-              child: SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.only(bottom: AppTheme.rowGap),
-                  child: Row(
-                    children: [
-                      MotionIcon(AppIcons.quote, size: 19, color: p.accentDeep),
-                      const SizedBox(width: 8),
-                      if (widget.heading case final title?)
-                        Expanded(
-                          child: Semantics(
-                            header: true,
-                            child: Text(
-                              title,
-                              style: Theme.of(context).textTheme.titleMedium,
-                            ),
-                          ),
-                        )
-                      else
-                        const Expanded(child: Divider()),
-                    ],
-                  ),
-                ),
+    return SurfaceCard.sliver(
+      context,
+      slivers: [
+        SelectionContainer.disabled(
+          child: SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: AppTheme.rowGap),
+              child: Row(
+                children: [
+                  MotionIcon(AppIcons.quote, size: 19, color: p.accentDeep),
+                  const SizedBox(width: 8),
+                  if (widget.heading case final title?)
+                    Expanded(
+                      child: Semantics(
+                        header: true,
+                        child: Text(
+                          title,
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                      ),
+                    )
+                  else
+                    const Expanded(child: Divider()),
+                ],
               ),
             ),
-            _ReadingAnchor(child: _paragraphs(context)),
-          ],
+          ),
         ),
-      ),
+        _ReadingAnchor(child: _paragraphs(context)),
+      ],
     );
   }
 

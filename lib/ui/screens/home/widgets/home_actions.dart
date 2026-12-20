@@ -11,7 +11,6 @@ import '../../../widgets/hover_group.dart';
 import '../../../widgets/motion.dart';
 import '../../../widgets/motion_transition.dart';
 import '../../../widgets/pressable_scale.dart';
-import '../../../widgets/surfaces.dart';
 import '../../../widgets/voice_ribbon.dart';
 import 'hold_record_button.dart';
 
@@ -122,15 +121,18 @@ class _ImportButtonState extends State<_ImportButton> {
           children: [
             SizedBox.square(
               dimension: isDesktop ? 18 : 23,
-              child: MotionSwap(
-                value: _busy,
-                child: _busy
-                    ? const Center(child: BusyDots(width: 23))
-                    : MotionIcon(
-                        AppIcons.upload,
-                        size: isDesktop ? 18 : 23,
-                        color: context.palette.ink,
-                      ),
+              child: StartupFeedback(
+                pending: _busy,
+                builder: (visible) => MotionSwap(
+                  value: visible,
+                  child: visible
+                      ? const Center(child: BusyDots(width: 23))
+                      : MotionIcon(
+                          AppIcons.upload,
+                          size: isDesktop ? 18 : 23,
+                          color: context.palette.ink,
+                        ),
+                ),
               ),
             ),
             if (!compact) ...[
@@ -178,16 +180,13 @@ class HomeEmptyState extends StatelessWidget {
           constraints: const BoxConstraints(maxWidth: 440),
           child: short
               ? message
-              : SurfaceCard(
-                  highlighted: true,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const VoiceRibbon(height: 84),
-                      const SizedBox(height: AppTheme.rowGap),
-                      message,
-                    ],
-                  ),
+              : Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const VoiceRibbon(height: 84),
+                    const SizedBox(height: AppTheme.rowGap),
+                    message,
+                  ],
                 ),
         ),
       ),

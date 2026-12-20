@@ -1,5 +1,7 @@
 part of 'dictation_controller.dart';
 
+enum _SessionEnd { committed, failed, discarded }
+
 extension _DictationSession on DictationController {
   void _startSessionLimits(String sessionId, int generation, int sampleRate) {
     _remainingPcmBytes = LiveTranscriptionLimits.maximumPcmBytes(sampleRate);
@@ -58,7 +60,7 @@ extension _DictationSession on DictationController {
         ? await _insertConfirmed(sessionId, _finalized)
         : await _commitOutput(sessionId, _sessionTranscript);
     if (!committed && _ownsSession(sessionId, generation)) {
-      await _abortWithError('finalization_failed');
+      await _abortWithError('editor_rejected');
     }
   }
 
@@ -196,14 +198,17 @@ extension _DictationSession on DictationController {
     final keep =
         interrupted && !_appendConfirmed && _config?.mode.streamsAudio == true;
     final cleanup = _endSession(
-      discard: true,
+      reason: _SessionEnd.failed,
       draft: keep ? _output(_sessionTranscript) : '',
     );
     _fail(code);
     await cleanup;
   }
 
-  Future<void> _endSession({bool discard = false, String draft = ''}) {
+  Future<void> _endSession({
+    _SessionEnd reason = _SessionEnd.committed,
+    String draft = '',
+  }) {
     final ongoing = _sessionCleanup;
     if (ongoing != null) return ongoing;
     final completed = Completer<void>();
@@ -229,33 +234,33 @@ extension _DictationSession on DictationController {
     _releaseReconnectDelay();
     _stopSessionTimers();
     _captureElapsed.reset();
-    final sessionId = discard ? _editor?.sessionId : null;
-    unawaited(_cleanupSession(sessionId, completed, draft, discard: discard));
+    final sessionId = reason == _SessionEnd.committed
+        ? null
+        : _editor?.sessionId;
+    unawaited(_cleanupSession(sessionId, completed, draft, reason));
     return completed.future;
   }
 
   Future<void> _cleanupSession(
     String? discardedSessionId,
     Completer<void> completed,
-    String draft, {
-    required bool discard,
-  }) async {
+    String draft,
+    _SessionEnd reason,
+  ) async {
     try {
-      if (!discard) {
-        await _releaseCompletedClient();
-      } else {
-        await Future.wait([
-          _disconnectClient(),
-          if (discardedSessionId != null)
-            _discardRecording(discardedSessionId, draft),
-        ]);
-      }
+      await Future.wait([
+        reason == _SessionEnd.discarded ? _disconnectClient() : _retireClient(),
+        if (discardedSessionId != null)
+          _discardRecording(discardedSessionId, draft),
+      ]);
     } catch (_) {
       // Cleanup failures must not keep the keyboard in a transient state.
     } finally {
       _recordingStop = null;
       _sessionCleanup = null;
       completed.complete();
+      // Rebuild the retry action only after the recorder and editor are free.
+      if (canStart) _setState(_state);
     }
   }
 
@@ -270,8 +275,7 @@ extension _DictationSession on DictationController {
     if (_appendConfirmed) return;
     try {
       if (stopped && draft.isNotEmpty && _isCurrent(sessionId)) {
-        await _platform.commitText(sessionId, draft);
-        return;
+        if (await _platform.commitText(sessionId, draft)) return;
       }
       await _platform.clearComposingText(sessionId);
     } catch (_) {

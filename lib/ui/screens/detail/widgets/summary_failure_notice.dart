@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_palette.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/hover_icon.dart';
 
 /// The transcript remains readable, including in an unsaved preview.
@@ -18,12 +19,8 @@ class SummaryFailureNotice extends StatelessWidget {
     return Semantics(
       liveRegion: true,
       container: true,
-      child: Container(
-        padding: const EdgeInsets.all(15),
-        decoration: BoxDecoration(
-          color: p.surface,
-          borderRadius: BorderRadius.circular(20),
-        ),
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: AppTheme.cardInset),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

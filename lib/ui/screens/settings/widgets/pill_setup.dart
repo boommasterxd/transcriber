@@ -90,7 +90,7 @@ class _PillSetupState extends State<PillSetup> {
   Widget build(BuildContext context) {
     final strings = widget.strings;
     final enabled = widget.status.pill == true;
-    return SettingsRows(
+    return SettingsRows.embedded(
       children: [
         KeyboardSetupAction(
           number: widget.step.number,

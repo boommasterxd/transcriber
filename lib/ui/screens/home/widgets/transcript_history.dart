@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/platform.dart';
+import '../../../../core/theme/app_palette.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../data/models/note_history.dart';
 import '../../../../state/history_controller.dart';
@@ -22,6 +23,9 @@ class TranscriptHistory extends StatelessWidget {
     required this.selectedId,
   });
 
+  static const _margin = EdgeInsets.symmetric(horizontal: 10);
+  static const _inset = 4.0;
+
   final HistoryFeed? feed;
   final HistoryController history;
   final AppStrings strings;
@@ -40,6 +44,7 @@ class TranscriptHistory extends StatelessWidget {
       slivers: [
         for (final period in HistoryPeriod.values)
           _group(
+            context,
             period,
             groups
                     .where((group) => group.period == period)
@@ -62,7 +67,7 @@ class TranscriptHistory extends StatelessWidget {
     var requested = false;
     return SliverList.builder(
       itemCount: window.offset + notes.length,
-      itemBuilder: (_, index) {
+      itemBuilder: (context, index) {
         final i = index - window.offset;
         if (i < 16 && window.canLoadPrevious && !requested) {
           requested = true;
@@ -73,15 +78,19 @@ class TranscriptHistory extends StatelessWidget {
         }
         if (i < 0) return const SizedBox(height: 78);
         final group = period(i);
+        final first = index == 0 || i > 0 && period(i - 1) != group;
         final last = i == notes.length - 1 || period(i + 1) != group;
         return Column(
           key: ValueKey(notes[i].id),
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (index == 0 || i > 0 && period(i - 1) != group) _heading(group),
+            if (first) _heading(group),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              child: _row(notes[i], last),
+              padding: _margin,
+              child: DecoratedBox(
+                decoration: context.palette.cardSlice(first: first, last: last),
+                child: _row(notes[i], first: first, last: last),
+              ),
             ),
           ],
         );
@@ -89,36 +98,61 @@ class TranscriptHistory extends StatelessWidget {
     );
   }
 
-  Widget _group(HistoryPeriod period, List<NoteHistoryEntry> notes) =>
-      SliverMainAxisGroup(
-        key: ValueKey(period),
-        slivers: [
-          SliverToBoxAdapter(
-            child: MotionReveal(child: notes.isEmpty ? null : _heading(period)),
-          ),
-          SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            sliver: MotionList<NoteHistoryEntry>(
+  Widget _group(
+    BuildContext context,
+    HistoryPeriod period,
+    List<NoteHistoryEntry> notes,
+  ) => SliverMainAxisGroup(
+    key: ValueKey(period),
+    slivers: [
+      SliverToBoxAdapter(
+        child: MotionReveal(child: notes.isEmpty ? null : _heading(period)),
+      ),
+      SliverPadding(
+        padding: _margin,
+        sliver: SurfaceCard.sliver(
+          context,
+          padding: EdgeInsets.zero,
+          slivers: [
+            MotionList<NoteHistoryEntry>(
               items: notes,
               identify: (note) => note.id,
               swipeToDelete: !isDesktop,
-              builder: (index) => _row(notes[index], index == notes.length - 1),
+              builder: (index) => _row(
+                notes[index],
+                first: index == 0,
+                last: index == notes.length - 1,
+              ),
             ),
-          ),
-        ],
-      );
+          ],
+        ),
+      ),
+    ],
+  );
 
   Widget _heading(HistoryPeriod period) => SectionLabel(
     historyPeriodLabel(period, strings),
     padding: const EdgeInsets.fromLTRB(AppTheme.gutter, 16, AppTheme.gutter, 6),
   );
 
-  Widget _row(NoteHistoryEntry note, bool last) => DismissibleHistoryNote(
+  Widget _row(
+    NoteHistoryEntry note, {
+    required bool first,
+    required bool last,
+  }) => Padding(
     key: ValueKey(note.id),
-    note: note,
-    strings: strings,
-    selected: selectedId == note.id,
-    isLast: last,
-    onSelect: onSelect,
+    padding: EdgeInsets.fromLTRB(
+      _inset,
+      first ? _inset : 0,
+      _inset,
+      last ? _inset : 0,
+    ),
+    child: DismissibleHistoryNote(
+      note: note,
+      strings: strings,
+      selected: selectedId == note.id,
+      isLast: last,
+      onSelect: onSelect,
+    ),
   );
 }

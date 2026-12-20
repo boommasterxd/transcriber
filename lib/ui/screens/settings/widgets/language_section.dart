@@ -2,10 +2,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../../data/models/transcription_language.dart';
 import '../../../../state/settings_controller.dart';
 import '../../../widgets/segmented_control.dart';
 import '../../../widgets/preference_layout.dart';
+import '../../../widgets/surfaces.dart';
 
 /// Language choices use the same layout in setup and in settings.
 class LanguageSection extends ConsumerWidget {
@@ -24,10 +26,10 @@ class LanguageSection extends ConsumerWidget {
     );
     final ctrl = ref.read(settingsControllerProvider.notifier);
 
-    return Padding(
-      padding: PreferenceLayout.padding,
+    return SurfaceCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: AppTheme.cardInset,
         children: [
           PreferenceField(
             label: t.uiLang,
@@ -41,7 +43,6 @@ class LanguageSection extends ConsumerWidget {
                   ctrl.setLanguage(i == 0 ? AppLanguage.de : AppLanguage.en),
             ),
           ),
-          const SizedBox(height: 22),
           PreferenceField(
             label: t.transLang,
             child: AnimatedSegmentedControl(

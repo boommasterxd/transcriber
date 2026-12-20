@@ -15,6 +15,7 @@ import '../../../../state/speech_preferences_controller.dart';
 import '../../../widgets/app_search_bar.dart';
 import '../../../widgets/state_message.dart';
 import '../../../widgets/motion_transition.dart';
+import '../../../widgets/surfaces.dart';
 import 'dictionary_actions.dart';
 import 'word_editor.dart';
 
@@ -65,7 +66,7 @@ class _DictionarySettingsState extends ConsumerState<DictionarySettings> {
       slivers: [
         SliverToBoxAdapter(
           child: Padding(
-            padding: const EdgeInsets.only(bottom: 14),
+            padding: const EdgeInsets.only(bottom: AppTheme.rowGap),
             child: ValueListenableBuilder(
               valueListenable: _tool,
               builder: (_, tool, _) => MotionSize(
@@ -98,7 +99,8 @@ class _DictionarySettingsState extends ConsumerState<DictionarySettings> {
                 : null,
           ),
         ),
-        _terms(context, matches),
+        if (matches.isNotEmpty)
+          SurfaceCard.sliver(context, slivers: [_terms(context, matches)]),
       ],
     );
   }
@@ -237,7 +239,7 @@ class _Term extends ConsumerWidget {
     final s = ref.watch(stringsProvider);
     final p = context.palette;
     return Material(
-      color: p.surface,
+      color: p.chip,
       shape: p.termShape,
       clipBehavior: Clip.antiAlias,
       child: InkWell(

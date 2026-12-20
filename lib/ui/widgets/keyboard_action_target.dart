@@ -2,7 +2,6 @@ import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/platform.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_theme.dart';
 import 'hover_group.dart';
@@ -252,7 +251,7 @@ class _KeyboardActionTargetState extends State<KeyboardActionTarget>
       foregroundPainter: _enabled && _showFocusHighlight
           ? _FocusOutline(
               radius: widget.action.focusBorderRadius,
-              inset: isDesktop ? EdgeInsets.zero : widget.hoverInset,
+              inset: widget.hoverInset,
               colors: context.palette.focusIndicatorColors,
             )
           : null,

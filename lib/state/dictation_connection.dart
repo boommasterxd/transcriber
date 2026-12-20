@@ -228,12 +228,13 @@ extension _DictationConnection on DictationController {
     _ => hasPartial ? DictationPhase.correcting : DictationPhase.recording,
   };
 
-  // Only committed takes can release their transports off the input path.
+  // A terminal result can release its transport off the input path. Detach
+  // events synchronously so a slow close cannot affect the next take.
   // Leave room for a second short take. A third waits for the first free
   // slot rather than waiting on its own (usually slowest) close handshake.
   static final _retiring = <Future<void>>{};
 
-  Future<void> _releaseCompletedClient() async {
+  Future<void> _retireClient() async {
     final closing = _disconnectClient();
     _clientCleanup = Future.value();
     _retiring.add(closing);

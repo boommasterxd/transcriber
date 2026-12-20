@@ -107,7 +107,7 @@ class ImeMethodHandler(
 
     private fun deleteBackward(sessionId: String?): Int {
         val ime = editor as? ImeEditorContext
-        val connection = ime?.deletionConnection
+        val connection = ime?.activeConnection
         if (ime == null || connection == null || !ime.accepts(sessionId)) return 0
         val selection = ime.hasSelection
         ime.hasSelection = null

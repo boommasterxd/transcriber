@@ -15,13 +15,12 @@ enum SettingsCategory { keyboard, pill, general }
 
 List<Widget> appearanceAndLanguage(AppStrings strings) => [
   PreferenceHeading(strings.setAppear),
-  const SizedBox(height: 6),
   const AppearanceSection(),
   PreferenceHeading(strings.setLang),
   const LanguageSection(),
 ];
 
-List<Widget> generalPreferences(AppStrings strings) => [
+List<Widget> _generalPreferences(AppStrings strings) => [
   ...appearanceAndLanguage(strings),
   PreferenceHeading(strings.setPriv),
   const PrivacySection(),
@@ -48,7 +47,7 @@ class SettingsSectionScreen extends ConsumerWidget {
       title: keyboard ? strings.keyboardSection : strings.setGeneral,
       children: keyboard
           ? const [KeyboardSection()]
-          : generalPreferences(strings),
+          : _generalPreferences(strings),
     );
   }
 }

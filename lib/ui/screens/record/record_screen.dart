@@ -315,7 +315,7 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
         _cancelling) {
       return;
     }
-    setState(() => _held = RecordingSlide(pauseOnRight: true));
+    setState(() => _held = RecordingSlide());
     _togglePause();
   }
 
@@ -397,21 +397,30 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
 
   Widget _startupBody(AppStrings strings) {
     if (_needsMicrophone) {
-      return _MicrophoneRequest(
-        strings: strings,
-        onRequest: _starting || _cancelling
-            ? null
-            : () => _begin(request: true),
+      return StateMessage(
+        icon: AppIcons.mic,
+        title: strings.recordMicHelp,
+        action: FilledButton(
+          onPressed: _starting || _cancelling
+              ? null
+              : () => _begin(request: true),
+          child: Text(strings.keyboardMicEnable),
+        ),
       );
     }
     if (_startFailed && !_starting) {
-      return _RecordingStartFailure(
-        message: strings.recStartFailure,
-        retryLabel: strings.retry,
-        onRetry: _begin,
+      return StateMessage(
+        icon: AppIcons.micOff,
+        title: strings.recStartFailure,
+        action: FilledButton(onPressed: _begin, child: Text(strings.retry)),
       );
     }
-    return BusyDots(label: strings.loading, width: 32);
+    return StartupFeedback(
+      pending: true,
+      builder: (visible) => visible
+          ? BusyDots(label: strings.loading, width: 32)
+          : const SizedBox.shrink(),
+    );
   }
 
   Widget _controls(
@@ -439,6 +448,7 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
         mode: mode,
         strings: strings,
         actions: RecordingActions(
+          cancel: enabled ? _cancel : null,
           resumeKey: _resumeKey,
           slide: slide,
           stop: enabled ? _stop : null,
@@ -447,54 +457,4 @@ class _RecordScreenState extends ConsumerState<RecordScreen> {
       ),
     );
   }
-}
-
-class _RecordingStartFailure extends StatelessWidget {
-  const _RecordingStartFailure({
-    required this.message,
-    required this.retryLabel,
-    required this.onRetry,
-  });
-
-  final String message;
-  final String retryLabel;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) => StateMessage(
-    icon: AppIcons.micOff,
-    title: message,
-    action: FilledButton(onPressed: onRetry, child: Text(retryLabel)),
-  );
-}
-
-class _MicrophoneRequest extends StatelessWidget {
-  const _MicrophoneRequest({required this.strings, required this.onRequest});
-
-  final AppStrings strings;
-  final VoidCallback? onRequest;
-
-  @override
-  Widget build(BuildContext context) => ConstrainedBox(
-    constraints: const BoxConstraints(maxWidth: 430),
-    child: Padding(
-      padding: const EdgeInsets.all(28),
-      child: Column(
-        children: [
-          const StateMark(AppIcons.mic),
-          const SizedBox(height: 16),
-          Text(
-            strings.recordMicHelp,
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodyLarge,
-          ),
-          const SizedBox(height: 20),
-          FilledButton(
-            onPressed: onRequest,
-            child: Text(strings.keyboardMicEnable),
-          ),
-        ],
-      ),
-    ),
-  );
 }

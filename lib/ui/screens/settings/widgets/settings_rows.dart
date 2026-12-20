@@ -11,19 +11,25 @@ class SettingsRows extends StatelessWidget {
   final List<Widget> children;
   final Widget? header;
 
+  /// Steps such as keyboard and pill setup share the parent card.
+  static Widget embedded({
+    required List<Widget> children,
+    bool afterHeader = false,
+  }) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      for (final (index, row) in children.indexed) ...[
+        if (index > 0 || afterHeader) const SettingsDivider(),
+        row,
+      ],
+    ],
+  );
+
   @override
   Widget build(BuildContext context) {
     final top = header;
-    final rows = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final (index, row) in children.indexed) ...[
-          if (index > 0 || top != null) const SettingsDivider(),
-          row,
-        ],
-      ],
-    );
-    return PreferenceLayout(
+    final rows = embedded(children: children, afterHeader: top != null);
+    return PreferenceLayout.card(
       child: top == null
           ? rows
           : Column(

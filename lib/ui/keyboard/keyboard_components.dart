@@ -197,12 +197,6 @@ class _Controls extends StatelessWidget {
   }
 
   Widget _controls(GlobalKey resume, RecordingSlide? slide) {
-    if (state.phase == DictationPhase.connecting) {
-      return _ConnectionCancelControl(
-        label: strings.keyboardCancel,
-        onCancel: actions.cancel,
-      );
-    }
     if (state.phase == DictationPhase.loading ||
         state.phase == DictationPhase.stopping) {
       return ConstrainedBox(
@@ -251,25 +245,8 @@ class _Controls extends StatelessWidget {
     actions: RecordingActions(
       resumeKey: state.isPaused ? resume : null,
       cancel: actions.cancel,
-      stop: actions.stop,
+      stop: state.phase == DictationPhase.connecting ? null : actions.stop,
       togglePause: state.canTogglePause ? actions.togglePause : null,
-    ),
-  );
-}
-
-class _ConnectionCancelControl extends StatelessWidget {
-  const _ConnectionCancelControl({required this.label, required this.onCancel});
-
-  final String label;
-  final VoidCallback onCancel;
-
-  @override
-  Widget build(BuildContext context) => Center(
-    child: OutlinedButton.icon(
-      onPressed: onCancel,
-      icon: const MotionIcon(AppIcons.x, size: 20),
-      label: Text(label),
-      style: AppButtons.keyboardDismiss,
     ),
   );
 }
@@ -330,7 +307,7 @@ String _errorStatusText(String? errorCode, AppStrings strings) =>
       'model_unavailable' ||
       'provider_access_denied' => strings.keyboardModelError,
       'configuration_rejected' => strings.keyboardConfigurationError,
-      'editor_rejected' => strings.keyboardEditorError,
+      'editor_rejected' || 'invalid_session' => strings.keyboardEditorError,
       'connection_timeout' => strings.keyboardTimeoutError,
       _ => strings.keyboardConnectionError,
     };

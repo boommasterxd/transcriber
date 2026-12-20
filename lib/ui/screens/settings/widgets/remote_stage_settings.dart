@@ -73,7 +73,7 @@ class RemoteStageSettings extends ConsumerWidget {
               onTap: () =>
                   chooseRemoteModel(stage, context, ref, selection, providers),
               speed: ModelSpeedButton(
-                compact: bounds.maxWidth < 364,
+                compact: bounds.maxWidth < 348,
                 stage: stage,
                 selection: selection,
                 loading: catalog?.isLoading ?? false,

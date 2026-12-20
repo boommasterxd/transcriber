@@ -16,6 +16,7 @@ import '../../state/dictation_state.dart';
 import '../widgets/state_message.dart';
 import '../widgets/app_scaffold.dart';
 import '../widgets/buttons.dart';
+import '../widgets/motion.dart';
 import '../widgets/recording_slide.dart';
 import 'dictation_hold.dart';
 import '../widgets/motion_transition.dart';
@@ -41,7 +42,7 @@ class KeyboardScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     // Interim hypotheses update the editor, not the keyboard. Limit this
     // cache to one parent build so theme and language changes still apply.
-    (DictationPhase, DictationModelSelection, int, String?)? displayed;
+    (DictationPhase, DictationModelSelection, int, String?, bool)? displayed;
     late Widget keyboard;
     return ListenableBuilder(
       listenable: controller,
@@ -54,6 +55,7 @@ class KeyboardScreen extends StatelessWidget {
           state.selection,
           state.elapsed.inSeconds,
           state.errorCode,
+          controller.canStart,
         );
         if (key != displayed) {
           displayed = key;
@@ -74,7 +76,7 @@ class KeyboardScreen extends StatelessWidget {
       height: 64,
     ),
     actions: KeyboardActions(
-      start: controller.start,
+      start: controller.canStart ? controller.start : null,
       recording: RecordingActions(
         stop: controller.stop,
         togglePause: controller.togglePause,
@@ -95,7 +97,7 @@ class KeyboardActions {
     required this.switchBack,
     required this.openAppSettings,
   });
-  final VoidCallback start;
+  final VoidCallback? start;
   final RecordingActions recording;
   VoidCallback get stop => recording.stop!;
   VoidCallback get togglePause => recording.togglePause!;
@@ -121,9 +123,7 @@ class KeyboardView extends StatelessWidget {
 
   static WaveStandby? standby(DictationPhase phase) => switch (phase) {
     DictationPhase.ready => WaveStandby.idle,
-    DictationPhase.loading ||
-    DictationPhase.connecting ||
-    DictationPhase.stopping => WaveStandby.waiting,
+    DictationPhase.loading || DictationPhase.stopping => WaveStandby.waiting,
     _ => null,
   };
 
@@ -246,6 +246,8 @@ class _StatusPanel extends StatelessWidget {
         ),
       );
     }
+    final starting =
+        state.phase == DictationPhase.connecting && state.errorCode == null;
     final message = _showMessage ? dictationStatusText(state, strings) : null;
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -259,19 +261,27 @@ class _StatusPanel extends StatelessWidget {
               : null,
         ),
         if (message != null)
-          Semantics(
-            liveRegion: true,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              child: Text(
-                message,
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  fontWeight: FontWeight.w500,
-                  color: context.palette.body,
-                ),
-              ),
-            ),
+          StartupFeedback(
+            pending: starting,
+            builder: (visible) => starting && !visible
+                ? const SizedBox.shrink()
+                : Semantics(
+                    liveRegion: true,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      child: Text(
+                        message,
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w500,
+                          color: context.palette.body,
+                        ),
+                      ),
+                    ),
+                  ),
           ),
         if (showWave) waveform,
       ],

@@ -48,8 +48,10 @@ abstract final class AppButtons {
   );
   static final compactLabel = _regularLabel.copyWith(fontSize: 13);
   static TextStyle get segmentLabel => isDesktop ? compactLabel : _regularLabel;
+  static double get segmentInset => isDesktop ? 3 : 4;
+  static double get _trackRadius => isDesktop ? 12 : 16;
   static BorderRadius get segmentRadius =>
-      BorderRadius.circular(isDesktop ? 9 : 12);
+      BorderRadius.circular(_trackRadius - segmentInset);
 
   static TextStyle decisionLabel(BuildContext context) =>
       Theme.of(context).textTheme.titleMedium!.copyWith(
@@ -72,12 +74,6 @@ abstract final class AppButtons {
     padding: EdgeInsets.symmetric(horizontal: 18, vertical: isDesktop ? 7 : 12),
   );
 
-  static ButtonStyle get keyboardDismiss =>
-      OutlinedButton.styleFrom(minimumSize: Size(152, AppTheme.actionHeight));
-
-  static ButtonStyle get squareAction =>
-      IconButton.styleFrom(minimumSize: Size.square(AppTheme.actionHeight));
-
   // The enclosing hover group already supplies the moving background.
   static final groupedIcon = IconButton.styleFrom(
     hoverColor: Colors.transparent,
@@ -86,10 +82,8 @@ abstract final class AppButtons {
 
 /// Semantic variants used in addition to the Material component defaults.
 extension AppButtonStyles on AppPalette {
-  BoxDecoration get segmentTrack => BoxDecoration(
-    border: controlBorder,
-    borderRadius: BorderRadius.circular(isDesktop ? 12 : 16),
-  );
+  BoxDecoration get segmentTrack =>
+      cardSurface(radius: AppButtons._trackRadius);
 
   BoxDecoration get selectedSegment =>
       BoxDecoration(color: accentSoft, borderRadius: AppButtons.segmentRadius);
@@ -171,17 +165,7 @@ extension AppButtonStyles on AppPalette {
     minimumSize: const Size.square(kMinInteractiveDimension),
   );
 
-  ButtonStyle get resumeAction => TextButton.styleFrom(
-    minimumSize: Size(AppTheme.controlExtent, AppTheme.actionHeight),
-    padding: EdgeInsets.symmetric(horizontal: AppTheme.actionInset),
-    backgroundColor: accentSoft,
-    foregroundColor: accentDeep,
-  );
-
   ButtonStyle get mutedAction => TextButton.styleFrom(foregroundColor: muted);
-
-  ButtonStyle cancelAction({required bool destructive}) =>
-      TextButton.styleFrom(foregroundColor: destructive ? coralInk : ink);
 
   ButtonStyle linkedStatus({required double start, required bool warning}) =>
       TextButton.styleFrom(

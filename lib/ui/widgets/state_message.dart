@@ -5,7 +5,7 @@ import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/hover_icon.dart';
 
-/// One short status and, when there is a way forward, one action.
+/// Show empty states and recovery actions directly on the surrounding canvas.
 class StateMessage extends StatelessWidget {
   const StateMessage({
     super.key,
@@ -25,41 +25,38 @@ class StateMessage extends StatelessWidget {
     final type = Theme.of(context).textTheme;
     final short = MediaQuery.sizeOf(context).height < 440;
     if (short && detail == null) return _compact(context);
+    final content = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (!short) ...[StateMark(icon), const SizedBox(height: 15)],
+        Semantics(
+          liveRegion: true,
+          container: true,
+          child: Column(
+            children: [
+              Text(title, textAlign: TextAlign.center, style: type.titleMedium),
+              if (detail case final text?) ...[
+                const SizedBox(height: 6),
+                Text(
+                  text,
+                  textAlign: TextAlign.center,
+                  style: type.bodyMedium?.copyWith(
+                    color: context.palette.muted,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        if (action != null) ...[const SizedBox(height: 16), action!],
+      ],
+    );
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 360),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 18),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (!short) ...[StateMark(icon), const SizedBox(height: 15)],
-              Semantics(
-                liveRegion: true,
-                container: true,
-                child: Column(
-                  children: [
-                    Text(
-                      title,
-                      textAlign: TextAlign.center,
-                      style: type.titleMedium,
-                    ),
-                    if (detail case final text?) ...[
-                      const SizedBox(height: 6),
-                      Text(
-                        text,
-                        textAlign: TextAlign.center,
-                        style: type.bodyMedium?.copyWith(
-                          color: context.palette.muted,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              if (action != null) ...[const SizedBox(height: 16), action!],
-            ],
-          ),
+          child: content,
         ),
       ),
     );

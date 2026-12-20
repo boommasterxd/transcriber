@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/app_icons.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../../services/dictation/dictation_platform.dart';
 import '../../../../state/connections_controller.dart';
 import '../../../../state/settings_controller.dart';
@@ -102,10 +103,10 @@ class _KeyboardSectionState extends ConsumerState<KeyboardSection> {
               const SizedBox(height: 12),
             ],
             _preview(strings, input),
-            const SizedBox(height: 16),
+            SizedBox(height: AppTheme.cardGap),
             if (!pill || status?.pill != null) ...[
-              DictationModelTile(pill: pill),
-              const SizedBox(height: 14),
+              PreferenceLayout.card(child: DictationModelTile(pill: pill)),
+              SizedBox(height: AppTheme.cardGap),
             ],
             if (actions.failed)
               LoadFailure(
@@ -127,7 +128,7 @@ class _KeyboardSectionState extends ConsumerState<KeyboardSection> {
             else
               ..._instructions(strings, status, actions, mic, input),
             if (!pill && (actions.failed || !waiting)) ...[
-              const SizedBox(height: 16),
+              SizedBox(height: AppTheme.cardGap),
               const KeyboardGuide(),
             ],
           ],
@@ -172,15 +173,15 @@ class _KeyboardSectionState extends ConsumerState<KeyboardSection> {
       MotionReveal(
         child: activePill
             ? Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: PreferenceLayout.inset,
-                ).copyWith(top: 12),
+                padding: EdgeInsets.symmetric(horizontal: AppTheme.cardInset)
+                    .copyWith(top: 12),
                 child: Text(strings.pillGesture),
               )
             : null,
       ),
       Padding(
-        padding: PreferenceLayout.padding.copyWith(bottom: 0),
+        padding: EdgeInsets.symmetric(horizontal: AppTheme.cardInset)
+            .copyWith(top: AppTheme.rowGap),
         child: Text(
           widget.onboarding
               ? '${strings.keyboardPrivacy}\n${strings.setupOptional}'
@@ -239,7 +240,7 @@ class _KeyboardSteps extends StatelessWidget {
   Widget build(BuildContext context) {
     final enabled = status.enabled;
     final selected = status.selected;
-    return SettingsRows(
+    return SettingsRows.embedded(
       children: [
         KeyboardSetupAction(
           number: 2,

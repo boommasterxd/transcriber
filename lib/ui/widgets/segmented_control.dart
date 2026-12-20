@@ -26,7 +26,6 @@ class SegmentOption {
   final bool hasUpdate;
 }
 
-double get _choicePadding => isDesktop ? 9 : 12;
 const _verticalInset = 14.0;
 const _checkSize = 24.0;
 
@@ -83,13 +82,15 @@ class _SegmentedControlState extends State<AnimatedSegmentedControl> {
       child: HoverGroup(
         child: LayoutBuilder(
           builder: (context, bounds) {
-            final inset = _Layout.horizontal.trackPadding;
+            final inset = AppButtons.segmentInset;
             final slot = (bounds.maxWidth - 2 * inset) / widget.options.length;
-            if (widget.compact && slot >= labelWidth + 18) {
+            if (widget.compact &&
+                slot >= labelWidth + 2 * _Layout.compact.sidePadding) {
               return _bar(context, _Layout.compact, showIcons: false);
             }
             // Leave room inside the hover contour, including the update dot.
-            final space = slot - 2 * _choicePadding - labelWidth;
+            final space =
+                slot - 2 * _Layout.horizontal.sidePadding - labelWidth;
             if (space >= (widget.keepIcons ? 21 : 0)) {
               return _bar(context, _Layout.horizontal, showIcons: space >= 21);
             }
@@ -128,32 +129,33 @@ class _SegmentedControlState extends State<AnimatedSegmentedControl> {
     ),
   );
 
-  /// The row determines the hit area. Only the painted track is inset.
+  /// The track and touch row share the same height. Only the thumb is inset.
   Widget _bar(BuildContext context, _Layout layout, {required bool showIcons}) {
-    return Stack(
-      alignment: Alignment.center,
-      children: [
-        Positioned.fill(
-          top: layout.trackMargin,
-          bottom: layout.trackMargin,
-          child: DecoratedBox(
-            decoration: context.palette.segmentTrack,
+    final inset = AppButtons.segmentInset;
+    return DecoratedBox(
+      decoration: context.palette.segmentTrack,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Positioned.fill(
             child: Padding(
-              padding: EdgeInsets.all(layout.trackPadding),
+              padding: EdgeInsets.all(inset),
               child: _thumb(context),
             ),
           ),
-        ),
-        Padding(
-          padding: layout.rowPadding,
-          child: Row(
-            children: [
-              for (var i = 0; i < widget.options.length; i++)
-                Expanded(child: _choice(i, layout, showIcon: showIcons)),
-            ],
+          Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: layout == _Layout.compact ? 0 : inset,
+            ),
+            child: Row(
+              children: [
+                for (var i = 0; i < widget.options.length; i++)
+                  Expanded(child: _choice(i, layout, showIcon: showIcons)),
+              ],
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -194,15 +196,18 @@ class _SegmentedControlState extends State<AnimatedSegmentedControl> {
   EdgeInsetsGeometry _hoverInset(int index, _Layout layout) {
     final selected = index == widget.selectedIndex;
     if (layout == _Layout.vertical) return EdgeInsets.zero;
-    final y = layout.thumbInset;
+    final inset = AppButtons.segmentInset;
     if (layout == _Layout.horizontal) {
-      return EdgeInsets.symmetric(horizontal: selected ? 0 : 2, vertical: y);
+      return EdgeInsets.symmetric(
+        horizontal: selected ? 0 : 2,
+        vertical: inset,
+      );
     }
     return EdgeInsetsDirectional.fromSTEB(
-      selected && index > 0 ? 0 : 3,
-      y,
-      selected && index < widget.options.length - 1 ? 0 : 3,
-      y,
+      selected && index > 0 ? 0 : inset,
+      inset,
+      selected && index < widget.options.length - 1 ? 0 : inset,
+      inset,
     );
   }
 
@@ -232,23 +237,11 @@ enum _Layout {
   compact,
   vertical;
 
-  double get trackPadding => isDesktop || this == compact ? 3 : 4;
-
-  // A 48 dp touch row paints a 44 dp track, or 36 dp for short labels.
-  double get trackMargin => isDesktop ? 0 : (this == compact ? 6 : 2);
-
-  double get _rowInset => isDesktop && this == horizontal ? trackPadding : 0;
-  double get thumbInset => trackMargin + trackPadding - _rowInset;
-
-  // Let large type expand the thumb before focus or the update dot overlap it.
-  double get labelPadding {
-    if (isDesktop) return 5;
-    return this == vertical ? 9 : thumbInset + 5;
-  }
-
-  EdgeInsets get rowPadding => this == compact
-      ? EdgeInsets.zero
-      : EdgeInsets.symmetric(horizontal: trackPadding, vertical: _rowInset);
+  double get sidePadding => switch (this) {
+    horizontal => isDesktop ? 9 : 12,
+    compact => 9,
+    vertical => _verticalInset,
+  };
 }
 
 class _Segment extends StatelessWidget {
@@ -273,6 +266,7 @@ class _Segment extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
+    final color = option.enabled ? palette.ink : palette.secondaryDisabled;
     return KeyboardActionTarget(
       liveRegion: option.hasUpdate,
       hoverInset: hoverInset.resolve(Directionality.of(context)),
@@ -283,47 +277,31 @@ class _Segment extends StatelessWidget {
         selected: selected,
         inMutuallyExclusiveGroup: true,
       ),
-      child: layout == _Layout.compact
-          ? _compact(context, palette)
-          : _regular(context, palette),
-    );
-  }
-
-  Widget _regular(BuildContext context, AppPalette palette) {
-    final color = option.enabled ? palette.ink : palette.secondaryDisabled;
-    return Container(
-      constraints: BoxConstraints(minHeight: AppTheme.controlExtent),
-      padding: EdgeInsets.symmetric(
-        horizontal: vertical ? _verticalInset : _choicePadding,
-        vertical: layout.labelPadding,
-      ),
-      child: _row(
-        context,
-        option.hasUpdate || selected ? palette.accentDeep : color,
-      ),
-    );
-  }
-
-  Widget _compact(BuildContext context, AppPalette palette) => ConstrainedBox(
-    constraints: BoxConstraints(minHeight: AppTheme.controlExtent),
-    child: Padding(
-      padding: EdgeInsets.symmetric(
-        horizontal: 9,
-        vertical: layout.labelPadding,
-      ),
-      child: Center(
-        heightFactor: 1,
-        child: AnimatedDefaultTextStyle(
-          curve: AppMotion.fade,
-          duration: AppTheme.motion(context),
-          style: AppButtons.compactLabel.copyWith(
-            color: option.enabled && selected
-                ? palette.accentDeep
-                : palette.muted,
-          ),
-          child: Text(option.label),
+      child: Container(
+        constraints: BoxConstraints(minHeight: AppTheme.controlExtent),
+        padding: EdgeInsets.symmetric(
+          horizontal: layout.sidePadding,
+          vertical: isDesktop ? 5 : 9,
         ),
+        child: layout == _Layout.compact
+            ? _compact(context, palette)
+            : _row(
+                context,
+                option.hasUpdate || selected ? palette.accentDeep : color,
+              ),
       ),
+    );
+  }
+
+  Widget _compact(BuildContext context, AppPalette palette) => Center(
+    heightFactor: 1,
+    child: AnimatedDefaultTextStyle(
+      curve: AppMotion.fade,
+      duration: AppTheme.motion(context),
+      style: AppButtons.compactLabel.copyWith(
+        color: option.enabled && selected ? palette.accentDeep : palette.muted,
+      ),
+      child: Text(option.label),
     ),
   );
 

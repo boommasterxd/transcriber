@@ -108,6 +108,7 @@ class _HistoryScrollState extends ConsumerState<HistoryScroll> {
           child: HoverGroup(
             child: SelectionTrack(
               value: widget.selectedId,
+              onCards: true,
               child: CustomScrollView(
                 keyboardDismissBehavior:
                     ScrollViewKeyboardDismissBehavior.onDrag,

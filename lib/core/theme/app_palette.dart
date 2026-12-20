@@ -48,7 +48,9 @@ class AppPalette extends ThemeExtension<AppPalette> {
     accent,
     highContrast ? 0 : 0.075 + 0.065 * _shade,
   );
-  Color get surface => _tone(const Color(0xFFF5F5F7), const Color(0xFF171719));
+  static const _darkSurface = Color(0xFF171719);
+  Color get surface => _tone(const Color(0xFFF5F5F7), _darkSurface);
+  Color get card => _tone(Colors.white, _darkSurface);
   Color get elevated => _tone(Colors.white, const Color(0xFF38383C));
   Color get ink => _tone(const Color(0xFF121214), const Color(0xFFF9F9FA));
   Color get body => _tone(const Color(0xFF323236), const Color(0xFFDEDEE2));
@@ -71,6 +73,10 @@ class AppPalette extends ThemeExtension<AppPalette> {
       ? BorderSide(color: body, width: 2)
       : BorderSide(color: line2, width: .75);
   late final Border controlBorder = Border.fromBorderSide(controlOutline);
+  // The same subtle edge separates a segmented control from its parent card.
+  late final Border cardBorder = _highContrast
+      ? controlBorder
+      : Border.fromBorderSide(controlOutline.copyWith(color: line));
   late final Border selectedBorder = Border.fromBorderSide(
     controlOutline.copyWith(color: controlFill),
   );

@@ -39,21 +39,41 @@ extension AppSurfaces on AppPalette {
   BoxDecoration get swipeDeleteSurface =>
       BoxDecoration(color: coral, borderRadius: BorderRadius.circular(18));
 
-  BoxDecoration cardSurface({required bool highlighted}) {
+  BoxDecoration cardSurface({bool highlighted = false, double? radius}) {
     final tint = highlighted && !highContrast;
     return BoxDecoration(
-      color: tint ? null : surface,
-      borderRadius: BorderRadius.circular(AppTheme.radiusCard),
+      color: tint ? null : card,
+      border: cardBorder,
+      borderRadius: BorderRadius.circular(radius ?? AppTheme.radiusCard),
       // The short vertical ramp avoids banding on wide software renderers.
       gradient: tint
           ? LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
-              colors: [accentSoft, surface],
+              colors: [accentSoft, card],
             )
           : null,
     );
   }
+
+  // A virtualized list keeps its absolute row indices. Only the ends of
+  // a group paint rounded corners and a horizontal border.
+  BoxDecoration cardSlice({required bool first, required bool last}) {
+    final corner = Radius.circular(AppTheme.radiusCard);
+    final top = first ? corner : Radius.zero;
+    final bottom = last ? corner : Radius.zero;
+    return cardSurface().copyWith(
+      borderRadius: BorderRadius.vertical(top: top, bottom: bottom),
+      border: Border(
+        left: cardBorder.left,
+        right: cardBorder.right,
+        top: first ? cardBorder.top : BorderSide.none,
+        bottom: last ? cardBorder.bottom : BorderSide.none,
+      ),
+    );
+  }
+
+  Color get cardSelection => accent.withValues(alpha: isDark ? .25 : .12);
 
   RoundedRectangleBorder get termShape => RoundedRectangleBorder(
     borderRadius: AppTheme.preferenceRadius,

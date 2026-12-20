@@ -18,10 +18,11 @@ import 'settings_section_screen.dart';
 import 'speech_settings_screen.dart';
 import 'updates_screen.dart';
 import 'widgets/settings_navigation_tile.dart';
+import 'widgets/settings_rows.dart';
 import 'widgets/settings_page.dart';
 import 'widgets/settings_version_footer.dart';
 
-/// Direct access to credentials, models and dictation, with inline phone preferences.
+/// The same categories open as pages on phones and beside a wider sidebar.
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key, this.showUpdates = true, this.initialPage});
 
@@ -83,7 +84,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       builder: (context, bounds) {
         final split = bounds.maxWidth >= AppTheme.tabletMinWidth;
         final destinations = [
-          if (split) (strings.setGeneral, AppIcons.slidersHorizontal, _general),
+          (strings.setGeneral, AppIcons.slidersHorizontal, _general),
           (strings.setModels, AppIcons.audioLines, const ModelSettingsScreen()),
           (
             strings.speechTitle,
@@ -109,28 +110,28 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             (strings.updates, AppIcons.monitorDown, const UpdatesScreen()),
         ];
         final selection = split ? _section(_selected ?? _general) : null;
+        final links = [
+          for (final (label, icon, page) in destinations)
+            SettingsNavigationTile(
+              title: label,
+              icon: icon,
+              page: page,
+              inRail: split,
+              selected: selection == _section(page),
+            ),
+        ];
         final menu = SettingsPage(
           title: strings.setTitle,
           isMenu: true,
           footer: const SettingsVersionFooter(),
           children: [
-            SelectionTrack(
-              value: selection,
-              child: Column(
-                spacing: split ? 4 : 0,
-                children: [
-                  for (final (label, icon, page) in destinations)
-                    SettingsNavigationTile(
-                      title: label,
-                      icon: icon,
-                      page: page,
-                      inRail: split,
-                      selected: selection == _section(page),
-                    ),
-                ],
-              ),
-            ),
-            if (!split) ...generalPreferences(strings),
+            if (split)
+              SelectionTrack(
+                value: selection,
+                child: Column(spacing: 4, children: links),
+              )
+            else
+              SettingsRows(children: links),
           ],
         );
         // A section opened on a phone must stay in the same navigator

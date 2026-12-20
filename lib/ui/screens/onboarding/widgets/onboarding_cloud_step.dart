@@ -24,14 +24,16 @@ class _OnboardingCloudStepState extends ConsumerState<OnboardingCloudStep> {
     final strings = ref.watch(stringsProvider);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: AppTheme.rowGap,
+      spacing: AppTheme.cardGap,
       children: [
         ProviderCards(
           expanded: _expandedProvider,
           onExpanded: (provider) =>
               setState(() => _expandedProvider = provider),
         ),
-        PreferenceLayout(child: PrivacyPolicyLink(notice: strings.cloudNotice)),
+        PreferenceLayout.card(
+          child: PrivacyPolicyLink(notice: strings.cloudNotice),
+        ),
       ],
     );
   }

@@ -48,8 +48,8 @@ class OnboardingStepContent extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _heading(context, first && !typing),
-              // Model rows and preference headings include their own inset.
-              if (step == SetupStep.provider || step == SetupStep.dictation)
+              // Preferences already start with a spaced group heading.
+              if (step != SetupStep.preferences)
                 const SizedBox(height: AppTheme.rowGap),
               _content(),
             ],
@@ -67,7 +67,7 @@ class OnboardingStepContent extends StatelessWidget {
       SetupStep.preferences => strings.obLookT,
     };
     return Padding(
-      padding: EdgeInsets.symmetric(horizontal: PreferenceLayout.inset),
+      padding: EdgeInsets.symmetric(horizontal: AppTheme.cardInset),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -107,7 +107,7 @@ class OnboardingStepContent extends StatelessWidget {
         if (isDesktop) const DesktopStartupSection(setup: true),
         ...appearanceAndLanguage(strings),
         if (!isDesktop) ...[
-          const SizedBox(height: AppTheme.rowGap),
+          SizedBox(height: AppTheme.cardGap),
           const UpdateLaunchPreference(),
         ],
       ],

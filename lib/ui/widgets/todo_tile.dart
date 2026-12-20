@@ -19,6 +19,7 @@ class TodoTile extends StatefulWidget {
   final String text;
   final bool done;
   final VoidCallback onToggle;
+  static double get inset => isDesktop ? 10 : 12;
 
   @override
   State<TodoTile> createState() => _TodoTileState();
@@ -75,7 +76,7 @@ class _TodoTileState extends State<TodoTile>
   Widget _content(BuildContext context) {
     final palette = context.palette;
     return Padding(
-      padding: EdgeInsets.all(isDesktop ? 10 : 12),
+      padding: EdgeInsets.all(TodoTile.inset),
       child: Row(
         children: [
           SizedBox.square(

@@ -190,7 +190,7 @@ final class DesktopPill {
   String _recordingStatus(DictationState? state, AppStrings strings) {
     return switch (state) {
       null => '',
-      DictationState(errorCode: 'finalization_failed') =>
+      DictationState(errorCode: 'finalization_failed' || 'editor_rejected') =>
         strings.desktopNoPaste,
       DictationState(errorCode: 'editor_changed') => strings.desktopNoField,
       DictationState(errorCode: 'microphone_denied') =>

@@ -115,6 +115,15 @@ final class DictationController extends ChangeNotifier {
 
   DictationState get state => _state;
   ValueListenable<double> get waveformLevel => _waveformLevel;
+  bool get canStart => _startEditor != null;
+
+  KeyboardEditorState? get _startEditor {
+    final editor = _editor;
+    if (editor == null || _state.isActive || _sessionCleanup != null) {
+      return null;
+    }
+    return _isCurrent(editor.sessionId) ? editor : null;
+  }
 
   Future<void> initialize({AppSettings? initialSettings}) async {
     _bootstrapRate = _knownRate(initialSettings);
@@ -148,13 +157,8 @@ final class DictationController extends ChangeNotifier {
   }
 
   Future<void> start({RemoteProviderId? captureProvider}) async {
-    final editor = _editor;
-    if (_state.isActive ||
-        _sessionCleanup != null ||
-        editor == null ||
-        !_isCurrent(editor.sessionId)) {
-      return;
-    }
+    final editor = _startEditor;
+    if (editor == null) return;
     if (!editor.microphoneGranted) {
       _fail('microphone_denied');
       return;
@@ -281,7 +285,7 @@ final class DictationController extends ChangeNotifier {
   }
 
   Future<void> cancel() async {
-    final cleanup = _endSession(discard: true);
+    final cleanup = _endSession(reason: _SessionEnd.discarded);
     final generation = _sessionGeneration;
     await cleanup;
     if (generation == _sessionGeneration) _setReadyState();
@@ -375,7 +379,7 @@ final class DictationController extends ChangeNotifier {
     final changed = _editor?.sessionId != editor.sessionId;
     final available = editor.visible && editor.supported;
     if (_state.isActive && (changed || !available)) {
-      await _endSession(discard: true);
+      await _endSession(reason: _SessionEnd.discarded);
     }
     if (_disposed) return;
     _editor = editor;
@@ -446,7 +450,7 @@ final class DictationController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
-    unawaited(_endSession(discard: true));
+    unawaited(_endSession(reason: _SessionEnd.discarded));
     final platformSubscription = _platformSubscription;
     _platformSubscription = null;
     unawaited(platformSubscription?.cancel());

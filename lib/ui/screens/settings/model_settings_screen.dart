@@ -15,7 +15,7 @@ import 'widgets/transcription_section.dart';
 /// Keep both task rows in the same order and grouping in setup and settings.
 List<Widget> modelSections({Widget? disconnected}) => [
   disconnected ?? const TranscriptionSection(),
-  const SizedBox(height: 16),
+  SizedBox(height: AppTheme.cardGap),
   const SummarySection(),
 ];
 
@@ -46,7 +46,7 @@ class ModelSettingsScreen extends ConsumerWidget {
                   action: keys,
                 ),
         ),
-        if (connected) ...[const SizedBox(height: AppTheme.groupGap), keys],
+        if (connected) ...[SizedBox(height: AppTheme.cardGap), keys],
       ],
     );
   }

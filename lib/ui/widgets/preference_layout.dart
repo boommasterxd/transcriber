@@ -8,6 +8,7 @@ import '../../core/theme/hover_icon.dart';
 import 'hover_group.dart';
 import 'keyboard_action_target.dart';
 import 'selection_track.dart';
+import 'surfaces.dart';
 
 /// Follow the tile's controller, including keyboard and restored expansion.
 class PreferenceChevron extends StatelessWidget {
@@ -32,12 +33,14 @@ class PreferenceChevron extends StatelessWidget {
   }
 }
 
-/// Shared by setup, settings and preference dialogs. Rows live on the page;
-/// only the active destination and interactive states paint a background.
+/// Use one card per group in setup and settings. Embedded rows, navigation
+/// and dialog content can reuse the row metrics without another surface.
 class PreferenceLayout extends StatelessWidget {
-  const PreferenceLayout({super.key, required this.child});
+  const PreferenceLayout({super.key, required this.child}) : _card = false;
+  const PreferenceLayout.card({super.key, required this.child}) : _card = true;
 
   final Widget child;
+  final bool _card;
 
   static double get inset => AppRows.inset;
   static double get pageInset => isDesktop ? AppTheme.desktopInset : 10;
@@ -49,6 +52,11 @@ class PreferenceLayout extends StatelessWidget {
       EdgeInsetsDirectional.only(start: inset, end: isDesktop ? 10 : 2);
   static EdgeInsets get padding =>
       EdgeInsets.symmetric(horizontal: inset, vertical: vertical);
+  // Row targets already include most of a card's content inset.
+  static EdgeInsets get cardPadding => EdgeInsets.symmetric(
+    horizontal: AppTheme.cardInset - inset,
+    vertical: AppTheme.cardInset - vertical,
+  );
   static BorderRadius get radius => AppTheme.preferenceRadius;
 
   static Widget focus(Widget row, {bool enabled = true}) =>
@@ -59,13 +67,16 @@ class PreferenceLayout extends StatelessWidget {
       : Padding(padding: const EdgeInsets.only(top: 4), child: text);
 
   @override
-  Widget build(BuildContext context) => HoverGroup.section(
-    context,
-    ListTileTheme(
+  Widget build(BuildContext context) {
+    final rows = ListTileTheme(
       data: AppRows.preferences(context),
       child: Material(type: MaterialType.transparency, child: child),
-    ),
-  );
+    );
+    return HoverGroup.section(
+      context,
+      _card ? SurfaceCard(padding: cardPadding, child: rows) : rows,
+    );
+  }
 }
 
 /// A single, full-width action. Leading and trailing widgets illustrate the
@@ -196,7 +207,7 @@ class PreferenceField extends StatelessWidget {
   );
 }
 
-/// Match the start of the row labels even when a group has no enclosing card.
+/// Align group headings with the content of the card below.
 class PreferenceHeading extends StatelessWidget {
   const PreferenceHeading(this.text, {super.key});
   final String text;
@@ -204,10 +215,10 @@ class PreferenceHeading extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: EdgeInsets.fromLTRB(
-      PreferenceLayout.inset,
+      AppTheme.cardInset,
       AppTheme.groupGap,
-      PreferenceLayout.inset,
-      6,
+      AppTheme.cardInset,
+      AppTheme.rowGap,
     ),
     child: Semantics(
       header: true,

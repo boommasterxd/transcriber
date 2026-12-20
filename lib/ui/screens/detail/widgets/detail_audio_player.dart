@@ -317,39 +317,45 @@ class _DetailAudioPlayerState extends State<DetailAudioPlayer> {
           ? AppLanguage.de
           : AppLanguage.en,
     );
-    return _PlayerSurface(
-      child: MotionSize(
-        alignment: Alignment.center,
-        child: MotionPane(
-          value: _sourceAvailable == false,
-          child: _sourceAvailable == false
-              ? Row(
-                  children: [
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: InlineNotice(strings.audioUnavailable, info: true),
-                    ),
-                    IconButton(
-                      tooltip: strings.retry,
-                      icon: const MotionIcon(AppIcons.refreshCw),
-                      onPressed: () {
-                        setState(() => _sourceAvailable = null);
-                        unawaited(_checkSource());
-                      },
-                    ),
-                  ],
-                )
-              : Row(
+    final missing = _sourceAvailable == false;
+    return MotionSize(
+      alignment: Alignment.center,
+      child: MotionPane(
+        value: missing,
+        child: missing
+            ? _unavailable(strings)
+            : _PlayerSurface(
+                child: Row(
                   children: [
                     _playButton(palette, strings),
                     const SizedBox(width: 14),
                     Expanded(child: _timeline(strings)),
                   ],
                 ),
-        ),
+              ),
       ),
     );
   }
+
+  Widget _unavailable(AppStrings strings) => Padding(
+    padding: EdgeInsets.symmetric(
+      horizontal: AppTheme.cardInset,
+      vertical: isDesktop ? 0 : 4,
+    ),
+    child: Row(
+      children: [
+        Expanded(child: InlineNotice(strings.audioUnavailable, info: true)),
+        IconButton(
+          tooltip: strings.retry,
+          icon: const MotionIcon(AppIcons.refreshCw),
+          onPressed: () {
+            setState(() => _sourceAvailable = null);
+            unawaited(_checkSource());
+          },
+        ),
+      ],
+    ),
+  );
 
   Widget _timeline(AppStrings strings) {
     final total = _effectiveTotal;

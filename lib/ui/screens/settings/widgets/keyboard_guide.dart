@@ -20,7 +20,7 @@ class KeyboardGuide extends ConsumerWidget {
       strings.keyboardGuideDictate,
       strings.keyboardGuideFinish,
     ];
-    return PreferenceLayout(
+    return PreferenceLayout.card(
       child: PreferenceLayout.focus(
         ExpansionTile(
           trailing: const PreferenceChevron(),

@@ -42,7 +42,7 @@ void _registerCaptureModeTests() {
       (tester) async {
         final recorder = await _pumpRecorder(tester);
         final start = find.text('Aufnehmen');
-        final resume = find.text('Fortsetzen');
+        final resume = find.byTooltip('Fortsetzen');
         final scope = ProviderScope.containerOf(tester.element(start));
         RecordingState state() => scope.read(recordingControllerProvider);
         if (heldStart) {
@@ -55,6 +55,7 @@ void _registerCaptureModeTests() {
           await tester.pumpAndSettle();
         }
         expect(state().paused, isTrue);
+        expect(find.byTooltip('Verwerfen'), findsOneWidget);
         await _dragToPause(tester, resume);
         expect(state().paused, isTrue);
         await tester.tap(resume);
@@ -87,6 +88,7 @@ void _registerCaptureModeTests() {
       expect(screen, findsOneWidget);
       expect(find.text('Zum Transkribieren loslassen'), findsOneWidget);
       expect(find.text('Transkribieren'), findsNothing);
+      expect(find.byTooltip('Verwerfen'), findsNothing);
       expect(scope.read(recordingControllerProvider).active, isTrue);
       await gesture.moveBy(const Offset(-40, -80));
       await gesture.up();
@@ -113,6 +115,14 @@ void _registerCaptureModeTests() {
     await tester.pump(const Duration(milliseconds: 600));
     expect(scope.read(recordingControllerProvider).active, isTrue);
     expect(_capturedRuns(scope), isEmpty);
+    await tester.tap(find.byTooltip('Verwerfen'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 450));
+    expect(find.text('Aufnahme verwerfen?'), findsOneWidget);
+    await tester.tap(find.text('Abbrechen'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 450));
+    expect(scope.read(recordingControllerProvider).active, isTrue);
     await tester.tap(find.text('Transkribieren'));
     await _expectTranscribed(tester, scope, recorder);
   });
@@ -167,7 +177,7 @@ void _registerHoldRecoveryTests() {
     final state = scope.read(recordingControllerProvider);
     expect(state.active, isFalse);
     expect(state.path, recorder.path);
-    expect(find.text('Fortsetzen'), findsNothing);
+    expect(find.byTooltip('Fortsetzen'), findsNothing);
     expect(_capturedRuns(scope), isEmpty);
     expect(recorder.stopCalls, 1);
     await tester.tap(find.text('Transkribieren'));

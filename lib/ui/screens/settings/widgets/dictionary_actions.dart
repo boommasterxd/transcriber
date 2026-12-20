@@ -46,42 +46,40 @@ class _DictionaryActionsState extends ConsumerState<DictionaryActions> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          spacing: 8,
-          children: [
-            Expanded(child: _summary(s)),
-            ToolbarGroup([
-              if (!full) ...[
-                ToolbarAction(
-                  AppIcons.plus,
-                  s.wordAdd,
-                  _busy ? null : widget.onAdd,
+        _header(
+          s,
+          ToolbarGroup([
+            if (!full) ...[
+              ToolbarAction(
+                AppIcons.plus,
+                s.wordAdd,
+                _busy ? null : widget.onAdd,
+              ),
+              const ToolbarDivider(),
+            ],
+            if (empty)
+              ToolbarAction(
+                AppIcons.circleQuestionMark,
+                s.dictionaryHelp,
+                () => showDictionaryHelp(context, s),
+              )
+            else ...[
+              ToolbarAction(
+                AppIcons.search,
+                s.wordSearch,
+                _busy ? null : widget.onSearch,
+              ),
+              const ToolbarDivider(),
+              HoverTarget.pill(
+                enabled: !_busy,
+                child: SizedBox.fromSize(
+                  size: AppTheme.controlSize,
+                  child: _menu(s),
                 ),
-                const ToolbarDivider(),
-              ],
-              if (empty)
-                ToolbarAction(
-                  AppIcons.circleQuestionMark,
-                  s.dictionaryHelp,
-                  () => showDictionaryHelp(context, s),
-                )
-              else ...[
-                ToolbarAction(
-                  AppIcons.search,
-                  s.wordSearch,
-                  _busy ? null : widget.onSearch,
-                ),
-                const ToolbarDivider(),
-                HoverTarget.pill(
-                  enabled: !_busy,
-                  child: SizedBox.fromSize(
-                    size: AppTheme.controlSize,
-                    child: _menu(s),
-                  ),
-                ),
-              ],
-            ]),
-          ],
+              ),
+            ],
+          ]),
+          actionCount: empty || full ? 2 : 3,
         ),
         if (full) ...[const SizedBox(height: 10), Text(s.wordFull)],
         if (empty) ...[
@@ -97,6 +95,39 @@ class _DictionaryActionsState extends ConsumerState<DictionaryActions> {
           ),
         ],
       ],
+    );
+  }
+
+  Widget _header(AppStrings s, Widget tools, {required int actionCount}) {
+    final title = Padding(
+      padding: EdgeInsetsDirectional.only(start: AppTheme.cardInset),
+      child: _summary(s),
+    );
+    return LayoutBuilder(
+      builder: (context, bounds) {
+        // Keep enough room for the longest heading word and the counter.
+        final titleWidth = MediaQuery.textScalerOf(context).scale(17) * 5;
+        final toolbarWidth =
+            actionCount * AppTheme.controlExtent + actionCount - 1;
+        final available = bounds.maxWidth - AppTheme.cardInset - toolbarWidth;
+        if (available < titleWidth + 8) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 8,
+            children: [
+              title,
+              Align(alignment: AlignmentDirectional.centerEnd, child: tools),
+            ],
+          );
+        }
+        return Row(
+          spacing: 8,
+          children: [
+            Expanded(child: title),
+            tools,
+          ],
+        );
+      },
     );
   }
 

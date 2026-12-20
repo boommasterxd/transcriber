@@ -54,8 +54,8 @@ class DesktopSetupSection extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _PillPreview(strings, setup: onboarding ? options : null),
-        const SizedBox(height: 8),
-        const DictationModelTile(pill: false),
+        SizedBox(height: AppTheme.cardGap),
+        const PreferenceLayout.card(child: DictationModelTile(pill: false)),
         if (state.hasError)
           LoadFailure(
             message: strings.setupReadFailed,

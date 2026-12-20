@@ -68,7 +68,7 @@ class NoteListItem extends StatelessWidget {
     bool compact,
     bool menuOpen,
   ) {
-    final inset = isDesktop ? 10.0 : 12.0;
+    final inset = isDesktop ? 8.0 : 10.0;
     final mark = isDesktop ? 32.0 : 44.0;
     final gap = isDesktop ? 10.0 : 14.0;
     return Material(
@@ -99,10 +99,7 @@ class NoteListItem extends StatelessWidget {
             ),
           ),
           Padding(
-            padding: EdgeInsets.only(
-              left: compact ? inset : inset + mark + gap,
-              right: inset,
-            ),
+            padding: EdgeInsets.symmetric(horizontal: inset),
             child: AnimatedOpacity(
               curve: AppMotion.fade,
               opacity: isLast || selected ? 0 : 1,

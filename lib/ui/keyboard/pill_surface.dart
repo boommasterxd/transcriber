@@ -193,8 +193,13 @@ class _PillSurfaceState extends State<PillSurface> {
     final paused = state.isPaused;
     final busy = state.isBusy;
     final canStop = state.canTogglePause;
-    final symbol = Builder(
-      builder: (target) => _symbol(target, ready, canStop),
+    final starting = state.phase == DictationPhase.connecting;
+    final symbol = StartupFeedback(
+      pending: starting,
+      builder: (visible) => Builder(
+        builder: (target) =>
+            _symbol(target, ready, canStop, starting && !visible),
+      ),
     );
     final target = canStop && !paused ? slide : null;
     final discard = target == null
@@ -206,7 +211,7 @@ class _PillSurfaceState extends State<PillSurface> {
             target.pauseOnRight ? AppIcons.chevronRight : AppIcons.chevronLeft,
             color: context.palette.action,
           );
-    final ribbon = _ribbon(state, busy);
+    final ribbon = _ribbon(state, busy && !starting);
     final actions = _accessibilityActions(state, canStop);
     final label = ready
         ? '${strings.pillStart}, ${modelName(state.modelId)}, ${strings.dictationTiming(state.mode)}'
@@ -315,7 +320,12 @@ class _PillSurfaceState extends State<PillSurface> {
     );
   }
 
-  Widget _symbol(BuildContext context, bool ready, bool canStop) {
+  Widget _symbol(
+    BuildContext context,
+    bool ready,
+    bool canStop,
+    bool starting,
+  ) {
     final color = context.palette.onControlFill;
     final owner = HoverIntent.of(context);
     return IgnorePointer(
@@ -335,7 +345,13 @@ class _PillSurfaceState extends State<PillSurface> {
                 switchInCurve: AppMotion.fade,
                 switchOutCurve: AppMotion.fade,
                 transitionBuilder: _swapSymbol,
-                child: ready && owner != null
+                child: starting
+                    ? const MotionIcon(
+                        AppIcons.mic,
+                        size: 23,
+                        key: ValueKey('mic'),
+                      )
+                    : ready && owner != null
                     ? HoverIntent(
                         key: const ValueKey('mic'),
                         hovered: owner,

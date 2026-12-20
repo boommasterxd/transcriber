@@ -8,6 +8,7 @@ import '../../../../data/models/app_release.dart';
 import '../../../../state/app_version_provider.dart';
 import '../../../../state/settings_controller.dart';
 import '../../../widgets/preference_layout.dart';
+import '../../../widgets/surfaces.dart';
 import 'release_notes.dart';
 import 'settings_rows.dart';
 
@@ -25,7 +26,9 @@ class ReleaseHistory extends ConsumerWidget {
         ?.value
         .split('+')
         .first;
-    return SliverMainAxisGroup(
+    return SurfaceCard.sliver(
+      context,
+      padding: PreferenceLayout.cardPadding,
       slivers: [
         // Keep Tab and Shift+Tab in the lazy list until its actual boundary.
         FocusTraversalGroup(

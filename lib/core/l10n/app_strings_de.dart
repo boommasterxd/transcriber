@@ -451,7 +451,6 @@ const Map<_StringKey, Object> _deStrings = {
   _StringKey.keyboardTimeoutError:
       'Anbieter antwortet nicht. Versuche es später erneut.',
   _StringKey.keyboardRetry: 'Neues Diktat',
-  _StringKey.keyboardCancel: 'Abbrechen',
   _StringKey.keyboardSwitchBack: 'Vorherige Tastatur',
   _StringKey.keyboardDeleteCharacter: 'Zeichen löschen',
   _StringKey.keyboardSetupEnableTitle: 'Tastatur aktivieren',

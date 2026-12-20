@@ -443,7 +443,6 @@ const Map<_StringKey, Object> _enStrings = {
   _StringKey.keyboardTimeoutError:
       'No response from the provider. Try again later.',
   _StringKey.keyboardRetry: 'New dictation',
-  _StringKey.keyboardCancel: 'Cancel',
   _StringKey.keyboardSwitchBack: 'Previous keyboard',
   _StringKey.keyboardDeleteCharacter: 'Delete character',
   _StringKey.keyboardSetupEnableTitle: 'Enable keyboard',

@@ -1,9 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/l10n/app_strings.dart';
-import '../../core/platform.dart';
 import '../../core/theme/app_icons.dart';
-import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/hover_icon.dart';
 import 'hover_group.dart';
@@ -15,8 +13,7 @@ import 'recording_slide.dart';
 
 enum RecordControlMode { normal, holding, review, preparing }
 
-/// The keyboard keeps discard within reach. In the recorder it lives in the
-/// header, away from the button that sends the completed recording.
+/// Shared action order for the recorder and dictation keyboard.
 class RecordControls extends StatelessWidget {
   const RecordControls({
     super.key,
@@ -47,7 +44,7 @@ class RecordControls extends StatelessWidget {
             : MotionSize(
                 alignment: Alignment.bottomCenter,
                 child: MotionSwap(
-                  value: (mode, mode == RecordControlMode.normal && paused),
+                  value: mode,
                   child: switch (mode) {
                     RecordControlMode.holding => HoldRecordingRow(
                       transcribe: true,
@@ -68,69 +65,27 @@ class RecordControls extends StatelessWidget {
   }
 
   Widget _buttons(BuildContext context) {
-    final palette = context.palette;
     final pauseLabel = paused ? strings.recResume : strings.recPause;
     return HoverGroup(
       child: Row(
         children: [
-          if (compact)
-            HoverTarget.pill(
-              child: IconButton(
-                tooltip: strings.recCancel,
-                onPressed: actions.cancel,
-                icon: const MotionIcon.action(AppIcons.trash2),
-              ),
+          HoverTarget.pill(
+            child: IconButton(
+              tooltip: strings.recCancel,
+              onPressed: actions.cancel,
+              icon: const MotionIcon.action(AppIcons.trash2),
             ),
-          if (!compact && paused && !finished)
-            Expanded(
-              flex: 5,
-              child: Padding(
-                padding: const EdgeInsetsDirectional.only(end: 6),
-                child: HoverTarget.pill(
-                  child: TextButton.icon(
-                    key: actions.resumeKey,
-                    style: palette.resumeAction,
-                    onPressed: actions.togglePause,
-                    icon: MotionIcon(AppIcons.play, size: isDesktop ? 18 : 23),
-                    label: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(pauseLabel),
-                    ),
-                  ),
-                ),
-              ),
-            )
-          else if (!compact)
-            MotionReveal(
-              axis: Axis.horizontal,
-              child: finished
-                  ? null
-                  : Padding(
-                      padding: const EdgeInsetsDirectional.only(end: 6),
-                      child: HoverTarget.pill(
-                        child: IconButton(
-                          tooltip: pauseLabel,
-                          onPressed: actions.togglePause,
-                          style: AppButtons.squareAction,
-                          icon: MotionIcon(
-                            AppIcons.pause,
-                            size: AppTheme.toolbarIconSize,
-                          ),
-                        ),
-                      ),
-                    ),
-            )
-          else
-            const SizedBox(width: 6),
-          Expanded(flex: 6, child: _stopButton(context)),
-          if (compact) ...[
+          ),
+          const SizedBox(width: 6),
+          Expanded(child: _stopButton(context)),
+          if (!finished) ...[
             const SizedBox(width: 6),
             PlaybackSymbol(
               play: paused,
               size: AppTheme.toolbarIconSize,
               button: (icon) => HoverTarget.pill(
                 child: IconButton(
-                  key: actions.resumeKey,
+                  key: compact || paused ? actions.resumeKey : null,
                   tooltip: pauseLabel,
                   onPressed: actions.togglePause,
                   icon: icon,
@@ -159,9 +114,7 @@ class RecordControls extends StatelessWidget {
         );
       }
       return PillButton(
-        icon: large || finished || (paused && !compact)
-            ? null
-            : AppIcons.square,
+        icon: large || finished ? null : AppIcons.square,
         label: label,
         compact: compact,
         onTap: actions.stop,

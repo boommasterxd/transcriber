@@ -24,7 +24,7 @@ class InstallerWelcome extends StatelessWidget {
   Widget build(BuildContext context) {
     final type = Theme.of(context).textTheme;
     return _Page(
-      children: [
+      intro: [
         Align(
           alignment: AlignmentDirectional.centerStart,
           child: Image.asset(
@@ -41,20 +41,18 @@ class InstallerWelcome extends StatelessWidget {
         const SizedBox(height: 24),
         Text(strings.installerIntro, style: type.bodyLarge),
         const SizedBox(height: 24),
-        SurfaceCard(
-          highlighted: true,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(AppIcons.keyRound, color: context.palette.action, size: 19),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(strings.installerKey, style: type.bodyMedium),
-              ),
-            ],
-          ),
-        ),
       ],
+      panel: SurfaceCard(
+        highlighted: true,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(AppIcons.keyRound, color: context.palette.action, size: 19),
+            const SizedBox(width: 12),
+            Expanded(child: Text(strings.installerKey, style: type.bodyMedium)),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -126,23 +124,31 @@ class InstallerOptions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => _Page(
-    preference: status.existing
-        ? null
-        : AppSwitchTile(
-            title: Text(strings.installerShortcut),
-            value: shortcut,
-            onChanged: status.busy ? null : actions.changeShortcut,
-          ),
-    children: [
+    intro: [
       _Heading(strings.installerLocation),
       const SizedBox(height: 12),
       Text(status.existing ? strings.installerExisting : strings.installerUser),
       const SizedBox(height: 20),
-      if (status.existing)
-        SurfaceCard(child: SelectableText(folder.text))
-      else
-        _destination(context),
     ],
+    panel: status.existing
+        ? SurfaceCard(child: SelectableText(folder.text))
+        : PreferenceLayout.card(
+            child: Column(
+              children: [
+                Padding(
+                  padding: PreferenceLayout.padding.copyWith(
+                    bottom: AppTheme.rowGap,
+                  ),
+                  child: _destination(context),
+                ),
+                AppSwitchTile(
+                  title: Text(strings.installerShortcut),
+                  value: shortcut,
+                  onChanged: status.busy ? null : actions.changeShortcut,
+                ),
+              ],
+            ),
+          ),
   );
 
   Widget _destination(BuildContext context) => Semantics(
@@ -186,7 +192,8 @@ class InstallerFinish extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    return _Page(
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Align(
           alignment: AlignmentDirectional.centerStart,
@@ -212,6 +219,11 @@ class InstallerFinish extends StatelessWidget {
         ),
       ],
     );
+    return _Page(
+      panel: failed || launchFailed
+          ? Padding(padding: EdgeInsets.all(AppTheme.cardInset), child: content)
+          : SurfaceCard(child: content),
+    );
   }
 }
 
@@ -227,9 +239,9 @@ class _Heading extends StatelessWidget {
 }
 
 class _Page extends StatelessWidget {
-  const _Page({required this.children, this.preference});
-  final List<Widget> children;
-  final Widget? preference;
+  const _Page({this.intro = const [], required this.panel});
+  final List<Widget> intro;
+  final Widget panel;
 
   static const _gutter = AppTheme.groupGap;
 
@@ -246,21 +258,21 @@ class _Page extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: _gutter),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: children,
-              ),
-            ),
-            // Let the hover and focus surfaces extend into the page gutters.
-            if (preference case final tile?)
+            if (intro.isNotEmpty)
               Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: _gutter - PreferenceLayout.inset,
-                ).copyWith(top: 14),
-                child: PreferenceLayout(child: tile),
+                padding: const EdgeInsets.symmetric(horizontal: _gutter),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: intro,
+                ),
               ),
+            // Align the panel's content with the page heading.
+            Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: _gutter - AppTheme.cardInset,
+              ),
+              child: panel,
+            ),
           ],
         ),
       ),

@@ -4,7 +4,7 @@ import '../../core/platform.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_theme.dart';
 
-/// One self-contained result, preview or status. Ordinary rows stay flat.
+/// One task, result or preview. Group related rows on the same surface.
 class SurfaceCard extends StatelessWidget {
   const SurfaceCard({
     super.key,
@@ -19,19 +19,39 @@ class SurfaceCard extends StatelessWidget {
   final bool highlighted;
   final bool clip;
 
-  /// Slivers use the same surface without wrapping lazy content in a box.
+  /// Decorate the entire group without eagerly building the rows.
+  static Widget sliver(
+    BuildContext context, {
+    required List<Widget> slivers,
+    EdgeInsetsGeometry? padding,
+  }) => DecoratedSliver(
+    decoration: decoration(context),
+    sliver: SliverPadding(
+      padding: padding ?? EdgeInsets.all(AppTheme.cardInset),
+      sliver: SliverMainAxisGroup(slivers: slivers),
+    ),
+  );
+
   static BoxDecoration decoration(
     BuildContext context, {
     bool highlighted = false,
   }) => context.palette.cardSurface(highlighted: highlighted);
 
   @override
-  Widget build(BuildContext context) => Container(
-    padding: padding ?? EdgeInsets.all(AppTheme.cardInset),
-    clipBehavior: clip ? Clip.antiAlias : Clip.none,
-    decoration: decoration(context, highlighted: highlighted),
-    child: child,
-  );
+  Widget build(BuildContext context) {
+    // Keep borders out of layout, including at zero expansion height.
+    final style = decoration(context, highlighted: highlighted);
+    final content = Padding(
+      padding: padding ?? EdgeInsets.all(AppTheme.cardInset),
+      child: child,
+    );
+    return DecoratedBox(
+      decoration: style,
+      child: clip
+          ? ClipRRect(borderRadius: style.borderRadius!, child: content)
+          : content,
+    );
+  }
 }
 
 /// A section heading in the same reading order as its contents.

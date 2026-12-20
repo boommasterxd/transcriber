@@ -51,7 +51,7 @@ class SettingsPage extends StatelessWidget {
                 padding: EdgeInsets.fromLTRB(
                   margin +
                       (embedded
-                          ? inset + PreferenceLayout.inset
+                          ? inset + AppTheme.cardInset
                           : WindowFrame.edge(context)),
                   WindowFrame.top(context, mobile: embedded ? 16 : 8),
                   margin +
