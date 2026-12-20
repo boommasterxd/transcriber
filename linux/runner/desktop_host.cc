@@ -158,6 +158,11 @@ void DesktopHost::RequestField(const std::string& action, bool can_wait) {
   if (show && editor_.CanStart()) return Send("show");
   if (id.empty() && can_wait && DeferFieldRequest(action)) return;
   if (!show && id.empty() && editor_.Selected()) return Send("selectionActive");
+  if (action == "press" && id.empty()) {
+    if (editor_.BlockedField()) return Send("noField");
+    g_autoptr(FlValue) unbound = fl_value_new_string("");
+    return Send("press", unbound);
+  }
   if (id.empty() && editor_.MissingAccessibility()) return Send("editorHidden");
   if (show) return Send("noField");
   const auto* problem = starting ? PasteProblem() : nullptr;

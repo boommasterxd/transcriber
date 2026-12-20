@@ -117,7 +117,7 @@ Speed is specific to the task, provider and model. A paid speed does not follow 
 
 Place the cursor where the words should go. Clear any selection so the text on each side stays intact. Use an ordinary editable field. Passwords and other protected fields can block dictation. Avoid dictating sensitive information, even if an app presents a code field as regular text.
 
-On **Windows and Linux**, press **Ctrl+Shift+D**, speak, then press it again. The floating control is called the **pill**. It shows a draft and inserts the finished text once. If a countdown appears, click in a field and confirm with the checkmark or the shortcut within five minutes. See [desktop dictation](desktop.md#dictation) for hold-to-talk, switching windows, shortcut settings and help with browsers.
+On **Windows and Linux**, press **Ctrl+Shift+D**, speak, then press it again. The floating control is called the **pill**. It shows a draft while you speak. If you started without a text field, the pill waits after you stop. Click in a field and confirm with the checkmark or the shortcut within five minutes, or choose the bin to discard the text. See [desktop dictation](desktop.md#dictation) for hold-to-talk, switching windows, shortcut settings and help with browsers.
 
 Dictation creates no audio file, library note or summary. It ends after eight minutes of dictation, one minute paused or one minute without microphone data. Check the result in the receiving app before you send it.
 

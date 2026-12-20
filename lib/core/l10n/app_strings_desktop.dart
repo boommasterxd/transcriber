@@ -50,13 +50,13 @@ extension DesktopLabels on AppStrings {
           : 'Pick a shortcut or show the pill in text fields.';
     }
     return isDe
-        ? 'Nach der Einrichtung im Textfeld $key drücken.'
-        : 'After setup, press $key in a text field.';
+        ? 'Nach der Einrichtung mit $key diktieren, auch ohne Textfeld.'
+        : 'After setup, press $key to dictate, even without a text field.';
   }
 
   String get setupDictateStop => isDe
-      ? 'Sprich und klicke auf Stopp, um den Text am Cursor einzufügen.'
-      : 'Speak, then click Stop to insert the text at the cursor.';
+      ? 'Ohne Textfeld hast du nach dem Stopp fünf Minuten zum Einfügen.'
+      : 'If you start without a text field, you have five minutes to insert the text after stopping.';
   String get desktopLauncher => isDe
       ? 'AppImage im App-Menü anzeigen'
       : 'Show AppImage in applications menu';

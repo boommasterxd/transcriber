@@ -31,6 +31,7 @@ class Editor {
   bool NeedsPaste() const { return needs_paste_; }
   bool Active() const { return target_ != nullptr; }
   bool Selected() const { return selected_; }
+  bool BlockedField() const { return blocked_field_; }
   bool MissingAccessibility() const;
   void Revoke() { Lost(); }
   InsertResult Commit(const std::string& id, const char* text, bool clipboard);
@@ -64,6 +65,7 @@ class Editor {
   bool missed_check_ = false;
   bool dismissed_ = false;
   bool selected_ = false;
+  bool blocked_field_ = false;
   AtspiEventListener* listener_ = nullptr;
   AtspiAccessible* focused_ = nullptr;
   AtspiAccessible* window_ = nullptr;

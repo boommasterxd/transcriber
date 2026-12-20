@@ -105,7 +105,7 @@ final class DesktopDictation extends ChangeNotifier {
       unawaited(DesktopInsertion.release(id));
       return;
     }
-    if (id.isEmpty) {
+    if (id.isEmpty && click) {
       _message('unsupported');
       return;
     }
@@ -114,7 +114,7 @@ final class DesktopDictation extends ChangeNotifier {
     _notice = null;
     _error = null;
     final platform = DesktopDictationPlatform(
-      id,
+      id.isEmpty ? DesktopDictationPlatform.withoutField : id,
       clipboard: clipboard,
       onPreview: notifyListeners,
     );

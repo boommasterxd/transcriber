@@ -14,6 +14,9 @@ import 'desktop_insertion.dart';
 
 /// The recording outlives its initial field. Composition stays in the pill.
 final class DesktopDictationPlatform implements DictationPlatform {
+  // Native field IDs are numeric or "app". This session never owns a field.
+  static const withoutField = 'unbound';
+
   DesktopDictationPlatform(this.id, {required this.clipboard, this.onPreview});
 
   final void Function()? onPreview;
@@ -54,7 +57,9 @@ final class DesktopDictationPlatform implements DictationPlatform {
     _initialField?.close();
     _preview = '';
     _pending = null;
-    unawaited(_insertion?.close() ?? DesktopInsertion.release(id));
+    if (id != withoutField) {
+      unawaited(_insertion?.close() ?? DesktopInsertion.release(id));
+    }
   }
 
   // Validate at activation, before reading settings and negotiating a model.
@@ -65,14 +70,16 @@ final class DesktopDictationPlatform implements DictationPlatform {
       _initialField = AppInsertion.capture();
       if (_initialField == null) return false;
     }
-    final validation = DesktopHost.channel.invokeMethod<bool>('validate', id);
+    final validation = id == withoutField
+        ? Future.value(true)
+        : DesktopHost.channel.invokeMethod<bool>('validate', id);
     _microphone ??= DesktopMicrophone(() => _recorder ??= AudioRecorder());
     _activated = await validation == true && _owns(id);
     return _activated;
   }
 
   void prepareInsertion({required bool automatic}) {
-    if (!_revoked) {
+    if (!_revoked && id != withoutField) {
       _insertion ??= DesktopInsertion.atStop(
         id,
         automatic: automatic,
@@ -169,14 +176,16 @@ final class DesktopDictationPlatform implements DictationPlatform {
     final insertion = _insertion;
     if (!_owns(sessionId) ||
         _committed ||
-        insertion == null ||
+        (insertion == null && id != withoutField) ||
         text.isEmpty ||
         text.length > LiveTranscriptionLimits.maximumTranscriptCharacters ||
         text.contains('\u0000')) {
       return false;
     }
     _committed = true;
-    final result = await insertion.insert(() => text, clipboard: clipboard);
+    final result = insertion == null
+        ? InsertionResult.notSent
+        : await insertion.insert(() => text, clipboard: clipboard);
     _preview = '';
     if (_revoked) return false;
     if (result == InsertionResult.notSent) _pending = text;

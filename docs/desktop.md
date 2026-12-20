@@ -108,9 +108,9 @@ If the desktop preferences JSON is malformed, the library can still open. Transc
 ## Dictation
 
 1. Open **Set up the dictation pill** during setup or **Settings → Dictation** later. Keep **Ctrl+Shift+D** or choose **Start and stop dictation**, press a new combination and select **Apply**. You can also clear it.
-2. Click in an editable field with no text selected. Tap the shortcut once to start and again to finish. For hold-to-talk, hold it for at least 350 ms and release to finish.
+2. Tap the shortcut once to start and again to finish. For hold-to-talk, hold it for at least 350 ms and release to finish. You can start before choosing a field. For direct insertion, first click in an editable field with no text selected.
 3. Watch the floating pill. A live model shows the latest five lines and can revise earlier words. A file model may wait until you finish. Pause and resume as needed. The bin discards the take. It cannot recall audio already sent.
-4. Stop to insert the draft once. You can scroll, take a screenshot or switch windows during dictation. Transcriber tries the original field in the active window first. Otherwise, a manual stop can use the supported field focused when you stop. An automatic stop can only use the verified original field.
+4. If you started without a field, stopping starts the countdown, even if you clicked in a field while speaking. If you started in a field, Transcriber tries the original field in the active window first. Otherwise, a manual stop can use the supported field focused when you stop. An automatic stop can only use the verified original field.
 
 **If you see a countdown**, click where the words belong and choose the checkmark or press the shortcut again. You have **five minutes** before the text expires. Choose the bin to discard the waiting text.
 

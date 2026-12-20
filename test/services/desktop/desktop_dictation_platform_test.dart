@@ -69,16 +69,20 @@ void main() {
   );
 
   for (final platform in [TargetPlatform.linux, TargetPlatform.windows]) {
+    test('$platform shortcut without a field waits for confirmation', () async {
+      debugDefaultTargetPlatformOverride = platform;
+      _watchRecorder(messenger, plugin);
+      await _checkUnboundTake();
+      expect(prepared, isEmpty);
+      expect(writes, isEmpty);
+    });
+
     test('$platform never captures audio or edits a revoked take', () async {
       debugDefaultTargetPlatformOverride = platform;
       final methods = _watchRecorder(messenger, plugin);
       await _checkActivation(take, messenger);
-      expect(
-        methods,
-        platform == TargetPlatform.windows
-            ? ['create', 'hasPermission']
-            : isEmpty,
-      );
+      final windows = platform == TargetPlatform.windows;
+      expect(methods, windows ? ['create', 'hasPermission'] : isEmpty);
     });
   }
 
@@ -100,6 +104,23 @@ void main() {
     expect(await take.commitText('first', 'final'), isFalse);
     expect(writes, hasLength(1));
   });
+}
+
+Future<void> _checkUnboundTake() async {
+  const id = DesktopDictationPlatform.withoutField;
+  final take = DesktopDictationPlatform(id, clipboard: true);
+  try {
+    expect(await take.activate(), isTrue);
+    expect(await take.setComposingText(id, 'draft'), isTrue);
+    take.prepareInsertion(automatic: false);
+    take.prepareInsertion(automatic: true);
+    expect(await take.commitText(id, 'corrected'), isTrue);
+    expect(await take.commitText(id, 'duplicate'), isFalse);
+    expect(take.takePendingText(), 'corrected');
+    expect(take.takePendingText(), isNull);
+  } finally {
+    await take.close();
+  }
 }
 
 Future<String> _previewCorrection(DesktopDictationPlatform take) async {

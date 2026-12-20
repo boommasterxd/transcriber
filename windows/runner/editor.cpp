@@ -228,6 +228,7 @@ void Editor::Press(const std::string& action, bool clipboard) {
       [this, focus, token, clipboard, outcome](EditorTarget& target) {
         if (token != epoch_) return false;
         if (!target.Capture(focus)) {
+          if (*outcome == "press" && target.NoField()) return false;
           *outcome = target.HasSelection() ? "selectionActive" : "noField";
           return false;
         }

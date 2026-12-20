@@ -306,6 +306,9 @@ class _DesktopGateState extends ConsumerState<DesktopGate>
       _dictation.busy(id);
       return;
     }
+    if (!click && id == AppDictationFocus.id && !AppDictationFocus.inEditor) {
+      id = '';
+    }
     if (_missingField(id)) return;
     _dictation.press(
       id,

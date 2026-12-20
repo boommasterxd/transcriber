@@ -41,12 +41,13 @@ bool ProtectedId(IUIAutomationElement* field) {
   return block;
 }
 
-bool IsSupportedField(IUIAutomationElement* field) {
+bool IsSupportedField(IUIAutomationElement* field, bool* no_field) {
   CONTROLTYPEID type = 0;
-  return SUCCEEDED(field->get_CurrentControlType(&type)) &&
-         (type == UIA_EditControlTypeId || type == UIA_DocumentControlTypeId ||
-          type == UIA_SpinnerControlTypeId || type == UIA_ComboBoxControlTypeId) &&
-         Unprotected(field) && !ProtectedId(field);
+  if (FAILED(field->get_CurrentControlType(&type)) || ProtectedId(field))
+    return false;
+  *no_field = type != UIA_EditControlTypeId && type != UIA_DocumentControlTypeId &&
+              type != UIA_SpinnerControlTypeId && type != UIA_ComboBoxControlTypeId;
+  return !*no_field && Unprotected(field);
 }
 
 bool MayLeaveControl(HWND current) {
@@ -129,7 +130,7 @@ bool EditorTarget::NativeCaret(DWORD* position) {
 bool EditorTarget::CheckElement(const Element& element, Range* range) {
   BOOL enabled = FALSE;
   BOOL focused = FALSE;
-  if (!IsSupportedField(element.Get())) return false;
+  if (!IsSupportedField(element.Get(), &no_field_)) return false;
   // Standard Edit controls own an HWND. GUIThreadInfo and IsWindowEnabled
   // identify that exact control, even if the UIA focus proxy is a parent pane.
   if (native_) return true;
@@ -150,7 +151,10 @@ bool EditorTarget::CheckElement(const Element& element, Range* range) {
              TextPatternRangeEndpoint_Start, range->Get(),
              TextPatternRangeEndpoint_End, &distance));
   selected_ = checked && distance != 0;
-  return checked && !selected_ && Editable(element.Get(), range->Get());
+  if (selected_) return false;
+  if (checked && Editable(element.Get(), range->Get())) return true;
+  no_field_ = checked || !text || count == 0;
+  return false;
 }
 
 bool EditorTarget::ReadFocus(Element* element, Range* range, DWORD* offset) {
@@ -168,6 +172,7 @@ bool EditorTarget::ReadFocus(Element* element, Range* range, DWORD* offset) {
 
 bool EditorTarget::Capture(HWND expected) {
   Reset();
+  no_field_ = false;
   selected_ = false;
   if (!expected || !Connect()) return false;
   focus_ = expected;

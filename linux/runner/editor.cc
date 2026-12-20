@@ -105,9 +105,15 @@ bool Editor::CanStart() {
 
 std::string Editor::Begin() {
   selected_ = false;
+  blocked_field_ = false;
   if (target_) return session_;
   g_autoptr(AtspiAccessible) object = Resolve();
   const auto id = Bind(object, true);
+  if (id.empty() && object) {
+    blocked_field_ = field::HasState(object, ATSPI_STATE_EDITABLE) ||
+                     atspi_accessible_get_role(object, nullptr) ==
+                         ATSPI_ROLE_PASSWORD_TEXT;
+  }
   if (!id.empty()) {
     g_set_object(&origin_, object);
     g_set_object(&origin_window_, window_);

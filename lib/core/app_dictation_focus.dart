@@ -5,6 +5,12 @@ import 'package:flutter/widgets.dart';
 final class AppDictationFocus extends FocusNode {
   static const id = 'app';
 
+  // Distinguish an empty workspace from a credential field or a selection.
+  static bool get inEditor =>
+      FocusManager.instance.primaryFocus?.context
+          ?.findAncestorWidgetOfExactType<EditableText>() !=
+      null;
+
   static EditableTextState? get current {
     final node = FocusManager.instance.primaryFocus;
     if (node is! AppDictationFocus || !node.hasPrimaryFocus) return null;

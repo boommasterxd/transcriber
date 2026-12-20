@@ -16,6 +16,7 @@ class EditorTarget {
   bool Capture(HWND expected);
   bool Matches();
   bool HasSelection() const { return selected_; }
+  bool NoField() const { return no_field_; }
   bool NeedsPaste() const { return !native_; }
   bool ReturnFocus(HWND current, const std::function<bool()>& live);
   InsertResult Insert(HWND owner, const std::wstring& text, bool use_clipboard,
@@ -38,6 +39,7 @@ class EditorTarget {
   Element field_;
   Range caret_;
   bool selected_ = false;
+  bool no_field_ = false;
   bool native_ = false;
   DWORD offset_ = 0;
   DWORD_PTR length_ = 0;
