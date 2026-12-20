@@ -231,7 +231,9 @@ Open the compact pill, dismiss it and reopen it while it closes. The pill should
 
 Dictate enough text to fill at least six lines. Check that the controls stay still and remain clickable, the lines scroll together through a fixed fade below the top margin and the newest words remain readable. Drag the pill by the text. Check that the final insertion includes words that have left the preview.
 
-Start a new take with a short phrase. Inspect the first line frame by frame, including the first pixel of growth. The pill should start compact and grow to one line without briefly returning to the previous height. Repeat with larger type, with reduced motion and immediately after dismissing the previous take.
+Start a new take with a short phrase. Inspect the first line frame by frame, including the first pixel of growth. The pill should start compact and grow to one line without briefly returning to the previous height. The first line and each new line should become readable as soon as the full letters fit, while the pill finishes expanding. Repeat with larger type, with reduced motion and immediately after dismissing the previous take.
+
+To isolate preview latency, replay timed synthetic drafts. Measure from receipt of each draft to the first legible frame. Check the first line, words on an existing line and a line break separately. A stopwatch started when speech begins also measures audio capture, transmission and recognition. A final result received after stopping can reach the editor without appearing in the live draft.
 
 The Linux package check runs a GTK editor in a separate process on a private X11 display and accessibility bus. It focuses the field before the listener starts, checks one insertion in the middle of existing text and switches to a password field during the next take. A second fixture checks that a late notification from a different window leaves the active field intact. It then reports simultaneous focus in a web page and the native toolbar. It checks that an old take cannot write, that preview preserves the selected address and that a fresh take appends to it.
 

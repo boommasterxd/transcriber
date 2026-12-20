@@ -120,14 +120,18 @@ class ImeMethodHandler(
         return if (deleted || connection.sendDeleteKey()) 1 else 0
     }
 
-    private fun switchBack(): Boolean = if (service == null) {
-        false
-    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-        service.switchToPreviousInputMethod()
-    } else {
-        val token = service.window.window?.attributes?.token
-        token != null && service.getSystemService(InputMethodManager::class.java)
-            .switchToLastInputMethod(token)
+    private fun switchBack(): Boolean {
+        val ime = service?.takeIf { it.isInputViewShown } ?: return false
+        val manager = ime.getSystemService(InputMethodManager::class.java)
+        val switched = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            ime.switchToPreviousInputMethod()
+        } else {
+            val token = ime.window.window?.attributes?.token
+            token != null && manager.switchToLastInputMethod(token)
+        }
+        // Android may have no usable previous keyboard, for example after it was disabled.
+        if (!switched) manager.showInputMethodPicker()
+        return switched
     }
 
     private companion object {

@@ -13,6 +13,7 @@ import '../../../../state/note_summary_controller.dart';
 import '../../../widgets/hover_group.dart';
 import '../../../widgets/motion_transition.dart';
 import '../../../widgets/segmented_control.dart';
+import '../../../widgets/tab_slide.dart';
 import 'detail_audio_player.dart';
 import 'detail_transcript_block.dart';
 import 'note_content_widgets.dart';
@@ -104,24 +105,7 @@ class NoteReaderState extends ConsumerState<NoteReader>
     _reveal.value = 1;
     _openingOverview = false;
     _outgoingStatus = null;
-    if (_transcript == _requestedTranscript) return;
     _transcript = _requestedTranscript;
-    if (!_transcript) _overviewReady = false;
-    final scroll = _reader;
-    if (scroll == null || !scroll.hasClients || _pinnedOffset <= 0) return;
-    final target = (scroll.offset - _pinnedOffset).clamp(0.0, double.infinity);
-    final id = _note.id;
-    final tab = _transcript;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted &&
-          _note.id == id &&
-          _requestedTranscript == tab &&
-          _reader == scroll &&
-          scroll.hasClients &&
-          !widget.split) {
-        scroll.jumpTo(target.clamp(0.0, scroll.position.maxScrollExtent));
-      }
-    });
   }
 
   // User intent outlives a clipboard confirmation or a scroll back to the top.
@@ -152,7 +136,7 @@ class NoteReaderState extends ConsumerState<NoteReader>
     super.didUpdateWidget(oldWidget);
     if (!_keepTranscript(oldWidget)) _transcriptColumn = null;
     if (widget.split != oldWidget.split || _note.id != oldWidget.note.id) {
-      // Stop an in-flight tab switch before its delayed scroll adjustment.
+      // Settle automatic summary changes before switching layouts.
       _outgoingStatus = null;
       _openingOverview = false;
       _reveal.value = 1;
@@ -244,44 +228,58 @@ class NoteReaderState extends ConsumerState<NoteReader>
     topHeight: 8,
     builder: (context, controller) {
       _reader = controller;
+      final sides = EdgeInsets.only(
+        left: AppTheme.gutter + widget.columns.margin,
+        right: widget.split
+            ? AppTheme.gutter / 2
+            : AppTheme.gutter + widget.columns.margin,
+      );
       final view = CustomScrollView(
         controller: controller,
         slivers: [
-          SliverPadding(
-            padding: EdgeInsets.fromLTRB(
-              AppTheme.gutter + widget.columns.margin,
-              11,
-              widget.split
-                  ? AppTheme.gutter / 2
-                  : AppTheme.gutter + widget.columns.margin,
-              24,
-            ),
-            sliver: SliverMainAxisGroup(
-              slivers: [
-                SelectionContainer.disabled(
-                  child: SliverToBoxAdapter(
+          SliverMainAxisGroup(
+            slivers: [
+              SelectionContainer.disabled(
+                child: SliverToBoxAdapter(
+                  child: Padding(
+                    padding: sides.copyWith(top: 11),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: _intro(phase),
                     ),
                   ),
                 ),
-                if (widget.split && _hasOverview && _outgoingStatus == null)
-                  const SliverToBoxAdapter(child: SizedBox(height: 14))
-                else
-                  SelectionContainer.disabled(
-                    child: SliverFadeTransition(
+              ),
+              if (widget.split && _hasOverview && _outgoingStatus == null)
+                const SliverToBoxAdapter(child: SizedBox(height: 14))
+              else
+                SelectionContainer.disabled(
+                  child: SliverPadding(
+                    padding: sides,
+                    sliver: SliverFadeTransition(
                       opacity: widget.split
                           ? _reveal
                           : kAlwaysCompleteAnimation,
                       sliver: _sectionControl(context, controller, phase),
                     ),
                   ),
-                // Clip scrolling content at the header's actual lower edge.
-                // The page gradient stays visible around the pill throughout.
-                SliverClipRect(sliver: _readingContent(context)),
-              ],
-            ),
+                ),
+              // Clip at the pinned header and the actual pane edges. The
+              // reading margins travel with each page, not with the viewport.
+              SliverClipRect(
+                sliver: TabSlide.sliver(
+                  index: widget.split || !_hasOverview || _openingOverview
+                      ? null
+                      : _transcript
+                      ? 1
+                      : 0,
+                  child: SliverPadding(
+                    padding: sides.copyWith(bottom: 24),
+                    sliver: _readingContent(context),
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       );
@@ -374,6 +372,8 @@ class NoteReaderState extends ConsumerState<NoteReader>
         (_hasOverview || widget.automaticSummary != null) &&
         MediaQuery.heightOf(context) >= 440 &&
         MediaQuery.textScalerOf(context).scale(14) <= 21;
+    final showTabs = _hasOverview && _outgoingStatus == null && !widget.split;
+    final keepReadingPosition = _openingOverview || _overviewReady;
     // Keep a touched paragraph under the finger until the reader opens the
     // overview. Otherwise retire the outgoing row as soon as its fade ends.
     final control = MotionSize(
@@ -382,15 +382,15 @@ class NoteReaderState extends ConsumerState<NoteReader>
           minHeight: _overviewReady ? _readingHeight : 0,
         ),
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 14),
+          padding: EdgeInsets.symmetric(
+            vertical: showTabs && !keepReadingPosition ? 20 : 14,
+          ),
           child: Align(
             alignment: Alignment.topCenter,
             heightFactor: 1,
             child: ReaderSectionControl(
               tabs: widget.split ? null : _tabs(controller),
-              action: _hasOverview && _outgoingStatus == null
-                  ? null
-                  : _summaryAction(phase),
+              action: showTabs ? null : _summaryAction(phase),
             ),
           ),
         ),
@@ -443,39 +443,17 @@ class NoteReaderState extends ConsumerState<NoteReader>
     );
   }
 
-  Future<void> _select(bool transcript, ScrollController scroll) async {
+  void _select(bool transcript, ScrollController scroll) {
     if (_openingOverview && transcript) return markReading();
     if (_requestedTranscript == transcript) return;
-    final reduced = MediaQuery.disableAnimationsOf(context);
-    setState(() => _requestedTranscript = transcript);
-    if (!reduced) {
-      try {
-        await _reveal
-            .animateBack(0, duration: AppMotion.press, curve: AppMotion.fade)
-            .orCancel;
-      } on TickerCanceled {
-        return;
-      }
-    }
-    if (!mounted || _requestedTranscript != transcript) return;
-    // Realign only while the paragraphs are invisible. The pinned control and
-    // audio player remain in the same viewport, even on very long transcripts.
     final offset = _pinnedOffset;
     if (offset > 0 && scroll.hasClients) {
       scroll.jumpTo((scroll.offset - offset).clamp(0, double.infinity));
     }
     setState(() {
-      _transcript = transcript;
+      _reveal.value = 1;
+      _requestedTranscript = _transcript = transcript;
       if (!transcript) _overviewReady = false;
     });
-    if (reduced) {
-      _reveal.value = 1;
-    } else {
-      _reveal.animateTo(
-        1,
-        duration: AppMotion.feedback,
-        curve: AppMotion.enter,
-      );
-    }
   }
 }

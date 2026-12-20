@@ -14,6 +14,7 @@ import '../../../widgets/state_message.dart';
 import '../../../widgets/motion_transition.dart';
 import '../../../widgets/preference_layout.dart';
 import '../../../widgets/segmented_control.dart';
+import '../../../widgets/tab_slide.dart';
 import '../api_keys_screen.dart';
 import 'dictation_model_tile.dart';
 import 'dictation_preview.dart';
@@ -32,11 +33,13 @@ class KeyboardSection extends ConsumerStatefulWidget {
     super.key,
     this.pill = false,
     this.onboarding = false,
+    this.paneWidth,
     this.platform = const KeyboardSettingsPlatform(),
   });
 
   final bool pill;
   final bool onboarding;
+  final double? paneWidth;
   final KeyboardSettingsPlatform platform;
 
   @override
@@ -102,35 +105,48 @@ class _KeyboardSectionState extends ConsumerState<KeyboardSection> {
               ),
               const SizedBox(height: 12),
             ],
-            _preview(strings, input),
-            SizedBox(height: AppTheme.cardGap),
-            if (!pill || status?.pill != null) ...[
-              PreferenceLayout.card(child: DictationModelTile(pill: pill)),
-              SizedBox(height: AppTheme.cardGap),
-            ],
-            if (actions.failed)
-              LoadFailure(
-                message: strings.setupReadFailed,
-                icon: AppIcons.mic,
-                strings: strings,
-                retry: actions.refresh,
-              )
-            else if (waiting)
-              ContentLoading(
-                label: strings.loading,
-                shape: LoadingShape.settings,
-              )
-            else if (pill && status.pill == null)
-              StateMessage(
-                icon: AppIcons.smartphone,
-                title: strings.pillUnavailable,
-              )
-            else
-              ..._instructions(strings, status, actions, mic, input),
-            if (!pill && (actions.failed || !waiting)) ...[
-              SizedBox(height: AppTheme.cardGap),
-              const KeyboardGuide(),
-            ],
+            TabSlide(
+              paneWidth: widget.paneWidth,
+              index: widget.onboarding && status?.pill != null
+                  ? input.index
+                  : null,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _preview(strings, input),
+                  SizedBox(height: AppTheme.cardGap),
+                  if (!pill || status?.pill != null) ...[
+                    PreferenceLayout.card(
+                      child: DictationModelTile(pill: pill),
+                    ),
+                    SizedBox(height: AppTheme.cardGap),
+                  ],
+                  if (actions.failed)
+                    LoadFailure(
+                      message: strings.setupReadFailed,
+                      icon: AppIcons.mic,
+                      strings: strings,
+                      retry: actions.refresh,
+                    )
+                  else if (waiting)
+                    ContentLoading(
+                      label: strings.loading,
+                      shape: LoadingShape.settings,
+                    )
+                  else if (pill && status.pill == null)
+                    StateMessage(
+                      icon: AppIcons.smartphone,
+                      title: strings.pillUnavailable,
+                    )
+                  else
+                    ..._instructions(strings, status, actions, mic, input),
+                  if (!pill && (actions.failed || !waiting)) ...[
+                    SizedBox(height: AppTheme.cardGap),
+                    const KeyboardGuide(),
+                  ],
+                ],
+              ),
+            ),
           ],
         );
       },
@@ -149,7 +165,10 @@ class _KeyboardSectionState extends ConsumerState<KeyboardSection> {
         widget.onboarding ? strings.setupKeyboardHint : strings.keyboardMode,
     };
     return MotionSize(
-      child: DictationPreview(pill: input != _Input.keyboard, title: title),
+      child: DictationPreview(
+        title: title,
+        pillDraft: input == _Input.keyboard ? null : strings.dictationResult,
+      ),
     );
   }
 

@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart' show StringCharacters;
 import 'package:record/record.dart';
 
 import '../../core/app_dictation_focus.dart';
@@ -9,6 +8,7 @@ import '../audio/desktop_microphone.dart';
 import '../audio/pcm_level.dart';
 import '../dictation/dictation_platform.dart';
 import '../dictation/live_transcription.dart';
+import '../dictation/pill_preview.dart';
 import 'desktop_host.dart';
 import 'desktop_insertion.dart';
 
@@ -147,26 +147,18 @@ final class DesktopDictationPlatform implements DictationPlatform {
   }
 
   @override
-  Future<bool> setComposingText(String sessionId, String text) async {
+  Future<bool> setComposingText(
+    String sessionId,
+    String text, {
+    int draftLength = 0,
+  }) async {
     if (!_owns(sessionId)) return false;
-    final next = _pillPreview(text);
+    final next = pillPreview(text, draftLength);
     if (_preview == next) return true;
     _preview = next;
     onPreview?.call();
     return true;
   }
-
-  // Only keep the visible tail. Meter ticks can reuse it without reformatting
-  // the same draft. The controller supplies the complete text at commit.
-  static String _pillPreview(String text) {
-    const limit = 384;
-    final tail = text.length <= limit
-        ? text
-        : text.substring(text.length - limit).characters.skip(1).toString();
-    return tail.trim().replaceAll(_spaces, ' ');
-  }
-
-  static final _spaces = RegExp(r'\s+');
 
   @override
   Future<bool> clearComposingText(String sessionId) =>

@@ -15,7 +15,6 @@ class DialogHeading extends StatelessWidget {
     required this.symbol,
     this.action,
     this.destructive = false,
-    this.closeLabel,
   }) : _progress = false;
 
   DialogHeading.icon(
@@ -33,7 +32,6 @@ class DialogHeading extends StatelessWidget {
   }) : title = Text(label),
        symbol = MotionIcon(icon),
        action = null,
-       closeLabel = null,
        _progress = true;
 
   final Widget title;
@@ -41,9 +39,6 @@ class DialogHeading extends StatelessWidget {
   final Widget? action;
   final bool destructive;
   final bool _progress;
-
-  /// Always show a close button when a sheet has its own explicit dismissal.
-  final String? closeLabel;
 
   static const _titleGap = 12.0;
   static const _buttonGap = 8.0;
@@ -105,11 +100,11 @@ class DialogHeading extends StatelessWidget {
 
   List<Widget> _controls(BuildContext context) => [
     ?action,
-    if (!_progress && (isDesktop || closeLabel != null))
+    // Mobile sheets share a drag handle. Only desktop dialogs have a close icon.
+    if (!_progress && isDesktop)
       IconCircleButton(
         icon: AppIcons.x,
-        semanticLabel:
-            closeLabel ?? MaterialLocalizations.of(context).closeButtonLabel,
+        semanticLabel: MaterialLocalizations.of(context).closeButtonLabel,
         onTap: () => Navigator.of(context).maybePop(),
       ),
   ];

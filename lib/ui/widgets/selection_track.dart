@@ -93,6 +93,13 @@ class _SelectionTrackState extends State<SelectionTrack>
   RRect? _bounds() {
     final row = target;
     if (row == null || !row.mounted) return null;
+    // An entering row already carries its own highlight. Its unclipped
+    // bounds are not a stable destination while its section expands.
+    if (widget.onCards) {
+      final reveal = row.context
+          .findAncestorWidgetOfExactType<SizeTransition>();
+      if (reveal != null && !reveal.sizeFactor.isCompleted) return null;
+    }
     final box = row.context.findRenderObject() as RenderBox?;
     final root = context.findRenderObject() as RenderBox?;
     if (box == null ||

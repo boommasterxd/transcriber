@@ -6,7 +6,14 @@ import 'remote_provider.dart';
 
 typedef CleanupEditor = ({RemoteProviderId provider, String modelId});
 
-enum CleanupMode { off, automatic, advanced }
+enum CleanupMode {
+  off,
+  automatic,
+  advanced;
+
+  /// Optional editing follows recognition. Only Off requests verbatim ASR.
+  bool get useSmartRecognition => this != off;
+}
 
 enum TranscriptFormat { standard, structured, markdown }
 

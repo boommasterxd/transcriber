@@ -10,7 +10,7 @@ void _registerSpeechConfigurationTest() {
     await repository.saveSpeechPreferences(speech);
     await controller.start();
     final first = configurations.single;
-    expect(first.speech.dictation, CleanupMode.off);
+    expect(first.speech.dictation, CleanupMode.automatic);
     expect(first.speech.words, speech.words);
     expect(first.credentials.cleanup, isEmpty);
     await controller.stop();
@@ -236,7 +236,7 @@ Future<void> _verifyBufferedSession({required bool pill}) async {
   controller = DictationController(
     settingsRepository: repository,
     platform: platform,
-    appendConfirmed: pill,
+    pill: pill,
   );
   await controller.initialize();
   var calls = 0;

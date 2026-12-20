@@ -99,7 +99,8 @@ internal class PillPlacement(private val context: Context) {
         // Keep the texture stable across pill states while reserving room for enlarged text.
         val fontScale = context.resources.configuration.fontScale.coerceAtLeast(1f)
         val availableHeight = if (vertical < 0f) {
-            (area.height() - bottomGap).coerceAtLeast(dp(baseHeight))
+            val oneLine = dp(controlsAndInsets) + (dp(draftLine) * fontScale).roundToInt()
+            (area.height() - bottomGap).coerceAtLeast(oneLine)
         } else {
             area.height()
         }
@@ -127,8 +128,14 @@ internal class PillPlacement(private val context: Context) {
     private fun dp(value: Int) = (value * context.resources.displayMetrics.density).roundToInt()
 
     private companion object {
-        const val maxWidth = 328
-        const val baseHeight = 96
+        // Flutter keeps one transparent surface for the controls and up to
+        // five preview lines. Only the painted face accepts input.
+        const val maxWidth = 410
+        const val baseHeight = 220
+
+        // Flutter needs a 56dp bar, two 9dp shadows and at least 8dp above the draft.
+        const val controlsAndInsets = 84
+        const val draftLine = 22
         const val shadowX = 10
         const val shadowY = 9
         const val edgeGap = 3

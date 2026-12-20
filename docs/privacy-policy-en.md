@@ -72,7 +72,7 @@ The dictation keyboard uses cursor and selection positions to insert recognized 
 
 #### Dictation pill on Android
 
-To use the optional dictation pill, enable Transcriber’s accessibility service in Android. It checks the type of the active input field and whether the keyboard is visible on your device. It does not read existing text from the field. During live dictation, the service inserts confirmed text segments into the active field as you speak. If you cancel, text already inserted remains in the field. For other models, the service inserts the text only after recording ends. The app stores the pill’s position on your device. You can disable the service at any time in Android.
+To use the optional dictation pill, enable Transcriber’s accessibility service in Android. It checks the type of the active input field and whether the keyboard is visible on your device. It does not read existing text from the field. During live dictation, you see a draft in the pill. The service inserts the text into the active field only after recording ends. If you cancel dictation before then, no text is inserted. The app stores the pill’s position on your device. You can disable the service at any time in Android.
 
 #### Dictation on Linux and Windows
 

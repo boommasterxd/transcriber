@@ -1,6 +1,31 @@
 part of 'processing_controller_test.dart';
 
+Future<void> _discardWhileSummarizing() async {
+  final harness = await _Harness.create();
+  addTearDown(harness.dispose);
+  final gate = _pauseStage(harness, ProcessingStep.summarizing);
+  final run = harness.run(save: true);
+  try {
+    await gate.started.future;
+    await harness.controller.discardCurrent();
+  } finally {
+    gate.resume.complete();
+    await run;
+  }
+
+  await _expectDiscardedRun(harness);
+  final files = harness.root
+      .list(recursive: true)
+      .where((entry) => entry is File);
+  expect(await files.isEmpty, isTrue);
+}
+
 void _registerRunningDiscardTests() {
+  test(
+    'discard during an automatic summary drains the private audio copy',
+    _discardWhileSummarizing,
+  );
+
   test('discard during transcription preserves external source', () async {
     final harness = await _Harness.create();
     addTearDown(harness.dispose);

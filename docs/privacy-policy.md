@@ -72,7 +72,7 @@ Die Diktier-Tastatur verwendet Angaben zur Cursorposition und zur Auswahl, um de
 
 #### Diktier-Pille unter Android
 
-Für die optionale Diktier-Pille aktivieren Sie den Bedienungshilfedienst von Transcriber in Android. Er prüft auf dem Gerät die Art des aktiven Eingabefelds und die Sichtbarkeit der Tastatur. Er liest keinen bestehenden Feldtext aus. Beim Live-Diktat fügt der Dienst bestätigte Textabschnitte bereits während des Diktats in das aktive Feld ein. Wenn Sie abbrechen, bleibt bereits eingefügter Text erhalten. Bei anderen Modellen fügt der Dienst den Text erst nach dem Ende der Aufnahme ein. Die App speichert die Position der Pille auf dem Gerät. Sie können den Dienst jederzeit in Android deaktivieren.
+Für die optionale Diktier-Pille aktivieren Sie den Bedienungshilfedienst von Transcriber in Android. Er prüft auf dem Gerät die Art des aktiven Eingabefelds und die Sichtbarkeit der Tastatur. Er liest keinen bestehenden Feldtext aus. Beim Live-Diktat sehen Sie den Entwurf in der Pille. Der Dienst fügt den Text erst nach dem Ende der Aufnahme in das aktive Feld ein. Wenn Sie das Diktat vorher abbrechen, wird kein Text eingefügt. Die App speichert die Position der Pille auf dem Gerät. Sie können den Dienst jederzeit in Android deaktivieren.
 
 #### Diktieren unter Linux und Windows
 

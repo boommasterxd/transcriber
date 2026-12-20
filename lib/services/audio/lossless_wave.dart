@@ -3,51 +3,99 @@ import 'dart:isolate';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'recording_limits.dart';
 import 'wave_header.dart';
+
+const _header = RecordingLimits.headerBytes;
+const _maximumInput = 8 * 1024 * 1024;
+const losslessInlineLimit = 4 * 1024 * 1024;
 
 /// Optimize only finalized 16 kHz mono PCM16 files. Keep the original file
 /// authoritative and fall back before sending any request.
-Future<Uint8List?> losslessWave(String path, int length) async {
+Future<Uint8List?> losslessWave(
+  String path,
+  int length, {
+  int? sourceLength,
+}) async {
+  final size = sourceLength ?? length;
   if (length < 128 * 1024 ||
-      length > 8 * 1024 * 1024 ||
+      length > _maximumInput ||
+      length.isOdd ||
+      size < length ||
       !path.toLowerCase().endsWith('.wav')) {
     return null;
   }
   try {
-    return await Isolate.run(() => _encode(path, length));
+    return await Isolate.run(() => _encodeFile(path, length, size));
   } on Exception {
     return null;
   }
 }
 
-Uint8List? _encode(String path, int length) {
+Uint8List? _encodeFile(String path, int length, int size) {
   final file = File(path).openSync();
   try {
-    final header = file.readSync(44);
-    if (waveDuration(header, length) == null ||
+    final header = file.readSync(_header);
+    if (waveDuration(header, size) == null ||
         ByteData.sublistView(header).getUint32(24, Endian.little) != 16000 ||
-        file.lengthSync() != length) {
+        file.lengthSync() != size) {
       return null;
     }
-    final samples = (length - 44) ~/ 2;
-    final output = BytesBuilder(copy: false)..add(_streamInfo(samples));
+    // A validated live prefix must never be part of the tail upload.
+    if (size != length) file.setPositionSync(_header + size - length);
     final block = Uint8List(4096 * 2);
-    final residuals = Uint32List(4096 - 1);
-    var remaining = samples;
-    var index = 0;
-    while (remaining > 0) {
-      final count = min(remaining, 4096);
-      final bytes = count * 2;
+    return _encode(length - _header, (_, bytes) {
       if (file.readIntoSync(block, 0, bytes) != bytes) return null;
-      final data = ByteData.sublistView(block, 0, bytes);
-      output.add(_frame(data, index++, residuals));
-      remaining -= count;
-      if (output.length >= length * 0.88) return null;
-    }
-    return output.takeBytes();
+      return ByteData.sublistView(block, 0, bytes);
+    });
   } finally {
     file.closeSync();
   }
+}
+
+/// Snapshot only the used PCM bytes after Stop. Keep the original pages for
+/// the single WAV upload if encoding is unavailable or not worthwhile.
+Future<Uint8List?> losslessPcm(Iterable<Uint8List> pages, int bytes) async {
+  if (bytes < 256 * 1024 || bytes + _header > _maximumInput || bytes.isOdd) {
+    return null;
+  }
+  final chunks = <Uint8List>[];
+  var remaining = bytes;
+  for (final page in pages) {
+    if (remaining <= 0) return null;
+    final count = min(page.length, remaining);
+    chunks.add(Uint8List.sublistView(page, 0, count));
+    remaining -= count;
+  }
+  if (remaining != 0) return null;
+  try {
+    final data = TransferableTypedData.fromList(chunks);
+    return await Isolate.run(() => _encodePcm(data));
+  } on Exception {
+    return null;
+  }
+}
+
+Uint8List? _encodePcm(TransferableTypedData data) {
+  final buffer = data.materialize();
+  return _encode(
+    buffer.lengthInBytes,
+    (offset, bytes) => buffer.asByteData(offset, bytes),
+  );
+}
+
+Uint8List? _encode(int size, ByteData? Function(int, int) read) {
+  final output = BytesBuilder(copy: false)..add(_streamInfo(size ~/ 2));
+  final residuals = Uint32List(4096 - 1);
+  final limit = min(losslessInlineLimit, (size + _header) * 0.88);
+  var index = 0;
+  for (var offset = 0; offset < size; offset += 8192) {
+    final data = read(offset, min(size - offset, 8192));
+    if (data == null) return null;
+    output.add(_frame(data, index++, residuals));
+    if (output.length > limit) return null;
+  }
+  return output.takeBytes();
 }
 
 // RFC 9639, fixed-block stream. Frame lengths and MD5 are unspecified.

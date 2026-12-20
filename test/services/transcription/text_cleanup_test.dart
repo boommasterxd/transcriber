@@ -6,6 +6,7 @@ import 'package:transcriber/data/models/remote_provider.dart';
 import 'package:transcriber/data/models/speech_preferences.dart';
 import 'package:transcriber/services/remote/remote_api_client.dart';
 import 'package:transcriber/services/transcription/text_cleanup.dart';
+import 'package:transcriber/services/transcription/transcript_formatter.dart';
 
 const _speech = SpeechPreferences(
   cleanup: CleanupModes(recordings: CleanupMode.advanced),
@@ -22,20 +23,20 @@ void main() {
           'Shopping list: bread, milk and apples, please.\n'
           'Wichtig: `mkdir a`.\n## Liste\n- Eins\n- Zwei';
       expect(
-        await TextCleanup.cleanRecording(
-          source,
-          format: TranscriptFormat.markdown,
-        ),
+        await const TranscriptFormatter(TranscriptFormat.markdown)
+            .formatRecording(source),
         source,
       );
       const steps =
           'Erstens: Code sichern. Second, run tests und drittens: push.';
-      expect(await TextCleanup.cleanRecording(steps), steps);
       expect(
-        await TextCleanup.cleanRecording(
-          steps,
-          format: TranscriptFormat.structured,
-        ),
+        await const TranscriptFormatter(TranscriptFormat.standard)
+            .formatRecording(steps),
+        steps,
+      );
+      expect(
+        await const TranscriptFormatter(TranscriptFormat.structured)
+            .formatRecording(steps),
         '1. Code sichern.\n2. run tests\n3. push.',
       );
     },

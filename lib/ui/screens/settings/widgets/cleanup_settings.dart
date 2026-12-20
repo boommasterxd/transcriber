@@ -10,6 +10,7 @@ import '../../../../data/catalog/model_name.dart';
 import '../../../../data/models/remote_provider.dart';
 import '../../../../data/models/speech_preferences.dart';
 import '../../../../services/remote/provider_model_capabilities.dart';
+import '../../../../services/remote/transcription_prompt.dart';
 import '../../../../state/settings_controller.dart';
 import '../../../../state/speech_preferences_controller.dart';
 import '../../../widgets/model_label.dart';
@@ -30,6 +31,10 @@ class CleanupSettings extends ConsumerWidget {
     final settings = ref.watch(settingsControllerProvider);
     final provider = settings.asrProvider;
     final id = settings.asrModelId(provider);
+    final supportsAuto =
+        provider == RemoteProviderId.google ||
+        ProviderModelCapabilities.usesOpenAiAudioChat(id) ||
+        TranscriptionHints.supportsContext(id);
     final active = value.forProvider(provider);
     final s = ref.watch(stringsProvider);
     final type = Theme.of(context).textTheme;
@@ -57,17 +62,14 @@ class CleanupSettings extends ConsumerWidget {
           mode: active.recordings,
           editor: active.selection(provider),
           dictation: false,
-          // File requests can ask for spoken corrections using Gemini's
-          // smart mode or the instructions sent to general audio models.
-          smartRecording:
-              provider == RemoteProviderId.google ||
-              ProviderModelCapabilities.usesOpenAiAudioChat(id),
+          supportsAuto: supportsAuto,
         ),
         SizedBox(height: AppTheme.cardGap),
         _CorrectionMode(
           mode: active.dictation,
           editor: active.selection(provider),
           dictation: true,
+          supportsAuto: supportsAuto,
         ),
         SizedBox(height: AppTheme.cardGap),
         TextFormatChoice(value: active.format),
@@ -108,21 +110,21 @@ class _CorrectionMode extends ConsumerWidget {
     required this.mode,
     required this.editor,
     required this.dictation,
-    this.smartRecording = false,
+    required this.supportsAuto,
   });
   final CleanupMode mode;
   final CleanupEditor editor;
   final bool dictation;
-  final bool smartRecording;
+  final bool supportsAuto;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(stringsProvider);
     final description = switch (mode) {
       CleanupMode.off => s.cleanupOffBody,
-      CleanupMode.automatic when dictation => s.cleanupDictationBody,
+      CleanupMode.automatic when !supportsAuto => s.cleanupAutoBody,
       CleanupMode.automatic =>
-        smartRecording ? s.cleanupSmartBody : s.cleanupAutoBody,
+        dictation ? s.cleanupDictationBody : s.cleanupSmartBody,
       CleanupMode.advanced => s.cleanupAdvancedBody,
     };
     return SurfaceCard(
@@ -149,9 +151,8 @@ class _CorrectionMode extends ConsumerWidget {
 
   String? _exampleResult(AppStrings s) {
     if (mode == CleanupMode.off) return null;
-    if (dictation) return s.dictationResult;
-    if (mode == CleanupMode.automatic && !smartRecording) return s.fillerResult;
-    return s.cleanupAfter;
+    if (mode == CleanupMode.automatic && !supportsAuto) return null;
+    return dictation ? s.dictationResult : s.cleanupAfter;
   }
 
   Future<void> _select(BuildContext context, WidgetRef ref, int index) async {

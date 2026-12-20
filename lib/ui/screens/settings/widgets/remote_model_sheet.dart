@@ -21,6 +21,7 @@ import '../../../widgets/dialog_heading.dart';
 import '../../../widgets/hover_group.dart';
 import '../../../widgets/provider_logo.dart';
 import '../../../widgets/segmented_control.dart';
+import '../../../widgets/tab_slide.dart';
 import 'model_task_header.dart';
 import 'remote_model_options.dart';
 import 'remote_stage.dart';
@@ -277,18 +278,25 @@ class _RemoteModelSheetState extends ConsumerState<RemoteModelSheet> {
           ),
         )
       else
-        RemoteModelOptions(
-          key: ValueKey(query),
-          query: query,
-          catalog: catalog,
-          selection: (
-            pill: widget.pill,
-            id: _provider == widget.selection.provider
-                ? widget.selection.modelId
+        SliverClipRect(
+          sliver: TabSlide.sliver(
+            index: providers.length > 1
+                ? providers.indexOf(query.provider)
                 : null,
+            child: RemoteModelOptions(
+              key: ValueKey(query),
+              query: query,
+              catalog: catalog,
+              selection: (
+                pill: widget.pill,
+                id: _provider == widget.selection.provider
+                    ? widget.selection.modelId
+                    : null,
+              ),
+              onSelect: (modelId) => _selectModel(query, catalog, modelId),
+              strings: strings,
+            ),
           ),
-          onSelect: (modelId) => _selectModel(query, catalog, modelId),
-          strings: strings,
         ),
     ],
   );

@@ -72,7 +72,14 @@ abstract interface class DictationPlatform {
   Future<void> pauseRecording(String sessionId);
   Future<void> resumeRecording(String sessionId);
   Future<bool> stopRecording(String sessionId);
-  Future<bool> setComposingText(String sessionId, String text);
+
+  /// Only the last [draftLength] code units are provisional. Editors receive
+  /// the original text, while a display-only preview may style the draft.
+  Future<bool> setComposingText(
+    String sessionId,
+    String text, {
+    int draftLength = 0,
+  });
   Future<bool> commitText(String sessionId, String text);
   Future<bool> clearComposingText(String sessionId);
   Future<int> deleteBackward(String sessionId);
@@ -123,8 +130,11 @@ final class MethodChannelDictationPlatform implements DictationPlatform {
       false;
 
   @override
-  Future<bool> setComposingText(String sessionId, String text) =>
-      _edit('setComposingText', sessionId, text);
+  Future<bool> setComposingText(
+    String sessionId,
+    String text, {
+    int draftLength = 0,
+  }) => _edit('setComposingText', sessionId, text);
 
   @override
   Future<bool> commitText(String sessionId, String text) =>

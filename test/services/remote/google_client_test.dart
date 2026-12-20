@@ -86,13 +86,15 @@ Future<void> _testSummary(ProcessingSpeed speed) async {
 }
 
 void _registerTranscriptionTest() {
-  test(
-    'transcribes with the default Gemini model and deletes the remote file',
-    _testTranscription,
-  );
+  for (final mode in CleanupMode.values) {
+    test(
+      'Gemini uses the recording mode ${mode.name} and deletes the remote file',
+      () => _testTranscription(mode),
+    );
+  }
 }
 
-Future<void> _testTranscription() async {
+Future<void> _testTranscription(CleanupMode mode) async {
   const expectedMimeType = 'audio/wav';
   final modelId = const AppSettings().asrModelId(RemoteProviderId.google);
   await withGeminiFileUpload(
@@ -134,8 +136,20 @@ Future<void> _testTranscription() async {
         () => httpClient,
       );
       var resultReturned = false;
+      final speech = SpeechPreferences(
+        cleanup: CleanupModes(
+          recordings: mode,
+          dictation: mode == CleanupMode.off
+              ? CleanupMode.automatic
+              : CleanupMode.off,
+        ),
+      );
       final pending = client
-          .transcribe(file.path, modelId: modelId, languageCode: 'de')
+          .transcribeAudio(
+            AudioUpload.file(file.path, speech: speech),
+            modelId: modelId,
+            languageCode: 'de',
+          )
           .whenComplete(() {
             client.close();
             resultReturned = true;
@@ -151,7 +165,7 @@ Future<void> _testTranscription() async {
       final result = await pending;
       await Future<void>(() {});
       expect(httpClient.closeCalls, 1);
-      _expectTranscriptionRequests(httpClient.requests, expectedMimeType);
+      _expectTranscriptionRequests(httpClient.requests, expectedMimeType, mode);
       expect(result.text, 'Transcript');
       expect(result.segments.single.text, 'Transcript');
     },
@@ -161,6 +175,7 @@ Future<void> _testTranscription() async {
 void _expectTranscriptionRequests(
   List<http.BaseRequest> requests,
   String expectedMimeType,
+  CleanupMode mode,
 ) {
   expect(requests, hasLength(5));
   expect(requests[0].url.path, '/upload/v1beta/files');
@@ -190,7 +205,7 @@ void _expectTranscriptionRequests(
   expect((interaction['input'] as List).single['type'], 'audio');
   expect((interaction['input'] as List).single['mime_type'], expectedMimeType);
   expect(interaction['generation_config']['transcription_config'], {
-    'mode': {'type': 'smart'},
+    'mode': {'type': mode == CleanupMode.off ? 'verbatim' : 'smart'},
     'language_codes': ['de-DE', 'en-US'],
   });
 }

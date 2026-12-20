@@ -52,8 +52,7 @@ class DictationPlan {
   final DictationHint? hint;
 
   bool get _google => provider == RemoteProviderId.google;
-  bool get _smart =>
-      _google && !profile.pill && profile.cleanup == CleanupMode.automatic;
+  bool get _smart => _google && profile.cleanup.useSmartRecognition;
 
   static final _asr = RegExp(
     r'(^|[-_.])(transcribe|transcription|asr|whisper)([-_.]|$)',

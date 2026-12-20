@@ -75,7 +75,7 @@ void _registerSpeechPreferenceTests() {
       TranscriptFormat.structured,
     );
     expect(harness.clientFactory.calls, hasLength(2));
-    const expected = 'Nordlicht.\n\nWichtig: morgen.';
+    const expected = 'Ähm, ähm, Nordlicht .\n\nWichtig: morgen.';
     expect(harness.clientFactory.summaryInput, expected);
     expect(
       (await harness.notesRepository.load()).single.fullTranscriptText,
@@ -172,18 +172,20 @@ void _registerAdvancedCleanupTests() {
       harness.clientFactory.summaryResponse = '{"text":"Edited transcript."}';
       const editor = (provider: RemoteProviderId.openai, modelId: 'gpt-6-luna');
 
+      final input = ProcessingInput(
+        audio: ManagedAudioFile(
+          path: harness.staging.path,
+          ownership: AudioOwnership.temporary,
+        ),
+        source: NoteSource.file,
+        knownDurationSec: 1,
+      );
       final note = await harness.container
           .read(processingPipelineProvider)
           .process(
-            ProcessingRequest(
-              input: ProcessingInput(
-                audio: ManagedAudioFile(
-                  path: harness.staging.path,
-                  ownership: AudioOwnership.temporary,
-                ),
-                source: NoteSource.file,
-                knownDurationSec: 1,
-              ),
+            input,
+            prepare: () async => ProcessingRequest(
+              input: input,
               settings: settings.copyWith(
                 summary: settings.summary.copyWith(enabled: false),
               ),

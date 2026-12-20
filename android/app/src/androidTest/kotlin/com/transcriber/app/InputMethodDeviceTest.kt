@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.UiAutomation
 import android.content.ComponentName
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -66,14 +67,7 @@ class InputMethodDeviceTest {
                 assertEquals(transcriber, ui.shell("settings get secure default_input_method"))
                 ui.launchFixture()
                 ui.tap(ExternalDeviceFixtureActivity.EDITOR_PREFIX)
-                // Android can expose the button before the IME has finished sliding into place.
-                ui.requireLabel("Start dictation", "Diktat starten")
-                ui.waitForIdle(imeIdleMillis, imeSetupTimeoutMillis)
-                ui.tap("Start dictation", "Diktat starten")
-                ui.requireLabel(
-                    "Allow microphone access in app settings.",
-                    "Erlaube den Mikrofonzugriff in den App-Einstellungen.",
-                )
+                verifyKeyboardRecreation(ui, fixture.packageName)
                 verifyTextDelivery(ui, fixture.packageName)
                 ui.tap(ExternalDeviceFixtureActivity.PROTECTED_EDITOR_HINT)
                 ui.requireLabel(
@@ -85,6 +79,29 @@ class InputMethodDeviceTest {
                 if (!alreadyEnabled) ui.shell("ime disable $transcriber")
             }
         }
+    }
+
+    private fun verifyKeyboardRecreation(ui: DeviceUi, fixturePackage: String) {
+        ui.requireLabel("Start dictation", "Diktat starten")
+        // Exercise Android's real input-frame reset without changing the device's settings.
+        awaitOnMain("Transcriber did not attach to the external fixture editor") {
+            val ime = findFixtureIme(fixturePackage) ?: return@awaitOnMain null
+            val changed = Configuration(ime.resources.configuration)
+            changed.orientation = if (changed.orientation == Configuration.ORIENTATION_PORTRAIT) {
+                Configuration.ORIENTATION_LANDSCAPE
+            } else {
+                Configuration.ORIENTATION_PORTRAIT
+            }
+            ime.onConfigurationChanged(changed)
+        }
+        // Android can expose the button before the IME has finished sliding into place.
+        ui.requireLabel("Start dictation", "Diktat starten")
+        ui.waitForIdle(imeIdleMillis, imeSetupTimeoutMillis)
+        ui.tap("Start dictation", "Diktat starten")
+        ui.requireLabel(
+            "Allow microphone access in app settings.",
+            "Erlaube den Mikrofonzugriff in den App-Einstellungen.",
+        )
     }
 
     @Test

@@ -1,3 +1,5 @@
+import 'dart:isolate';
+
 import '../../data/models/speech_preferences.dart';
 
 /// Final-output rules for speech recognizers without formatting instructions.
@@ -26,7 +28,6 @@ final class TranscriptFormatter {
   static final _separator = RegExp(r'[,;][ \t]+');
   static final _conjunction = RegExp(r',? (?:und|and) ', caseSensitive: false);
   static final _bullet = RegExp(r'^[-•*][ \t]+');
-  static final _newBlock = RegExp(r'^(?:[-•*] |\d{1,2}\. )');
   static final _heading = RegExp(
     r'^(?:Überschrift|Heading):[ \t]+([^.!?:]{1,80})(?:\.[ \t]+|\.?$)',
     caseSensitive: false,
@@ -59,28 +60,17 @@ final class TranscriptFormatter {
     ['zehntens'],
   ];
 
-  /// Format a complete result, or just a newly confirmed Android pill suffix.
-  /// Preserve separators supplied by the recognizer when a turn is ordinary
-  /// prose. A new list item must start on its own line across turn boundaries.
-  String apply(String source, {bool continuation = false}) {
+  /// Only explicitly enabled formatting may change the provider's text.
+  Future<String> formatRecording(String source) async {
+    if (format == TranscriptFormat.standard) return source;
+    if (source.length < 128 * 1024) return apply(source);
+    return Isolate.run(() => apply(source));
+  }
+
+  String apply(String source) {
     if (format == TranscriptFormat.standard || source.isEmpty) return source;
     if (source.contains('\x60\x60\x60')) return source;
-    final joined = continuation && source.startsWith(' ');
-    final start = joined ? source.substring(1) : source;
-    final output = start.replaceAllMapped(
-      _line,
-      (match) => _formatLine(match[0]!),
-    );
-    if (!joined) return output;
-    if (_label.matchAsPrefix(start) != null ||
-        output.startsWith('#') ||
-        _list.hasMatch(start) && output.contains('\n• ')) {
-      return '\n\n$output';
-    }
-    if (_newBlock.hasMatch(output) && !_startsWithDate(output)) {
-      return '\n$output';
-    }
-    return ' $output';
+    return source.replaceAllMapped(_line, (match) => _formatLine(match[0]!));
   }
 
   static final _line = RegExp(r'[^\r\n]+');
@@ -124,11 +114,6 @@ final class TranscriptFormatter {
 
   static final _sentenceInside = RegExp(r'[.!?][ \t]+|[:@()]');
   static final _leadingAnd = RegExp(r'^(und|and) ', caseSensitive: false);
-
-  static bool _startsWithDate(String text) {
-    final match = _ordinal.matchAsPrefix(text);
-    return match != null && _isDate(text, match);
-  }
 
   static bool _isDate(String line, Match marker) =>
       marker[2]!.endsWith('.') &&

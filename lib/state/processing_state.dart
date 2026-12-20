@@ -39,6 +39,15 @@ class ProcessingState {
   bool get isDone => result != null;
   bool get hasError => error != null;
 
+  ProcessingState _transcribing(ProcessingRequest request) => copyWith(
+    progress: (
+      step: ProcessingStep.transcribing,
+      editor: request.credentials.editorApiKey.trim().isEmpty
+          ? null
+          : request.speech.editor,
+    ),
+  );
+
   ProcessingState copyWith({
     bool? running,
     ({ProcessingStep step, CleanupEditor? editor})? progress,

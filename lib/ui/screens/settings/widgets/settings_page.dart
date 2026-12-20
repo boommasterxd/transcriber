@@ -12,6 +12,7 @@ import '../../../widgets/buttons.dart';
 import '../../../widgets/hover_group.dart';
 import '../../../widgets/navigation_title.dart';
 import '../../../widgets/preference_layout.dart';
+import '../../../widgets/tab_slide.dart';
 
 /// Settings can be pushed on a phone or occupy the secondary tablet pane.
 class SettingsPage extends StatelessWidget {
@@ -22,12 +23,22 @@ class SettingsPage extends StatelessWidget {
     this.footer,
     this.list,
     this.isMenu = false,
-  });
+  }) : listTab = null;
+
+  const SettingsPage.tabs({
+    super.key,
+    required this.title,
+    required this.children,
+    required int this.listTab,
+    required Widget this.list,
+  }) : isMenu = false,
+       footer = null;
 
   final String title;
   final List<Widget> children;
   final Widget? footer;
   final Widget? list;
+  final int? listTab;
   final bool isMenu;
 
   @override
@@ -100,11 +111,7 @@ class SettingsPage extends StatelessWidget {
             ),
             sliver: SliverList.list(children: children),
           ),
-          if (list != null)
-            SliverPadding(
-              padding: EdgeInsets.fromLTRB(edge, 0, edge, 32),
-              sliver: list,
-            ),
+          if (list != null) _listBody(edge),
           if (footer != null)
             SliverFillRemaining(
               hasScrollBody: false,
@@ -117,6 +124,18 @@ class SettingsPage extends StatelessWidget {
       ),
     ),
   );
+
+  Widget _listBody(double edge) {
+    final body = SliverPadding(
+      padding: EdgeInsets.fromLTRB(edge, 0, edge, 32),
+      sliver: list,
+    );
+    return listTab == null
+        ? body
+        : SliverClipRect(
+            sliver: TabSlide.sliver(index: listTab, child: body),
+          );
+  }
 }
 
 /// Let links in the active pane use the same presentation as the sidebar.

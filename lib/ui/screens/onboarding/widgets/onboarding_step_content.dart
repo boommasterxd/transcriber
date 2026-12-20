@@ -19,6 +19,7 @@ class OnboardingStepContent extends StatelessWidget {
   const OnboardingStepContent({
     required this.step,
     required this.strings,
+    required this.paneWidth,
     this.split = false,
     this.typing = false,
     super.key,
@@ -26,6 +27,7 @@ class OnboardingStepContent extends StatelessWidget {
 
   final SetupStep step;
   final AppStrings strings;
+  final double paneWidth;
   final bool split;
   final bool typing;
 
@@ -100,7 +102,7 @@ class OnboardingStepContent extends StatelessWidget {
     SetupStep.dictation =>
       isDesktop
           ? const DesktopSetupSection(onboarding: true)
-          : const KeyboardSection(onboarding: true),
+          : KeyboardSection(onboarding: true, paneWidth: paneWidth),
     SetupStep.preferences => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

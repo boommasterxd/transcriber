@@ -192,7 +192,7 @@ void _registerTranscriptionTest() {
           ]);
           expect(
             requests[1].fields['prompt'],
-            endsWith(words.words.join(', ')),
+            endsWith(jsonEncode(words.words)),
           );
           final shortPrompt = requests[2].fields['prompt']!;
           expect(shortPrompt, isNot(contains('Markdown')));

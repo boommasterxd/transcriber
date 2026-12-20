@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:typed_data';
 
-import '../../data/models/speech_preferences.dart';
 import '../remote/remote_api_client.dart';
 import '../remote/remote_client_factory.dart';
 import '../transcription/text_cleanup.dart';
@@ -71,10 +70,6 @@ final class CleanDictationClient
     _latestDraft = null;
     final segment = event.text.trim();
     if (segment.isEmpty) return;
-    if (_config.speech.dictation == CleanupMode.automatic) {
-      _emitFinal(TextCleanup.automatic(segment));
-      return;
-    }
     final separate =
         _queued.isNotEmpty && !_leadingPunctuation.hasMatch(segment);
     final length =

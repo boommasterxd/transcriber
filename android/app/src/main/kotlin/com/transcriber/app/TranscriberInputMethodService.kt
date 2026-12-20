@@ -17,7 +17,7 @@ class TranscriberInputMethodService : NonFullscreenInputMethodService() {
         onEditorSelectionChanged = coordinator::updateSelection
     }
 
-    override fun onCreateInputView(): View = coordinator.inputView
+    override fun onCreateInputView(): View = coordinator.createInputView()
 
     override fun onWindowShown() {
         super.onWindowShown()

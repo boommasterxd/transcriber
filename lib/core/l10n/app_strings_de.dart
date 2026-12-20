@@ -62,9 +62,9 @@ const Map<_StringKey, Object> _deStrings = {
   _StringKey.cleanupComparison: 'Je nach Modell bekommst du denselben Text wie mit KI-Korrektur. Du sparst dir die zusätzliche Anfrage und damit oft Wartezeit.',
   _StringKey.cleanupOffBody:
       'Erkannte Fülllaute und Versprecher bleiben im Text.',
-  _StringKey.cleanupAutoBody: 'Die App entfernt Fülllaute wie „ähm“ auf deinem Gerät. Versprecher können im Text bleiben.',
-  _StringKey.cleanupSmartBody: 'Auto entfernt Fülllaute wie „ähm“ auch bei Live-Aufnahmen. Bei Audiodateien kann das Modell schon beim Transkribieren erkennen, dass du Mittwoch meinst.',
-  _StringKey.cleanupDictationBody: 'Auto lässt „ähm“ beim Einfügen weg. Manche Modelle verstehen auch, wenn du dich beim Sprechen korrigierst.',
+  _StringKey.cleanupAutoBody: 'Dieses Modell unterstützt keine automatische Korrektur. Mit Auto bleibt der erkannte Text unverändert.',
+  _StringKey.cleanupSmartBody: 'Das Sprachmodell kann „ähm“ weglassen und „Dienstag, nein, Mittwoch“ direkt als „Mittwoch“ erkennen. Das gilt auch für Live-Aufnahmen.',
+  _StringKey.cleanupDictationBody: 'Das Sprachmodell kann „ähm“ weglassen und Versprecher korrigieren, während du diktierst.',
   _StringKey.cleanupAdvancedBody: 'Ein zweites Modell prüft den Text auf Versprecher und setzt Satzzeichen. Das kann länger dauern und extra kosten.',
   _StringKey.cleanupModel: 'Modell für die KI-Korrektur',
   _StringKey.textFormat: 'Textformatierung',
@@ -104,8 +104,7 @@ const Map<_StringKey, Object> _deStrings = {
   _StringKey.wordRemoved: 'Begriff entfernt',
   _StringKey.hintDictionary:
       'Hinterlege die Schreibweise von Namen und Fachbegriffen.',
-  _StringKey.hintCleanup:
-      'Mit Auto entfernst du Fülllaute wie „ähm“ ohne zusätzliche Anfrage.',
+  _StringKey.hintCleanup: 'Mit Auto kann dein Sprachmodell Fülllaute ohne zusätzliche Anfrage weglassen.',
   _StringKey.cleanupAction: 'Anpassen',
   _StringKey.dictionaryAction: 'Wort ergänzen',
   _StringKey.speedStandard: 'Standard',
@@ -384,7 +383,7 @@ const Map<_StringKey, Object> _deStrings = {
   _StringKey.dictationStop: 'Nach der Aufnahme senden',
   _StringKey.dictationSendLive:
       '{provider} erhält Audio live und schreibt mit.',
-  _StringKey.pillSendLive: '{provider} erhält die Aufnahme live. Bereits eingefügter Text bleibt beim Abbrechen stehen.',
+  _StringKey.pillSendLive: '{provider} erhält die Aufnahme live. Du siehst den Entwurf in der Pille. Erst bei Stopp wird der Text eingefügt.',
   _StringKey.dictationSendStop:
       'Nur bei Stopp oder Zeitlimit erhält {provider} die Aufnahme.',
   _StringKey.keyboardSystem: 'Tastaturliste öffnen',

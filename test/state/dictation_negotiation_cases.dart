@@ -49,7 +49,7 @@ void _registerNegotiationTests() {
     _bufferFallback,
   );
   test(
-    'unsupported SMART keeps the same model and tries VERBATIM',
+    'SMART refusal selects the same file model without trying VERBATIM',
     _smartFallback,
   );
   test(
@@ -202,27 +202,25 @@ Future<void> _bufferFallback() async {
 }
 
 Future<void> _smartFallback() async {
-  var first = true;
-  final sockets = await _prepareRoutes(_google, (_) {
-    if (!first) return {'setupComplete': {}};
-    first = false;
-    return {
+  final sockets = await _prepareRoutes(
+    _google,
+    (_) => {
       'error': {
         'status': 'INVALID_ARGUMENT',
         'code': 400,
         'message': 'SMART mode not supported',
       },
-    };
-  });
+    },
+  );
   await controller.start();
-  expect(sockets.first.sent.single, contains('SMART'));
-  expect(sockets.last.sent.single, contains('VERBATIM'));
-  expect(configurations.every((c) => c.modelId == _googleAlias), isTrue);
+  expect(sockets.single.sent.single, contains('SMART'));
+  expect(controller.state.mode, DictationMode.afterStop);
+  expect(configurations.map((c) => c.modelId), [_googleAlias, _googleFile]);
   expect(platform.starts, hasLength(1));
   await controller.cancel();
   await controller.start();
-  expect(sockets, hasLength(3));
-  expect(sockets.last.sent.single, contains('VERBATIM'));
+  expect(sockets, hasLength(1));
+  expect(controller.state.mode, DictationMode.afterStop);
   await controller.cancel();
 }
 

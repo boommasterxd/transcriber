@@ -6,7 +6,6 @@ import '../../data/models/processing_speed.dart' show RemoteStage;
 import '../../data/models/speech_preferences.dart';
 import '../remote/remote_api_client.dart';
 import '../remote/transcription_prompt.dart';
-import 'transcript_formatter.dart';
 
 /// One cleanup budget per recording or dictation connection. Never resend a
 /// failed request, and keep the original text if a model cannot edit it.
@@ -29,70 +28,6 @@ final class TextCleanup {
   /// batches can already consume both slots through chunked editing.
   bool canOverlapLive(int active, int next) =>
       _remaining > 0 && active <= _chunkLength && next <= _chunkLength;
-
-  static final _filler = RegExp(
-    r'(?:[Ää]h+m*|[Uu]h+m*|[Uu]mm+),?[ \t]+|[Uu]m,[ \t]+',
-  );
-
-  static bool _space(int code) => code == 0x20 || code == 0x09;
-  static bool _punctuation(int code) =>
-      code == 0x2e || code == 0x2c || code == 0x21 || code == 0x3f;
-
-  static String automatic(String text) => _punctuate(_removeFillers(text));
-
-  static Future<String> cleanRecording(
-    String text, {
-    bool removeFillers = true,
-    TranscriptFormat format = TranscriptFormat.standard,
-  }) async {
-    if (!removeFillers && format == TranscriptFormat.standard) return text;
-    String finish() =>
-        TranscriptFormatter(format)
-            .apply(removeFillers ? automatic(text) : text);
-    if (text.length < _workerThreshold) return finish();
-    return Isolate.run(finish);
-  }
-
-  static String _removeFillers(String text) {
-    StringBuffer? result;
-    var start = 0;
-    for (var i = 0; i < text.length; i++) {
-      // Only try the pattern at a possible word start (Ä, ä, U, u).
-      final code = text.codeUnitAt(i);
-      if (code != 0xc4 && code != 0xe4 && code != 0x55 && code != 0x75) {
-        continue;
-      }
-      if (i > 0 && !_space(text.codeUnitAt(i - 1))) continue;
-      final match = _filler.matchAsPrefix(text, i);
-      if (match == null) continue;
-      (result ??= StringBuffer()).write(text.substring(start, i));
-      start = match.end;
-      i = start - 1;
-    }
-    if (result == null) return text;
-    result.write(text.substring(start));
-    return result.toString();
-  }
-
-  // Walk back from punctuation once, instead of retrying a whitespace
-  // pattern at every position in a potentially very long run of spaces.
-  static String _punctuate(String text) {
-    StringBuffer? result;
-    var start = 0;
-    for (var i = 1; i < text.length; i++) {
-      if (!_punctuation(text.codeUnitAt(i))) continue;
-      var end = i;
-      while (end > start && _space(text.codeUnitAt(end - 1))) {
-        end--;
-      }
-      if (end == i) continue;
-      (result ??= StringBuffer()).write(text.substring(start, end));
-      start = i;
-    }
-    if (result == null) return text.trim();
-    result.write(text.substring(start));
-    return result.toString().trim();
-  }
 
   Future<String> refine(
     String source,

@@ -13,7 +13,7 @@ import '../history_logic.dart';
 import '../note_presentation.dart';
 import 'swipe_delete_background.dart';
 
-class TranscriptHistory extends StatelessWidget {
+class TranscriptHistory extends StatefulWidget {
   const TranscriptHistory({
     super.key,
     required this.feed,
@@ -23,9 +23,6 @@ class TranscriptHistory extends StatelessWidget {
     required this.selectedId,
   });
 
-  static const _margin = EdgeInsets.symmetric(horizontal: 10);
-  static const _inset = 4.0;
-
   final HistoryFeed? feed;
   final HistoryController history;
   final AppStrings strings;
@@ -33,10 +30,57 @@ class TranscriptHistory extends StatelessWidget {
   final void Function(String id, String title)? onSelect;
 
   @override
+  State<TranscriptHistory> createState() => _TranscriptHistoryState();
+}
+
+class _TranscriptHistoryState extends State<TranscriptHistory>
+    with SingleTickerProviderStateMixin {
+  static const _margin = EdgeInsets.symmetric(horizontal: 10);
+  static const _inset = 4.0;
+  AnimationController? _prepend;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) _prepend?.value = 1;
+  }
+
+  @override
+  void didUpdateWidget(TranscriptHistory oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final old = oldWidget.feed;
+    final next = widget.feed;
+    if (old?.entries.firstOrNull?.id == next?.entries.firstOrNull?.id) return;
+    _prepend?.value = 1;
+    // A refresh can replace a full page with another of the same length.
+    // Only animate a real prepend at the start, never a page moving in.
+    if (old == null ||
+        next == null ||
+        !next.paged ||
+        old.offset != 0 ||
+        next.offset != 0 ||
+        next.entries.length < 2 ||
+        next.entries[1].id != old.entries.firstOrNull?.id ||
+        MediaQuery.disableAnimationsOf(context)) {
+      return;
+    }
+    final clock = _prepend ??= AnimationController(
+      vsync: this,
+      duration: AppMotion.expand,
+    );
+    clock.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _prepend?.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final window = feed;
-    // Mount the first real list with its rows already in place. Only edits to
-    // an existing group should play the insertion and dismissal transitions.
+    final window = widget.feed;
+    // Mount the first real list with its rows already in place.
     if (window == null) return const SliverToBoxAdapter();
     if (window.paged) return _pages(context, window);
     final groups = groupNotesByAge(window.entries, now: DateTime.now());
@@ -65,22 +109,28 @@ class TranscriptHistory extends StatelessWidget {
     HistoryPeriod period(int i) =>
         historyPeriod(notes[i].createdAt, now, today);
     var requested = false;
+    void requestPrevious(BuildContext context) {
+      requested = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        requested = false;
+        if (context.mounted) {
+          widget.history.loadAdjacent(window, previous: true);
+        }
+      });
+    }
+
     return SliverList.builder(
       itemCount: window.offset + notes.length,
       itemBuilder: (context, index) {
         final i = index - window.offset;
         if (i < 16 && window.canLoadPrevious && !requested) {
-          requested = true;
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            requested = false;
-            if (context.mounted) history.loadAdjacent(window, previous: true);
-          });
+          requestPrevious(context);
         }
         if (i < 0) return const SizedBox(height: 78);
         final group = period(i);
         final first = index == 0 || i > 0 && period(i - 1) != group;
         final last = i == notes.length - 1 || period(i + 1) != group;
-        return Column(
+        final entry = Column(
           key: ValueKey(notes[i].id),
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -94,6 +144,9 @@ class TranscriptHistory extends StatelessWidget {
             ),
           ],
         );
+        final clock = _prepend;
+        if (index != 0 || clock == null) return entry;
+        return motionListRow(clock, entry);
       },
     );
   }
@@ -116,6 +169,7 @@ class TranscriptHistory extends StatelessWidget {
           slivers: [
             MotionList<NoteHistoryEntry>(
               items: notes,
+              growFirst: (widget.feed?.entries.length ?? 0) > 1,
               identify: (note) => note.id,
               swipeToDelete: !isDesktop,
               builder: (index) => _row(
@@ -131,7 +185,7 @@ class TranscriptHistory extends StatelessWidget {
   );
 
   Widget _heading(HistoryPeriod period) => SectionLabel(
-    historyPeriodLabel(period, strings),
+    historyPeriodLabel(period, widget.strings),
     padding: const EdgeInsets.fromLTRB(AppTheme.gutter, 16, AppTheme.gutter, 6),
   );
 
@@ -149,10 +203,10 @@ class TranscriptHistory extends StatelessWidget {
     ),
     child: DismissibleHistoryNote(
       note: note,
-      strings: strings,
-      selected: selectedId == note.id,
+      strings: widget.strings,
+      selected: widget.selectedId == note.id,
       isLast: last,
-      onSelect: onSelect,
+      onSelect: widget.onSelect,
     ),
   );
 }

@@ -81,7 +81,10 @@ class _BottomSheetDragState extends State<BottomSheetDrag> {
             overscroll: false,
             physics: _SheetPhysics(this, behavior.getScrollPhysics(context)),
           ),
-          child: widget.child,
+          child: Semantics(
+            onDismiss: () => Navigator.of(context).maybePop(),
+            child: widget.child,
+          ),
         ),
       ),
     );

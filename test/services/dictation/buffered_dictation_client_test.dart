@@ -85,7 +85,7 @@ Future<void> _gemini() async {
   expect(transport.requests, isEmpty);
   await Future.wait([client.finish(), client.finish()]);
   await client.close();
-  expect((events.single as LiveTranscriptionFinal).text, 'Example');
+  expect((events.single as LiveTranscriptionFinal).text, 'Ähm, Example');
   final request = jsonDecode(utf8.decode(bodies.single)) as Map;
   final input = request['input'] as List;
   final audio = input.last as Map;

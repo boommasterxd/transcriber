@@ -80,13 +80,17 @@ class PillVisibility {
 // One reversible, bounded track for the preview, controls and play symbol.
 class PillExpansion {
  public:
+  enum class Curve { kSmooth, kPreview };
+
   void Set(bool open, double now, bool reduced) {
     Move(open ? 1. : 0., now, reduced);
   }
 
-  void Move(double target, double now, bool reduced, double delay = 0.) {
+  void Move(double target, double now, bool reduced,
+            Curve curve = Curve::kSmooth, double delay = 0.) {
     Step(now);
     if (target != target_) {
+      curve_ = curve;
       target_ = target;
       start_ = std::max(now, last_) + delay;
       from_ = amount_;
@@ -99,7 +103,13 @@ class PillExpansion {
     // A cached frame timestamp can precede the latest input callback.
     now = std::max(now, last_);
     last_ = now;
-    const auto t = std::clamp((now - start_) / .2, 0., 1.);
+    auto t = std::clamp((now - start_) / .2, 0., 1.);
+    // Make room for a complete line early, then ease through the remaining
+    // padding. Keep the same duration, smooth start and normal collapse.
+    if (curve_ == Curve::kPreview && target_ > from_) {
+      const auto rest = 1. - t;
+      t = 1. - rest * rest * rest;
+    }
     // Interpolate from the nearer endpoint. A reversal just short of the
     // last frame must never send a negative opacity to GTK or GDI+.
     const auto eased = std::clamp(t * t * (3. - 2. * t), 0., 1.);
@@ -112,6 +122,7 @@ class PillExpansion {
   bool Target() const { return target_ > 0.; }
 
  private:
+  Curve curve_ = Curve::kSmooth;
   double last_ = 0;
   double amount_ = 0;
   double from_ = 0;
@@ -119,7 +130,7 @@ class PillExpansion {
   double target_ = 0;
 };
 
-// The waveform and the first text reveal share a monotonic clock.
+// The waveform and the destination prompt share a monotonic clock.
 class PillMotion {
  public:
   static constexpr double kPi = 3.141592653589793;

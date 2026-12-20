@@ -69,10 +69,21 @@ abstract final class AppButtons {
   );
 
   static const fieldLabel = TextStyle(fontWeight: FontWeight.w700);
-  static ButtonStyle get fieldAction => FilledButton.styleFrom(
-    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-    padding: EdgeInsets.symmetric(horizontal: 18, vertical: isDesktop ? 7 : 12),
-  );
+  static ButtonStyle fieldAction(
+    BuildContext context, {
+    required bool preserveColors,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    return FilledButton.styleFrom(
+      disabledBackgroundColor: preserveColors ? scheme.primary : null,
+      disabledForegroundColor: preserveColors ? scheme.onPrimary : null,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      padding: EdgeInsets.symmetric(
+        horizontal: 18,
+        vertical: isDesktop ? 7 : 12,
+      ),
+    );
+  }
 
   // The enclosing hover group already supplies the moving background.
   static final groupedIcon = IconButton.styleFrom(

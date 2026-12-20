@@ -80,8 +80,7 @@ class _PrivacyPolicySheetState extends State<PrivacyPolicySheet> {
     expand: true,
     child: Material(
       type: MaterialType.transparency,
-      // Scrolling can move paragraphs above the pinned close button. Keep
-      // Tab order tied to the document, independent of screen coordinates.
+      // Keep Tab order tied to the document as it scrolls past the header.
       child: FocusTraversalGroup(
         policy: WidgetOrderTraversalPolicy(),
         child: Focus(
@@ -128,7 +127,6 @@ class _PrivacyPolicySheetState extends State<PrivacyPolicySheet> {
         documentTitle: title ?? strings.privacyPolicy,
       ),
       symbol: const MotionIcon(AppIcons.shield),
-      closeLabel: strings.dismiss,
     ),
   );
 

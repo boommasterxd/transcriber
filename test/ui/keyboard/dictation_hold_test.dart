@@ -154,7 +154,7 @@ Future<DictationController> _mount(
   final controller = DictationController(
     settingsRepository: _Settings(),
     platform: platform,
-    appendConfirmed: pill,
+    pill: pill,
     clientFactory: (_) => FakeLiveTranscriptionClient(),
   );
   addTearDown(platform.close);

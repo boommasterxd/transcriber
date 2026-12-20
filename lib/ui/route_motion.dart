@@ -1,8 +1,10 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/theme/app_palette.dart';
 import '../core/theme/app_theme.dart';
 import 'widgets/motion_transition.dart';
+import 'widgets/resizable_sidebar.dart';
 
 /// A shared fade and slide-up transition for in-app navigation.
 Route<T> fadeSlideRoute<T>(
@@ -19,25 +21,31 @@ Route<T> fadeSlideRoute<T>(
     pageBuilder: (context, animation, _) {
       final transition = _FadeSlideTransition(animation, page);
       if (!readerPane) return transition;
-      return LayoutBuilder(
-        builder: (context, bounds) {
-          final safe = MediaQuery.paddingOf(context);
-          final width = bounds.maxWidth;
-          final split = width >= AppTheme.tabletMinWidth;
-          return ReaderPane(
-            split: split,
-            child: Padding(
-              padding: EdgeInsets.only(
-                left: split
-                    ? safe.left +
-                          AppTheme.libraryWidth(width - safe.horizontal) +
-                          1
-                    : 0,
+      return Consumer(
+        builder: (context, ref, _) => LayoutBuilder(
+          builder: (context, bounds) {
+            final safe = MediaQuery.paddingOf(context);
+            final width = bounds.maxWidth;
+            final split = width >= AppTheme.tabletMinWidth;
+            return ReaderPane(
+              split: split,
+              child: Padding(
+                padding: EdgeInsets.only(
+                  left: split
+                      ? safe.left +
+                            Sidebar.library.resolve(
+                              context,
+                              ref,
+                              width - safe.horizontal,
+                            ) +
+                            1
+                      : 0,
+                ),
+                child: transition,
               ),
-              child: transition,
-            ),
-          );
-        },
+            );
+          },
+        ),
       );
     },
   );

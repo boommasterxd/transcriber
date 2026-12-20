@@ -173,7 +173,8 @@ class OpenAiClient
     }
     final prompt = hints.openAiPrompt(
       model,
-      spellingPrompt(model, words),
+      words,
+      cleanup: file.cleanup,
       format: file.recognitionFormat,
     );
     if (prompt != null) request.fields['prompt'] = prompt;

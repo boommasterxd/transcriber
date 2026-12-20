@@ -72,6 +72,7 @@ final class LiveRecording {
       RecordingLimits.headerBytes +
       LiveTranscriptionLimits.maximumPcmBytes(16000);
   bool _draft = false;
+  late final bool _snapshots;
   Future<void>? _closing;
 
   static bool supported(AppSettings settings, SpeechPreferences speech) {
@@ -103,11 +104,11 @@ final class LiveRecording {
           settings.transcriptionLanguage,
         ),
         speech: speech.copyWith(
-          cleanup: speech.cleanup.copyWith(dictation: CleanupMode.off),
+          cleanup: speech.cleanup.copyWith(dictation: speech.recordings),
           format: speech.recognitionFormat(speech.recordings),
         ),
-        requireFinalSegments: true,
       );
+      _snapshots = config.smartTranscript;
       _converter = PcmRateConverter(16000, config.sampleRate);
       final client = _client = create(config);
       _events = client.events.listen(
@@ -136,15 +137,17 @@ final class LiveRecording {
         _draft = text.isNotEmpty;
       case LiveTranscriptionFinal(:final text):
         _draft = false;
+        // A spoken edit can shorten the whole recording or clear it.
+        if (_snapshots) _text.clear();
         final part = text.trim();
         if (part.isEmpty) return;
-        if (_text.length + part.length + 1 >
+        final separate =
+            _text.isNotEmpty && !RegExp(r'^[.,!?;:]').hasMatch(part);
+        if (_text.length + part.length + (separate ? 1 : 0) >
             LiveTranscriptionLimits.maximumTranscriptCharacters) {
           return _fail();
         }
-        if (_text.isNotEmpty && !RegExp(r'^[.,!?;:]').hasMatch(part)) {
-          _text.write(' ');
-        }
+        if (separate) _text.write(' ');
         _text.write(part);
       case LiveTranscriptionDisconnected() || LiveTranscriptionFailure():
         _fail();

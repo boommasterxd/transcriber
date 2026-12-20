@@ -287,7 +287,7 @@ Future<void> _verifyTurns({required bool continuous}) async {
   harness = createOpenAiHarness(
     modelId: model,
     speech: const SpeechPreferences(format: TranscriptFormat.markdown),
-    requireFinalSegments: continuous,
+    pill: continuous,
   );
   await connectLiveClient(harness.client, harness.socket, {
     'type': 'session.updated',

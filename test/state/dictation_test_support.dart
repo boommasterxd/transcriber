@@ -50,7 +50,11 @@ final class FakeDictationPlatform implements DictationPlatform {
   }
 
   @override
-  Future<bool> setComposingText(String sessionId, String text) async {
+  Future<bool> setComposingText(
+    String sessionId,
+    String text, {
+    int draftLength = 0,
+  }) async {
     compositions.add((sessionId: sessionId, text: text));
     final gate = compositionGate;
     if (gate != null) return gate.future;

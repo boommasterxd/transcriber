@@ -18,9 +18,11 @@ import '../services/dictation/dictation_platform.dart';
 import '../services/dictation/dictation_timing.dart';
 import '../services/dictation/live_transcription.dart';
 import '../services/dictation/live_transcription_client_factory.dart';
+import '../services/dictation/pill_preview.dart';
 import '../services/remote/provider_model_capabilities.dart';
 import '../services/remote/remote_api_client.dart';
 import '../services/remote/remote_client_factory.dart';
+import '../services/transcription/text_cleanup.dart';
 import '../services/transcription/transcript_formatter.dart';
 import 'dictation_state.dart';
 
@@ -34,7 +36,7 @@ final class DictationController extends ChangeNotifier {
   factory DictationController({
     required SettingsRepository settingsRepository,
     required DictationPlatform platform,
-    bool appendConfirmed = false,
+    bool pill = false,
     LiveTranscriptionClientFactory clientFactory =
         createLiveTranscriptionClient,
     List<Duration> reconnectDelays = const [
@@ -47,7 +49,7 @@ final class DictationController extends ChangeNotifier {
     platform,
     clientFactory,
     reconnectDelays,
-    appendConfirmed,
+    pill,
   );
 
   DictationController._(
@@ -55,14 +57,12 @@ final class DictationController extends ChangeNotifier {
     this._platform,
     this._clientFactory,
     this._reconnectDelays,
-    this._appendConfirmed,
+    this._pill,
   );
 
-  // Accessibility editors cannot replace a composing range.
-  final bool _appendConfirmed;
-  int _insertedLength = 0;
-  bool get _insertsLive =>
-      _appendConfirmed && _config?.mode.streamsAudio == true;
+  // Android accessibility editors must never receive provisional writes.
+  final bool _pill;
+  RemoteCancellation? _finalEdit;
 
   final SettingsRepository _settingsRepository;
   final DictationPlatform _platform;
@@ -96,7 +96,7 @@ final class DictationController extends ChangeNotifier {
   Future<void>? _sessionCleanup;
   Future<void>? _recordingChange;
   Future<bool>? _recordingStop;
-  ({String sessionId, String text, int generation})? _pendingEdit;
+  _EditorEdit? _pendingEdit;
   String _finalized = '';
   String _partial = '';
   int _connectionGeneration = 0;
@@ -443,7 +443,9 @@ final class DictationController extends ChangeNotifier {
 
   void _setState(DictationState next) {
     if (_disposed) return;
-    _state = next;
+    _state = _pill && !next.isActive && next.preview.isNotEmpty
+        ? next.copyWith(progress: const DictationProgress())
+        : next;
     notifyListeners();
   }
 

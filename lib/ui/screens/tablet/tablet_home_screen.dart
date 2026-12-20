@@ -5,6 +5,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../state/library_selection.dart';
 import '../../../state/note_detail_provider.dart';
 import '../../widgets/motion_transition.dart';
+import '../../widgets/resizable_sidebar.dart';
 import '../detail/transcript_detail_screen.dart';
 import '../home/home_screen.dart';
 import '../record/record_transition.dart';
@@ -82,27 +83,13 @@ class _SplitLibrary extends ConsumerWidget {
     );
     return AppScaffold(
       body: SafeArea(
-        child: LayoutBuilder(
-          builder: (_, constraints) => Row(
-            children: [
-              SizedBox(
-                width: split
-                    ? AppTheme.libraryWidth(constraints.maxWidth)
-                    : constraints.maxWidth,
-                child: RepaintBoundary(child: library),
-              ),
-              if (split) const VerticalDivider(width: 1),
-              if (split)
-                Expanded(
-                  child: MotionInteractionGate(
-                    opacity: readerOpacity,
-                    child: FadeTransition(
-                      opacity: readerOpacity,
-                      child: reader,
-                    ),
-                  ),
-                ),
-            ],
+        child: ResizableSidebar(
+          kind: Sidebar.library,
+          split: split,
+          sidebar: RepaintBoundary(child: library),
+          content: MotionInteractionGate(
+            opacity: readerOpacity,
+            child: FadeTransition(opacity: readerOpacity, child: reader),
           ),
         ),
       ),

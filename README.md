@@ -40,7 +40,7 @@ Imagine a friend sends a voice message about a Saturday trip. Share it with Tran
 
 To reply, place the cursor in your chat and **dictate**. Transcriber puts your words into the text field. You can edit them before sending. Dictation leaves no note or recording in your library.
 
-[Text cleanup](docs/using-transcriber.md#choose-how-to-clean-up-speech) defaults to **Auto** for recordings, imported and shared audio, and dictation. It removes fillers like “uh”. When you import a file, Gemini Transcribe 1 can even turn “Tuesday, no, Wednesday” into “Wednesday” as it transcribes. You can get the same result as **AI editing** without a separate request.
+[Text cleanup](docs/using-transcriber.md#choose-how-to-clean-up-speech) defaults to **Auto** for recordings, imported and shared audio, and dictation. Supported speech models can skip fillers like “uh” and follow spoken corrections. For example, Gemini Transcribe 1 can turn “Tuesday, no, Wednesday” into “Wednesday” during live dictation, recording or file transcription. You can get the same result as **AI editing** without a separate request.
 
 Choose **AI editing** if you want a second model to check the text. This can take longer and cost extra. Choose **Off** to keep the speech model’s wording.
 

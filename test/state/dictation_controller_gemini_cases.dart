@@ -8,48 +8,13 @@ void _registerGeminiTests() {
     _repeatedSnapshotAtStop,
   );
 
-  test('AI editing sees only confirmed Gemini turns', _advancedGemini);
-  test(
-    'formatting appends only the new confirmed pill suffix',
-    _formattedPillSuffix,
-  );
+  test('AI editing receives only the last Gemini document', _advancedGemini);
+  test('the pill formats only the final revised transcript', _formattedPill);
 
-  test('Gemini streams drafts and revises earlier words before stop', () async {
-    final sockets = await _startGemini();
-    final socket = sockets.single;
-    expect(platform.starts.single.sampleRate, 16000);
-    final setup = jsonDecode(socket.sent.single)['setup'];
-    expect(setup['model'], 'models/gemini-transcribe-live-1');
-    expect(setup['inputAudioTranscription'], {
-      'languageCodes': ['de-DE', 'en-US'],
-      'mode': 'SMART',
-      'customVocabulary': ['Lübeck'],
-    });
-    platform.emitAudio([1, 2, 3, 4]);
-    await pumpEventQueue();
-    expect(
-      jsonDecode(socket.sent.last)['realtimeInput']['audio']['data'],
-      base64Encode([1, 2, 3, 4]),
-    );
-    await _geminiText(socket, 'Am Di', interim: true);
-    expect(platform.compositions.single.text, 'Am Di');
-    await _geminiText(socket, 'Am Dienstag.');
-    await _geminiText(socket, 'Nein, Mittwoch', interim: true);
-    expect(platform.compositions.last.text, 'Am Dienstag. Nein, Mittwoch');
-    await _geminiText(socket, 'Am Mittwoch.');
-    expect(platform.compositions.last.text, 'Am Mittwoch.');
-    expect(platform.commits, isEmpty);
-    final stopping = controller.stop();
-    await pumpEventQueue();
-    expect(
-      jsonDecode(socket.sent.last)['realtimeInput']['audioStreamEnd'],
-      true,
-    );
-    await _geminiText(socket, 'Am Mittwoch in Lübeck.');
-    await stopping;
-    expect(platform.commits.single.text, 'Am Mittwoch in Lübeck.');
-    expect(platform.clears, isEmpty);
-  });
+  test(
+    'Gemini streams drafts and revises earlier words before stop',
+    _reviseDraft,
+  );
 
   test('a fresh Gemini socket replaces only its own dictation', () async {
     final sockets = await _startGemini();
@@ -87,31 +52,73 @@ void _registerGeminiTests() {
     },
   );
 
-  test('the pill writes cleaned confirmed turns exactly once', () async {
-    final socket = (await _startGemini(pill: true)).single;
-    await _sendVerbatimTurns(socket);
-    expect(platform.compositions, isEmpty);
-    expect(platform.commits.map((edit) => edit.text), ['eins.', ' Zwei.']);
-    await _finishGemini(socket);
-    expect(platform.commits, hasLength(2));
-  });
+  test(
+    'the pill can revise and clear its draft without touching text',
+    () async {
+      final socket = (await _startGemini(pill: true)).single;
+      expect(socket.sent.single, contains('SMART'));
+      await _geminiText(socket, 'Erster Entwurf.');
+      await _geminiText(socket, 'Neu.');
+      expect(controller.state.preview, 'Neu.');
+      await _geminiText(socket, null);
+      expect(controller.state.preview, isEmpty);
+      expect(platform.compositions, isEmpty);
+      expect(platform.clears, isEmpty);
+      await _finishGemini(socket);
+      expect(platform.commits, isEmpty);
+    },
+  );
 }
 
-Future<void> _formattedPillSuffix() async {
+Future<void> _reviseDraft() async {
+  final sockets = await _startGemini();
+  final socket = sockets.single;
+  expect(platform.starts.single.sampleRate, 16000);
+  final setup = jsonDecode(socket.sent.single)['setup'];
+  expect(setup['model'], 'models/gemini-transcribe-live-1');
+  expect(setup['inputAudioTranscription'], {
+    'languageCodes': ['de-DE', 'en-US'],
+    'mode': 'SMART',
+    'customVocabulary': ['Lübeck'],
+  });
+  platform.emitAudio([1, 2, 3, 4]);
+  await pumpEventQueue();
+  expect(
+    jsonDecode(socket.sent.last)['realtimeInput']['audio']['data'],
+    base64Encode([1, 2, 3, 4]),
+  );
+  await _geminiText(socket, 'Am Di', interim: true);
+  expect(platform.compositions.single.text, 'Am Di');
+  await _geminiText(socket, 'Am Dienstag.');
+  await _geminiText(socket, 'Nein, Mittwoch', interim: true);
+  expect(platform.compositions.last.text, 'Am Dienstag. Nein, Mittwoch');
+  await _geminiText(socket, 'Am Mittwoch.');
+  expect(platform.compositions.last.text, 'Am Mittwoch.');
+  expect(platform.commits, isEmpty);
+  final stopping = controller.stop();
+  await pumpEventQueue();
+  expect(jsonDecode(socket.sent.last)['realtimeInput']['audioStreamEnd'], true);
+  await _geminiText(socket, 'Am Mittwoch in Lübeck.');
+  await stopping;
+  expect(platform.commits.single.text, 'Am Mittwoch in Lübeck.');
+  expect(platform.clears, isEmpty);
+}
+
+Future<void> _formattedPill() async {
   final socket = (await _startGemini(
     pill: true,
     format: TranscriptFormat.markdown,
   )).single;
   await _geminiText(socket, 'Einkaufsliste: Tee, Brot und Obst.');
   await _geminiText(socket, 'Wichtig: Milch.', interim: true);
+  expect(platform.commits, isEmpty);
+  expect(controller.state.preview, endsWith('Wichtig: Milch.'));
+  await _geminiText(socket, 'Einkaufsliste: Tee, Brot und Hafermilch.');
+  await _finishGemini(socket);
   expect(
     platform.commits.single.text,
-    '## Einkaufsliste\n\n- Tee\n- Brot\n- Obst.',
+    '## Einkaufsliste\n\n- Tee\n- Brot\n- Hafermilch.',
   );
-  await _geminiText(socket, 'Wichtig: Hafermilch.');
-  await _finishGemini(socket);
-  expect(platform.commits, hasLength(2));
-  expect(platform.commits.last.text, '\n\n**Wichtig:** Hafermilch.');
 }
 
 Future<void> _repeatedSnapshotAtStop() async {
@@ -159,7 +166,7 @@ Future<List<FakeLiveSocket>> _startGemini({
   controller = DictationController(
     settingsRepository: repository,
     platform: platform,
-    appendConfirmed: pill,
+    pill: pill,
     reconnectDelays: const [Duration.zero],
     clientFactory: (config) => createLiveTranscriptionClient(
       config,
@@ -204,12 +211,16 @@ Future<void> _advancedGemini() async {
       format: TranscriptFormat.markdown,
     )).single;
     final setup = jsonDecode(socket.sent.single)['setup'];
-    expect(setup['inputAudioTranscription']['mode'], 'VERBATIM');
+    expect(setup['inputAudioTranscription']['mode'], 'SMART');
     await _geminiText(socket, 'Morgen', interim: true);
     expect(platform.compositions.last.text, 'Morgen');
     expect(requests, isEmpty);
+    await _geminiText(socket, 'morgen um sieben');
     await _geminiText(socket, 'morgen um acht');
+    expect(requests, isEmpty);
     await _finishGemini(socket);
+    expect(requests.single.body, isNot(contains('sieben')));
+    expect(requests.single.body, contains('morgen um acht'));
     expect(requests.single.url.host, 'api.openai.com');
     expect(jsonDecode(requests.single.body)['model'], 'gpt-4.1-mini');
     expect(requests.single.body, contains('Markdown lists'));

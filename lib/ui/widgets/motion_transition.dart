@@ -332,25 +332,13 @@ class MotionPane extends StatefulWidget {
     this.enter = false,
     this.gateInput = false,
     this.entryOffset = const Offset(0, 5),
-  }) : _sliver = false;
-
-  /// Lazily display new search results as a unit, never on a scroll tick.
-  const MotionPane.sliver({
-    super.key,
-    required this.value,
-    required Widget sliver,
-  }) : _sliver = true,
-       enter = true,
-       gateInput = false,
-       entryOffset = Offset.zero,
-       child = sliver;
+  });
 
   final Object? value;
   final Widget child;
   final bool enter;
   final bool gateInput;
   final Offset entryOffset;
-  final bool _sliver;
 
   @override
   State<MotionPane> createState() => _MotionPaneState();
@@ -358,7 +346,11 @@ class MotionPane extends StatefulWidget {
 
 class _MotionPaneState extends State<MotionPane>
     with SingleTickerProviderStateMixin {
-  late final _clock = AnimationController(vsync: this, value: 1);
+  late final _clock = AnimationController(
+    vsync: this,
+    value: 1,
+    duration: AppMotion.expand,
+  );
   late final _entry = _clock.drive(CurveTween(curve: AppMotion.enter));
   bool _started = false;
   bool _reduced = false;
@@ -382,7 +374,6 @@ class _MotionPaneState extends State<MotionPane>
   }
 
   void _play() {
-    _clock.duration = widget._sliver ? AppMotion.swap : AppMotion.expand;
     _clock.forward(from: 0);
   }
 
@@ -395,13 +386,6 @@ class _MotionPaneState extends State<MotionPane>
   @override
   Widget build(BuildContext context) {
     final key = ValueKey(widget.value);
-    if (widget._sliver) {
-      return SliverFadeTransition(
-        key: key,
-        opacity: _entry,
-        sliver: widget.child,
-      );
-    }
     // Move the opacity layer. The page itself keeps its display list.
     final fade = FadeTransition(key: key, opacity: _entry, child: widget.child);
     return RepaintBoundary(

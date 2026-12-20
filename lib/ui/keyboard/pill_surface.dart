@@ -73,10 +73,11 @@ class _PillSurfaceState extends State<PillSurface> {
 
   void _sync() {
     final next = controller.state;
-    // Interim text and elapsed time are not displayed in the pill.
     if (_displayed.selection != next.selection ||
         _displayed.editor != next.editor ||
         _displayed.phase != next.phase ||
+        _displayed.preview != next.preview ||
+        _displayed.elapsed.inSeconds != next.elapsed.inSeconds ||
         _displayed.errorCode != next.errorCode) {
       setState(() => _displayed = next);
     }
@@ -111,7 +112,7 @@ class _PillSurfaceState extends State<PillSurface> {
               unawaited(controller.cancel());
             }
           },
-          labels: labels,
+          copy: (labels: labels, draft: state.isActive ? state.preview : ''),
           builder: (expansion, contentHeight) => MotionSwitcher(
             switcher: AnimatedSwitcher(
               duration: AppMotion.feedback,
@@ -312,12 +313,14 @@ class _PillSurfaceState extends State<PillSurface> {
         : busy
         ? WaveStandby.waiting
         : null;
-    return RecordWave(
+    final wave = RecordWave(
       level: controller.waveformLevel,
       standby: standby,
       paused: state.isPaused,
       height: 46,
     );
+    if (!state.isActive) return wave;
+    return PillMeter(wave: wave, elapsed: state.elapsed);
   }
 
   Widget _symbol(

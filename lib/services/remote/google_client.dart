@@ -142,20 +142,19 @@ class GoogleClient
     cancellation?.throwIfCancelled();
     if (_closed) throw StateError('The Gemini client is closed.');
     // Four MiB remains below the total inline limit even after Base64.
-    const inlineLimit = 4 * 1024 * 1024;
-    final flac = file.isFile ? await losslessWave(file.path, length) : null;
+    final flac = await file.lossless(length);
     cancellation?.throwIfCancelled();
     if (_closed) throw StateError('The Gemini client is closed.');
-    if (flac != null && flac.length <= inlineLimit) {
+    if (flac != null && flac.length <= losslessInlineLimit) {
       return _interact(
-        AudioUpload.lossless(flac, file.speech),
+        AudioUpload.lossless(flac, file),
         flac.length,
         modelId,
         languageCode,
         cancellation,
       );
     }
-    if (length <= inlineLimit) {
+    if (length <= losslessInlineLimit) {
       return _interact(file, length, modelId, languageCode, cancellation);
     }
     _fileCleanup.reserve();

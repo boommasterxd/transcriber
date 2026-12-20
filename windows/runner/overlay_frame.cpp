@@ -18,15 +18,6 @@ void ReadFrame(PillFrame& frame, const Map& values) {
       live ? std::clamp(Read<double>(Field(values, "level")), 0., 1.) : 0.;
 }
 
-void Reveal(PillPainter& painter, bool was_waiting, bool caption,
-            const std::wstring& status, double now) {
-  auto& frame = painter.frame;
-  const bool first = !caption && (frame.caption || frame.preview.empty());
-  frame.caption = caption;
-  if (first || (frame.waiting && (!was_waiting || status != frame.preview)))
-    painter.motion.Reveal(now, painter.reduced);
-}
-
 void UpdateStatus(PillFrame& frame, const Map& values,
                   const std::wstring& status, bool activity) {
   // The dots and waveform already communicate normal recording progress.
@@ -63,7 +54,9 @@ void Overlay::ReadPreview(const Map& values, bool align, double now,
   else if (caption != frame.caption || (was_waiting && !frame.waiting))
     painter_.motion.ResetLine();
   // Compare with the last visible text before committing this revision.
-  Reveal(painter_, was_waiting, caption, status, now);
+  frame.caption = caption;
+  if (frame.waiting && (!was_waiting || status != frame.preview))
+    painter_.motion.Reveal(now, painter_.reduced);
   if (!caption && !hold) frame.preview = Wide(draft);
   UpdateStatus(frame, values, status, activity);
 }

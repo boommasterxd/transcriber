@@ -103,7 +103,7 @@ Future<void> _initializeController({required bool pill}) async {
   controller = DictationController(
     settingsRepository: repository,
     platform: platform,
-    appendConfirmed: pill,
+    pill: pill,
     clientFactory: (config) {
       configurations.add(config);
       final client = FakeLiveTranscriptionClient()

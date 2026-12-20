@@ -27,6 +27,8 @@ constexpr int PauseLeft(int width) { return MainLeft(width) - kStride; }
 // Flutter drops a prefix from a long take.
 template <typename Text>
 class PillPreview {
+  using Curve = PillExpansion::Curve;
+
  public:
   static constexpr int kRows = 5;
 
@@ -65,7 +67,7 @@ class PillPreview {
     }
     // Let the frame clock expire an empty revision even if the microphone
     // sends no more level updates. A replacement reverses the fade in place.
-    if (!gap_fade_.Target()) gap_fade_.Move(1., now, false, .4);
+    if (!gap_fade_.Target()) gap_fade_.Move(1., now, false, Curve::kSmooth, .4);
     return gap_fade_.Amount() < 1.;
   }
 
@@ -94,15 +96,16 @@ class PillPreview {
     reserved_rows_ = visible ? std::max(reserved_rows_, Count()) : 0;
     if (!visible || !source_.empty() || !Expanded()) {
       // A second line arriving during the first rise must not restart it.
-      height_.Move(visible ? First() : 0, now, instant);
-      extra_.Move(std::max(0, reserved_rows_ - 1) * Pitch(), now, instant);
+      const auto curve = message_ ? Curve::kSmooth : Curve::kPreview;
+      height_.Move(visible ? First() : 0, now, instant, curve);
+      extra_.Move(std::max(0, reserved_rows_ - 1) * Pitch(), now, instant, curve);
     }
     if (!visible || (message_ && !source_.empty())) gap_fade_ = {};
     if (instant) gap_fade_.Set(gap_fade_.Target(), now, true);
     if (!visible || instant) ClearSlide();
     if (advance_) {
       slide_.Set(false, now, true);
-      slide_.Set(true, now, false);
+      slide_.Move(1., now, false, Curve::kPreview);
       advance_ = false;
     }
   }

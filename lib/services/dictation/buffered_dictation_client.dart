@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import '../../data/models/remote_provider.dart';
 import '../../data/models/speech_preferences.dart';
+import '../audio/lossless_wave.dart';
 import '../audio/recording_limits.dart';
 import '../audio/wave_header.dart';
 import '../remote/provider_model_capabilities.dart';
@@ -92,6 +93,9 @@ final class BufferedDictationClient implements LiveTranscriptionClient {
         _wave(),
         _length + RecordingLimits.headerBytes,
         speech: _config.speech,
+        encode: _config.sampleRate == 16000
+            ? () => losslessPcm(_pages, _length)
+            : null,
       );
       final result = await DictationTiming.transcription.measure(
         () => client.transcribeAudio(
@@ -131,10 +135,6 @@ final class BufferedDictationClient implements LiveTranscriptionClient {
 
   Future<String> _clean(String text, RemoteClientScope clients) async {
     final speech = _config.speech;
-    if (speech.dictation == CleanupMode.automatic) {
-      final cleaned = await TextCleanup.cleanRecording(text);
-      return cleaned.isEmpty ? text : cleaned;
-    }
     final editor = speech.editor;
     final key = _config.credentials.cleanup;
     if (speech.dictation != CleanupMode.advanced ||

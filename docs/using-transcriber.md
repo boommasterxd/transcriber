@@ -130,7 +130,8 @@ Both [Android editions](../README.md#choose-your-apk) include the Transcriber ke
 1. Open **Settings → Dictation keyboard**. Grant microphone access. Choose **Open keyboard list**, enable Transcriber in Android and return to the app.
 2. Tap **Choose keyboard** and select Transcriber. The app checks each step when you return.
 3. In your messaging app, tap a text field. On the Transcriber keyboard, tap **Start dictation**, speak and tap **Stop**. Or hold **Start dictation** and release it to finish.
-4. To take a break, tap pause or slide to the pause icon while holding. Tap or hold the play button to continue. Review the text and use **Previous keyboard** to switch back.
+4. To take a break, tap pause or slide to the pause icon while holding. Tap or hold the play button to continue.
+5. Review the text and tap **Previous keyboard** to switch back. If Android cannot switch back, choose a keyboard from the list that opens.
 
 An accidental tap in the same field keeps dictation going as long as the app still marks your draft. If the app removes that mark or you select text, check what is already in the field. Place the cursor where you want to continue and start dictation again. You can keep the same keyboard open.
 
@@ -145,14 +146,14 @@ On Android 13 or later, the Full edition shows a small microphone above your usu
 
 1. In Full, open **Settings → Dictation pill**. Choose **Allow microphone** and **While using the app** when prompted.
 2. Tap **Open Accessibility**. Find the service named on the setup screen, usually **Transcriber · Dictation pill**, under installed or downloaded apps. Read Android’s warning before you enable it. Return to Transcriber and check for both green checkmarks. If Android restricts a downloaded app, expand the help under the button and verify the source first.
-3. Open an ordinary text field. Tap the microphone above your keyboard. Speak when the square appears and tap it to finish. You can also hold, slide to pause and use play to continue.
+3. Open an ordinary text field. Tap the microphone above your keyboard. Speak when the square appears. With a live model, the pill shows the latest lines of your draft. Tap the square to insert the finished text once. You can also hold, slide to pause and use play to continue.
 4. Drag the pill to move it or use **Settings → Dictation pill → Position** to choose or reset its position. To remove it, turn it off in Transcriber or Android Accessibility.
 
 <p align="center">
-  <img src="assets/pill.png" width="35%" alt="Dictation pill setup on Android with microphone access granted and Open Accessibility as the next step">
+  <img src="assets/pill.png" width="35%" alt="Android dictation setup with a draft above the keyboard, an empty text field and Open Accessibility as the next step">
 </p>
 
-The pill checks the keyboard and field type locally. It inserts confirmed phrases directly without reading the existing text or using the clipboard. Some editors do not support this. Switching fields or closing the keyboard cancels the session. **Discard** stops the take, but previously inserted words remain. Dismiss an error with **×** or tap outside the pill. Tapping outside does not stop recording.
+The pill checks the keyboard and field type locally. It inserts the text when you finish, without reading the existing text or using the clipboard. Some editors do not support this. Switching fields, closing the keyboard or tapping **Discard** cancels the take and leaves the field unchanged. Audio already sent to a live provider cannot be recalled. Dismiss an error with **×** or tap outside the pill. Tapping outside does not stop recording.
 
 ### What changes while I speak?
 
@@ -163,10 +164,10 @@ In Android dictation settings, **Default transcription model** also controls rec
 | **Live check on start** | A check for streaming support sends no audio or personal text. If supported, audio then streams as you speak. |
 | **Live audio** | The provider accepts audio as you speak. The app has yet to see when text comes back. |
 | **Live audio · Segments** | Audio streams as you speak. Text usually appears when you pause. |
-| **Live dictation** | The provider returns text during the take. The keyboard can show revisions. The Android pill adds confirmed phrases. |
+| **Live dictation** | The provider returns text during the take. The keyboard shows a draft in the field. The pill shows it above the keyboard until you finish. |
 | **Send after recording** | Audio stays in memory until you stop or reach a limit. Discard before then to send nothing. |
 
-With [**Auto** cleanup](#choose-how-to-clean-up-speech), Gemini Transcribe Live can revise the current keyboard draft when you pause. Try saying “Tuesday” and then “change Tuesday to Wednesday”. GPT Live Transcribe can finalize phrases during pauses. A correction cannot rewrite text that the Android pill already inserted.
+With [**Auto** cleanup](#choose-how-to-clean-up-speech), Gemini Transcribe Live can revise earlier words in the keyboard or pill draft when you pause. Try saying “Tuesday” and then “change Tuesday to Wednesday”. GPT Live Transcribe can finalize phrases during pauses.
 
 ### If Android dictation stops
 
@@ -214,10 +215,10 @@ Suppose you say “Let’s meet on uh Tuesday, no, Wednesday.”
 | Mode | What happens | Possible result |
 | --- | --- | --- |
 | **Off** | Transcriber keeps the speech model’s wording. | “Let’s meet on uh Tuesday, no, Wednesday.” |
-| **Auto** | Removes common fillers such as “uh”. Supported speech models can also follow your spoken correction during transcription. | “Let’s meet on Wednesday.” If only the filler is removed, you get “Let’s meet on Tuesday, no, Wednesday.” |
+| **Auto** | A compatible speech model can skip “uh” and follow your correction as it transcribes. | “Let’s meet on Wednesday.” |
 | **AI editing** | A second model checks the transcript for false starts, spoken corrections and punctuation. This takes an extra request and can cost more. | “Let’s meet on Wednesday.” |
 
-**Why results vary.** For files, [Gemini Transcribe 1](https://aistudio.google.com/docs/transcribe#transcription-modes) can follow your correction as it transcribes. For live recordings, Auto removes common fillers on your device after recognition. During dictation, Gemini can revise the draft on [desktop](desktop.md#dictation) and on the [Android keyboard](#what-changes-while-i-speak). The Android pill cannot change words it has already inserted.
+**Why results vary.** [Gemini Transcribe 1](https://aistudio.google.com/docs/transcribe#transcription-modes) can follow corrections in files and [live speech](https://aistudio.google.com/docs/live-api/live-transcribe). Other speech models may leave both days in the transcript. Auto keeps the words the model returns, including any fillers it leaves in.
 
 **When to try AI editing.** If Auto keeps both days or misses punctuation, try AI editing for that type of input. Confirm which model receives your text and dictionary. Long recordings and live dictation can require several paid requests, even with summaries off. If editing fails, Transcriber keeps the original text for that request.
 
@@ -246,9 +247,11 @@ Say “Shopping list: bread, milk and apples.” The same words can look differe
 
 Choose **Structured** if you often dictate into chats or search boxes. **Markdown** inserts the actual symbols. You will see them in the transcript and in apps that display plain text. Use **Copy transcript** to paste those symbols into a Markdown editor.
 
-One choice applies to new recordings, imports, shared audio and dictation. Existing notes stay as they are. Formatting works with **Off**, **Auto** and **AI editing**. It adds no separate request. A compatible model gets a formatting hint with the existing request. The app also looks for clear patterns on your device. Results depend on the words and punctuation the model recognizes. The Android pill can format each confirmed part but cannot go back and change earlier text.
+One choice applies to new recordings, imports, shared audio and dictation. Existing notes stay as they are. Formatting works with **Off**, **Auto** and **AI editing**. It adds no separate request. A compatible model gets a formatting hint with the existing request. The app also looks for clear patterns on your device. Results depend on the words and punctuation the model recognizes. The Android pill formats the complete draft when you finish.
 
 ## Change the look and language
+
+On a tablet or desktop, drag the divider beside the transcript list or the Settings menu to adjust its width. On a touchscreen, you can also press and hold the divider before dragging. Double-click or double-tap it to restore the default width. With the divider focused, use the left and right arrow keys to resize it or press Enter to reset it. Transcriber remembers each width separately until you close the app.
 
 Open **Settings → General**.
 

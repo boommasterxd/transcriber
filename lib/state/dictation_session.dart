@@ -56,29 +56,46 @@ extension _DictationSession on DictationController {
 
   Future<void> _commitRemaining(String sessionId, int generation) async {
     if (!_hasStagedText) return;
-    final committed = _insertsLive
-        ? await _insertConfirmed(sessionId, _finalized)
-        : await _commitOutput(sessionId, _sessionTranscript);
+    final config = _config!;
+    var text = _sessionTranscript;
+    if (config.smartTranscript &&
+        config.speech.dictation == CleanupMode.advanced &&
+        _finalized.isNotEmpty) {
+      text = await _editSnapshot(config);
+      if (!_ownsSession(sessionId, generation)) return;
+    }
+    final committed = await DictationTiming.insertion.measure(
+      () => _platform.commitText(sessionId, _output(text)),
+    );
     if (!committed && _ownsSession(sessionId, generation)) {
       await _abortWithError('editor_rejected');
     }
   }
 
-  Future<bool> _commitOutput(
-    String sessionId,
-    String text, {
-    bool continuation = false,
-  }) => DictationTiming.insertion.measure(
-    () => _platform.commitText(
-      sessionId,
-      _output(text, continuation: continuation),
-    ),
-  );
+  // SMART replaces previous turns. Edit just the last confirmed document,
+  // never overlapping versions or a still-speculative ending.
+  Future<String> _editSnapshot(LiveTranscriptionConfig config) async {
+    final editor = config.speech.editor;
+    final key = config.credentials.cleanup;
+    if (editor == null || key.isEmpty) return _sessionTranscript;
+    final cancellation = _finalEdit = RemoteCancellation();
+    final client = RemoteClientFactory.create(editor.provider, key);
+    try {
+      final cleanup = TextCleanup(config.speech, client);
+      final edited = await DictationTiming.cleanup.measure(
+        () => cleanup.refine(_finalized, cancellation, live: true),
+      );
+      if (!_fitsSessionTranscript(edited, _partial)) return _sessionTranscript;
+      return _joinTranscript(edited, _partial);
+    } finally {
+      if (identical(_finalEdit, cancellation)) _finalEdit = null;
+      client.close();
+    }
+  }
 
-  String _output(String text, {bool continuation = false}) {
+  String _output(String text) {
     final format = _config?.speech.format ?? TranscriptFormat.standard;
-    final output = TranscriptFormatter(format)
-        .apply(text, continuation: continuation);
+    final output = TranscriptFormatter(format).apply(text);
     // Optional decoration must never push a valid take over the editor limit.
     return output.length <= LiveTranscriptionLimits.maximumTranscriptCharacters
         ? output
@@ -144,31 +161,45 @@ extension _DictationSession on DictationController {
     // Refresh both stores for this editor. An idle keyboard's seed must never
     // determine the destination of a new recording.
     final current = _settingsRepository.load();
-    final (settings, stored, credential) = await (
-      current,
-      _settingsRepository.speechPreferences(),
+    final selected = (current, _settingsRepository.speechPreferences()).wait
+        .then((pair) {
+          final (settings, stored) = pair;
+          return (settings, stored.forProvider(settings.asrProvider));
+        });
+    // A separate editor only depends on the approved route, not on the
+    // transcription credential. A shared provider still uses one key read.
+    final ((settings, stored), credential, editorCredential) = await (
+      selected,
       current.then(
         (settings) => _ownsSession(sessionId, generation)
             ? _settingsRepository.apiKey(settings.asrProvider)
             : null,
       ),
+      selected.then<String?>((route) {
+        final (settings, speech) = route;
+        if (!_ownsSession(sessionId, generation) ||
+            speech.dictation != CleanupMode.advanced ||
+            speech.editor?.provider == settings.asrProvider) {
+          return null;
+        }
+        return _settingsRepository.apiKey(speech.editor!.provider);
+      }),
     ).wait;
     if (!_ownsSession(sessionId, generation)) return null;
     final key = credential?.trim();
     if (key == null || key.isEmpty) {
       throw const LiveConnectionException('api_key_missing');
     }
-    var speech = stored.forProvider(settings.asrProvider);
+    var speech = stored;
     var editorKey = '';
     if (speech.dictation == CleanupMode.advanced) {
       final provider = speech.editor!.provider;
       editorKey = provider == settings.asrProvider
           ? key
-          : (await _settingsRepository.apiKey(provider))?.trim() ?? '';
-      if (!_ownsSession(sessionId, generation)) return null;
+          : editorCredential?.trim() ?? '';
       if (editorKey.isEmpty) {
         speech = speech.copyWith(
-          cleanup: speech.cleanup.copyWith(dictation: CleanupMode.off),
+          cleanup: speech.cleanup.copyWith(dictation: CleanupMode.automatic),
         );
       }
     }
@@ -177,7 +208,7 @@ extension _DictationSession on DictationController {
       credentials: DictationCredentials(key, cleanup: editorKey),
       provider: settings.asrProvider,
       modelId: settings.asrModelId(settings.asrProvider),
-      requireFinalSegments: _appendConfirmed,
+      pill: _pill,
       languageCode: LiveDictationModelCatalog.languageCodeFor(
         settings.asrProvider,
         settings.transcriptionLanguage,
@@ -195,8 +226,7 @@ extension _DictationSession on DictationController {
       'connection_timeout',
       'reconnect_failed',
     }.contains(code);
-    final keep =
-        interrupted && !_appendConfirmed && _config?.mode.streamsAudio == true;
+    final keep = interrupted && !_pill && _config?.mode.streamsAudio == true;
     final cleanup = _endSession(
       reason: _SessionEnd.failed,
       draft: keep ? _output(_sessionTranscript) : '',
@@ -216,7 +246,8 @@ extension _DictationSession on DictationController {
     _sessionGeneration++;
     _textGeneration++;
     _pendingEdit = null;
-    _insertedLength = 0;
+    _finalEdit?.cancel();
+    _finalEdit = null;
     _finalized = '';
     _partial = '';
     _config = null;
@@ -272,7 +303,7 @@ extension _DictationSession on DictationController {
       // The platform may have already revoked the editor session.
     }
     await _editorWrites;
-    if (_appendConfirmed) return;
+    if (_pill) return;
     try {
       if (stopped && draft.isNotEmpty && _isCurrent(sessionId)) {
         if (await _platform.commitText(sessionId, draft)) return;

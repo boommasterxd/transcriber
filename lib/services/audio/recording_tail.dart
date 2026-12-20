@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'lossless_wave.dart';
 import 'recording_limits.dart';
 import 'wave_header.dart';
 
@@ -13,6 +14,13 @@ final class RecordingTail {
   final int _start;
   final int _end;
   int get length => RecordingLimits.headerBytes + _end - _start;
+
+  Future<Uint8List?> lossless(String path) {
+    if (path != _path) {
+      throw const FormatException('Recording changed before upload');
+    }
+    return losslessWave(path, length, sourceLength: _end);
+  }
 
   /// Validate the writer's final header before sending any last samples.
   static Future<int> completedLength(

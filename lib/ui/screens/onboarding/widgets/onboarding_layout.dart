@@ -206,11 +206,14 @@ class _StepViewport extends StatelessWidget {
           controller: controller,
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: padding,
-          child: OnboardingStepContent(
-            step: step,
-            strings: strings,
-            split: split,
-            typing: typing,
+          child: LayoutBuilder(
+            builder: (_, bounds) => OnboardingStepContent(
+              step: step,
+              strings: strings,
+              split: split,
+              typing: typing,
+              paneWidth: bounds.maxWidth + padding.horizontal,
+            ),
           ),
         ),
       );

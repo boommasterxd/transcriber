@@ -1,10 +1,8 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:typed_data';
 
 import '../../data/catalog/dictation_mode.dart';
 import '../../data/catalog/dictation_plan.dart';
-import '../../data/models/speech_preferences.dart';
 import '../remote/transcription_prompt.dart';
 import 'dictation_timing.dart';
 import 'live_failure_classifier.dart';
@@ -135,7 +133,8 @@ final class OpenAiLiveTranscriptionClient
       if (keywords && words.isNotEmpty) 'keywords': words,
       'prompt': ?hints.openAiPrompt(
         _config.modelId,
-        _context(words),
+        words,
+        cleanup: speech.dictation,
         format: speech.recognitionFormat(speech.dictation),
       ),
     };
@@ -152,20 +151,6 @@ final class OpenAiLiveTranscriptionClient
         },
       },
     };
-  }
-
-  String? _context(List<String> words) {
-    final id = _config.modelId;
-    final spelling = spellingPrompt(id, words);
-    final freeText = TranscriptionHints.supportsContext(id);
-    if (!freeText || _config.speech.dictation != CleanupMode.automatic) {
-      return spelling;
-    }
-    const style =
-        'A clean, punctuated dictation in the original language, '
-        'without filler words or false starts, retaining the final spoken '
-        'correction, names, negations and numbers.';
-    return spelling == null ? style : '$style Spellings: ${jsonEncode(words)}';
   }
 
   @override

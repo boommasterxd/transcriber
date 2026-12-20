@@ -80,7 +80,7 @@ class _ResetDataTileState extends State<ResetDataTile> {
   Widget build(BuildContext context) {
     final color = context.palette.coralInk;
     return PreferenceTile(
-      leading: const MotionIcon.action(AppIcons.trash2, size: 20),
+      leading: MotionIcon.action(AppIcons.trash2, size: 20, color: color),
       title: Text(widget.strings.resetData, style: TextStyle(color: color)),
       onTap: _busy ? null : _confirm,
     );

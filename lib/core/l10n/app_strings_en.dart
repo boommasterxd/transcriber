@@ -63,9 +63,9 @@ const Map<_StringKey, Object> _enStrings = {
   _StringKey.cleanupComparison: 'Some speech models can give you the same result as AI editing. Skipping the extra request can save time.',
   _StringKey.cleanupOffBody:
       'The app keeps any fillers and false starts the speech model picked up.',
-  _StringKey.cleanupAutoBody: 'The app removes fillers like “uh” on your device. False starts may remain.',
-  _StringKey.cleanupSmartBody: 'Auto removes fillers like “uh” even in live recordings. When transcribing a file, the model can also tell that you meant Wednesday.',
-  _StringKey.cleanupDictationBody: 'Auto leaves out “uh” when inserting text. Some models also understand when you correct yourself as you speak.',
+  _StringKey.cleanupAutoBody: 'This model does not support automatic cleanup. Auto leaves the transcript unchanged.',
+  _StringKey.cleanupSmartBody: 'The speech model can skip “uh” and turn “Tuesday, no, Wednesday” into “Wednesday”, even in live recordings.',
+  _StringKey.cleanupDictationBody: 'The speech model can skip “uh” and follow spoken corrections as you dictate.',
   _StringKey.cleanupAdvancedBody: 'A second model checks the text for false starts and adds punctuation. This can take longer and cost extra.',
   _StringKey.cleanupModel: 'AI editing model',
   _StringKey.textFormat: 'Text formatting',
@@ -106,8 +106,7 @@ const Map<_StringKey, Object> _enStrings = {
   _StringKey.wordRemoved: 'Term removed',
   _StringKey.hintDictionary:
       'Save the correct spelling of names and technical terms.',
-  _StringKey.hintCleanup:
-      'Use Auto to remove fillers like “um” without an extra request.',
+  _StringKey.hintCleanup: 'With Auto, your speech model can skip filler words without an extra request.',
   _StringKey.cleanupAction: 'Customize',
   _StringKey.dictionaryAction: 'Add a word',
   _StringKey.speedStandard: 'Standard',
@@ -377,7 +376,7 @@ const Map<_StringKey, Object> _enStrings = {
       '{provider} receives live audio. Text usually appears when you pause.',
   _StringKey.dictationStop: 'Send after recording',
   _StringKey.dictationSendLive: '{provider} transcribes audio as you speak.',
-  _StringKey.pillSendLive: '{provider} receives live audio. Cancelling leaves inserted text in place.',
+  _StringKey.pillSendLive: '{provider} receives live audio. The pill shows a draft and inserts the text when you stop.',
   _StringKey.dictationSendStop:
       'Audio is sent to {provider} only when you stop or reach the time limit.',
   _StringKey.keyboardSystem: 'Open keyboard list',

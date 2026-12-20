@@ -5,9 +5,6 @@ extension DictionaryLabels on AppStrings {
       isDe ? 'Ich bin ähm gleich da.' : 'I’ll be uh right there.';
   String get dictationResult =>
       isDe ? 'Ich bin gleich da.' : 'I’ll be right there.';
-  String get fillerResult => isDe
-      ? 'Wir kommen am Dienstag, nein, Mittwoch.'
-      : 'Let’s meet on Tuesday, no, Wednesday.';
   String get wordImport => isDe ? 'Importieren' : 'Import';
   String get dictionaryMenu =>
       isDe ? 'Wörterbuch verwalten' : 'Manage dictionary';

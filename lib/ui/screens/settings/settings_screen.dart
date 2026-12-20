@@ -9,6 +9,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../state/settings_controller.dart';
 import '../../widgets/app_scaffold.dart';
 import '../../widgets/motion_transition.dart';
+import '../../widgets/resizable_sidebar.dart';
 import '../../widgets/selection_track.dart';
 import '../../../state/speech_preferences_controller.dart';
 import 'api_keys_screen.dart';
@@ -58,16 +59,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
       _history.add(current);
     }
     setState(() => _selected = page);
-  }
-
-  double _menuWidth(BuildContext context, double width) {
-    if (!isDesktop) return (width * .34).clamp(300, 372);
-    // Reserve room for the back button and a scaled navigation title.
-    final minimum = (76 + MediaQuery.textScalerOf(context).scale(112)).clamp(
-      256.0,
-      308.0,
-    );
-    return (width * .265).clamp(minimum, 308);
   }
 
   @override
@@ -136,14 +127,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         );
         // A section opened on a phone must stay in the same navigator
         // when rotation or a larger window makes room for the menu.
-        return _panes(context, menu, bounds.maxWidth, split);
+        return _panes(menu, split);
       },
     );
   }
 
   // Keep the detail subtree in place across resizes. Rebuilding the route
   // would discard an unfinished dictionary entry or provider key.
-  Widget _panes(BuildContext context, Widget menu, double width, bool split) {
+  Widget _panes(Widget menu, bool split) {
     final page = _selected ?? (split ? _general : menu);
     final goBack =
         !split &&
@@ -161,20 +152,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         body: SettingsPane(
           split: split,
           open: (page) => _open(page, split),
-          child: Row(
-            children: [
-              if (split) ...[
-                SizedBox(width: _menuWidth(context, width), child: menu),
-                const VerticalDivider(width: 1),
-              ],
-              Expanded(
-                child: MotionSwap(
-                  value: _section(page),
-                  crossFade: true,
-                  child: page,
-                ),
-              ),
-            ],
+          child: ResizableSidebar(
+            kind: Sidebar.settings,
+            split: split,
+            sidebar: menu,
+            content: MotionSwap(
+              value: _section(page),
+              crossFade: true,
+              child: page,
+            ),
           ),
         ),
       ),

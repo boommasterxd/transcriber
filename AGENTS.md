@@ -16,6 +16,16 @@ Keep Android, Linux and Windows on the same release version and maintain equival
 
 Use platform-appropriate controls. Android offers the keyboard and, in the full edition, the dictation pill. Desktop uses global shortcuts and the pill. Preserve platform safeguards. Document unavoidable differences and available alternatives in the relevant guide. Verify each affected flow as described under Testing Requirements and report remaining gaps and untested platforms separately.
 
+### Dictation and pill parity
+
+Treat the Android keyboard, Android dictation pill and Linux and Windows pills as clients of one Dart dictation flow. Apply each fix and performance optimization to every applicable path, from audio capture through draft revisions, pause, resume, stop, discard, recovery and insertion. Reuse applicable optimizations for recordings, imports and shared audio. Preserve the focus, consent and insertion safeguards under Testing Requirements.
+
+For the same model and correction setting, use the same recognition policy across live and file paths. Gemini Transcribe uses SMART for Auto and AI editing, and VERBATIM for Off. Keep this decision in `CleanupMode.useSmartRecognition`. Never silently downgrade SMART. Respect the user's speed selection for each model and task.
+
+For every dictation pill change, check the Android Flutter UI, shared desktop code in `desktop/` and both native runners. Update affected variants together. Share preview logic, design values and motion parameters where possible. Keep layout, icons, waveform response, text growth, transitions and control states consistent while respecting touch, mouse, keyboard and reduced motion.
+
+Verify parity with the same synthetic speech and settings on affected platforms. Compare draft revisions and final text, verify cancellation and single insertion, and measure time to first visible text and from stop to insertion for latency changes. Compare pill motion at the same state transitions. Report platform differences and unverified paths explicitly.
+
 ## Architecture
 
 - `lib/core/` contains cross-cutting localization, theme, presentation helpers, and utilities.

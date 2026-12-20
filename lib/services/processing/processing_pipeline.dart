@@ -16,6 +16,7 @@ import '../summarization/remote_summarization_service.dart';
 import '../summarization/summary_result.dart';
 import '../transcription/remote_transcription_service.dart';
 import '../transcription/text_cleanup.dart';
+import '../transcription/transcript_formatter.dart';
 import 'processing_profile.dart';
 import 'processing_request.dart';
 
@@ -50,10 +51,44 @@ final class ProcessingPipeline {
   final Uuid _uuid;
 
   Future<TranscriptNote> process(
-    ProcessingRequest request, {
+    ProcessingInput input, {
+    required Future<ProcessingRequest> Function() prepare,
     ProcessingCallbacks callbacks = const ProcessingCallbacks(),
   }) async {
     callbacks.throwIfCancelled();
+    // Validate ownership before probing the file. The local reader can run
+    // while settings and keys load, but an upload must wait for both checks.
+    late ProcessingRequest request;
+    Future<Duration?>? probe;
+    try {
+      await Future.wait<void>([
+        prepare().then((value) {
+          if (!identical(value.input, input)) {
+            throw StateError('Processing input changed during preparation.');
+          }
+          _validateRequest(value);
+          request = value;
+        }),
+        _cacheManager.validate(input.audio).then((_) {
+          callbacks.throwIfCancelled();
+          _cacheManager.markActive(input.audio);
+          probe = _duration(input)..ignore();
+        }),
+      ]);
+      callbacks.throwIfCancelled();
+      return await _run(request, probe!, callbacks);
+    } finally {
+      // Cancellation or a failed settings read can precede the local probe.
+      // Do not release its source while a native reader still owns it.
+      final duration = probe;
+      if (duration != null) {
+        await duration.then<void>((_) {}, onError: (Object _) {});
+        _cacheManager.markInactive(input.audio);
+      }
+    }
+  }
+
+  void _validateRequest(ProcessingRequest request) {
     final live = request.input.live;
     if (live != null &&
         !request.input.needsAudioUpload &&
@@ -64,12 +99,15 @@ final class ProcessingPipeline {
       throw RemoteApiException(request.strings.recordingLiveRetry);
     }
     _validateCredentials(request);
-    await _cacheManager.validate(request.input.audio);
-    callbacks.throwIfCancelled();
-    _cacheManager.markActive(request.input.audio);
+  }
+
+  Future<TranscriptNote> _run(
+    ProcessingRequest request,
+    Future<Duration?> duration,
+    ProcessingCallbacks callbacks,
+  ) async {
     final clients = RemoteClientScope(_clientBuilder);
     try {
-      final duration = _duration(request.input);
       if (request.input.needsAudioUpload && _requiresDuration(request)) {
         final value = await duration;
         callbacks.throwIfCancelled();
@@ -82,7 +120,6 @@ final class ProcessingPipeline {
         clients: clients,
       );
     } finally {
-      _cacheManager.markInactive(request.input.audio);
       clients.close();
     }
   }
@@ -241,7 +278,7 @@ final class ProcessingPipeline {
     final editorKey = request.credentials.editorApiKey;
     final mode =
         speech.recordings == CleanupMode.advanced && editorKey.trim().isEmpty
-        ? CleanupMode.off
+        ? CleanupMode.automatic
         : speech.recordings;
     final result = await _recognize(
       request,
@@ -262,11 +299,8 @@ final class ProcessingPipeline {
         clients.open(editor.provider, editorKey),
       ).refine(text, cancellation);
     }
-    final cleaned = await TextCleanup.cleanRecording(
-      text,
-      removeFillers: mode == CleanupMode.automatic,
-      format: speech.format,
-    );
+    final cleaned = await TranscriptFormatter(speech.format)
+        .formatRecording(text);
     cancellation?.throwIfCancelled();
     if (cleaned == result.text) return result;
     return TranscriptionResult(

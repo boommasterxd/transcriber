@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -108,7 +109,7 @@ class _TestLabel extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final strings = ref.watch(stringsProvider);
     final success = status.testPassed;
-    final testing = status.pending == CredentialTask.test;
+    final testing = status.testing;
     final color = context.palette.mintInk;
     final duration = AppTheme.motion(context);
     return Semantics(
@@ -169,6 +170,7 @@ class CredentialFormStatus {
 
   final CredentialTask? pending;
   bool get busy => pending != null;
+  bool get testing => pending == CredentialTask.test;
   final bool connected;
   final bool testPassed;
   final bool failed;
@@ -209,24 +211,21 @@ class _ProviderApiKeyInput extends ConsumerWidget {
     final strings = ref.watch(stringsProvider);
     final button = ValueListenableBuilder(
       valueListenable: controller,
-      builder: (context, value, _) => _ProviderConnectButton(
-        label: status.connected ? strings.replaceKey : strings.connect,
-        progress: status.pending == CredentialTask.connect
-            ? strings.providerChecking
-            : null,
-        onPressed: status.busy || value.text.trim().isEmpty
-            ? null
-            : actions.connect,
-      ),
+      builder: (context, value, _) {
+        final hasKey = value.text.trim().isNotEmpty;
+        return _ProviderConnectButton(
+          label: status.connected ? strings.replaceKey : strings.connect,
+          preserveColors: status.testing && hasKey,
+          progress: status.pending == CredentialTask.connect
+              ? strings.providerChecking
+              : null,
+          onPressed: !status.busy && hasKey ? actions.connect : null,
+        );
+      },
     );
+    final field = _field(context, strings);
     return LayoutBuilder(
       builder: (context, constraints) {
-        final field = _ProviderApiKeyField(
-          provider: provider,
-          controller: controller,
-          actions: actions,
-          enabled: !status.busy,
-        );
         if (constraints.maxWidth < 390 ||
             MediaQuery.textScalerOf(context).scale(14) > 18) {
           return Column(
@@ -244,29 +243,17 @@ class _ProviderApiKeyInput extends ConsumerWidget {
       },
     );
   }
-}
 
-class _ProviderApiKeyField extends ConsumerWidget {
-  const _ProviderApiKeyField({
-    required this.provider,
-    required this.controller,
-    required this.actions,
-    required this.enabled,
-  });
-
-  final RemoteProviderId provider;
-  final TextEditingController controller;
-  final CredentialFormActions actions;
-  final bool enabled;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final strings = ref.watch(stringsProvider);
+  Widget _field(BuildContext context, AppStrings strings) {
+    // Testing checks the stored key. Keep the field and its help visible
+    // without allowing the draft to change during the check.
+    final enabled = !status.busy || status.testing;
     return Semantics(
       label: '${RemoteCatalog.provider(provider).name} ${strings.apiKey}',
       child: TextField(
         controller: controller,
         enabled: enabled,
+        readOnly: status.testing,
         obscureText: true,
         scrollPadding: const EdgeInsets.fromLTRB(20, 20, 20, 98),
         enableSuggestions: false,
@@ -296,11 +283,13 @@ class _ProviderApiKeyField extends ConsumerWidget {
 class _ProviderConnectButton extends StatelessWidget {
   const _ProviderConnectButton({
     required this.label,
+    required this.preserveColors,
     required this.progress,
     required this.onPressed,
   });
 
   final String label;
+  final bool preserveColors;
   final String? progress;
   final VoidCallback? onPressed;
 
@@ -311,7 +300,7 @@ class _ProviderConnectButton extends StatelessWidget {
       constraints: BoxConstraints(minHeight: AppTheme.fieldActionExtent),
       child: FilledButton(
         onPressed: onPressed,
-        style: AppButtons.fieldAction,
+        style: AppButtons.fieldAction(context, preserveColors: preserveColors),
         child: progress == null
             ? text
             : ReservedSpace(

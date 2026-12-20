@@ -57,6 +57,8 @@ class AppTheme {
   static const double desktopControl = 32;
   // Match the native desktop pill's target and visible bar height.
   static const double desktopPillHeight = 44;
+  static const double mobilePillWidth = 390;
+  static const double mobilePillBar = 56;
   static const double desktopInset = 14;
   static const double captionHeight = desktopControl + 2 * desktopInset;
 

@@ -11,12 +11,14 @@ class MotionList<T> extends StatefulWidget {
     required this.items,
     required this.identify,
     required this.builder,
+    this.growFirst = true,
     this.swipeToDelete = false,
   });
 
   final List<T> items;
   final Object Function(T) identify;
   final Widget Function(int) builder;
+  final bool growFirst;
   final bool swipeToDelete;
 
   @override
@@ -95,7 +97,11 @@ class _MotionListState<T> extends State<MotionList<T>>
       index++;
     }
     if (index == old.length && delta == 0) return;
-    if (old.isEmpty || delta.abs() != 1 || !_sameTail(old, next, index)) {
+    // Grow a new section with its heading to move the rows below it.
+    // When replacing an empty screen, mount the first result immediately.
+    if ((old.isEmpty && !widget.growFirst) ||
+        delta.abs() != 1 ||
+        !_sameTail(old, next, index)) {
       if (index == old.length && index > 0) {
         // Pagination must preserve the viewport and existing row state.
         state.insertAllItems(index, delta, duration: Duration.zero);
@@ -115,7 +121,7 @@ class _MotionListState<T> extends State<MotionList<T>>
         index,
         (_, animation) => motionContent(
           true,
-          _row(
+          motionListRow(
             animation,
             oldWidget.builder(index),
             hide: oldWidget.swipeToDelete,
@@ -136,25 +142,6 @@ class _MotionListState<T> extends State<MotionList<T>>
     return true;
   }
 
-  Widget _row(Animation<double> animation, Widget child, {bool hide = false}) {
-    if (animation == kAlwaysCompleteAnimation) return child;
-    return SizeTransition(
-      sizeFactor: animation.drive(CurveTween(curve: AppMotion.travel)),
-      alignment: Alignment.topCenter,
-      child: FadeTransition(
-        // The finger has already moved a swiped row offscreen.
-        opacity: hide
-            ? kAlwaysDismissedAnimation
-            : animation.drive(
-                CurveTween(
-                  curve: const Interval(.24, 1, curve: AppMotion.fade),
-                ),
-              ),
-        child: child,
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final visible = _leaving ?? widget;
@@ -165,9 +152,31 @@ class _MotionListState<T> extends State<MotionList<T>>
         initialItemCount: visible.items.length,
         itemBuilder: (_, index, animation) => motionContent(
           _leaving != null,
-          _row(animation, visible.builder(index)),
+          motionListRow(animation, visible.builder(index)),
         ),
       ),
     );
   }
+}
+
+/// Shared by animated groups and the leading row of a paged history.
+Widget motionListRow(
+  Animation<double> animation,
+  Widget child, {
+  bool hide = false,
+}) {
+  if (animation == kAlwaysCompleteAnimation) return child;
+  return SizeTransition(
+    sizeFactor: animation.drive(CurveTween(curve: AppMotion.travel)),
+    alignment: Alignment.topCenter,
+    child: FadeTransition(
+      // The finger has already moved a swiped row offscreen.
+      opacity: hide
+          ? kAlwaysDismissedAnimation
+          : animation.drive(
+              CurveTween(curve: const Interval(.24, 1, curve: AppMotion.fade)),
+            ),
+      child: child,
+    ),
+  );
 }

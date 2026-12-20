@@ -34,6 +34,28 @@ void _registerCommitTests() {
 }
 
 void _registerRetryTests() {
+  test(
+    'failed audio staging retries the save without repeating the summary',
+    () async {
+      final harness = await _Harness.create();
+      addTearDown(harness.dispose);
+      final owner = Object();
+      final blocker = File('${harness.root.path}/support/audio/retained');
+      await blocker.create(recursive: true);
+      await harness.run(save: true, owner: owner);
+      expect(harness.state.hasError, isTrue);
+      expect(await harness.staging.exists(), isTrue);
+      expect(await harness.notesRepository.load(), isEmpty);
+      final requests = harness.clientFactory.calls.length;
+      await blocker.delete();
+      expect(await harness.controller.retryLocalSave(owner), isTrue);
+      final note = (await harness.notesRepository.load()).single;
+      expect(note.gist, 'Gist');
+      expect(await File(note.audioPath!).readAsBytes(), [1, 2, 3]);
+      expect(harness.clientFactory.calls, hasLength(requests));
+    },
+  );
+
   test('persistence failure preserves staging and allows retry', () async {
     final harness = await _Harness.create();
     addTearDown(harness.dispose);

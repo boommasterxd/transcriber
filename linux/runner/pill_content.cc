@@ -177,12 +177,10 @@ void PillContent::Render(FlValue* values, bool live, bool pending) {
   const bool reveal = caption.waiting &&
                       (!waiting_ || preview_.Source() != caption.status);
   waiting_ = caption.waiting;
-  const bool first = !caption.message &&
-                     (preview_.Source().empty() || preview_.Message());
   const bool gap = continuing && live && caption.draft_gap;
   if (!preview_.HoldDraft(gap, g_get_monotonic_time() / 1e6, reduced_))
     UpdateText(caption.text, caption.message);
-  if (first || reveal) motion_.Reveal(g_get_monotonic_time() / 1e6, reduced_);
+  if (reveal) motion_.Reveal(g_get_monotonic_time() / 1e6, reduced_);
   if (progress_ != caption.progress) {
     progress_ = caption.progress;
     g_clear_object(&status_);

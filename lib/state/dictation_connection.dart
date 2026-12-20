@@ -1,5 +1,12 @@
 part of 'dictation_controller.dart';
 
+typedef _EditorEdit = ({
+  String sessionId,
+  String text,
+  int generation,
+  int draftLength,
+});
+
 extension _DictationConnection on DictationController {
   Future<void> _connect(String sessionId) async {
     final config = _config!;
@@ -36,23 +43,13 @@ extension _DictationConnection on DictationController {
       case LiveTranscriptionReady():
         break;
       case LiveTranscriptionPartial(:final text):
-        if (_appendConfirmed || _state.phase == DictationPhase.connecting) {
-          return;
-        }
+        if (_state.phase == DictationPhase.connecting) return;
         if (!_fitsSessionTranscript(_finalized, text)) {
           unawaited(_abortWithError('provider_rejected'));
           return;
         }
         _partial = text;
-        _setState(
-          _state.copyWith(
-            phase: _streamingPhase(true),
-            progress: _state.progress.copyWith(preview: text),
-          ),
-        );
-        if (generation == _connectionGeneration) {
-          _queueEdit(sessionId, _sessionTranscript);
-        }
+        _presentTranscript(sessionId, generation, text, partial: true);
       case LiveTranscriptionFinal(:final text):
         if (_state.phase == DictationPhase.connecting) return;
         final previous = prefix ?? _finalized;
@@ -62,16 +59,7 @@ extension _DictationConnection on DictationController {
         }
         _finalized = _joinTranscript(previous, text);
         _partial = '';
-        _setState(
-          _state.copyWith(
-            phase: _streamingPhase(false),
-            progress: _state.progress.copyWith(preview: text),
-          ),
-        );
-        if (generation == _connectionGeneration &&
-            _config?.mode.streamsAudio == true) {
-          _queueEdit(sessionId, _finalized);
-        }
+        _presentTranscript(sessionId, generation, text, partial: false);
       case LiveTranscriptionDisconnected():
         if (_state.phase == DictationPhase.connecting) {
           unawaited(_abortWithError('connection_failed'));
@@ -83,7 +71,27 @@ extension _DictationConnection on DictationController {
     }
   }
 
-  void _queueEdit(String sessionId, String text) {
+  void _presentTranscript(
+    String sessionId,
+    int generation,
+    String segment, {
+    required bool partial,
+  }) {
+    final text = _sessionTranscript;
+    final draftLength = _partial.length;
+    _setState(
+      _state.copyWith(
+        phase: _streamingPhase(partial),
+        progress: _state.progress.copyWith(
+          preview: _pill ? pillPreview(text, draftLength) : segment,
+        ),
+      ),
+    );
+    if (_pill ||
+        generation != _connectionGeneration ||
+        _config?.mode.streamsAudio != true) {
+      return;
+    }
     // Stop commits the latest snapshot once both the provider and recorder
     // have finished. Don't send another preview or append to a revoked field.
     // An empty SMART correction must still clear our composing range.
@@ -95,6 +103,7 @@ extension _DictationConnection on DictationController {
       sessionId: sessionId,
       text: text,
       generation: _textGeneration,
+      draftLength: draftLength,
     );
     if (_writerRunning) return;
     _writerRunning = true;
@@ -117,38 +126,27 @@ extension _DictationConnection on DictationController {
     }
   }
 
-  Future<void> _writeEdit(
-    ({String sessionId, String text, int generation}) pending,
-  ) async {
+  Future<void> _writeEdit(_EditorEdit pending) async {
     try {
       if (pending.text.isEmpty) {
         // Clear only our confirmed composing range, never the host selection.
         await _platform.clearComposingText(pending.sessionId);
         return;
       }
-      final written = _insertsLive
-          ? await _insertConfirmed(pending.sessionId, pending.text)
-          : await _platform.setComposingText(pending.sessionId, pending.text);
+      final written = await _platform.setComposingText(
+        pending.sessionId,
+        pending.text,
+        draftLength: pending.draftLength,
+      );
       if (!written) _cancelEditIfCurrent(pending.generation);
     } catch (_) {
       _cancelEditIfCurrent(pending.generation);
     }
   }
 
-  // The queue coalesces cumulative snapshots. Reserve only the new suffix
-  // before awaiting Android, which cannot acknowledge delivery to the host.
-  Future<bool> _insertConfirmed(String sessionId, String text) {
-    final continuation = _insertedLength > 0;
-    final suffix = text.substring(_insertedLength);
-    if (suffix.isEmpty) return Future.value(true);
-    // Offsets always count provider characters, never generated markers.
-    _insertedLength = text.length;
-    return _commitOutput(sessionId, suffix, continuation: continuation);
-  }
-
   void _cancelEditIfCurrent(int generation) {
     if (generation != _textGeneration) return;
-    unawaited(_appendConfirmed ? cancel() : _abortWithError('editor_rejected'));
+    unawaited(_abortWithError('editor_rejected'));
   }
 
   Future<void> _reconnect(String sessionId, int generation) async {
@@ -165,7 +163,7 @@ extension _DictationConnection on DictationController {
     final delay = _reconnectDelays[_reconnectAttempt++];
     // Audio acknowledged by the old socket must never be replayed. Keep its
     // last visible draft locally instead of losing it to the next partial.
-    if (_partial.isNotEmpty && !_appendConfirmed) {
+    if (_partial.isNotEmpty) {
       _finalized = _sessionTranscript;
       _partial = '';
     }

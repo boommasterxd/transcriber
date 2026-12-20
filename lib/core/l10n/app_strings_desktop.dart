@@ -1,6 +1,7 @@
 part of 'app_strings.dart';
 
 extension DesktopLabels on AppStrings {
+  String get sidebarWidth => isDe ? 'Breite der Seitenleiste' : 'Sidebar width';
   String get windowMinimize => isDe ? 'Minimieren' : 'Minimize';
   String get windowMaximize => isDe ? 'Maximieren' : 'Maximize';
   String get windowRestore => isDe ? 'Wiederherstellen' : 'Restore';
