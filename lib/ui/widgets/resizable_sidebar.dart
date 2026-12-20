@@ -130,7 +130,6 @@ class _Handle extends StatefulWidget {
 }
 
 class _HandleState extends State<_Handle> {
-  bool _hover = false;
   bool _focus = false;
   double? _origin;
 
@@ -178,8 +177,6 @@ class _HandleState extends State<_Handle> {
       onKeyEvent: _key,
       child: MouseRegion(
         cursor: SystemMouseCursors.resizeLeftRight,
-        onEnter: (_) => setState(() => _hover = true),
-        onExit: (_) => setState(() => _hover = false),
         // Resizing is independent of the current search or editor.
         child: TextFieldTapRegion(child: _gestures(context)),
       ),
@@ -206,9 +203,7 @@ class _HandleState extends State<_Handle> {
         child: Padding(
           padding: EdgeInsets.only(left: isDesktop ? 1 : 0),
           child: ColoredBox(
-            color: active
-                ? color
-                : color.withValues(alpha: _hover || _focus ? .55 : 0),
+            color: active ? color : color.withValues(alpha: _focus ? .55 : 0),
             child: const SizedBox(width: 3, height: double.infinity),
           ),
         ),

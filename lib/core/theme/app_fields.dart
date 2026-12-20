@@ -29,12 +29,9 @@ abstract final class AppFields {
       focusedErrorBorder: error,
       filled: true,
       fillColor: palette.surface,
-      hoverColor: palette.action.withValues(alpha: .035),
-      prefixIconColor: WidgetStateColor.resolveWith(
-        (states) => states.contains(WidgetState.focused)
-            ? palette.action
-            : palette.muted,
-      ),
+      hoverColor: palette.ink.withValues(alpha: .035),
+      prefixIconColor: palette.muted,
+      suffixIconColor: palette.muted,
       isDense: isDesktop,
       hintMaxLines: 1,
       hintStyle: credential

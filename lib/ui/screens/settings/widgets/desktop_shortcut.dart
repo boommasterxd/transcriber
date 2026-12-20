@@ -58,7 +58,7 @@ class _DesktopShortcutState extends State<DesktopShortcut> {
   void _finish([String? result]) {
     if (!_editing) return;
     setState(() => _editing = false);
-    if (result != null && result != widget.value) widget.onChanged(result);
+    if (result != null) widget.onChanged(result);
   }
 
   KeyEventResult _key(FocusNode node, KeyEvent event) {

@@ -66,12 +66,9 @@ class SelectedModelRow extends ConsumerWidget {
         transcription && catalog?.hasValue == true && content.issue == null
         ? strings.dictationTiming(
             ref
-                .watch(
-                  dictationDisplayProvider((
-                    provider: selection.provider,
-                    pill: false,
-                  )),
-                )(selection.modelId)
+                .watch(dictationDisplayProvider(selection.provider))(
+                  selection.modelId,
+                )
                 .mode,
           )
         : null;

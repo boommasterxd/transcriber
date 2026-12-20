@@ -93,7 +93,7 @@ Settings use framework-independent `AppearanceSettings`, `TranscriptionSettings`
 `lib/main.dart` declares five entry points.
 
 - `main` renders the normal application.
-- `installerMain` runs the Windows installer interface without starting the main app.
+- `installerMain` runs the Windows installer interface without starting the main app. The VM retains the named entry point on all platforms. It returns before Flutter initialization outside Windows so release builds can omit the installer implementation.
 - `shareMain` delegates to `lib/share_entrypoint.dart` for the translucent Android share target.
 - `keyboardMain` delegates to `lib/keyboard_entrypoint.dart` for the Android input method.
 - `pillMain` uses the same lightweight entry point for the optional Android 13+ accessibility overlay.
@@ -156,7 +156,7 @@ For [Gear Lever](desktop.md#gear-lever), the Linux runner checks a bounded set o
 
 ## Adaptive Presentation
 
-From 720 logical pixels, recording and processing routes leave the library visible. The processing route owns the preview until the note is saved. It then selects the saved ID in the existing library and returns control to its reader. Widening a standalone note follows the same path. Narrow windows retain a single reader with Back navigation. Settings keep the selected section inside the adaptive layout across width changes.
+From 720 logical pixels, recording and processing routes leave the library visible. For automatic saves, the unfiltered sidebar mirrors the reader's preview at the top of the history while summarization runs. The preview has no actions and does not change stored counts or pagination cursors. Cancellation or failure removes it. The saved row replaces it by ID when history refreshes. The processing route selects the saved ID in the existing library and returns control to its reader. Widening a standalone note follows the same path. Narrow windows retain a single reader with Back navigation. Settings keep the selected section inside the adaptive layout across width changes.
 
 The app, installer, startup screen and keyboard share [`AppTheme.forView`](../lib/core/theme/app_theme.dart). It keeps the current light and dark themes for the platform, accent and contrast setting. Rebuilding the same screen must not restart a theme transition. Choose a control's role in the widget and define its appearance in the theme. Keep content layout, gestures and animation progress in the widget.
 

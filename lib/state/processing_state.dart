@@ -9,17 +9,22 @@ class ProcessingState {
     this.result,
     this.error,
     this.settings,
-  }) : preview = null;
+  }) : preview = null,
+       previewInLibrary = false;
 
-  ProcessingState.summarizing(ProcessingState active, TranscriptNote note)
-    : running = true,
-      progress = (step: ProcessingStep.summarizing, editor: active.editor),
-      fileName = active.fileName,
-      settings = active.settings,
-      preview = note,
-      result = null,
-      error = null;
+  ProcessingState.summarizing(
+    ProcessingState active,
+    TranscriptNote note, {
+    this.previewInLibrary = false,
+  }) : running = true,
+       progress = (step: ProcessingStep.summarizing, editor: active.editor),
+       fileName = active.fileName,
+       settings = active.settings,
+       preview = note,
+       result = null,
+       error = null;
 
+  final bool previewInLibrary;
   final bool running;
 
   /// Null until the actual stages, including optional cleanup, are known.

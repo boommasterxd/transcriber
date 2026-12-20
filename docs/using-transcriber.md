@@ -157,7 +157,7 @@ The pill checks the keyboard and field type locally. It inserts the text when yo
 
 ### What changes while I speak?
 
-In Android dictation settings, **Default transcription model** also controls recordings and files. A change applies to the next take. Long-press a name in the picker for the exact model identifier. Some models, including Gemini Transcribe 1, Gemini 3.5 Transcribe and GPT Transcribe, can use a matching live version from the same provider. Files use the selected file model.
+Choose **Settings → Model selection → Speech to text** once for recordings, files, the Android keyboard and the Android and desktop dictation pills. A change applies to the next take. Long-press a name in the picker for the exact model identifier. Some models, including Gemini Transcribe 1, Gemini 3.5 Transcribe and GPT Transcribe, can use a matching live version from the same provider. Files use the selected file model.
 
 | Label | What to expect |
 | --- | --- |
@@ -195,7 +195,9 @@ Riverpod, Open Source, "Portland, Oregon"
 Flutter
 ```
 
-Quote a term containing a separator and double any quotation marks inside it. In this example, **Portland, Oregon** is one term. Choose **Import** to add the terms immediately. The app skips duplicates regardless of capitalization. If an entry is invalid or the new terms would exceed the limit, the existing list stays unchanged.
+Quote a term containing a separator and double any quotation marks inside it. In this example, **Portland, Oregon** is one term. The app skips duplicates regardless of capitalization. If an entry is invalid or the new terms would exceed the limit, the existing list stays unchanged.
+
+Scroll through the preview and use the **×** next to any term you want to skip. Choose **Import** to add the remaining terms. **Cancel** leaves your dictionary unchanged.
 
 Choose **⋯ → Export to file** for the whole list, even when it is full. **TXT** saves one term per line. **CSV** separates terms with commas. You can import either format again. Choose TXT if a spreadsheet might interpret a term as a formula. These are plain text files and remain after a reset.
 

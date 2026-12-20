@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/fade_edges.dart';
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_palette.dart';
@@ -13,8 +14,11 @@ import '../../../../state/settings_controller.dart';
 import '../../../widgets/app_bottom_sheet.dart';
 import '../../../widgets/app_dialog.dart';
 import '../../../widgets/dialog_heading.dart';
+import '../../../widgets/motion_transition.dart';
 import '../../../widgets/preference_layout.dart';
 import '../../../widgets/provider_logo.dart';
+import 'dictionary_motion.dart';
+import 'dictionary_term.dart';
 
 Future<void> showDictionaryHelp(BuildContext context, AppStrings s) =>
     showAppBottomSheet<void>(
@@ -141,46 +145,106 @@ class _ExportOption extends StatelessWidget {
   }
 }
 
-Future<bool> confirmDictionaryImport(
+Future<List<String>?> confirmDictionaryImport(
   BuildContext context,
   AppStrings s,
   List<String> words,
   int duplicates,
-) => showDecision(
-  context,
-  AppDialog(
-    title: s.wordAddCount(words.length),
-    symbol: const MotionIcon(AppIcons.upload),
-    labels: (cancel: s.cancel, confirm: s.wordImport),
-    content: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (duplicates > 0) ...[
-          Text(
-            s.wordDuplicates(duplicates),
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-          const SizedBox(height: 10),
-        ],
-        ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.sizeOf(context).height * .32,
-          ),
-          child: ListView.builder(
-            shrinkWrap: true,
-            primary: false,
-            itemCount: words.length,
-            itemBuilder: (_, index) => Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Text(words[index]),
+) {
+  final selected = words.toList();
+  return showDialog<List<String>>(
+    context: context,
+    animationStyle: AppTheme.overlayMotion(context),
+    builder: (_) => StatefulBuilder(
+      builder: (context, update) {
+        void close([List<String>? result]) {
+          if (ModalRoute.isCurrentOf(context) == true) {
+            Navigator.pop(context, result);
+          }
+        }
+
+        return DialogFrame(
+          maxWidth: 420,
+          children: [
+            MotionSize(
+              child: DialogHeading(
+                Semantics(
+                  liveRegion: true,
+                  child: Text(s.wordAddCount(selected.length)),
+                ),
+                symbol: const MotionIcon(AppIcons.upload),
+              ),
             ),
+            const SizedBox(height: 14),
+            if (duplicates > 0) ...[
+              Text(
+                s.wordDuplicates(duplicates),
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+              const SizedBox(height: 10),
+            ],
+            _ImportTerms(
+              words: selected,
+              s: s,
+              remove: (word) => update(() => selected.remove(word)),
+            ),
+            const SizedBox(height: 22),
+            DecisionActions(
+              actions: [
+                (label: s.cancel, onPressed: () => close()),
+                (
+                  label: s.wordImport,
+                  onPressed: selected.isEmpty
+                      ? null
+                      : () => close(List.unmodifiable(selected)),
+                ),
+              ],
+            ),
+          ],
+        );
+      },
+    ),
+  );
+}
+
+class _ImportTerms extends StatelessWidget {
+  const _ImportTerms({
+    required this.words,
+    required this.s,
+    required this.remove,
+  });
+  final List<String> words;
+  final AppStrings s;
+  final ValueChanged<String> remove;
+
+  @override
+  Widget build(BuildContext context) => MotionSize(
+    child: ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * .32,
+      ),
+      child: FadingScrollView(
+        primary: false,
+        padding: const EdgeInsetsDirectional.only(end: 10),
+        child: DictionaryMotion(
+          words: List.unmodifiable(words),
+          animateInitial: true,
+          term: (word) => DictionaryTerm(
+            key: ValueKey(word),
+            word: word,
+            s: s,
+            onRemove: () => remove(word),
+          ),
+          layout: (terms, term) => Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: terms.map(term).toList(),
           ),
         ),
-      ],
+      ),
     ),
-  ),
-);
+  );
+}
 
 class _DictionarySheet extends StatelessWidget {
   const _DictionarySheet({

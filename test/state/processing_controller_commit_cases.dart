@@ -64,6 +64,7 @@ void _registerRetryTests() {
 
     await harness.run(save: true, owner: owner);
     expect(harness.state.error, isA<StateError>());
+    expect(harness.container.read(sidebarPreviewProvider), isNull);
     expect(await harness.staging.exists(), isTrue);
     expect(await harness.notesRepository.load(), isEmpty);
     final attempts = harness.clientFactory.calls.length;

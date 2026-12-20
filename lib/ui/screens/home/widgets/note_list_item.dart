@@ -28,7 +28,7 @@ class NoteListItem extends StatelessWidget {
 
   final NoteHistoryEntry note;
   final AppStrings strings;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
   final bool isLast;
   final bool selected;
 
@@ -36,28 +36,35 @@ class NoteListItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final radius = BorderRadius.circular(isDesktop ? 12 : 20);
     final compact = MediaQuery.textScalerOf(context).scale(17) > 22;
+    final open = onTap;
     return MergeSemantics(
       child: Semantics(
         selected: selected,
         label: noteSourceLabel(note.source, strings),
-        child: NoteContextMenu(
-          id: note.id,
-          strings: strings,
-          onOpen: onTap,
-          builder: (menuOpen) => Tooltip(
-            triggerMode: TooltipTriggerMode.manual,
-            message: note.modelShort,
-            child: SelectionTarget(
-              selected: selected,
-              radius: radius,
-              child: KeyboardActionTarget.row(
+        child: open == null
+            ? SelectionTarget(
+                selected: selected,
                 radius: radius,
-                onTap: onTap,
-                child: _row(context, radius, compact, menuOpen),
+                child: _row(context, radius, compact, false),
+              )
+            : NoteContextMenu(
+                id: note.id,
+                strings: strings,
+                onOpen: open,
+                builder: (menuOpen) => Tooltip(
+                  triggerMode: TooltipTriggerMode.manual,
+                  message: note.modelShort,
+                  child: SelectionTarget(
+                    selected: selected,
+                    radius: radius,
+                    child: KeyboardActionTarget.row(
+                      radius: radius,
+                      onTap: open,
+                      child: _row(context, radius, compact, menuOpen),
+                    ),
+                  ),
+                ),
               ),
-            ),
-          ),
-        ),
       ),
     );
   }

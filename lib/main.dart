@@ -1,4 +1,4 @@
-import 'dart:io' show exit;
+import 'dart:io' show Platform, exit;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -20,6 +20,8 @@ import 'ui/desktop/installer/installer_app.dart';
 /// Shares the packaged engine and UI without opening the user's profile.
 @pragma('vm:entry-point')
 Future<void> installerMain(List<String> arguments) async {
+  // The VM retains named entry points. Keep the installer graph Windows-only.
+  if (!Platform.isWindows) return;
   WidgetsFlutterBinding.ensureInitialized();
   try {
     final setup = await WindowsSetup.load(arguments);

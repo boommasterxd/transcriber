@@ -366,25 +366,15 @@ const Map<_StringKey, Object> _deStrings = {
   _StringKey.micBlockedHelp:
       'Unter „Berechtigungen“ das Mikrofon während der Nutzung erlauben.',
   _StringKey.recordMicHelp: 'Die Aufnahme startet mit der Freigabe. Bei aktiver Live-Transkription erhält dein Anbieter das Audio sofort, sonst erst mit „Transkribieren“.',
-  _StringKey.dictationDefault: 'Standardmodell',
   _StringKey.noSpeech: 'Keine Sprache erkannt',
   _StringKey.noSpeechHint: 'Es wurde keine Notiz erstellt. Ein neuer Versuch sendet das Audio erneut und kann Kosten verursachen.',
   _StringKey.noSpeechLiveHint: 'Es wurde keine Notiz erstellt. Ein neuer Versuch sendet die Aufnahme als Datei und kann erneut Kosten verursachen.',
   _StringKey.recordingLiveRetry: 'Live-Transkription unvollständig. Ein neuer Versuch sendet die Aufnahme als Datei und kann erneut Kosten verursachen.',
   _StringKey.dictationLive: 'Live-Diktat',
   _StringKey.dictationAudio: 'Live-Audio',
-  _StringKey.dictationStream: '{provider} erhält die Aufnahme live.',
   _StringKey.dictationPending: 'Live-Prüfung beim Start',
   _StringKey.dictationSegments: 'Live-Audio · Abschnitte',
-  _StringKey.dictationCheckStart:
-      'Beim Start prüft die App, ob {provider} Audio live empfangen kann.',
-  _StringKey.dictationTurns: '{provider} erhält die Aufnahme live. Text erscheint meist in Sprechpausen.',
   _StringKey.dictationStop: 'Nach der Aufnahme senden',
-  _StringKey.dictationSendLive:
-      '{provider} erhält Audio live und schreibt mit.',
-  _StringKey.pillSendLive: '{provider} erhält die Aufnahme live. Du siehst den Entwurf in der Pille. Erst bei Stopp wird der Text eingefügt.',
-  _StringKey.dictationSendStop:
-      'Nur bei Stopp oder Zeitlimit erhält {provider} die Aufnahme.',
   _StringKey.keyboardSystem: 'Tastaturliste öffnen',
   _StringKey.keyboardPicker: 'Tastatur auswählen',
   _StringKey.pillEnable: 'Bedienungshilfe aktiv',

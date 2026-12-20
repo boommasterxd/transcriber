@@ -15,7 +15,7 @@ class RemoteModelOptions extends ConsumerWidget {
   const RemoteModelOptions({
     required this.catalog,
     required this.query,
-    required this.selection,
+    required this.selectedId,
     required this.onSelect,
     required this.strings,
     super.key,
@@ -23,7 +23,7 @@ class RemoteModelOptions extends ConsumerWidget {
 
   final RemoteModelsQuery query;
   final AsyncValue<List<RemoteModelInfo>> catalog;
-  final ({String? id, bool pill}) selection;
+  final String? selectedId;
   final ValueChanged<String> onSelect;
   final AppStrings strings;
 
@@ -47,12 +47,7 @@ class RemoteModelOptions extends ConsumerWidget {
       return SliverToBoxAdapter(child: _recovery());
     }
     final resolve = query.forTranscription
-        ? ref.watch(
-            dictationDisplayProvider((
-              provider: query.provider,
-              pill: selection.pill,
-            )),
-          )
+        ? ref.watch(dictationDisplayProvider(query.provider))
         : null;
     final indices = {
       for (final (index, model) in models.indexed) model.id: index,
@@ -68,7 +63,7 @@ class RemoteModelOptions extends ConsumerWidget {
           timing: resolve == null
               ? null
               : strings.dictationTiming(resolve(model.id).mode),
-          selected: model.id == selection.id,
+          selected: model.id == selectedId,
           onActivate: () => onSelect(model.id),
         );
       },

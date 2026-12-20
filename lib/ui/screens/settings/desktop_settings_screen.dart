@@ -23,7 +23,6 @@ import '../../widgets/preference_layout.dart';
 import '../../widgets/surfaces.dart';
 import 'widgets/desktop_shortcut.dart';
 import 'widgets/desktop_startup.dart';
-import 'widgets/dictation_model_tile.dart';
 import 'widgets/dictation_preview.dart';
 import 'widgets/preference_switch.dart';
 import 'widgets/settings_rows.dart';
@@ -55,8 +54,8 @@ class DesktopSetupSection extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _PillPreview(strings, setup: onboarding ? options : null),
-        SizedBox(height: AppTheme.cardGap),
-        const PreferenceLayout.card(child: DictationModelTile(pill: false)),
+        if (state.hasError || options == null || options.restoring)
+          SizedBox(height: AppTheme.cardGap),
         if (state.hasError)
           LoadFailure(
             message: strings.setupReadFailed,
@@ -163,9 +162,26 @@ class _Shortcuts extends ConsumerWidget {
               },
               value: value.shortcut(action),
               systemLabel: options.bindings[action.name],
-              onChanged: (key) => save(value.withShortcut(action, key)),
+              onChanged: (key) {
+                if (key != value.shortcut(action)) {
+                  save(value.withShortcut(action, key));
+                } else if (options.usesPortal && key.isNotEmpty) {
+                  // A saved label does not guarantee a live Wayland binding.
+                  unawaited(ref.read(desktopProvider.notifier).retryPortal());
+                }
+              },
             ),
-        if (problem != null)
+        if (options.problem == 'portal' && value.hasShortcut)
+          Semantics(
+            liveRegion: true,
+            child: DesktopActionTile(
+              title: Text(strings.retry),
+              subtitle: Text(strings.desktopPortalFailure),
+              icon: AppIcons.refreshCw,
+              onTap: ref.read(desktopProvider.notifier).retryPortal,
+            ),
+          )
+        else if (problem != null)
           Semantics(
             liveRegion: true,
             child: Padding(
@@ -181,12 +197,12 @@ class _Shortcuts extends ConsumerWidget {
     return SettingsRows(
       header: MotionSize(child: controls),
       children: [
-        if (options.portal)
+        if (options.portal && options.problem != 'portal')
           DesktopActionTile(
             title: Text(strings.desktopConfigure),
             subtitle: Text(strings.desktopPortalHelp),
             icon: AppIcons.externalLink,
-            onTap: DesktopHost.configureShortcuts,
+            onTap: ref.read(desktopProvider.notifier).configurePortal,
           ),
       ],
     );

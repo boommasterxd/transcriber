@@ -38,7 +38,6 @@ Future<RemoteModelChoice?> showRemoteModelSheet(
   required RemoteStage stage,
   required RemoteModelSelection selection,
   required List<RemoteProviderId> allowedProviders,
-  bool pill = false,
 }) {
   final container = ProviderScope.containerOf(context, listen: false);
   final providers = _connectedProviders(
@@ -54,7 +53,6 @@ Future<RemoteModelChoice?> showRemoteModelSheet(
       stage: stage,
       selection: selection,
       allowedProviders: allowedProviders,
-      pill: pill,
     ),
   );
 }
@@ -75,13 +73,11 @@ class RemoteModelSheet extends ConsumerStatefulWidget {
     required this.stage,
     required this.selection,
     required this.allowedProviders,
-    this.pill = false,
   });
 
   final RemoteStage stage;
   final RemoteModelSelection selection;
   final List<RemoteProviderId> allowedProviders;
-  final bool pill;
 
   @override
   ConsumerState<RemoteModelSheet> createState() => _RemoteModelSheetState();
@@ -287,12 +283,9 @@ class _RemoteModelSheetState extends ConsumerState<RemoteModelSheet> {
               key: ValueKey(query),
               query: query,
               catalog: catalog,
-              selection: (
-                pill: widget.pill,
-                id: _provider == widget.selection.provider
-                    ? widget.selection.modelId
-                    : null,
-              ),
+              selectedId: _provider == widget.selection.provider
+                  ? widget.selection.modelId
+                  : null,
               onSelect: (modelId) => _selectModel(query, catalog, modelId),
               strings: strings,
             ),

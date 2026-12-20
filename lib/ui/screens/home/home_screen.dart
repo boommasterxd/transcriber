@@ -7,6 +7,7 @@ import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../state/history_controller.dart';
 import '../../../state/settings_controller.dart';
+import '../../../state/sidebar_preview.dart';
 import '../../widgets/app_scaffold.dart';
 import '../../widgets/motion_transition.dart';
 import '../../widgets/state_message.dart';
@@ -72,12 +73,17 @@ class _TranscriptLibraryState extends ConsumerState<TranscriptLibrary> {
   Widget _library(BuildContext context) {
     final page = ref.watch(historyControllerProvider);
     final history = ref.read(historyControllerProvider.notifier);
-    final feed = history.feedForQuery(page);
+    final stored = history.feedForQuery(page);
+    final split = widget.onSelect != null;
+    final preview = split && history.query.isEmpty && stored?.offset == 0
+        ? ref.watch(sidebarPreviewProvider)
+        : null;
+    final feed = preview == null ? stored : stored?.withPreview(preview);
+    final selectedId = feed?.previewId ?? widget.selectedId;
     final strings = ref.watch(stringsProvider);
     final bottom = widget.keyboardVisible
         ? 16.0
         : CaptureDock.clearance(context);
-    final split = widget.onSelect != null;
     final header = LibraryHeader(
       title: (count: feed?.totalCount, compact: split),
       query: history.query,
@@ -96,7 +102,7 @@ class _TranscriptLibraryState extends ConsumerState<TranscriptLibrary> {
             if (isDesktop) header,
             Expanded(
               child: HistoryScroll(
-                selectedId: widget.selectedId,
+                selection: (id: selectedId, preview: feed?.previewId != null),
                 strings: strings,
                 emptyView: _emptyView(strings, history, split),
                 trailingSpace: bottom,
@@ -107,7 +113,7 @@ class _TranscriptLibraryState extends ConsumerState<TranscriptLibrary> {
                     feed: feed,
                     history: history,
                     strings: strings,
-                    selectedId: widget.selectedId,
+                    selectedId: selectedId,
                     onSelect: widget.onSelect,
                   ),
                 ],

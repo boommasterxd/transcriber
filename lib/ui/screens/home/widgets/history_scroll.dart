@@ -17,14 +17,14 @@ class HistoryScroll extends ConsumerStatefulWidget {
     required this.slivers,
     required this.strings,
     required this.emptyView,
-    required this.selectedId,
+    required this.selection,
     this.trailingSpace = 0,
   });
 
   final List<Widget> slivers;
   final AppStrings strings;
   final Widget? emptyView;
-  final String? selectedId;
+  final ({String? id, bool preview}) selection;
   final double trailingSpace;
 
   @override
@@ -107,7 +107,7 @@ class _HistoryScrollState extends ConsumerState<HistoryScroll> {
           },
           child: HoverGroup(
             child: SelectionTrack(
-              value: widget.selectedId,
+              value: widget.selection.id,
               onCards: true,
               child: CustomScrollView(
                 keyboardDismissBehavior:
@@ -144,7 +144,8 @@ class _HistoryScrollState extends ConsumerState<HistoryScroll> {
     final strings = widget.strings;
     final emptyView = widget.emptyView;
     final empty = feed == null || feed.entries.isEmpty;
-    if (value.isLoading || feed?.loadStatus == HistoryLoadStatus.loadingMore) {
+    if ((value.isLoading && !widget.selection.preview) ||
+        feed?.loadStatus == HistoryLoadStatus.loadingMore) {
       if (empty) {
         yield _fill(LibraryLoading(label: strings.historyLoading));
         return;

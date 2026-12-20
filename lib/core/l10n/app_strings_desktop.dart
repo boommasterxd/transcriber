@@ -125,8 +125,8 @@ extension DesktopLabels on AppStrings {
       ? 'Dieses Kürzel ist bereits der anderen Aktion zugewiesen.'
       : 'This shortcut is already assigned to the other action.';
   String get desktopPortalFailure => isDe
-      ? 'Kürzel nicht freigegeben. Du kannst die Pille in Textfeldern einblenden lassen.'
-      : 'Shortcut unavailable. You can still show the pill in text fields.';
+      ? 'Wayland konnte die Kürzel nicht einrichten.'
+      : 'Wayland could not set up the shortcuts.';
   String get desktopPortalHelp => isDe
       ? 'Dort kannst du die Wayland-Kürzel ändern.'
       : 'Change your Wayland shortcuts there.';

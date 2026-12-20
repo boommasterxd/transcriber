@@ -78,23 +78,26 @@ class CleanupSettings extends ConsumerWidget {
             horizontal: AppTheme.cardInset,
             vertical: AppTheme.cardGap,
           ),
-          child: Row(
+          child: Wrap(
+            spacing: 10,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Flexible(
-                child: Text(
-                  s.transcriptionTaskTitle,
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
+              Text(
+                s.transcriptionTaskTitle,
+                style: type.bodySmall,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
-              const SizedBox(width: 10),
-              ProviderLogo(provider: provider, size: 18),
-              const SizedBox(width: 10),
-              Flexible(
-                flex: 2,
-                child: ModelLabel(
-                  modelName(id),
-                  style: Theme.of(context).textTheme.labelLarge,
-                ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 10,
+                children: [
+                  ProviderLogo(provider: provider, size: 18),
+                  Flexible(
+                    child: ModelLabel(modelName(id), style: type.labelLarge),
+                  ),
+                ],
               ),
             ],
           ),

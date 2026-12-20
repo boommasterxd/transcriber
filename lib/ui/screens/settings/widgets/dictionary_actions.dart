@@ -234,12 +234,12 @@ class _DictionaryActionsState extends ConsumerState<DictionaryActions> {
         added,
         duplicates,
       );
-      if (!mounted || !accepted) return;
+      if (!mounted || accepted == null || accepted.isEmpty) return;
       final saved = await ref
           .read(speechPreferencesProvider.notifier)
-          .changeWord(next: added.join('\n'));
+          .changeWord(next: accepted.join('\n'));
       _notice(
-        saved ? s.wordsImported(added.length) : s.wordSaveError,
+        saved ? s.wordsImported(accepted.length) : s.wordSaveError,
         error: !saved,
       );
     } on DictionaryFileError catch (error) {

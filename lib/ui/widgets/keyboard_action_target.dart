@@ -46,7 +46,7 @@ class KeyboardActionTarget extends StatefulWidget {
          inMutuallyExclusiveGroup: false,
        ),
        liveRegion = false,
-       pressedScale = .99,
+       pressedScale = toggle ? 1 : .99,
        hoverInset = EdgeInsets.zero;
 
   final _Content _content;

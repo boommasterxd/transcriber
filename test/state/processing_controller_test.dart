@@ -27,6 +27,7 @@ import 'package:transcriber/services/storage/storage_paths.dart';
 import 'package:transcriber/state/note_summary_controller.dart';
 import 'package:transcriber/state/processing_controller.dart';
 import 'package:transcriber/state/settings_controller.dart';
+import 'package:transcriber/state/sidebar_preview.dart';
 import 'package:transcriber/state/providers.dart';
 
 import 'state_test_fakes.dart';
@@ -105,6 +106,9 @@ void _registerSummaryFailureTests() {
         expect(harness.state.running, isTrue);
         expect(harness.state.result, isNull);
         expect(preview?.fullTranscriptText, 'Transcript');
+        final row = harness.container.read(sidebarPreviewProvider);
+        expect(row?.id, preview!.id);
+        expect(row?.preview, 'Transcript');
         expect(await harness.notesRepository.load(), isEmpty);
       } finally {
         finishSummary.complete();
@@ -118,7 +122,7 @@ void _registerSummaryFailureTests() {
         (RemoteProviderId.google, 'summary-key'),
       ]);
       final saved = (await harness.notesRepository.load()).single;
-      expect(saved.id, preview!.id);
+      expect(saved.id, preview.id);
       expect(saved.fullTranscriptText, 'Transcript');
       expect(saved.summaryError, 'summary_failed');
       expect(saved.gist, isEmpty);

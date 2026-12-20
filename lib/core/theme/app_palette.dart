@@ -87,9 +87,12 @@ class AppPalette extends ThemeExtension<AppPalette> {
 
   // Focus, errors and separators have different jobs from a resting outline.
   late final BorderSide fieldFocus = _highContrast
-      ? BorderSide(color: action, width: 2)
-      : BorderSide(color: action.withValues(alpha: isDark ? .4 : .3));
-  late final BorderSide fieldError = fieldFocus.copyWith(color: coralInk);
+      ? BorderSide(color: ink, width: 3)
+      : BorderSide(color: Color.lerp(line2, muted, .62)!);
+  late final BorderSide fieldError = BorderSide(
+    color: coralInk,
+    width: _highContrast ? 2 : 1,
+  );
   static const focusWidth = 2.0;
   late final BorderSide keyboardFocus = BorderSide(
     color: action,

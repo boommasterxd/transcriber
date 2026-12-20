@@ -20,10 +20,34 @@ final class HistoryFeed {
     this._page, [
     this.loadStatus = HistoryLoadStatus.idle,
     this.offset = 0,
+    this.previewId,
   ]);
 
   final HistoryPage _page;
   final HistoryLoadStatus loadStatus;
+  final String? previewId;
+
+  // Presentation only. Pagination and revision checks use the original page.
+  HistoryFeed withPreview(NoteHistoryEntry entry) {
+    if (offset != 0 ||
+        _page.filter.isNotEmpty ||
+        entries.any((row) => row.id == entry.id)) {
+      return this;
+    }
+    return HistoryFeed(
+      HistoryPage(
+        entries: [entry, ...entries],
+        hasNext: _page.hasNext,
+        hasPrevious: false,
+        filter: _page.filter,
+        revision: _page.revision,
+        totalCount: totalCount == null ? null : totalCount! + 1,
+      ),
+      loadStatus,
+      offset,
+      entry.id,
+    );
+  }
 
   List<NoteHistoryEntry> get entries => _page.entries;
   int? get totalCount => _page.totalCount;

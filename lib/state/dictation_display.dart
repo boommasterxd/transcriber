@@ -13,11 +13,11 @@ import 'speech_preferences_controller.dart';
 /// Read once per visible picker, never once per row. Android's other Flutter
 /// engines publish their observations to the same encrypted cache.
 final dictationDisplayProvider = Provider.autoDispose
-    .family<
-      DictationTarget Function(String),
-      ({RemoteProviderId provider, bool pill})
-    >((ref, query) {
-      final source = dictationEvidenceProvider(query.provider);
+    .family<DictationTarget Function(String), RemoteProviderId>((
+      ref,
+      provider,
+    ) {
+      final source = dictationEvidenceProvider(provider);
       final lifecycle = AppLifecycleListener(
         onResume: () => ref.invalidate(source),
       );
@@ -30,9 +30,8 @@ final dictationDisplayProvider = Provider.autoDispose
       final profile = LiveDictationModelCatalog.profile(
         settings,
         preferences,
-        forProvider: query.provider,
-        pill: query.pill,
+        forProvider: provider,
+        pill: false,
       );
-      return (id) =>
-          evidence.display(evidence.plan(query.provider, id, profile));
+      return (id) => evidence.display(evidence.plan(provider, id, profile));
     });

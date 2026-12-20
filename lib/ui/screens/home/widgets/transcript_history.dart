@@ -11,6 +11,7 @@ import '../../../widgets/motion_transition.dart';
 import '../../../widgets/surfaces.dart';
 import '../history_logic.dart';
 import '../note_presentation.dart';
+import 'note_list_item.dart';
 import 'swipe_delete_background.dart';
 
 class TranscriptHistory extends StatefulWidget {
@@ -201,12 +202,20 @@ class _TranscriptHistoryState extends State<TranscriptHistory>
       _inset,
       last ? _inset : 0,
     ),
-    child: DismissibleHistoryNote(
-      note: note,
-      strings: widget.strings,
-      selected: widget.selectedId == note.id,
-      isLast: last,
-      onSelect: widget.onSelect,
-    ),
+    child: widget.feed?.previewId == note.id
+        ? NoteListItem(
+            note: note,
+            strings: widget.strings,
+            selected: true,
+            isLast: last,
+            onTap: null,
+          )
+        : DismissibleHistoryNote(
+            note: note,
+            strings: widget.strings,
+            selected: widget.selectedId == note.id,
+            isLast: last,
+            onSelect: widget.onSelect,
+          ),
   );
 }

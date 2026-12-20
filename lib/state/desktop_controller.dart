@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -80,6 +82,16 @@ final class LauncherController extends AsyncNotifier<LauncherStatus?> {
   Future<void> change(bool enabled) async {
     final launcher = _launcher;
     if (launcher == null || state.isLoading) return;
+    // Completing a registration must not depend on staying on this page.
+    final link = ref.keepAlive();
+    try {
+      await _changeLauncher(launcher, enabled);
+    } finally {
+      link.close();
+    }
+  }
+
+  Future<void> _changeLauncher(AppImageLauncher launcher, bool enabled) async {
     state = const AsyncLoading();
     final result = await AsyncValue.guard(() async {
       await launcher.setInstalled(enabled);
@@ -87,8 +99,12 @@ final class LauncherController extends AsyncNotifier<LauncherStatus?> {
     });
     if (!ref.mounted) return;
     state = result;
-    if (enabled && result.value?.enabled == true) {
-      await ref.read(desktopProvider.notifier).retryPortal();
+    final registered = result.value;
+    if (enabled &&
+        registered != null &&
+        registered.enabled &&
+        !registered.moved) {
+      await ref.read(desktopProvider.notifier).registerLauncherShortcuts();
     }
   }
 }
@@ -107,6 +123,16 @@ final class DesktopOptions {
   final bool restoring;
 
   bool get portal => bindings['portal'] == 'true';
+
+  // The portal capability bit only advertises ConfigureShortcuts (v2).
+  // Version 1 can still bind, including before the first setup has finished.
+  bool get usesPortal =>
+      Platform.isLinux &&
+      bindings['direct'] != 'true' &&
+      (problem == 'portal' ||
+          portal ||
+          Platform.environment['XDG_SESSION_TYPE'] == 'wayland' ||
+          Platform.environment.containsKey('WAYLAND_DISPLAY'));
 }
 
 final class DesktopController extends AsyncNotifier<DesktopOptions> {
@@ -148,28 +174,48 @@ final class DesktopController extends AsyncNotifier<DesktopOptions> {
   }
 
   void _restoreAfterSetup(bool? previous, bool ready) {
-    if (ready && state.value?.bindings.isEmpty == true) ref.invalidateSelf();
+    final options = state.value;
+    if (ready &&
+        options != null &&
+        options.bindings.isEmpty &&
+        options.problem != 'portal') {
+      ref.invalidateSelf();
+    }
   }
 
-  /// Retry only the failed binding. Reloading all preferences would unmount
-  /// the shortcut card and its launcher switch during the portal prompt.
+  Future<void> registerLauncherShortcuts() async {
+    await _pendingSave;
+    if (ref.mounted) await retryPortal();
+  }
+
+  /// An explicit registration must bind even when the previous session
+  /// reports saved shortcuts. Only a normal startup may restore silently.
   Future<void> retryPortal() => _runExclusive(() async {
     final previous = state.asData?.value;
-    if (previous == null || previous.problem != 'portal') return;
-    if (!ref.read(settingsControllerProvider).onboarded) {
-      state = AsyncData(
-        DesktopOptions(previous.preferences, previous.bindings),
-      );
+    if (previous == null ||
+        previous.restoring ||
+        !previous.preferences.hasShortcut) {
       return;
     }
+    if (!previous.usesPortal) return;
     try {
-      final result = await _restoreBindings(previous.preferences);
-      if (ref.mounted && identical(state.value, previous)) {
-        state = AsyncData(result);
+      final labels = await _bind(previous.preferences);
+      if (ref.mounted) {
+        state = AsyncData(DesktopOptions(previous.preferences, labels));
       }
-    } on Object {
+    } on PlatformException catch (error) {
+      if (ref.mounted) _report(state.value ?? previous, error.code);
+    }
+  });
+
+  Future<void> configurePortal() => _runExclusive(() async {
+    final previous = state.asData?.value;
+    if (previous == null || !previous.portal) return;
+    try {
+      await DesktopHost.configureShortcuts();
+    } on PlatformException {
       if (ref.mounted && identical(state.value, previous)) {
-        _report(previous, 'settings');
+        _report(previous, 'portal');
       }
     }
   });
@@ -234,7 +280,16 @@ final class DesktopController extends AsyncNotifier<DesktopOptions> {
         if (changed && ref.mounted) await _bind(before, restoring: true);
         rethrow;
       }
-      if (ref.mounted) state = AsyncData(DesktopOptions(next, labels));
+      if (ref.mounted) {
+        final current = state.value ?? previous;
+        state = AsyncData(
+          DesktopOptions(
+            next,
+            changed ? labels : current.bindings,
+            problem: !changed && current.problem == 'portal' ? 'portal' : null,
+          ),
+        );
+      }
     } on PlatformException catch (error) {
       _report(previous, error.code);
     } on Object {

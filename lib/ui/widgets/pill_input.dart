@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/app_icons.dart';
-import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/hover_icon.dart';
 import 'motion.dart';
@@ -35,15 +34,13 @@ IconButton fieldAction({
       : fieldIcon(icon),
 );
 
-IconButton fieldSubmit(
-  BuildContext context, {
+IconButton fieldSubmit({
   required String tooltip,
   required String loadingLabel,
   required VoidCallback? onPressed,
 }) => IconButton(
   tooltip: tooltip,
   onPressed: onPressed,
-  color: context.palette.accentDeep,
   icon: MotionSwap(
     value: onPressed == null,
     child: onPressed == null

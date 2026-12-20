@@ -406,7 +406,6 @@ class AppStrings {
   String get micNotGranted => _string(_StringKey.micNotGranted);
   String get micBlockedHelp => _string(_StringKey.micBlockedHelp);
   String get recordMicHelp => _string(_StringKey.recordMicHelp);
-  String get dictationDefault => _string(_StringKey.dictationDefault);
   String get pillEnable => _string(_StringKey.pillEnable);
   String get pillSetup => _string(_StringKey.pillSetup);
   String get pillUnavailable => _string(_StringKey.pillUnavailable);

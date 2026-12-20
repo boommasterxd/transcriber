@@ -6,13 +6,12 @@ import '../../../../core/app_dictation_focus.dart';
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/toast.dart';
 import '../../../../data/models/speech_preferences.dart';
 import '../../../../state/settings_controller.dart';
 import '../../../../state/speech_preferences_controller.dart';
 import '../../../widgets/buttons.dart';
-import '../../../widgets/motion_transition.dart';
 import '../../../widgets/pill_input.dart';
-import '../../../widgets/state_message.dart';
 
 /// The keyboard action and the trailing button submit the same edit.
 /// New entries keep focus so a list can be entered without reopening a sheet.
@@ -29,7 +28,6 @@ class WordEditor extends ConsumerStatefulWidget {
 class _WordEditorState extends ConsumerState<WordEditor> {
   late final _controller = _WordController(text: widget.previous);
   final _focus = AppDictationFocus();
-  String? _error;
   bool _busy = false;
   bool get _editing => widget.previous != null;
 
@@ -63,7 +61,11 @@ class _WordEditorState extends ConsumerState<WordEditor> {
     final prefs = ref.read(speechPreferencesProvider).requireValue;
     final error = _validate(s, prefs);
     if (error != null) {
-      setState(() => _error = error);
+      showAppToast(
+        error,
+        isError: error != s.wordDuplicate,
+        messenger: ScaffoldMessenger.of(context),
+      );
       return;
     }
     setState(() => _busy = true);
@@ -71,11 +73,15 @@ class _WordEditorState extends ConsumerState<WordEditor> {
         .read(speechPreferencesProvider.notifier)
         .changeWord(previous: widget.previous, next: _controller.text);
     if (!mounted) return;
-    setState(() {
-      _busy = false;
-      _error = saved ? null : s.wordSaveError;
-    });
-    if (!saved) return;
+    setState(() => _busy = false);
+    if (!saved) {
+      showAppToast(
+        s.wordSaveError,
+        isError: true,
+        messenger: ScaffoldMessenger.of(context),
+      );
+      return;
+    }
     if (_editing) {
       widget.onDone();
     } else {
@@ -88,39 +94,26 @@ class _WordEditorState extends ConsumerState<WordEditor> {
   Widget build(BuildContext context) {
     final s = ref.watch(stringsProvider);
     final field = _field(s);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        CallbackShortcuts(
-          bindings: {
-            const SingleActivator(LogicalKeyboardKey.enter): _submit,
-            const SingleActivator(LogicalKeyboardKey.numpadEnter): _submit,
-            if (!_busy)
-              const SingleActivator(LogicalKeyboardKey.escape): widget.onDone,
-          },
-          child: _editing
-              ? field
-              : Row(
-                  spacing: AppTheme.toolbarGap,
-                  children: [
-                    Expanded(child: field),
-                    IconCircleButton(
-                      icon: AppIcons.x,
-                      semanticLabel: s.actionClose,
-                      onTap: widget.onDone,
-                    ),
-                  ],
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.enter): _submit,
+        const SingleActivator(LogicalKeyboardKey.numpadEnter): _submit,
+        if (!_busy)
+          const SingleActivator(LogicalKeyboardKey.escape): widget.onDone,
+      },
+      child: _editing
+          ? field
+          : Row(
+              spacing: AppTheme.toolbarGap,
+              children: [
+                Expanded(child: field),
+                IconCircleButton(
+                  icon: AppIcons.x,
+                  semanticLabel: s.actionClose,
+                  onTap: widget.onDone,
                 ),
-        ),
-        MotionReveal(
-          child: _error == null
-              ? null
-              : Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
-                  child: InlineNotice(_error!),
-                ),
-        ),
-      ],
+              ],
+            ),
     );
   }
 
@@ -137,7 +130,6 @@ class _WordEditorState extends ConsumerState<WordEditor> {
             )
           : fieldIcon(AppIcons.bookOpen),
       trailing: fieldSubmit(
-        context,
         tooltip: _editing ? s.shSave : s.wordAdd,
         loadingLabel: s.loading,
         onPressed: _busy ? null : _submit,
@@ -208,9 +200,6 @@ class _WordEditorState extends ConsumerState<WordEditor> {
     keyboardType: TextInputType.text,
     textInputAction: TextInputAction.done,
     onEditingComplete: _submit,
-    onChanged: (_) {
-      if (_error != null) setState(() => _error = null);
-    },
     decoration: decoration,
   );
 }

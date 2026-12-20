@@ -64,7 +64,7 @@ class RemoteStageSettings extends ConsumerWidget {
               selection: selection,
               catalog: catalog,
               onTap: () =>
-                  chooseRemoteModel(stage, context, ref, selection, providers),
+                  _chooseRemoteModel(stage, context, ref, selection, providers),
               speed: ModelSpeedButton(
                 compact: bounds.maxWidth < 348,
                 stage: stage,
@@ -116,20 +116,18 @@ class RemoteStageSettings extends ConsumerWidget {
   }
 }
 
-Future<void> chooseRemoteModel(
+Future<void> _chooseRemoteModel(
   RemoteStage stage,
   BuildContext context,
   WidgetRef ref,
   RemoteModelSelection selection,
-  List<RemoteProviderId> providers, {
-  bool pill = false,
-}) async {
+  List<RemoteProviderId> providers,
+) async {
   final choice = await showRemoteModelSheet(
     context,
     stage: stage,
     selection: selection,
     allowedProviders: providers,
-    pill: pill,
   );
   if (choice == null || !context.mounted) return;
   if (stage != RemoteStage.cleanup) {

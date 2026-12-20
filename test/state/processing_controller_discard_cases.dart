@@ -7,7 +7,9 @@ Future<void> _discardWhileSummarizing() async {
   final run = harness.run(save: true);
   try {
     await gate.started.future;
+    expect(harness.container.read(sidebarPreviewProvider), isNotNull);
     await harness.controller.discardCurrent();
+    expect(harness.container.read(sidebarPreviewProvider), isNull);
   } finally {
     gate.resume.complete();
     await run;
@@ -66,6 +68,7 @@ void _registerRunningDiscardTests() {
     );
     try {
       await stage.started.future.timeout(const Duration(seconds: 5));
+      expect(harness.container.read(sidebarPreviewProvider), isNull);
       expect(metadata.probedPath, input.path);
       expect(harness.state.fileName, 'Interview.m4a');
       expect(harness.state.result, isNull);

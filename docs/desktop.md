@@ -57,6 +57,8 @@ GNOME may show the old icon in the dock and applications view until you choose *
 
 If Gear Lever already manages your AppImage, choose **Register for Wayland shortcuts** under **Settings → Dictation**. Gear Lever keeps the visible icon and **Open with** entry. Turning registration off leaves that launcher in place. Starting at login is a separate choice.
 
+After an update, choose **Use this AppImage** if the launcher points to a different file. Registering the current AppImage asks Wayland to bind your configured shortcuts again, including during setup. If a shortcut appears assigned but does nothing, edit it and confirm the same combination to request a fresh binding. If the request fails or you dismiss the prompt, use **Retry** under **Shortcuts**. A normal restart can reuse an existing assignment without another prompt.
+
 To upgrade, [quit Transcriber](#background-mode) and replace the image in Gear Lever. Give GNOME a few seconds to refresh before launching it. If the running indicator is missing, reopen the app.
 
 If two launchers point to the same file, Transcriber hides its duplicate at startup. Reopen search after a few seconds. If the files differ, choose **Use this AppImage** in Dictation settings. Manage the other copies in Gear Lever. For matching entries, Transcriber checks the command and target before updating the main icon outside the temporary mount. Other launchers stay untouched.

@@ -3,11 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/l10n/app_strings.dart';
-import '../../../../core/platform.dart';
 import '../../../../core/theme/app_icons.dart';
-import '../../../../core/theme/app_palette.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../../core/theme/hover_icon.dart';
 import '../../../../core/toast.dart';
 import '../../../../data/models/speech_preferences.dart';
 import '../../../../state/settings_controller.dart';
@@ -16,6 +13,8 @@ import '../../../widgets/app_search_bar.dart';
 import '../../../widgets/state_message.dart';
 import '../../../widgets/motion_transition.dart';
 import 'dictionary_actions.dart';
+import 'dictionary_motion.dart';
+import 'dictionary_term.dart';
 import 'word_editor.dart';
 
 enum _Tool { browse, add, search }
@@ -94,7 +93,12 @@ class _DictionarySettingsState extends ConsumerState<DictionarySettings> {
                 : null,
           ),
         ),
-        if (matches.isNotEmpty) _terms(context, matches),
+        DictionaryMotion(
+          words: matches,
+          filter: filter,
+          term: _term,
+          layout: _terms,
+        ),
       ],
     );
   }
@@ -107,7 +111,7 @@ class _DictionarySettingsState extends ConsumerState<DictionarySettings> {
     _widths.clear();
   }
 
-  Widget _terms(BuildContext context, List<String> matches) {
+  Widget _terms(List<String> matches, TermBuilder term) {
     final style = Theme.of(context).textTheme.labelLarge;
     final scaler = MediaQuery.textScalerOf(context);
     final direction = Directionality.of(context);
@@ -136,14 +140,19 @@ class _DictionarySettingsState extends ConsumerState<DictionarySettings> {
         final width = constraints.crossAxisExtent;
         if (width != previous) {
           previous = width;
-          list = _rows(matches, widths, width);
+          list = _rows(matches, widths, width, term);
         }
         return list;
       },
     );
   }
 
-  Widget _rows(List<String> words, List<double> widths, double width) {
+  Widget _rows(
+    List<String> words,
+    List<double> widths,
+    double width,
+    TermBuilder term,
+  ) {
     final rows = <List<String>>[];
     final indices = <Key, int>{};
     var remaining = 0.0;
@@ -167,7 +176,7 @@ class _DictionarySettingsState extends ConsumerState<DictionarySettings> {
         child: Wrap(
           spacing: 8,
           runSpacing: 8,
-          children: rows[i].map(_term).toList(),
+          children: rows[i].map(term).toList(),
         ),
       ),
     );
@@ -231,35 +240,11 @@ class _Term extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(stringsProvider);
-    final p = context.palette;
-    return Material(
-      color: p.card,
-      shape: p.termShape,
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onEdit,
-        hoverColor: p.accentSoft,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Flexible(
-              child: Padding(
-                padding: const EdgeInsetsDirectional.fromSTEB(13, 7, 2, 7),
-                child: Text(
-                  word,
-                  style: Theme.of(context).textTheme.labelLarge,
-                ),
-              ),
-            ),
-            IconButton(
-              tooltip: '${s.wordRemove} · $word',
-              onPressed: () => _remove(context, ref, s),
-              style: p.removeTerm,
-              icon: MotionIcon(AppIcons.x, size: isDesktop ? 15 : 18),
-            ),
-          ],
-        ),
-      ),
+    return DictionaryTerm(
+      word: word,
+      s: s,
+      onEdit: onEdit,
+      onRemove: () => _remove(context, ref, s),
     );
   }
 

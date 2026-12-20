@@ -12,11 +12,9 @@ import '../../../widgets/content_loading.dart';
 import '../../../widgets/load_failure.dart';
 import '../../../widgets/state_message.dart';
 import '../../../widgets/motion_transition.dart';
-import '../../../widgets/preference_layout.dart';
 import '../../../widgets/segmented_control.dart';
 import '../../../widgets/tab_slide.dart';
 import '../api_keys_screen.dart';
-import 'dictation_model_tile.dart';
 import 'dictation_preview.dart';
 import 'keyboard_guide.dart';
 import 'keyboard_microphone_step.dart';
@@ -27,7 +25,7 @@ import 'settings_navigation_tile.dart';
 
 enum _Input { keyboard, pill, both }
 
-/// A shared transcription choice with independent Android setup paths.
+/// Independent Android setup paths use the shared speech-to-text model.
 class KeyboardSection extends ConsumerStatefulWidget {
   const KeyboardSection({
     super.key,
@@ -115,12 +113,6 @@ class _KeyboardSectionState extends ConsumerState<KeyboardSection> {
                 children: [
                   _preview(strings, input),
                   SizedBox(height: AppTheme.cardGap),
-                  if (!pill || status?.pill != null) ...[
-                    PreferenceLayout.card(
-                      child: DictationModelTile(pill: pill),
-                    ),
-                    SizedBox(height: AppTheme.cardGap),
-                  ],
                   if (actions.failed)
                     LoadFailure(
                       message: strings.setupReadFailed,

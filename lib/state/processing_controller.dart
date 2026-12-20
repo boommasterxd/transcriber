@@ -223,7 +223,12 @@ class ProcessingController extends Notifier<ProcessingState> {
     final pipeline = ref.read(processingPipelineProvider);
     Future<StagedAudioRetention>? copy;
     void preview(TranscriptNote note) {
-      _publishTranscript(note, cancellation);
+      if (!ref.mounted ||
+          _discardRequested ||
+          !identical(_runCancellation, cancellation)) {
+        return;
+      }
+      state = ProcessingState.summarizing(state, note, previewInLibrary: save);
       // Only a private working copy for an automatic save can be staged
       // early. A share preview must wait for an explicit Save.
       if (save &&
@@ -324,14 +329,6 @@ class ProcessingController extends Notifier<ProcessingState> {
   void _updateStep(ProcessingStep step) {
     if (ref.mounted && !_discardRequested && state.step != step) {
       state = state.copyWith(progress: (step: step, editor: state.editor));
-    }
-  }
-
-  void _publishTranscript(TranscriptNote note, RemoteCancellation token) {
-    if (ref.mounted &&
-        !_discardRequested &&
-        identical(_runCancellation, token)) {
-      state = ProcessingState.summarizing(state, note);
     }
   }
 
@@ -460,6 +457,7 @@ class ProcessingController extends Notifier<ProcessingState> {
     }
     if (_runOperation != null) {
       _discardRequested = true;
+      if (state.preview != null) state = state.copyWith();
       _runCancellation?.cancel();
       return;
     }
