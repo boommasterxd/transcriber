@@ -127,7 +127,7 @@ Future<void> _testSummary() async {
 
   final service = RemoteSummarizationService(
     client: client,
-    apiModelId: RemoteCatalog.chatDefault(RemoteProviderId.openai),
+    apiModelId: RemoteCatalog.summaryDefault(RemoteProviderId.openai),
     fallbackTitle: 'Fallback',
   );
   final result = await service.summarize(transcript, german: true);

@@ -196,7 +196,8 @@ class AppTheme {
       scaffoldBackgroundColor: p.bg,
       textTheme: type,
       scrollbarTheme: p._scrollbar,
-      listTileTheme: isDesktop ? AppRows._desktop(type) : base.listTileTheme,
+      listTileTheme: (isDesktop ? AppRows._desktop(type) : base.listTileTheme)
+          .copyWith(shape: AppRows._shape),
       expansionTileTheme: AppRows._expansion,
       tooltipTheme: p._tooltip,
       dividerColor: p.line,

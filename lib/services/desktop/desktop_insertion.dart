@@ -12,6 +12,10 @@ enum InsertionResult { inserted, notSent, uncertain }
 /// Captures a destination at the user's gesture, before provider cleanup.
 /// A later focus change may invalidate it, but can never replace it.
 final class DesktopInsertion {
+  // A manual stop without an initial editor is distinct from confirmation
+  // of a waiting draft, which uses the empty string on both hosts.
+  static const withoutField = 'unbound';
+
   DesktopInsertion.atStop(
     this._original, {
     required bool automatic,
@@ -107,7 +111,7 @@ final class DesktopInsertion {
   }
 
   static Future<void> release(String id) async {
-    if (id.isEmpty || id == AppDictationFocus.id) return;
+    if (id.isEmpty || id == AppDictationFocus.id || id == withoutField) return;
     try {
       await DesktopHost.channel.invokeMethod<void>('end', id);
     } on Exception {

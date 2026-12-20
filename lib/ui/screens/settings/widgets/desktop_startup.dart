@@ -11,7 +11,9 @@ import 'preference_switch.dart';
 
 List<Widget> launcherRows(WidgetRef ref, AppStrings strings) {
   final state = ref.watch(launcherProvider);
-  final current = state.asData?.value;
+  // Loading retains the last confirmed value. Only a confirmed null means
+  // the launcher is managed elsewhere and the row should disappear.
+  final current = state.value;
   final change = ref.read(launcherProvider.notifier).change;
   if (state.hasError) {
     return [
@@ -59,7 +61,7 @@ List<Widget> loginRows(
   bool setup = false,
 }) {
   final state = ref.watch(loginStartProvider);
-  final current = state.asData?.value;
+  final current = state.value;
   final change = ref.read(loginStartProvider.notifier).change;
   final moved = current == LoginStart.moved;
   final draft = setup && !moved;

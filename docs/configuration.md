@@ -25,7 +25,8 @@ New installations default to Google Gemini for both stages. Existing provider an
 | Stage | OpenAI default | Google Gemini default |
 |---|---|---|
 | Transcription | `gpt-transcribe` | `gemini-transcribe-1` |
-| Summary and optional AI editing | `gpt-6-luna` | `gemini-4-hydrogen` |
+| Summary | `gpt-6-luna` | `gemini-helium` |
+| Optional AI editing | `gpt-6-luna` | `gemini-4-hydrogen` |
 
 The keyboard and optional Android 13+ pill use the saved provider, language and key. The picker, setup screens and both dictation surfaces share a plan for the next session. These documented defaults remain available without a catalog refresh.
 
@@ -84,7 +85,7 @@ On new setups, live recording starts automatically with supported models. Setup 
 - **Off** skips cleanup. The model may still add punctuation or omit words. Your formatting choice still applies.
 - [**Auto**](using-transcriber.md#choose-how-to-clean-up-speech) makes no separate editing request. Supported OpenAI transcription models receive a style hint. General Gemini and OpenAI audio chat models receive instructions with the audio. Models without cleanup support keep their normal output. Transcriber does not filter filler words locally.
 - For Gemini Transcribe, **Auto** and **AI editing** use `SMART` across the Android keyboard, both pills, app recordings, imported and shared audio. Only **Off** uses `VERBATIM`. Live SMART finals replace the active draft, including earlier spoken corrections.
-- **AI editing** additionally sends confirmed text to the selected editor. Gemini Live dictation waits for the last confirmed draft at stop. Other live models can send confirmed phrases in batches. Long inputs can require multiple requests. It initially offers the summary default for the transcription provider. The app preserves any previously confirmed editing model. Changing the summary model does not change the editor. All channels with AI editing enabled share one editing model. The picker uses the same connected providers and text catalog as summaries. Legacy approvals remain restricted to their original transcription provider. If the selected provider has no key, the app keeps the original transcript instead of switching providers.
+- **AI editing** additionally sends confirmed text to the selected editor. Gemini Live dictation waits for the last confirmed draft at stop. Other live models can send confirmed phrases in batches. Long inputs can require multiple requests. It initially offers the editing default for the transcription provider. The app preserves any previously confirmed editing model. Changing the summary model does not change the editor. All channels with AI editing enabled share one editing model. The picker uses the same connected providers and text catalog as summaries. Legacy approvals remain restricted to their original transcription provider. If the selected provider has no key, the app keeps the original transcript instead of switching providers.
 
 ## Personal API Keys
 

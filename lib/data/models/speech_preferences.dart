@@ -76,7 +76,7 @@ final class SpeechPreferences {
 
   CleanupEditor selection(RemoteProviderId provider) =>
       editor ??
-      (provider: provider, modelId: RemoteCatalog.chatDefault(provider));
+      (provider: provider, modelId: RemoteCatalog.editorDefault(provider));
 
   // Older approvals were limited to the transcription provider.
   SpeechPreferences forProvider(RemoteProviderId provider) {

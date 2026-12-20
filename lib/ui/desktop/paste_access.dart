@@ -5,15 +5,14 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/l10n/app_strings.dart';
 import '../../core/theme/app_icons.dart';
-import '../../core/theme/app_theme.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/theme/hover_icon.dart';
 import '../../state/desktop_controller.dart';
 import '../../state/settings_controller.dart';
 import '../../state/wayland_paste_controller.dart';
 import '../widgets/app_dialog.dart';
+import '../widgets/motion_transition.dart';
 import '../widgets/preference_layout.dart';
-import '../screens/settings/widgets/settings_rows.dart';
 import 'desktop_dialog.dart';
 
 Future<void> showEditorHelp(WidgetRef ref) async {
@@ -44,25 +43,6 @@ Future<void> showEditorHelp(WidgetRef ref) async {
               const SizedBox(height: 12),
             ],
             Text(strings.desktopRestartTarget),
-            const SizedBox(height: 16),
-            SettingsRows(
-              children: [
-                ExpansionTile(
-                  trailing: const PreferenceChevron(),
-                  title: Text(strings.desktopLaunchExample),
-                  expansionAnimationStyle: AppTheme.expansionMotion(context),
-                  expandedCrossAxisAlignment: CrossAxisAlignment.start,
-                  childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                  children: [
-                    Text(strings.desktopLaunchHelp),
-                    const SizedBox(height: 10),
-                    const SelectableText(
-                      'ACCESSIBILITY_ENABLED=1 brave-browser',
-                    ),
-                  ],
-                ),
-              ],
-            ),
           ],
         ],
       ),
@@ -123,7 +103,7 @@ class _Step extends StatelessWidget {
 
 Widget? waylandPasteRow(WidgetRef ref) {
   final access = ref.watch(waylandPasteProvider);
-  final value = access.asData?.value;
+  final value = access.value;
   if (value == PasteAccess.unsupported) return null;
   final strings = ref.watch(stringsProvider);
   final configured =
@@ -144,10 +124,10 @@ Widget? waylandPasteRow(WidgetRef ref) {
       liveRegion: true,
       child: Column(
         mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 6,
         children: [
-          Text(message),
+          MotionSwap.resizing(value: message, child: Text(message)),
           _AccessAction(strings, reset: reset, busy: access.isLoading),
         ],
       ),

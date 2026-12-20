@@ -6,13 +6,15 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_palette.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../../data/models/desktop_preferences.dart';
-import '../../../desktop/desktop_dialog.dart';
+import '../../../../core/theme/hover_icon.dart';
 import '../../../desktop/desktop_shortcut_label.dart';
-import '../../../widgets/app_dialog.dart';
+import '../../../widgets/keyboard_action_target.dart';
+import '../../../widgets/motion_transition.dart';
 import '../../../widgets/preference_layout.dart';
 
-class DesktopShortcut extends StatelessWidget {
+class DesktopShortcut extends StatefulWidget {
   const DesktopShortcut({
     super.key,
     required this.strings,
@@ -28,38 +30,232 @@ class DesktopShortcut extends StatelessWidget {
   final String? systemLabel;
   final ValueChanged<String> onChanged;
 
-  Future<void> _record(BuildContext context) async {
-    final result = await showDialog<String>(
-      context: context,
-      animationStyle: materialDialogMotion(context),
-      builder: (context) =>
-          _ShortcutDialog(strings: strings, title: title, current: value),
+  @override
+  State<DesktopShortcut> createState() => _DesktopShortcutState();
+}
+
+class _DesktopShortcutState extends State<DesktopShortcut> {
+  final _focus = FocusNode(skipTraversal: true);
+  // Keep the same animations when the row yields input to its editor buttons.
+  final _tileKey = GlobalKey();
+  bool _editing = false;
+  String? _pending;
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
+
+  void _start() {
+    setState(() {
+      _editing = true;
+      _pending = null;
+    });
+    _focus.requestFocus();
+  }
+
+  void _finish([String? result]) {
+    if (!_editing) return;
+    setState(() => _editing = false);
+    if (result != null && result != widget.value) widget.onChanged(result);
+  }
+
+  KeyEventResult _key(FocusNode node, KeyEvent event) {
+    if (!_editing || event is! KeyDownEvent) return KeyEventResult.ignored;
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.escape) {
+      _finish();
+      return KeyEventResult.handled;
+    }
+    if (!node.hasPrimaryFocus || key == LogicalKeyboardKey.tab) {
+      return KeyEventResult.ignored;
+    }
+    final keyboard = HardwareKeyboard.instance;
+    if (key == LogicalKeyboardKey.enter &&
+        !keyboard.isControlPressed &&
+        !keyboard.isAltPressed &&
+        !keyboard.isMetaPressed &&
+        !keyboard.isShiftPressed) {
+      if (_pending != null) _finish(_pending);
+      return KeyEventResult.handled;
+    }
+    return _capture(key, keyboard);
+  }
+
+  KeyEventResult _capture(LogicalKeyboardKey key, HardwareKeyboard keyboard) {
+    final name = _keyName(key);
+    if (name == null) return KeyEventResult.handled;
+    final value = [
+      if (keyboard.isControlPressed) 'CTRL',
+      if (keyboard.isAltPressed) 'ALT',
+      if (keyboard.isShiftPressed) 'SHIFT',
+      if (keyboard.isMetaPressed) 'LOGO',
+      name,
+    ].join('+');
+    setState(
+      () => _pending = DesktopPreferences.validShortcut(value) ? value : null,
     );
-    if (result != null && context.mounted) onChanged(result);
+    return KeyEventResult.handled;
   }
 
   @override
-  Widget build(BuildContext context) {
-    final assigned = value.isNotEmpty;
-    final label = systemLabel ?? desktopShortcutLabel(value, strings);
+  Widget build(BuildContext context) => TapRegion(
+    enabled: _editing,
+    onTapOutside: (_) => _finish(),
+    child: Focus(
+      focusNode: _focus,
+      skipTraversal: true,
+      onKeyEvent: _key,
+      onFocusChange: (focused) {
+        if (!focused) _finish();
+      },
+      child: _row(context),
+    ),
+  );
+
+  Widget _row(BuildContext context) {
+    final strings = widget.strings;
+    final assigned = widget.value.isNotEmpty;
+    final label = _shortcutLabel(strings);
+    final tile = MotionSize(
+      key: _tileKey,
+      child: AnimatedContainer(
+        duration: AppTheme.motion(context),
+        curve: AppMotion.fade,
+        decoration: BoxDecoration(
+          color: _editing ? context.palette.accentSoft : Colors.transparent,
+          borderRadius: PreferenceLayout.radius,
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          child: ListTile(
+            contentPadding: PreferenceLayout.actionPadding,
+            title: Text(widget.title),
+            subtitle: PreferenceLayout.caption(
+              Semantics(
+                liveRegion: _editing,
+                child: MotionSwap.resizing(
+                  value: label,
+                  child: _label(context, label),
+                ),
+              ),
+            ),
+            trailing: _actions(context),
+          ),
+        ),
+      ),
+    );
+    if (_editing) return tile;
     return Tooltip(
       message: assigned
           ? strings.desktopShortcutChange
           : strings.desktopShortcutSet,
-      child: DesktopActionTile(
-        title: Text(title),
-        subtitle: Text(
-          assigned ? label : strings.desktopShortcutSet,
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-            color: context.palette.action,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        icon: assigned ? AppIcons.pencil : AppIcons.plus,
-        onTap: () => _record(context),
+      child: KeyboardActionTarget.row(
+        radius: PreferenceLayout.radius,
+        onTap: _start,
+        child: tile,
       ),
     );
   }
+
+  Widget _label(BuildContext context, String label) => Text(
+    label,
+    style: Theme.of(context).textTheme.bodyMedium
+        ?.copyWith(color: context.palette.action, fontWeight: FontWeight.w600),
+  );
+
+  String _shortcutLabel(AppStrings strings) {
+    if (_editing) {
+      final pending = _pending;
+      return pending == null
+          ? strings.desktopShortcutCapture
+          : desktopShortcutLabel(pending, strings);
+    }
+    if (widget.value.isEmpty) return strings.desktopShortcutSet;
+    return widget.systemLabel ?? desktopShortcutLabel(widget.value, strings);
+  }
+
+  Widget _actions(BuildContext context) {
+    final clear = _editing && _pending == null && widget.value.isNotEmpty;
+    final count = !_editing ? 1 : (clear ? 3 : 2);
+    final extent = AppTheme.controlExtent;
+    // Measure text at its final width so retracting buttons cannot briefly
+    // wrap a long shortcut onto an extra line.
+    return SizedBox(
+      width: count * extent,
+      height: extent,
+      child: OverflowBox(
+        alignment: AlignmentDirectional.centerEnd,
+        minWidth: 0,
+        maxWidth: 3 * extent,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _reveal(
+              clear
+                  ? IconButton(
+                      tooltip: widget.strings.desktopShortcutClear,
+                      icon: MotionIcon(
+                        AppIcons.trash2,
+                        size: 19,
+                        color: context.palette.coralInk,
+                      ),
+                      onPressed: () => _finish(''),
+                    )
+                  : null,
+            ),
+            _reveal(_editing ? _confirmation(context, _pending) : null),
+            SizedBox.fromSize(
+              size: AppTheme.controlSize,
+              child: MotionSwap(
+                value: (_editing, widget.value.isNotEmpty),
+                child: _editing
+                    ? IconButton(
+                        tooltip: widget.strings.cancel,
+                        icon: const MotionIcon(AppIcons.x, size: 20),
+                        onPressed: _finish,
+                      )
+                    : MotionIcon.action(
+                        widget.value.isEmpty ? AppIcons.plus : AppIcons.pencil,
+                        size: AppRows.iconSize,
+                        color: context.palette.body,
+                      ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _confirmation(BuildContext context, String? pending) => MotionSwap(
+    value: pending != null,
+    child: pending == null
+        ? IconButton(
+            tooltip: widget.strings.desktopUseCopilot,
+            icon: const MotionIcon(AppIcons.keyboard, size: 20),
+            onPressed: () {
+              setState(() => _pending = DesktopPreferences.copilot);
+              _focus.requestFocus();
+            },
+          )
+        : IconButton(
+            tooltip: widget.strings.desktopConfirm,
+            icon: MotionIcon(
+              AppIcons.check,
+              size: 20,
+              color: context.palette.action,
+            ),
+            onPressed: () => _finish(pending),
+          ),
+  );
+
+  Widget _reveal(Widget? child) => MotionReveal(
+    axis: Axis.horizontal,
+    alignment: AlignmentDirectional.centerEnd,
+    child: child,
+  );
 }
 
 /// The whole row activates the action. Its glyph shares the switch track's end.
@@ -90,112 +286,6 @@ class DesktopActionTile extends StatelessWidget {
         hoverColor: destructive ? context.palette.coralInk : null,
       ),
       onTap: onTap,
-    );
-  }
-}
-
-class _ShortcutDialog extends StatefulWidget {
-  const _ShortcutDialog({
-    required this.strings,
-    required this.title,
-    required this.current,
-  });
-
-  final AppStrings strings;
-  final String title;
-  final String current;
-
-  @override
-  State<_ShortcutDialog> createState() => _ShortcutDialogState();
-}
-
-class _ShortcutDialogState extends State<_ShortcutDialog> {
-  String? _pending;
-
-  KeyEventResult _key(FocusNode _, KeyEvent event) {
-    if (event is! KeyDownEvent) return KeyEventResult.ignored;
-    final key = event.logicalKey;
-    final keyboard = HardwareKeyboard.instance;
-    if (key == LogicalKeyboardKey.escape || key == LogicalKeyboardKey.tab) {
-      return KeyEventResult.ignored;
-    }
-    final name = _keyName(key);
-    if (name == null) return KeyEventResult.ignored;
-    final value = [
-      if (keyboard.isControlPressed) 'CTRL',
-      if (keyboard.isAltPressed) 'ALT',
-      if (keyboard.isShiftPressed) 'SHIFT',
-      if (keyboard.isMetaPressed) 'LOGO',
-      name,
-    ].join('+');
-    if (!DesktopPreferences.validShortcut(value)) return KeyEventResult.ignored;
-    setState(() => _pending = value);
-    return KeyEventResult.handled;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final strings = widget.strings;
-    final pending = _pending;
-    return Focus(
-      autofocus: true,
-      onKeyEvent: _key,
-      child: DesktopDialog(
-        title: widget.title,
-        icon: AppIcons.keyboard,
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Container(
-              decoration: BoxDecoration(
-                color: context.palette.accentSoft,
-                borderRadius: BorderRadius.circular(16),
-              ),
-              padding: const EdgeInsets.all(12),
-              child: Semantics(
-                liveRegion: true,
-                child: Text(
-                  pending == null
-                      ? strings.desktopShortcutCapture
-                      : desktopShortcutLabel(pending, strings),
-                  textAlign: TextAlign.center,
-                  style: Theme.of(context).textTheme.titleMedium
-                      ?.copyWith(color: context.palette.accentDeep),
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            Text(strings.desktopKeyHint),
-            const SizedBox(height: 8),
-            PreferenceLayout(
-              child: DesktopActionTile(
-                title: Text(strings.desktopUseCopilot),
-                subtitle: Text(strings.desktopCopilotHelp),
-                icon: pending == DesktopPreferences.copilot
-                    ? AppIcons.check
-                    : AppIcons.keyboard,
-                onTap: () =>
-                    setState(() => _pending = DesktopPreferences.copilot),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          if (widget.current.isNotEmpty)
-            (
-              onPressed: () => Navigator.pop(context, ''),
-              label: strings.desktopShortcutClear,
-            ),
-          (onPressed: () => Navigator.pop(context), label: strings.cancel),
-          (
-            onPressed: pending == null
-                ? null
-                : () => Navigator.pop(context, pending),
-            label: strings.desktopConfirm,
-          ),
-        ],
-      ),
     );
   }
 }

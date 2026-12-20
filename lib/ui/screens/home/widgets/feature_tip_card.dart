@@ -70,11 +70,7 @@ class _FeatureTipCardState extends ConsumerState<FeatureTipCard> {
         ...FeatureTip.values.take(first.index).where(available.contains),
       ];
       return Padding(
-        // The dock clearance includes a fade for scrolling transcript rows.
-        // A stationary card needs only the space above the dock itself.
-        padding: EdgeInsets.only(
-          bottom: (widget.bottom - 28).clamp(0, double.infinity),
-        ),
+        padding: EdgeInsets.only(bottom: widget.bottom),
         child: FeatureTipDeck(
           key: ValueKey(ordered.join(',')),
           strings: strings,

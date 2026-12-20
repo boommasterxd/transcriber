@@ -87,10 +87,8 @@ final class LauncherController extends AsyncNotifier<LauncherStatus?> {
     });
     if (!ref.mounted) return;
     state = result;
-    if (enabled &&
-        result.value?.enabled == true &&
-        ref.read(desktopProvider).asData?.value.problem == 'portal') {
-      ref.invalidate(desktopProvider);
+    if (enabled && result.value?.enabled == true) {
+      await ref.read(desktopProvider.notifier).retryPortal();
     }
   }
 }
@@ -138,6 +136,10 @@ final class DesktopController extends AsyncNotifier<DesktopOptions> {
     if (saved.hasShortcut) {
       state = AsyncData(DesktopOptions(saved, const {}, restoring: true));
     }
+    return _restoreBindings(saved);
+  }
+
+  Future<DesktopOptions> _restoreBindings(DesktopPreferences saved) async {
     try {
       return DesktopOptions(saved, await _bind(saved, restoring: true));
     } on PlatformException catch (error) {
@@ -148,6 +150,29 @@ final class DesktopController extends AsyncNotifier<DesktopOptions> {
   void _restoreAfterSetup(bool? previous, bool ready) {
     if (ready && state.value?.bindings.isEmpty == true) ref.invalidateSelf();
   }
+
+  /// Retry only the failed binding. Reloading all preferences would unmount
+  /// the shortcut card and its launcher switch during the portal prompt.
+  Future<void> retryPortal() => _runExclusive(() async {
+    final previous = state.asData?.value;
+    if (previous == null || previous.problem != 'portal') return;
+    if (!ref.read(settingsControllerProvider).onboarded) {
+      state = AsyncData(
+        DesktopOptions(previous.preferences, previous.bindings),
+      );
+      return;
+    }
+    try {
+      final result = await _restoreBindings(previous.preferences);
+      if (ref.mounted && identical(state.value, previous)) {
+        state = AsyncData(result);
+      }
+    } on Object {
+      if (ref.mounted && identical(state.value, previous)) {
+        _report(previous, 'settings');
+      }
+    }
+  });
 
   Future<bool> finishSetup() async {
     await _pendingSave;
@@ -177,10 +202,13 @@ final class DesktopController extends AsyncNotifier<DesktopOptions> {
         const {};
   }
 
-  Future<void> save(DesktopPreferences next) async {
+  Future<void> save(DesktopPreferences next) =>
+      _runExclusive(() => _save(next));
+
+  Future<void> _runExclusive(Future<void> Function() operation) async {
     if (saving) return;
     try {
-      await (_pendingSave = _save(next));
+      await (_pendingSave = operation());
     } finally {
       _pendingSave = null;
     }

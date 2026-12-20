@@ -101,9 +101,10 @@ class _FeatureTipDeckState extends State<FeatureTipDeck> {
   Widget build(BuildContext context) {
     final single = widget.tips.length == 1;
     return Padding(
-      padding: const EdgeInsets.only(top: 8, bottom: 4),
+      padding: const EdgeInsets.only(top: 8),
       child: ConstrainedBox(
         constraints: BoxConstraints(
+          maxWidth: AppTheme.dockWidth + 2 * AppTheme.dockInset,
           maxHeight: (MediaQuery.sizeOf(context).height * .34).clamp(
             162,
             double.infinity,
@@ -112,7 +113,7 @@ class _FeatureTipDeckState extends State<FeatureTipDeck> {
         child: single
             ? Padding(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: AppTheme.gutter,
+                  horizontal: AppTheme.dockInset,
                 ),
                 child: _card(widget.strings, 0),
               )
@@ -124,9 +125,9 @@ class _FeatureTipDeckState extends State<FeatureTipDeck> {
   Widget _pager() {
     final layers = (widget.tips.length - 1).clamp(0, 2);
     final inset = EdgeInsets.fromLTRB(
-      AppTheme.gutter,
+      AppTheme.dockInset,
       FeatureTipLayer.step * layers,
-      AppTheme.gutter,
+      AppTheme.dockInset,
       0,
     );
     return CallbackShortcuts(

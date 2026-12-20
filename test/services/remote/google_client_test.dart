@@ -3,7 +3,6 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:transcriber/data/catalog/remote_catalog.dart';
 import 'package:transcriber/data/models/app_settings.dart';
 import 'package:transcriber/data/models/processing_speed.dart';
 import 'package:transcriber/data/models/remote_provider.dart';
@@ -53,12 +52,12 @@ Future<void> _testSummary(ProcessingSpeed speed) async {
     speed: speed,
     systemPrompt: 'system',
     userPrompt: 'user',
-    modelId: RemoteCatalog.chatDefault(RemoteProviderId.google),
+    modelId: const AppSettings().summaryModelId(RemoteProviderId.google),
   );
   final captured = httpClient.requests.single as http.Request;
 
   expect(result, 'summary');
-  expect(captured.url.path, '/v1beta/models/gemini-4-hydrogen:generateContent');
+  expect(captured.url.path, '/v1beta/models/gemini-helium:generateContent');
   expect(captured.headers['x-goog-api-key'], 'secret-key');
   expect(captured.url.queryParameters, isEmpty);
   expect(jsonDecode(captured.body), {

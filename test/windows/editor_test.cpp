@@ -260,7 +260,10 @@ void RunEditorTest(HWND owner) {
   session.End(changed);
 
   fixture.Focus(kPlain);
-  const auto destination = session.Prepare(session.Start());
+  const auto returning = session.Start();
+  fixture.Focus(kOther);
+  fixture.Focus(kPlain);
+  const auto destination = session.Prepare(returning);
   session.Insert(destination, InsertResult::kInserted);
   session.Insert(destination, InsertResult::kUncertain);
   fixture.Verify(true);

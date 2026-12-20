@@ -51,13 +51,22 @@ void main() {
       final controller = tester
           .widget<EditableText>(find.byType(EditableText))
           .controller;
-      controller.selection = const TextSelection.collapsed(offset: 2);
+      controller.selection = const TextSelection.collapsed(offset: 1);
       final take = DesktopDictationPlatform(
         AppDictationFocus.id,
         clipboard: false,
       );
       addTearDown(take.close);
       expect(await take.activate(), isTrue);
+      final focus = tester
+          .widget<EditableText>(find.byType(EditableText))
+          .focusNode;
+      focus.unfocus();
+      await tester.pump();
+      expect(AppDictationFocus.current, isNull);
+      focus.requestFocus();
+      await tester.pump();
+      controller.selection = const TextSelection.collapsed(offset: 2);
       take.prepareInsertion(automatic: false);
       expect(await take.commitText(take.id, 'X'), isTrue);
       await tester.pump(const Duration(milliseconds: 200));

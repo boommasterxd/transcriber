@@ -69,13 +69,7 @@ void main() {
   );
 
   for (final platform in [TargetPlatform.linux, TargetPlatform.windows]) {
-    test('$platform shortcut without a field waits for confirmation', () async {
-      debugDefaultTargetPlatformOverride = platform;
-      _watchRecorder(messenger, plugin);
-      await _checkUnboundTake();
-      expect(prepared, isEmpty);
-      expect(writes, isEmpty);
-    });
+    _unboundTests(platform, plugin);
 
     test('$platform never captures audio or edits a revoked take', () async {
       debugDefaultTargetPlatformOverride = platform;
@@ -106,17 +100,61 @@ void main() {
   });
 }
 
-Future<void> _checkUnboundTake() async {
+void _unboundTests(TargetPlatform platform, MethodChannel plugin) {
+  for (final scenario in ['eligible', 'missing', 'changed', 'automatic']) {
+    test('$platform field selected during dictation: $scenario', () async {
+      debugDefaultTargetPlatformOverride = platform;
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      _watchRecorder(messenger, plugin);
+      final calls = <String>[];
+      messenger.setMockMethodCallHandler(DesktopHost.channel, (call) async {
+        calls.add(call.method);
+        switch (call.method) {
+          case 'prepare':
+            expect(call.arguments, DesktopDictationPlatform.withoutField);
+            return scenario == 'missing' ? '' : 'atStop';
+          case 'commit':
+            expect(call.arguments, {
+              'id': 'atStop',
+              'text': 'corrected',
+              'clipboard': true,
+            });
+            return scenario == 'changed' ? 'notSent' : 'inserted';
+          case 'end':
+            expect(call.arguments, 'atStop');
+            return null;
+          default:
+            fail('Unexpected call: ${call.method}');
+        }
+      });
+      await _checkUnboundTake(
+        automatic: scenario == 'automatic',
+        delivered: scenario == 'eligible',
+      );
+      expect(calls, switch (scenario) {
+        'automatic' => <String>[],
+        'missing' => ['prepare'],
+        _ => ['prepare', 'commit', 'end'],
+      });
+    });
+  }
+}
+
+Future<void> _checkUnboundTake({
+  required bool automatic,
+  required bool delivered,
+}) async {
   const id = DesktopDictationPlatform.withoutField;
   final take = DesktopDictationPlatform(id, clipboard: true);
   try {
     expect(await take.activate(), isTrue);
     expect(await take.setComposingText(id, 'draft'), isTrue);
-    take.prepareInsertion(automatic: false);
+    take.prepareInsertion(automatic: automatic);
     take.prepareInsertion(automatic: true);
     expect(await take.commitText(id, 'corrected'), isTrue);
     expect(await take.commitText(id, 'duplicate'), isFalse);
-    expect(take.takePendingText(), 'corrected');
+    expect(take.takePendingText(), delivered ? null : 'corrected');
     expect(take.takePendingText(), isNull);
   } finally {
     await take.close();

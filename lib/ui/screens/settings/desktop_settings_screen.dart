@@ -18,6 +18,7 @@ import '../../widgets/app_dialog.dart';
 import '../../widgets/dialog_heading.dart';
 import '../../widgets/load_failure.dart';
 import '../../widgets/motion.dart';
+import '../../widgets/motion_transition.dart';
 import '../../widgets/preference_layout.dart';
 import '../../widgets/surfaces.dart';
 import 'widgets/desktop_shortcut.dart';
@@ -147,7 +148,7 @@ class _Shortcuts extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final value = options.preferences;
     final problem = desktopShortcutProblem(options.problem, strings);
-    return SettingsRows(
+    final controls = SettingsRows.embedded(
       children: [
         ...launcherRows(ref, strings),
         for (final action in DesktopShortcutAction.values)
@@ -175,6 +176,11 @@ class _Shortcuts extends ConsumerWidget {
               ),
             ),
           ),
+      ],
+    );
+    return SettingsRows(
+      header: MotionSize(child: controls),
+      children: [
         if (options.portal)
           DesktopActionTile(
             title: Text(strings.desktopConfigure),

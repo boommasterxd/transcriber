@@ -36,7 +36,6 @@ abstract final class AppRows {
   static ListTileThemeData preferences(BuildContext context) {
     final type = Theme.of(context).textTheme;
     return ListTileTheme.of(context).copyWith(
-      shape: _shape,
       minTileHeight: height,
       minVerticalPadding: vertical,
       minLeadingWidth: iconSize,

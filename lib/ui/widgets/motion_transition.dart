@@ -158,14 +158,15 @@ class MotionSwap extends StatelessWidget {
   }) : _resize = false,
        onResized = null;
 
-  /// Full-width text can shrink as soon as the replacement starts fading in.
+  /// Only the incoming row sets the height. Cross-fade controls in place
+  /// and let incoming editors receive focus from the first frame.
   const MotionSwap.resizing({
     super.key,
     required this.value,
     required this.child,
     this.onResized,
+    this.crossFade = false,
   }) : alignment = AlignmentDirectional.topStart,
-       crossFade = false,
        _resize = true;
 
   final Object? value;
@@ -188,21 +189,26 @@ class MotionSwap extends StatelessWidget {
         switchOutCurve: _curve(const Interval(.12, 1, curve: AppMotion.fade)),
         // A quick A-B-A change can leave two instances of A in flight. Scope
         // the transition key to its animation, independent of the content key.
-        transitionBuilder: crossFade ? _paneFade : _fade,
+        transitionBuilder: crossFade && !_resize ? _paneFade : _fade,
         layoutBuilder: _layout,
         child: KeyedSubtree(key: ValueKey(value), child: child),
       ),
     );
     if (!_resize) return swap;
+    if (crossFade) return MotionSize(onEnd: onResized, child: swap);
     return ClipRect(
       child: MotionSize(clipBehavior: Clip.none, onEnd: onResized, child: swap),
     );
   }
 
   Curve _curve(Curve labelCurve) {
+    if (crossFade && _resize) {
+      return const Interval(.30, 1, curve: AppMotion.fade);
+    }
+    if (crossFade) return AppMotion.fade;
     // Let the old paragraph clear its lines before drawing the next one.
     if (_resize) return const Interval(.5, 1, curve: AppMotion.fade);
-    return crossFade ? AppMotion.fade : labelCurve;
+    return labelCurve;
   }
 
   Widget _layout(Widget? current, List<Widget> previous) => Stack(

@@ -143,7 +143,8 @@ void DesktopHost::Edit(const std::string& method, const Value* input,
     if (!(original.empty() ? waiting_ : dictating_))
       return result->Success(Value(std::string()));
     if (GetForegroundWindow() == window_) return result->Success(Value(std::string("app")));
-    return editor_.Prepare(original == "app" ? "" : original, [result](const std::string& id) {
+    const bool native_origin = original != "app" && original != "unbound";
+    return editor_.Prepare(native_origin ? original : "", [result](const std::string& id) {
       result->Success(Value(id));
     });
   }

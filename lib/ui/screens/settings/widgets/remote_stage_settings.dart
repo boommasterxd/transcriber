@@ -1,9 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/l10n/app_strings.dart';
-import '../../../../data/catalog/dictation_mode.dart';
-import '../../../../data/catalog/remote_catalog.dart';
 import '../../../../core/toast.dart';
 import '../../../../data/models/app_settings.dart';
 import '../../../../data/models/remote_provider.dart';
@@ -14,7 +11,6 @@ import '../../../../state/remote_models_provider.dart';
 import '../../../../state/settings_controller.dart';
 import '../../../../state/speech_preferences_controller.dart';
 import '../../../widgets/load_failure.dart';
-import '../../../widgets/preference_layout.dart';
 import 'editor_confirmation.dart';
 import 'model_speed_button.dart';
 import 'model_task_header.dart';
@@ -42,9 +38,6 @@ class RemoteStageSettings extends ConsumerWidget {
       return const SizedBox.shrink();
     }
     final transcription = stage.forTranscription;
-    final delivery = transcription && connections[selection.provider] == true
-        ? _recordingDelivery(context, ref, selection)
-        : null;
     final enabled = stage != RemoteStage.summary || settings.summarizeEnabled;
     final catalog = enabled && connections[selection.provider] == true
         ? ref.watch(
@@ -81,39 +74,22 @@ class RemoteStageSettings extends ConsumerWidget {
               ),
             ),
           ),
-        ?delivery,
+        if (transcription && connections[selection.provider] == true)
+          ?_speechLoadFailure(ref),
       ],
     );
   }
 
-  Widget? _recordingDelivery(
-    BuildContext context,
-    WidgetRef ref,
-    RemoteModelSelection selection,
-  ) {
-    final speech = ref.watch(speechPreferencesProvider);
-    final strings = ref.watch(stringsProvider);
-    if (speech.hasError) {
-      return LoadFailure(
-        compact: true,
-        message: strings.speechReadFailed,
-        strings: strings,
-        retry: () => ref.invalidate(speechPreferencesProvider),
-      );
+  Widget? _speechLoadFailure(WidgetRef ref) {
+    if (!ref.watch(speechPreferencesProvider.select((s) => s.hasError))) {
+      return null;
     }
-    final mode = DictationMode.forModel(selection.provider, selection.modelId);
-    if (!mode.streamsAudio) return null;
-    final provider = RemoteCatalog.provider(selection.provider).name;
-    final enabled = speech.asData?.value.streamsRecording(selection);
-    final hint = enabled == false
-        ? strings.recordingAfterStop(provider)
-        : strings.recordingLiveHint(provider);
-    return Padding(
-      padding: PreferenceLayout.padding,
-      child: Text(
-        enabled == null ? strings.loading : hint,
-        style: Theme.of(context).textTheme.bodySmall,
-      ),
+    final strings = ref.watch(stringsProvider);
+    return LoadFailure(
+      compact: true,
+      message: strings.speechReadFailed,
+      strings: strings,
+      retry: () => ref.invalidate(speechPreferencesProvider),
     );
   }
 

@@ -1,3 +1,4 @@
+import '../catalog/remote_catalog.dart';
 import 'remote_provider.dart';
 
 /// Independently configured model choices.
@@ -42,6 +43,7 @@ const _openAiFast = {
   'gpt-4o-mini',
 };
 const _googlePriority = {
+  RemoteCatalog.geminiHelium,
   'gemini-4-carbon',
   'gemini-4-argon',
   'gemini-4-neon',

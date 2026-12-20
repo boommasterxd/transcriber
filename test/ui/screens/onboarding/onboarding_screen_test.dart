@@ -105,7 +105,6 @@ void _credentialTests() {
     await _tap(tester, strings.obNext);
     expect(find.text(strings.noModels), findsOneWidget);
     expect(tester.widget<PillButton>(find.byType(PillButton)).onTap, isNull);
-    expect(find.text(strings.recordingLiveHint('OpenAI')), findsOneWidget);
     await _tap(tester, strings.formatMarkdown);
 
     await _tap(tester, strings.setLlm);

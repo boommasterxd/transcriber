@@ -266,6 +266,22 @@ void TestDestination(GSubprocess* child) {
   Expect(child, 'v');
 }
 
+void TestRefocus(GSubprocess* child) {
+  std::string lost;
+  Editor editor([&](const std::string& id) { lost = id; });
+  editor.Listen(true);
+  Expect(child, 'm');
+  const auto original = editor.Begin();
+  g_assert_true(editor.Validate(original));
+  Expect(child, 'p');
+  while (lost.empty()) g_main_context_iteration(nullptr, TRUE);
+  Expect(child, 'e');
+  const auto stop = editor.Prepare(original);
+  g_assert_true(editor.Validate(stop));
+  g_assert_true(editor.Commit(stop, "X", false) == InsertResult::kInserted);
+  Expect(child, 'v');
+}
+
 void TestPeerField(GSubprocess* child) {
   std::string lost;
   Editor editor([&](const std::string& id) { lost = id; });
@@ -395,6 +411,8 @@ int main(int argc, char** argv) {
     RunCase(argv[0], "--number", TestLateFocus);
     RunCase(argv[0], "--native", TestLateFocus);
     RunCase(argv[0], "--native", TestDestination);
+    RunCase(argv[0], "--native", TestRefocus);
+    RunCase(argv[0], "--browser", TestRefocus);
     RunCase(argv[0], "--peer", TestPeerField);
     RunCase(argv[0], "--browser", TestAddressBar);
   }

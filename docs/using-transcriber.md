@@ -96,7 +96,7 @@ To add another provider, use **Settings → Providers & API keys**. Choose **Ref
 
 ### Transcribe during recording
 
-On a new setup, live transcription starts automatically if your model supports it. Your provider receives audio as soon as you start recording, including when you hold **Record**. Cancelling cannot recall audio already sent. You can check the timing under **Speech to text** in **Model selection**.
+On a new setup, live transcription starts automatically if your model supports it. Your provider receives audio as soon as you start recording, including when you hold **Record**. Cancelling cannot recall audio already sent.
 
 If you previously turned off live transcription, an update keeps it off. If you enabled it for one model, that choice stays with that model. Without live transcription, the app sends the recording when you finish. Imports and shared messages always use file transcription.
 
@@ -109,7 +109,7 @@ Select the **speed label** next to the model name. **Standard** (sometimes **Std
 Speed is specific to the task, provider and model. A paid speed does not follow you to a different model. Switching back restores it until you choose another speed for that task. Choose **Standard** to reset it. These choices do not control when a keyboard or pill sends audio.
 
 <p align="center">
-  <img src="assets/models.png" width="35%" alt="Model selection showing when Google Gemini receives audio and the separate Summary switch">
+  <img src="assets/models.png" width="35%" alt="Model selection with transcription speed and a separate Summary switch">
   <img src="assets/speed.png" width="35%" alt="Summary speed options with Standard selected">
 </p>
 
@@ -117,7 +117,7 @@ Speed is specific to the task, provider and model. A paid speed does not follow 
 
 Place the cursor where the words should go. Clear any selection so the text on each side stays intact. Use an ordinary editable field. Passwords and other protected fields can block dictation. Avoid dictating sensitive information, even if an app presents a code field as regular text.
 
-On **Windows and Linux**, press **Ctrl+Shift+D**, speak, then press it again. The floating control is called the **pill**. It shows a draft while you speak. If you started without a text field, the pill waits after you stop. Click in a field and confirm with the checkmark or the shortcut within five minutes, or choose the bin to discard the text. See [desktop dictation](desktop.md#dictation) for hold-to-talk, switching windows, shortcut settings and help with browsers.
+On **Windows and Linux**, press **Ctrl+Shift+D**, speak, then press it again. The floating control is called the **pill**. It shows a draft while you speak. Click in an editable field before you stop to insert the text directly. If the pill shows a countdown, choose a field and confirm with the checkmark or the shortcut within five minutes, or choose the bin to discard the text. See [desktop dictation](desktop.md#dictation) for hold-to-talk, switching windows, shortcut settings and help with browsers.
 
 Dictation creates no audio file, library note or summary. It ends after eight minutes of dictation, one minute paused or one minute without microphone data. Check the result in the receiving app before you send it.
 

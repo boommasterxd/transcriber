@@ -14,8 +14,7 @@ import 'desktop_insertion.dart';
 
 /// The recording outlives its initial field. Composition stays in the pill.
 final class DesktopDictationPlatform implements DictationPlatform {
-  // Native field IDs are numeric or "app". This session never owns a field.
-  static const withoutField = 'unbound';
+  static const withoutField = DesktopInsertion.withoutField;
 
   DesktopDictationPlatform(this.id, {required this.clipboard, this.onPreview});
 
@@ -57,9 +56,7 @@ final class DesktopDictationPlatform implements DictationPlatform {
     _initialField?.close();
     _preview = '';
     _pending = null;
-    if (id != withoutField) {
-      unawaited(_insertion?.close() ?? DesktopInsertion.release(id));
-    }
+    unawaited(_insertion?.close() ?? DesktopInsertion.release(id));
   }
 
   // Validate at activation, before reading settings and negotiating a model.
@@ -79,13 +76,13 @@ final class DesktopDictationPlatform implements DictationPlatform {
   }
 
   void prepareInsertion({required bool automatic}) {
-    if (!_revoked && id != withoutField) {
-      _insertion ??= DesktopInsertion.atStop(
-        id,
-        automatic: automatic,
-        initialField: _initialField,
-      );
-    }
+    // A time limit is not a user gesture and cannot select a new field.
+    if (_revoked || (automatic && id == withoutField)) return;
+    _insertion ??= DesktopInsertion.atStop(
+      id,
+      automatic: automatic,
+      initialField: _initialField,
+    );
   }
 
   String? get insertionNotice => _insertion?.notice;

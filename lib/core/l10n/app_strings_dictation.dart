@@ -23,12 +23,6 @@ extension KeyboardSetupLabels on AppStrings {
   String get discardLiveAudio => isDe
       ? 'Bereits gesendetes Audio lässt sich nicht zurückholen.'
       : 'Discarding cannot recall audio already sent.';
-  String recordingLiveHint(String provider) =>
-      _string(_StringKey.recordingLiveHint).replaceAll('{provider}', provider);
-  String recordingAfterStop(String provider) => isDe
-      ? '$provider erhält dein Audio erst nach der Aufnahme.'
-      : '$provider receives your audio after you finish recording.';
-
   String dictationTiming(DictationMode mode) => _string(switch (mode) {
     DictationMode.streaming => _StringKey.dictationAudio,
     DictationMode.pending => _StringKey.dictationPending,

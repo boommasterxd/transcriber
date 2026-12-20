@@ -33,15 +33,32 @@ void Editor::ForgetOrigin() {
   origin_length_ = origin_caret_ = -1;
 }
 
+// AT-SPI can deliver a queued blur and return during the stop query.
+// Only recheck the original control, never follow a late switch elsewhere.
+std::string Editor::RecheckOrigin(const std::string& original) {
+  if (!origin_ || !origin_window_ || origin_ != focused_ ||
+      origin_window_ != window_ || original != origin_id_)
+    return {};
+  const auto epoch = focus_epoch_;
+  g_autoptr(AtspiAccessible) origin = nullptr;
+  g_autoptr(AtspiAccessible) frame = nullptr;
+  g_set_object(&origin, origin_);
+  g_set_object(&frame, origin_window_);
+  if (!field::ConfirmsFocus(frame, origin) || epoch != focus_epoch_ ||
+      original != origin_id_ || frame != window_)
+    return {};
+  return Bind(origin, false);
+}
+
 std::string Editor::Prepare(const std::string& original) {
   selected_ = false;
   if (original != origin_id_ || (target_ && original != session_)) return {};
   const auto epoch = focus_epoch_;
   if (Validate(original)) return original;
-  if (epoch != focus_epoch_) return {};
+  if (epoch != focus_epoch_) return RecheckOrigin(original);
   Clear();
   g_autoptr(AtspiAccessible) current = Resolve();
-  if (!current || epoch != focus_epoch_) return {};
+  if (!current || epoch != focus_epoch_) return RecheckOrigin(original);
   g_autoptr(AtspiAccessible) origin = nullptr;
   g_autoptr(AtspiAccessible) frame = nullptr;
   g_set_object(&origin, origin_);

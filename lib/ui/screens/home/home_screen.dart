@@ -115,7 +115,7 @@ class _TranscriptLibraryState extends ConsumerState<TranscriptLibrary> {
             ),
             // A late suggestion must never displace a visible transcript row.
             FeatureTipCard(
-              bottom: bottom,
+              bottom: CaptureDock.clearance(context, forTip: true),
               visible:
                   !_searching &&
                   !widget.keyboardVisible &&

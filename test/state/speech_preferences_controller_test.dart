@@ -52,7 +52,7 @@ void main() {
   );
 
   test(
-    'AI editing offers the summary default until a model is chosen',
+    'AI editing keeps its own defaults until a model is chosen',
     () => _checkEditorDefaults(defaults),
   );
 
@@ -114,11 +114,13 @@ void main() {
 }
 
 void _checkEditorDefaults(SpeechPreferences defaults) {
-  final settings = AppSettings.initial();
   for (final provider in RemoteProviderId.values) {
     expect(defaults.selection(provider), (
       provider: provider,
-      modelId: settings.summaryModelId(provider),
+      modelId: switch (provider) {
+        RemoteProviderId.google => 'gemini-4-hydrogen',
+        RemoteProviderId.openai => 'gpt-6-luna',
+      },
     ));
   }
   const saved = (

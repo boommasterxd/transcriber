@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../../data/catalog/remote_catalog.dart';
 import '../../data/models/processing_speed.dart'
     show RemoteStage, supportsSpeed;
 import '../../data/models/remote_provider.dart';
@@ -464,6 +465,7 @@ class GoogleClient
   }
 
   bool _supportsThinkingLevel(String modelId) {
+    if (modelId == RemoteCatalog.geminiHelium) return true;
     final match = RegExp(r'^gemini-(\d+)').firstMatch(modelId.toLowerCase());
     final major = match == null ? null : int.tryParse(match.group(1)!);
     return major != null && major >= 3;

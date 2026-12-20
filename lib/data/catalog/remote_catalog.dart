@@ -15,10 +15,16 @@ class RemoteCatalog {
   static RemoteProvider provider(RemoteProviderId id) =>
       providers.firstWhere((p) => p.id == id);
 
-  /// Summaries and AI editing share defaults, but store independent choices.
-  static const Map<RemoteProviderId, String> defaultChatModelId = {
-    RemoteProviderId.openai: 'gpt-6-luna',
-    RemoteProviderId.google: 'gemini-4-hydrogen',
+  static const geminiHelium = 'gemini-helium';
+
+  static String summaryDefault(RemoteProviderId provider) => switch (provider) {
+    RemoteProviderId.openai => 'gpt-6-luna',
+    RemoteProviderId.google => geminiHelium,
+  };
+
+  static String editorDefault(RemoteProviderId provider) => switch (provider) {
+    RemoteProviderId.openai => 'gpt-6-luna',
+    RemoteProviderId.google => 'gemini-4-hydrogen',
   };
 
   /// Frozen mapping for old approvals that stored no provider ID.
@@ -33,8 +39,6 @@ class RemoteCatalog {
     RemoteProviderId.google: 'gemini-transcribe-1',
   };
 
-  static String chatDefault(RemoteProviderId id) =>
-      defaultChatModelId[id] ?? defaultChatModelId[RemoteProviderId.google]!;
   static String asrDefault(RemoteProviderId id) =>
       defaultAsrModelId[id] ?? defaultAsrModelId[RemoteProviderId.google]!;
 

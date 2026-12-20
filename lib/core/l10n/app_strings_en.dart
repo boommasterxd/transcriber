@@ -361,7 +361,6 @@ const Map<_StringKey, Object> _enStrings = {
       'Under Permissions, allow microphone access while using the app.',
   _StringKey.recordMicHelp: 'Recording starts when you allow access. With live transcription on, your provider receives audio immediately. Otherwise, audio is sent when you tap “Transcribe”.',
   _StringKey.dictationDefault: 'Default transcription model',
-  _StringKey.recordingLiveHint: '{provider} starts transcribing as you record, even if you cancel later. Audio beyond 8 minutes is sent when you stop.',
   _StringKey.noSpeech: 'No speech detected',
   _StringKey.noSpeechHint: 'No note was created. Retrying sends the audio again and may incur another charge.',
   _StringKey.noSpeechLiveHint: 'No note was created. Retrying sends the recording as a file and may incur another charge.',

@@ -337,7 +337,6 @@ enum _StringKey {
   micBlockedHelp,
   recordMicHelp,
   dictationDefault,
-  recordingLiveHint,
   noSpeech,
   noSpeechHint,
   noSpeechLiveHint,

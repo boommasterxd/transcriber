@@ -76,8 +76,8 @@ extension AppSurfaces on AppPalette {
   Color get cardSelection => accent.withValues(alpha: isDark ? .25 : .12);
 
   RoundedRectangleBorder get termShape => RoundedRectangleBorder(
-    borderRadius: AppTheme.preferenceRadius,
-    side: controlOutline,
+    borderRadius: BorderRadius.circular(AppTheme.radiusCard),
+    side: cardBorder.top,
   );
 
   RoundedRectangleBorder _modalShape({bool docked = false}) {

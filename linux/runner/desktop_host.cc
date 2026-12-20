@@ -237,7 +237,8 @@ void DesktopHost::Prepare(FlMethodCall* call, const std::string& original) {
   if (allowed && gtk_window_is_active(window_)) {
     id = "app";
   } else if (allowed) {
-    id = editor_.Prepare(original == "app" ? "" : original);
+    const bool native_origin = original != "app" && original != "unbound";
+    id = editor_.Prepare(native_origin ? original : "");
     const char* problem = nullptr;
     if (!id.empty()) problem = PasteProblem();
     if (id.empty() && editor_.Selected()) problem = "selectionActive";

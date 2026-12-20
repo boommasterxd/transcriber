@@ -53,17 +53,18 @@ class CaptureDock extends StatelessWidget {
     },
   );
 
-  static double clearance(BuildContext context) {
+  static double clearance(BuildContext context, {bool forTip = false}) {
     final scaler = MediaQuery.textScalerOf(context);
-    if (!isDesktop) return 88 + scaler.scale(18) * 2;
+    if (!forTip && !isDesktop) return 88 + scaler.scale(18) * 2;
     final label =
         scaler.scale(AppTheme.actionFontSize) * 1.5 +
         AppTheme.actionPadding.vertical;
     final button = label < AppTheme.actionHeight
         ? AppTheme.actionHeight
         : label;
-    // Leave room for the floating dock, a gap and the list's edge fade.
-    return AppTheme.dockInset + 2 * AppTheme.dockPadding + button + 20;
+    // Only scrolling rows need room for the list's edge fade.
+    final gap = forTip ? AppTheme.cardGap : 20.0;
+    return AppTheme.dockInset + 2 * AppTheme.dockPadding + button + gap;
   }
 }
 

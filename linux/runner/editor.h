@@ -46,6 +46,7 @@ class Editor {
   void FieldSignal(AtspiAccessible* object, bool leaving);
   void CaretMoved(AtspiAccessible* object);
   AtspiAccessible* Resolve();
+  std::string RecheckOrigin(const std::string& original);
   std::string Bind(AtspiAccessible* object, bool starting);
   void ForgetOrigin();
   void Schedule(bool discover = false);

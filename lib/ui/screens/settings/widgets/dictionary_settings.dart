@@ -15,7 +15,6 @@ import '../../../../state/speech_preferences_controller.dart';
 import '../../../widgets/app_search_bar.dart';
 import '../../../widgets/state_message.dart';
 import '../../../widgets/motion_transition.dart';
-import '../../../widgets/surfaces.dart';
 import 'dictionary_actions.dart';
 import 'word_editor.dart';
 
@@ -69,14 +68,10 @@ class _DictionarySettingsState extends ConsumerState<DictionarySettings> {
             padding: const EdgeInsets.only(bottom: AppTheme.rowGap),
             child: ValueListenableBuilder(
               valueListenable: _tool,
-              builder: (_, tool, _) => MotionSize(
-                child: MotionPane(
-                  value: tool,
-                  entryOffset: tool == _Tool.browse
-                      ? const Offset(-12, 0)
-                      : Offset(isDesktop ? 24 : 14, 0),
-                  child: _header(s, tool),
-                ),
+              builder: (_, tool, _) => MotionSwap.resizing(
+                value: tool,
+                crossFade: true,
+                child: FocusScope(child: _header(s, tool)),
               ),
             ),
           ),
@@ -99,8 +94,7 @@ class _DictionarySettingsState extends ConsumerState<DictionarySettings> {
                 : null,
           ),
         ),
-        if (matches.isNotEmpty)
-          SurfaceCard.sliver(context, slivers: [_terms(context, matches)]),
+        if (matches.isNotEmpty) _terms(context, matches),
       ],
     );
   }
@@ -239,7 +233,7 @@ class _Term extends ConsumerWidget {
     final s = ref.watch(stringsProvider);
     final p = context.palette;
     return Material(
-      color: p.chip,
+      color: p.card,
       shape: p.termShape,
       clipBehavior: Clip.antiAlias,
       child: InkWell(

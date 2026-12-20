@@ -55,8 +55,8 @@ extension DesktopLabels on AppStrings {
   }
 
   String get setupDictateStop => isDe
-      ? 'Ohne Textfeld hast du nach dem Stopp fünf Minuten zum Einfügen.'
-      : 'If you start without a text field, you have five minutes to insert the text after stopping.';
+      ? 'Ist beim Stoppen kein Textfeld aktiv, hast du fünf Minuten zum Einfügen.'
+      : 'If no text field is active when you stop, you have five minutes to insert the text.';
   String get desktopLauncher => isDe
       ? 'AppImage im App-Menü anzeigen'
       : 'Show AppImage in applications menu';
@@ -82,8 +82,8 @@ extension DesktopLabels on AppStrings {
   String get desktopLogin =>
       isDe ? 'Bei der Anmeldung starten' : 'Start at login';
   String get desktopLoginHelp => isDe
-      ? 'Transcriber startet im Hintergrund. Öffne Apps wie Brave und T3 Code danach, damit sie Textfelder melden können.'
-      : 'Transcriber starts in the background. Open apps like Brave and T3 Code afterwards so they can report text fields.';
+      ? 'Transcriber startet bei der Anmeldung im Hintergrund.'
+      : 'Transcriber starts in the background when you sign in.';
   String get desktopLoginMoved => isDe
       ? 'Der Autostart verweist auf eine andere Installation.'
       : 'The startup entry points to another installation.';
@@ -114,16 +114,10 @@ extension DesktopLabels on AppStrings {
   String get desktopShortcutClear =>
       isDe ? 'Kürzel entfernen' : 'Clear shortcut';
   String get desktopShortcutCapture =>
-      isDe ? 'Tastenkürzel drücken' : 'Press a keyboard shortcut';
-  String get desktopKeyHint => isDe
-      ? 'Mit Strg, Alt oder der Systemtaste kombinieren. F1 bis F24 gehen auch einzeln.'
-      : 'Include Ctrl, Alt or the system key. F1 to F24 can also be used alone.';
+      isDe ? 'Kürzel drücken' : 'Press a shortcut';
   String get desktopUseCopilot =>
       isDe ? 'Copilot-Taste verwenden' : 'Use Copilot key';
   String get desktopCopilot => isDe ? 'Copilot-Taste' : 'Copilot key';
-  String get desktopCopilotHelp => isDe
-      ? 'Nur verfügbar, wenn das System die Taste als Umschalt + System + F23 freigibt.'
-      : 'Available when the system passes through Shift + Super + F23.';
   String get desktopKeyTaken => isDe
       ? 'Kürzel nicht verfügbar. Wähle eine andere Tastenkombination.'
       : 'Shortcut unavailable. Choose a different key combination.';
@@ -209,19 +203,14 @@ extension DesktopLabels on AppStrings {
   String get desktopFieldGuide =>
       isDe ? 'Textfeld wird nicht erkannt?' : 'Text field not detected?';
   String get desktopFieldHelp => isDe
-      ? 'Manche Apps wie Brave und T3 Code melden ihre Textfelder nur, wenn Transcriber zuerst läuft.'
-      : 'Some apps, including Brave and T3 Code, may only report text fields if you start Transcriber first.';
+      ? 'Manche Apps melden ihre Textfelder nur, wenn du Transcriber zuerst öffnest.'
+      : 'Some apps only report their text fields if you open Transcriber first.';
   String get desktopRestartTarget => isDe
       ? 'Lass Transcriber geöffnet. Speichere deine Arbeit und beende die andere App vollständig, auch im Hintergrund. Öffne sie erneut und klicke ins Textfeld.'
       : 'Keep Transcriber open. Save your work and quit the other app completely, including background processes. Reopen it and click in the text field.';
   String get desktopEnableFields => isDe
       ? 'Lege zuerst ein Kürzel fest oder aktiviere „Pille in Textfeldern anzeigen“.'
       : 'Set a shortcut or turn on “Show pill in text fields” first.';
-  String get desktopLaunchExample =>
-      isDe ? 'Start über das Terminal' : 'Launch from a terminal';
-  String get desktopLaunchHelp => isDe
-      ? 'Falls Brave weiterhin keine Felder meldet, beende den Browser vollständig. Dieser Befehl aktiviert die Bedienungshilfen für einen Start.'
-      : 'If Brave still reports no fields, quit it completely. This command enables accessibility for one launch.';
   String get desktopCheckClipboard =>
       isDe ? 'Öffne Transcriber einmal.' : 'Open Transcriber once.';
   String get desktopRichClipboard => isDe

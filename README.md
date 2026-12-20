@@ -84,7 +84,7 @@ Open the downloaded APK and review Android’s installation prompt. If [Play Pro
 - **[Windows 11 x64](docs/desktop.md#windows-11)** uses an EXE wizard. Review the license, choose an installation folder and decide whether to add a desktop shortcut. The installer is unsigned. [Check the download](docs/desktop.md#check-the-download) before running it.
 - **[Linux x86-64](docs/desktop.md#linux)** offers a DEB for Ubuntu or Debian, an RPM for Fedora and a portable AppImage. The guide covers the keyring, app menu and [Wayland permissions](docs/desktop.md#linux-dictation).
 
-On either desktop, press **Ctrl+Shift+D** to start dictating and press it again to stop. You can also hold the shortcut while speaking and release it to finish. Start in a text field for direct insertion, or start without one and choose where to insert your words within five minutes after stopping. [Set up the pill and shortcuts](docs/desktop.md#dictation).
+On either desktop, press **Ctrl+Shift+D** to start dictating and press it again to stop. You can also hold the shortcut while speaking and release it to finish. You can click in a text field while you speak. If no suitable field is active when you stop, you have five minutes to choose one and confirm insertion. [Set up the pill and shortcuts](docs/desktop.md#dictation).
 
 ## Where your audio goes
 

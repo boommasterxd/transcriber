@@ -367,7 +367,6 @@ const Map<_StringKey, Object> _deStrings = {
       'Unter „Berechtigungen“ das Mikrofon während der Nutzung erlauben.',
   _StringKey.recordMicHelp: 'Die Aufnahme startet mit der Freigabe. Bei aktiver Live-Transkription erhält dein Anbieter das Audio sofort, sonst erst mit „Transkribieren“.',
   _StringKey.dictationDefault: 'Standardmodell',
-  _StringKey.recordingLiveHint: '{provider} erhält dein Audio ab Aufnahmestart, auch wenn du später abbrichst. Alles nach der achten Minute wird erst beim Stoppen gesendet.',
   _StringKey.noSpeech: 'Keine Sprache erkannt',
   _StringKey.noSpeechHint: 'Es wurde keine Notiz erstellt. Ein neuer Versuch sendet das Audio erneut und kann Kosten verursachen.',
   _StringKey.noSpeechLiveHint: 'Es wurde keine Notiz erstellt. Ein neuer Versuch sendet die Aufnahme als Datei und kann erneut Kosten verursachen.',
