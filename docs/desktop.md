@@ -155,7 +155,7 @@ Try [the shortcut](#dictation) in an empty document in your desktop text editor.
 
 #### Multiple displays on GNOME Wayland
 
-Some native Wayland apps report field coordinates relative to the window. Transcriber uses the window positions reported by GNOME through AT-SPI to locate the center of the field. This needs no extra installation or screen capture permission.
+Some native Wayland apps report field coordinates relative to the window. Transcriber uses the window positions reported by GNOME through AT-SPI to locate the center of the field. It accounts for differences between the scale of the web page, the browser window and the XWayland desktop used by the pill. This needs no extra installation or screen capture permission.
 
 Placement is approximate when windows overlap or report incompatible sizes. If the desktop does not expose a matching window, the pill falls back to the focused X11 window, the pointer or the first monitor. Browser paste permission is separate.
 
@@ -170,6 +170,8 @@ Transcriber’s own search and dictionary fields accept text directly after anot
 ### Browsers and Electron apps
 
 Web search fields and editable page content can use a different input path from the address bar. Transcriber checks the browser controls and the focused document separately. When a page is still loading, wait for the cursor to appear before dictating.
+
+On Linux, assigning a dictation shortcut also enables field detection when **Show pill in text fields** is off. Transcriber renews its registration if the accessibility service reports that discovery is disabled. Browser paste permission is independent of this registration. A browser that started while discovery was disabled may need one full restart after Transcriber is running.
 
 **If the field is missing**, click inside an editable area with a visible cursor. On Linux, some browsers select the entire address on the first click. For a recognized address bar, starting dictation puts the cursor at the end. Click again to choose a different position. Clear other selections first.
 

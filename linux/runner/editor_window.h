@@ -12,6 +12,9 @@ std::string Toolkit(AtspiAccessible* object);
 bool HasState(AtspiAccessible* object, AtspiStateType state);
 bool HasNativeFocus(AtspiAccessible* current);
 bool ActiveWindow(AtspiAccessible* window);
+// Owned outermost web document, only for a focused descendant of frame.
+AtspiAccessible* PageOf(AtspiAccessible* frame, AtspiAccessible* field,
+                        gint64 deadline);
 std::optional<FieldPoint> Center(AtspiAccessible* object, AtspiAccessible* frame);
 // Returns an owned reference only if a single active window was found.
 AtspiAccessible* FindWindow(gint64 deadline);

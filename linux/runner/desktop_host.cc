@@ -4,8 +4,8 @@
 
 #include "channel_values.h"
 #include "desktop_entry.h"
+#include "editor_discovery.h"
 #include "file_dialog.h"
-#include "login_discovery.h"
 #include "login_start.h"
 
 DesktopHost::DesktopHost(GtkWindow* window, FlEngine* engine, bool login)
@@ -154,6 +154,8 @@ void DesktopHost::RequestField(const std::string& action, bool can_wait) {
     g_autoptr(FlValue) local = fl_value_new_string("app");
     return Send(action.c_str(), local);
   }
+  // The accessibility bus may have been unavailable during login.
+  if (can_wait && (shortcuts_ || automatic_ || visible_)) editor_.Listen(true);
   const auto starting = !editor_.Active();
   const std::string id = show ? std::string() : editor_.Begin();
   if (show && editor_.CanStart()) return Send("show");

@@ -6,8 +6,8 @@
 
 #include "desktop_entry.h"
 #include "desktop_host.h"
+#include "editor_discovery.h"
 #include "flutter/generated_plugin_registrant.h"
-#include "login_discovery.h"
 #include "login_start.h"
 #include "pcm_input.h"
 

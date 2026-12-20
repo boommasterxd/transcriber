@@ -4,6 +4,7 @@
 #include <utility>
 
 #include "editor.h"
+#include "editor_discovery.h"
 #include "editor_field.h"
 #include "editor_focus.h"
 #include "editor_window.h"
@@ -53,6 +54,7 @@ void Editor::Listen(bool enabled) {
     return;
   }
   atspi_event_listener_register(listener_, kCaret, nullptr);
+  field::WatchDiscovery(G_OBJECT(listener_));
   if (automatic_) Schedule(true);
 }
 

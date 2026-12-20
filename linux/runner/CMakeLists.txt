@@ -8,7 +8,6 @@ project(runner LANGUAGES CXX)
 # Any new source files that you add to the application should be added here.
 add_executable(${BINARY_NAME}
   "main.cc"
-  "login_discovery.cc"
   "login_start.cc"
   "my_application.cc"
   "background_notice.cc"
@@ -16,6 +15,7 @@ add_executable(${BINARY_NAME}
   "desktop_host.cc"
   "editor.cc"
   "editor_destination.cc"
+  "editor_discovery.cc"
   "editor_field.cc"
   "editor_focus.cc"
   "editor_observer.cc"

@@ -70,27 +70,6 @@ AtspiAccessible* FirstPage(AtspiCollection* collection) {
   return page ? static_cast<AtspiAccessible*>(g_object_ref(page)) : nullptr;
 }
 
-// Query only the browser controls outside a document whose focused field
-// is already known. A full query makes the ATK bridge walk every paragraph
-// in the page, including on each pre-paste check.
-AtspiAccessible* PageOf(AtspiAccessible* frame, AtspiAccessible* field,
-                        gint64 deadline) {
-  if (!field || ATSPI_OBJECT(field)->app != ATSPI_OBJECT(frame)->app ||
-      !HasState(field, ATSPI_STATE_FOCUSED))
-    return nullptr;
-  g_autoptr(AtspiAccessible) page = nullptr;
-  g_autoptr(AtspiAccessible) node = atspi_accessible_get_parent(field, nullptr);
-  for (int i = 0; node && i < 48 && g_get_monotonic_time() < deadline; ++i) {
-    if (node == frame) return g_steal_pointer(&page);
-    if (atspi_accessible_get_role(node, nullptr) == ATSPI_ROLE_DOCUMENT_WEB)
-      g_set_object(&page, node);
-    auto* parent = atspi_accessible_get_parent(node, nullptr);
-    g_object_unref(node);
-    node = parent;
-  }
-  return nullptr;
-}
-
 bool CheckBranch(AtspiAccessible* branch, GArray* matches) {
   if (HasState(branch, ATSPI_STATE_FOCUSED)) {
     g_object_ref(branch);
@@ -114,6 +93,8 @@ bool CheckBranch(AtspiAccessible* branch, GArray* matches) {
   return true;
 }
 
+// When the page already announced its field, only check for competing
+// controls outside it. A full query walks every paragraph on each paste.
 GArray* OutsidePage(AtspiAccessible* frame, AtspiAccessible* page,
                     AtspiAccessible* current, gint64 deadline) {
   g_autoptr(GArray) matches =

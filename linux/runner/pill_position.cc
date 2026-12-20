@@ -14,6 +14,41 @@
 
 namespace {
 constexpr int kPresetMargin = 30;
+
+GdkRectangle DesktopBounds(GdkDisplay* display) {
+  GdkRectangle bounds{};
+  const int count = gdk_display_get_n_monitors(display);
+  for (int i = 0; i < count; ++i) {
+    GdkRectangle rect{};
+    gdk_monitor_get_geometry(gdk_display_get_monitor(display, i), &rect);
+    if (i == 0)
+      bounds = rect;
+    else
+      gdk_rectangle_union(&bounds, &rect, &bounds);
+  }
+  return bounds;
+}
+
+// GNOME can give XWayland a uniformly enlarged desktop when just one
+// Wayland output is scaled. The popup's GTK scale alone misses that change.
+bool MapDesktop(GdkDisplay* display, int* x, int* y) {
+  auto* source = gdk_display_get_default();
+  if (source == display) return true;
+  const auto from = DesktopBounds(source);
+  const auto to = DesktopBounds(display);
+  if (from.width <= 0 || from.height <= 0 || to.width <= 0 || to.height <= 0)
+    return false;
+  const double dx = double(*x) - from.x;
+  const double dy = double(*y) - from.y;
+  if (dx < 0 || dy < 0 || dx >= from.width || dy >= from.height) return false;
+  const double sx = double(to.width) / from.width;
+  const double sy = double(to.height) / from.height;
+  if (std::abs(sx - sy) > .01) return false;
+  *x = to.x + static_cast<int>(std::floor(dx * sx));
+  *y = to.y + static_cast<int>(std::floor(dy * sy));
+  return true;
+}
+
 #ifdef HAS_LAYER_SHELL
 // Keep layer-shell optional for the AppImage and for X11/GNOME installations.
 struct Layer {
@@ -183,8 +218,9 @@ GdkMonitor* PillPosition::FieldMonitor() const {
   const int scale = pixels && GDK_IS_X11_DISPLAY(display_)
                         ? gtk_widget_get_scale_factor(window_)
                         : 1;
-  const int x = static_cast<int>(std::floor(double(field_->x) / scale));
-  const int y = static_cast<int>(std::floor(double(field_->y) / scale));
+  int x = static_cast<int>(std::floor(double(field_->x) / scale));
+  int y = static_cast<int>(std::floor(double(field_->y) / scale));
+  if (!pixels && !MapDesktop(display_, &x, &y)) return nullptr;
   auto* monitor = gdk_display_get_monitor_at_point(display_, x, y);
   if (!monitor) return nullptr;
   // GDK also returns the nearest monitor for points in a gap or off screen.

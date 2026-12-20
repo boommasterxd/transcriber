@@ -2,6 +2,7 @@
 
 #include <gdk/gdkwayland.h>
 
+#include <cmath>
 #include <cstdlib>
 #include <string_view>
 
@@ -82,11 +83,63 @@ AtspiAccessible* WindowStack(gint64 deadline) {
   return nullptr;
 }
 
+struct FramePoint {
+  int x;
+  int y;
+  double page_scale = 1;
+};
+
+// Chromium describes the web document and its controls in device pixels,
+// but its enclosing native view and toolbar in window units. Use the same
+// viewport on both sides of that boundary, including for nested frames.
+FramePoint BrowserPoint(AtspiAccessible* object, AtspiAccessible* frame,
+                        FramePoint point) {
+  g_autoptr(AtspiAccessible) page =
+      PageOf(frame, object, g_get_monotonic_time() + 12000);
+  if (!page) return point;
+  g_autoptr(AtspiAccessible) parent =
+      atspi_accessible_get_parent(page, nullptr);
+  const auto document = Bounds(page);
+  const auto view = Bounds(parent);
+  if (!view || !document) return point;
+  const double scale = double(document->width) / view->width;
+  if (scale < .5 || scale > 8 ||
+      std::abs(document->height - scale * view->height) > 2)
+    return point;
+  const double x = view->x + (double(point.x) - document->x) / scale;
+  const double y = view->y + (double(point.y) - document->y) / scale;
+  if (x < G_MININT || x > G_MAXINT || y < G_MININT || y > G_MAXINT)
+    return point;
+  return {int(std::floor(x)), int(std::floor(y)), scale};
+}
+
+std::optional<FieldPoint> SurfacePoint(const AtspiRect& bounds,
+                                       const AtspiRect& frame,
+                                       FramePoint point, bool gtk) {
+  const int dx = bounds.width - frame.width;
+  const int dy = bounds.height - frame.height;
+  const bool shadow = gtk && dx >= 0 && dy >= 0 && dx <= 64 && dy <= 64 &&
+                      std::abs(dx - dy) <= 2;
+  constexpr auto space = FieldPoint::Space::kLogicalScreen;
+  if ((!dx && !dy) || shadow)
+    return FieldPoint{bounds.x + dx / 2 + point.x,
+                      bounds.y + dy / 2 + point.y, space};
+  // A browser-specific UI scale can also apply to the entire window.
+  // Accept that relation only when independently measured at the page.
+  const double scale = point.page_scale;
+  if (scale == 1 || std::abs(bounds.width - frame.width * scale) > 2 ||
+      std::abs(bounds.height - frame.height * scale) > 2)
+    return {};
+  const int x = int(double(point.x) * bounds.width / frame.width);
+  const int y = int(double(point.y) * bounds.height / frame.height);
+  return FieldPoint{bounds.x + x, bounds.y + y, space};
+}
+
 // Native Wayland apps often give AT-SPI window-relative coordinates.
 // Match visible surfaces front to back. GTK 4 excludes its client-side
 // shadow from the frame, while Shell includes it on all four sides.
 // No title, text, or other application content is needed for placement.
-std::optional<FieldPoint> ScreenPoint(const AtspiRect& frame, int x, int y,
+std::optional<FieldPoint> ScreenPoint(const AtspiRect& frame, FramePoint point,
                                       bool gtk) {
   const auto deadline = g_get_monotonic_time() + 12000;
   g_autoptr(AtspiAccessible) stack = WindowStack(deadline);
@@ -101,13 +154,7 @@ std::optional<FieldPoint> ScreenPoint(const AtspiRect& frame, int x, int y,
     if (!surface || !HasState(surface, ATSPI_STATE_SHOWING)) continue;
     const auto bounds = Bounds(surface);
     if (!bounds) continue;
-    const int dx = bounds->width - frame.width;
-    const int dy = bounds->height - frame.height;
-    if (dx < 0 || dy < 0) continue;
-    const bool shadow = gtk && dx <= 64 && dy <= 64 && std::abs(dx - dy) <= 2;
-    if ((dx || dy) && !shadow) continue;
-    return FieldPoint{bounds->x + dx / 2 + x, bounds->y + dy / 2 + y,
-                      FieldPoint::Space::kLogicalScreen};
+    if (auto match = SurfacePoint(*bounds, frame, point, gtk)) return match;
   }
   return {};
 }
@@ -159,25 +206,47 @@ bool ActiveWindow(AtspiAccessible* window) {
   return window && HasState(window, ATSPI_STATE_ACTIVE);
 }
 
+AtspiAccessible* PageOf(AtspiAccessible* frame, AtspiAccessible* field,
+                        gint64 deadline) {
+  if (!frame || !field ||
+      ATSPI_OBJECT(field)->app != ATSPI_OBJECT(frame)->app ||
+      !HasState(field, ATSPI_STATE_FOCUSED))
+    return nullptr;
+  g_autoptr(AtspiAccessible) page = nullptr;
+  g_autoptr(AtspiAccessible) node = atspi_accessible_get_parent(field, nullptr);
+  for (int i = 0; node && i < 48 && g_get_monotonic_time() < deadline; ++i) {
+    if (node == frame) return g_steal_pointer(&page);
+    if (atspi_accessible_get_role(node, nullptr) == ATSPI_ROLE_DOCUMENT_WEB)
+      g_set_object(&page, node);
+    auto* parent = atspi_accessible_get_parent(node, nullptr);
+    g_object_unref(node);
+    node = parent;
+  }
+  return nullptr;
+}
+
 std::optional<FieldPoint> Center(AtspiAccessible* object, AtspiAccessible* frame) {
   const auto window = Bounds(frame);
   const bool local = GDK_IS_WAYLAND_DISPLAY(gdk_display_get_default()) &&
                      (!window || (!window->x && !window->y));
   // GTK 4 reports (0, 0) for every child in screen coordinates on Wayland.
-  const bool gtk = local && Toolkit(object) == "GTK";
+  const auto toolkit = local ? Toolkit(object) : std::string();
+  const bool gtk = toolkit == "GTK";
   const auto field = Bounds(object, gtk ? ATSPI_COORD_TYPE_WINDOW
                                         : ATSPI_COORD_TYPE_SCREEN);
   if (!field) return {};
-  const int x = field->x + field->width / 2;
-  const int y = field->y + field->height / 2;
-  if (window && (x < window->x || x >= window->x + window->width ||
-                 y < window->y || y >= window->y + window->height))
+  FramePoint center{field->x + field->width / 2, field->y + field->height / 2};
+  if (window && toolkit == "Chromium")
+    center = BrowserPoint(object, frame, center);
+  if (window && (center.x < window->x || center.x >= window->x + window->width ||
+                 center.y < window->y || center.y >= window->y + window->height))
     return {};
-  if (!local) return FieldPoint{x, y, FieldPoint::Space::kScreenPixels};
+  if (!local)
+    return FieldPoint{center.x, center.y, FieldPoint::Space::kScreenPixels};
   if (window) {
-    if (auto point = ScreenPoint(*window, x, y, gtk)) return point;
+    if (auto point = ScreenPoint(*window, center, gtk)) return point;
   }
-  return FieldPoint{x, y, FieldPoint::Space::kWindow};
+  return FieldPoint{center.x, center.y, FieldPoint::Space::kWindow};
 }
 
 // An activation event normally supplies this directly. When joining late,
