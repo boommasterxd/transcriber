@@ -224,6 +224,38 @@ function currentRun(policy, run) {
   return true;
 }
 
+// CodeQL can finish after the CI review window. In either order, use the
+// matching CI run for all existing revision, actor and check identity guards.
+/** @param {import('./policy.cjs').Policy} policy @param {ReturnType<typeof api>} trigger */
+function ciRun(policy, trigger) {
+  if (trigger.path === policy.ci) {
+    return trigger;
+  }
+  if (
+    trigger.path !== '.github/workflows/codeql.yml' ||
+    trigger.event !== 'pull_request' ||
+    trigger.conclusion !== 'success' ||
+    trigger.pull_requests.length !== 1 ||
+    !/^[a-f0-9]{40}$/.test(trigger.head_sha)
+  ) {
+    return null;
+  }
+  const page = api(
+    `repos/${policy.repository}/actions/workflows/ci.yml/runs?event=pull_request&head_sha=${trigger.head_sha}&per_page=2`,
+  );
+  const [run] = page.workflow_runs;
+  if (
+    page.total_count !== 1 ||
+    run?.head_sha !== trigger.head_sha ||
+    run.pull_requests.length !== 1 ||
+    run.pull_requests[0].number !== trigger.pull_requests[0].number ||
+    run.pull_requests[0].base.sha !== trigger.pull_requests[0].base.sha
+  ) {
+    return null;
+  }
+  return run;
+}
+
 function main() {
   const { env } = process;
   const policy = JSON.parse(fs.readFileSync('.github/dependabot-policy.json', 'utf8'));
@@ -234,8 +266,8 @@ function main() {
   ) {
     throw new Error('Unexpected execution context');
   }
-  const { workflow_run: run } = JSON.parse(fs.readFileSync(0, 'utf8'));
-  if (!currentRun(policy, run)) {
+  const run = ciRun(policy, JSON.parse(fs.readFileSync(0, 'utf8')).workflow_run);
+  if (!run || !currentRun(policy, run)) {
     return;
   }
   if (process.argv[2] === 'inspect') {
@@ -253,7 +285,7 @@ function main() {
   merge(policy, run);
 }
 
-module.exports = { current, merge };
+module.exports = { ciRun, current, merge };
 if (require.main === module) {
   main();
 }

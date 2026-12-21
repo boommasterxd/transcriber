@@ -2,7 +2,7 @@
 
 const assert = require('node:assert/strict');
 const childProcess = require('node:child_process');
-const { current, merge } = require('../../../tool/ci/dependabot/run.cjs');
+const { ciRun, current, merge } = require('../../../tool/ci/dependabot/run.cjs');
 const { eligible } = require('../../../tool/ci/dependabot/policy.cjs');
 const test = require('node:test');
 
@@ -191,6 +191,19 @@ function candidate() {
   return { run, pr, commit, checks };
 }
 
+test('a later CodeQL completion can only resume the matching CI run', (t) => {
+  const { run } = candidate();
+  const trigger = { ...run, path: '.github/workflows/codeql.yml', id: 18 };
+  const page = { total_count: 1, workflow_runs: [run] };
+  t.mock.method(childProcess, 'execFileSync', () => JSON.stringify(page));
+  assert.equal(ciRun(policy, run), run);
+  assert.deepEqual(ciRun(policy, trigger), run);
+  assert.equal(ciRun(policy, { ...trigger, head_sha: 'f'.repeat(40) }), null);
+  assert.equal(ciRun(policy, { ...trigger, conclusion: 'failure' }), null);
+  page.total_count = 2;
+  assert.equal(ciRun(policy, trigger), null);
+});
+
 test('only an untouched, protected and passing head can be squashed and signal warmup', (t) => {
   const { run, pr, commit, checks } = candidate();
   const sha = 'c'.repeat(40);
@@ -234,6 +247,11 @@ test('only an untouched, protected and passing head can be squashed and signal w
   checks[0].conclusion = 'failure';
   merge(policy, run);
   checks[0].conclusion = 'success';
+  const gate = checks.find((check) => check.name === 'CodeQL gate');
+  assert.ok(gate);
+  gate.conclusion = 'skipped';
+  merge(policy, run);
+  gate.conclusion = 'success';
   parameters.strict_required_status_checks_policy = false;
   merge(policy, run);
   parameters.strict_required_status_checks_policy = true;
