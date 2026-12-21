@@ -39,7 +39,8 @@ final class AudioUpload {
   AudioUpload.recordingTail(String source, RecordingTail tail, this.speech)
     : path = 'recording.wav',
       _dictation = false,
-      _encode = ((target) => tail.lossless(source, target: target)),
+      _encode = ((target, cancellation) =>
+          tail.lossless(source, target: target, cancellation: cancellation)),
       _wave = tail.openRead(source),
       _bytes = tail.length;
 
@@ -52,7 +53,8 @@ final class AudioUpload {
   final String path;
   final Stream<List<int>>? _wave;
   final int? _bytes;
-  final Future<List<Uint8List>?> Function(FlacTarget)? _encode;
+  final Future<List<Uint8List>?> Function(FlacTarget, RemoteCancellation?)?
+  _encode;
 
   /// Choose the upload representation before opening the one-shot stream.
   Future<({AudioUpload audio, int length})> prepareLossless(
@@ -62,8 +64,13 @@ final class AudioUpload {
   ) async {
     cancellation?.throwIfCancelled();
     final flac = isFile
-        ? await losslessWave(path, length, target: target)
-        : await _encode?.call(target);
+        ? await losslessWave(
+            path,
+            length,
+            target: target,
+            cancellation: cancellation,
+          )
+        : await _encode?.call(target, cancellation);
     cancellation?.throwIfCancelled();
     if (flac == null) return (audio: this, length: length);
     final audio = AudioUpload._lossless(flac, this, cancellation);
@@ -74,8 +81,11 @@ final class AudioUpload {
     List<Uint8List> pages,
     RemoteCancellation? cancellation,
   ) async* {
-    for (final page in pages) {
+    final released = Uint8List(0);
+    for (var index = 0; index < pages.length; index++) {
       cancellation?.throwIfCancelled();
+      final page = pages[index];
+      pages[index] = released;
       yield page;
     }
   }

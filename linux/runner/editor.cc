@@ -249,6 +249,11 @@ InsertResult Editor::Commit(const std::string& id, const char* text,
   // An IPC error may mean an acknowledgement was lost. Never retry then.
   if (error) return InsertResult::kUncertain;
   if (!clipboard) return InsertResult::kNotSent;
+  // Only an explicit rejection without an IPC error permits a portal fallback.
+  if (!UsesX11Clipboard()) {
+    if (Validate(id)) needs_paste_ = true;
+    return InsertResult::kNotSent;
+  }
   return WithClipboard(text, [&] { return Validate(id); }, [&] {
     if (!Validate(id) || !StillOwnsClipboard()) return InsertResult::kNotSent;
     End(id);

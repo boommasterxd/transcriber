@@ -10,18 +10,21 @@ import 'state/dictation_controller.dart';
 import 'ui/keyboard/keyboard_app.dart';
 
 /// Starts the lightweight app surface embedded in Android's input method.
-Future<void> runKeyboardEntrypoint({bool pill = false}) async {
+Future<void> runKeyboardEntrypoint({
+  bool pill = false,
+  AppDatabase? database,
+}) async {
   WidgetsFlutterBinding.ensureInitialized();
-  final database = AppDatabase.defaults();
+  final storage = database ?? AppDatabase.defaults();
   Future<void>? closing;
-  Future<void> close() => closing ??= database.close();
+  Future<void> close() => closing ??= storage.close();
   const MethodChannel('transcriber/keyboard_shutdown')
       .setMethodCallHandler((call) async {
         if (call.method != 'close') throw MissingPluginException();
         await close();
       });
   final language = deviceLanguage;
-  final repository = SettingsRepository(database, defaultLanguage: language);
+  final repository = SettingsRepository(storage, defaultLanguage: language);
   var settings = AppSettings.initial(language: language);
   try {
     settings = await repository.load();

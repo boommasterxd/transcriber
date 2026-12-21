@@ -71,7 +71,7 @@ Fine-tuned OpenAI summary models use the documented `ft:<base-model>:<organizati
 
 ## Processing speed
 
-The default sends no service tier override. A faster choice is stored with speech preferences for one exact task, provider and model ID. Changing the model does not transfer a paid choice. Returning to the original model restores it until another speed is saved for that task. AI editing also uses its own choice during dictation. Manual summaries follow the summary setting.
+The default sends no service tier override. A faster choice is stored with speech preferences for one exact task, provider and model ID. Changing the model does not transfer a paid choice. Returning to a model restores its own choice. Changing the speed for another model leaves that choice intact. AI editing also uses its own choice during dictation. Manual summaries follow the summary setting.
 
 The [capability table](../lib/data/models/processing_speed.dart) matches exact IDs against [OpenAI Fast pricing](https://developers.openai.com/api/docs/pricing?latest-pricing=fast), [OpenAI Ultrafast](https://developers.openai.com/api/docs/guides/ultrafast-mode) and Gemini Priority for [generation](https://ai.google.dev/gemini-api/docs/generate-content/priority-inference) and [interactions](https://ai.google.dev/gemini-api/docs/priority-inference). Review both the model and endpoint before extending it. New IDs default to Standard. Catalog visibility does not guarantee account access or latency.
 
@@ -149,4 +149,4 @@ For dedicated Gemini speech endpoints, the app also requires a known positive au
 
 Temporary imports, shares and recordings share a 512 MiB reservation budget and are eligible for expiration after 24 hours when unprotected. See the [audio lifecycle](cache-lifecycle.md#limits) for leases, eviction and retention staging.
 
-Keyboard and pill dictation use memory only. Buffered PCM is limited to 15,360,000 bytes, plus a 44-byte WAV header on upload. Both providers use an eight-minute session limit and a PCM byte budget for eight minutes at the selected sample rate. The session also ends after one minute paused or one minute without PCM during capture. The reconnect queue is bounded and cleared when the session ends.
+Keyboard and pill dictation use memory only. Buffered PCM is limited to 15,360,000 bytes, plus a 44-byte WAV header on upload. Both providers allow eight minutes of active dictation and the corresponding PCM byte budget at the selected sample rate. Manual pauses have no app timeout. Automatic pauses after an audio gap and active capture without PCM still time out after one minute. The reconnect queue is bounded and cleared when the session ends.

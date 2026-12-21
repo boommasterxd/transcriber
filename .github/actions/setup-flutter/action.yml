@@ -4,6 +4,9 @@ inputs:
   prepare-android:
     description: Prepare Gradle and the pinned NDK alongside Flutter on the Android CI runner.
     default: 'false'
+  restore-pub:
+    description: Restore the Pub download store when the caller uses Dart dependencies.
+    default: 'true'
   windows-sdk-cache:
     description: Restore the exact Windows Flutter SDK cache before installing Flutter.
     default: 'false'
@@ -59,7 +62,7 @@ runs:
         NDK_PATHS: ${{ steps.ndk.outputs.cache-path }}
     - uses: ./.github/actions/dependency-cache
       id: pub
-      if: runner.os != 'Windows'
+      if: runner.os != 'Windows' && inputs.restore-pub == 'true'
       with:
         store: pub
     - name: Discard an incomplete SDK restore

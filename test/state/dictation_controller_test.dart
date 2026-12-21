@@ -134,7 +134,7 @@ void _registerStartupAndEditingTests() {
 
   for (final surface in ['keyboard', 'desktop']) {
     test(
-      'stop during handshake sends captured speech once after approval ($surface)',
+      'pause, resume and stop preserve the pending handshake ($surface)',
       () async {
         final gate = connectionGate = Completer<void>();
         final opening = controller.start(
@@ -148,6 +148,15 @@ void _registerStartupAndEditingTests() {
         expect(platform.starts, hasLength(1));
         final client = clients.single;
         await pumpEventQueue();
+        expect(client.audio, isEmpty);
+        await controller.togglePause();
+        expect(controller.state.isPaused, isTrue);
+        final resuming = controller.togglePause();
+        await pumpEventQueue();
+        expect(client.closed, isFalse);
+        expect(clients.single, same(client));
+        await resuming;
+        expect(platform.resumeCount, 1);
         expect(client.audio, isEmpty);
         client.onFinish = const LiveTranscriptionFinal('First');
         final stopping = controller.stop();

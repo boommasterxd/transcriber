@@ -116,6 +116,15 @@ Use the existing local native validation commands above. Adopt AGP 10 after the 
 
 ## Floating dictation verification
 
+Use a disposable emulator or desktop profile with external networking disabled and synthetic audio only. Start the debug fixture with one of these commands.
+
+```sh
+flutter run --target test/fixtures/offline_provider_app.dart --dart-define=OFFLINE_PROVIDER=openai
+flutter run --target test/fixtures/offline_provider_app.dart --dart-define=OFFLINE_PROVIDER=gemini
+```
+
+The app, keyboard and pill each start with independent in-memory settings and a simulated provider. Use the same target for every engine. Never enter real keys. Use small audio samples for file tests. The fixture rejects resumable Gemini uploads and unexpected requests. Dictate until the draft mentions a red notebook, then stop and check that the final text says green. Discard a second take and check that no final text is inserted. Remove the disposable profile afterward because native preferences and files can persist.
+
 On an isolated Android 13+ device with a synthetic editor and an offline provider fixture, enable both dictation options. Open a regular text field with the device’s usual keyboard. Check tap and hold, pause, resume, discard, final insertion, movement over the keyboard and position restoration. Check reduced motion and both themes. Switch to the Transcriber keyboard and verify the floating controls disappear. Switch fields or hide the keyboard during capture and confirm no late text reaches another field. Disable the accessibility service and confirm the keyboard remains available.
 
 Check that unavailable or enabled features are never suggested. Swipe through the tips in both directions and check the same navigation with the arrows. Check that one or two thin edges appear above the front card. Drag the front card partway across the stack and release it. It should settle back over the next card without opening settings. Confirm that the capture dock stays in place, each card opens its own settings and the Standard edition omits the pill. Hide one tip permanently and verify that the others remain available. Check the single remaining card and the individual and global switches independently.
@@ -136,7 +145,8 @@ Use non-production speech without personal information. Verify the complete matr
 - switch fields or hide and reopen the IME while holding backspace or touching the microphone. Releasing the old press must neither delete text nor start a recording. Check that a fresh tap works in the new field. Repeat the microphone check on the Android pill;
 - return the final text immediately and double-tap Stop on the keyboard and pill. Verify a single insertion and no second microphone session. A later tap must start a fresh recording;
 - pause and resume dictation within one minute, confirming the timer and waveform freeze, no paused audio is sent, and the existing live session continues;
-- let a session reach its time limit or remain paused for one minute, and verify that capture stops and available text is committed to the same editor;
+- pause manually for more than ten minutes, disconnect the live transport and verify that nothing is inserted automatically. Resume, dictate more and stop. Check that the retained draft and new speech appear exactly once. Repeat with discard instead of resume.
+- let active dictation reach its limit or leave an automatic audio-gap pause in place for one minute. Verify that capture stops and available text is committed to the same editor;
 - for a live model, block network access before starting and confirm the keyboard leaves the connecting state with a timeout message within the bounded connection deadline;
 - stop while a partial segment exists and verify the last segment is finalized;
 - change fields, switch applications, hide or replace the keyboard, and confirm recording stops immediately;

@@ -87,71 +87,78 @@ bool supportsSpeed(
   return speed.index <= maximumSpeed(stage, provider, modelId).index;
 }
 
-typedef _Selection = ({RemoteModelSelection model, ProcessingSpeed speed});
+typedef _SpeedKey = ({RemoteStage stage, RemoteModelSelection model});
 
-/// A paid choice only applies to the exact task, provider and model selected.
+/// Paid choices are bounded by the supported model tables above.
 final class ProcessingSpeeds {
   const ProcessingSpeeds() : _choices = const {};
-  ProcessingSpeeds._(Map<RemoteStage, _Selection> choices)
+  ProcessingSpeeds._(Map<_SpeedKey, ProcessingSpeed> choices)
     : _choices = Map.unmodifiable(choices);
-  final Map<RemoteStage, _Selection> _choices;
+  final Map<_SpeedKey, ProcessingSpeed> _choices;
 
   ProcessingSpeed forModel(
     RemoteStage stage,
     RemoteProviderId provider,
     String modelId,
-  ) {
-    final choice = _choices[stage];
-    if (choice == null ||
-        choice.model != (provider: provider, modelId: modelId)) {
-      return ProcessingSpeed.standard;
-    }
-    return choice.speed;
-  }
+  ) =>
+      _choices[(stage: stage, model: (provider: provider, modelId: modelId))] ??
+      ProcessingSpeed.standard;
 
   ProcessingSpeeds select(
     RemoteStage stage,
     RemoteModelSelection model,
     ProcessingSpeed speed,
   ) {
-    final choices = {..._choices}..remove(stage);
+    final key = (stage: stage, model: model);
+    final choices = {..._choices}..remove(key);
     if (speed != ProcessingSpeed.standard &&
         supportsSpeed(stage, model.provider, model.modelId, speed)) {
-      choices[stage] = (model: model, speed: speed);
+      choices[key] = speed;
     }
     return ProcessingSpeeds._(choices);
   }
 
   Map<String, Object> encode() => {
-    for (final entry in _choices.entries)
-      entry.key.name: {
-        'provider': entry.value.model.provider.id,
-        'model': entry.value.model.modelId,
-        'speed': entry.value.speed.name,
-      },
+    for (final stage in RemoteStage.values)
+      if (_choices.keys.any((key) => key.stage == stage))
+        stage.name: [
+          for (final entry in _choices.entries)
+            if (entry.key.stage == stage)
+              {
+                'provider': entry.key.model.provider.id,
+                'model': entry.key.model.modelId,
+                'speed': entry.value.name,
+              },
+        ],
   };
 
   factory ProcessingSpeeds.decode(Object? raw) {
     var result = const ProcessingSpeeds();
     if (raw is! Map) return result;
     for (final stage in RemoteStage.values) {
-      if (raw[stage.name] case {
-        'model': final String id,
-        'provider': final String name,
-        'speed': final String mode,
-      }) {
-        final provider = RemoteProviderId.values
-            .where((p) => p.id == name)
-            .firstOrNull;
-        final speed = ProcessingSpeed.values.asNameMap()[mode];
-        if (provider != null && speed != null) {
-          result = result.select(stage, (
-            provider: provider,
-            modelId: id,
-          ), speed);
-        }
+      final stored = raw[stage.name];
+      // Older versions stored one selection per stage.
+      for (final item in stored is List ? stored : [stored]) {
+        result = result._restore(stage, item);
       }
     }
     return result;
+  }
+
+  ProcessingSpeeds _restore(RemoteStage stage, Object? item) {
+    if (item case {
+      'model': final String id,
+      'provider': final String name,
+      'speed': final String mode,
+    }) {
+      final provider = RemoteProviderId.values
+          .where((p) => p.id == name)
+          .firstOrNull;
+      final speed = ProcessingSpeed.values.asNameMap()[mode];
+      if (provider != null && speed != null) {
+        return select(stage, (provider: provider, modelId: id), speed);
+      }
+    }
+    return this;
   }
 }

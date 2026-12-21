@@ -43,3 +43,7 @@ recipient and timing notice at the point of activation. With microphone access
 already granted, users may start streaming audio to their transcription provider
 without seeing the recipient or the immediate transfer at that moment. This
 decision covers live recordings only and does not establish legal compliance.
+
+## Gemini key help
+
+The owner accepts keeping the Gemini age, professional use and billing conditions in optional key help (PRIV-04). Users may miss those conditions before connecting. This decision does not establish legal compliance.

@@ -18,7 +18,7 @@ Sie oder Ihre Organisation entscheiden, wofür Sie Inhalte auf dem Gerät verarb
 
 #### Arbeitskopien
 
-Transcriber speichert Audio vorübergehend auf Ihrem Gerät, wenn Sie eine Aufnahme machen, eine Audiodatei auswählen, mit Transcriber öffnen oder an die App weitergeben. Die Originaldatei bleibt am ursprünglichen Speicherort erhalten. Diese Arbeitskopien dienen der Verarbeitung und ermöglichen die Wiederholung eines fehlgeschlagenen Vorgangs. Nach 24 Stunden entfernt die App ungenutzte Arbeitskopien bei der nächsten Bereinigung.
+Transcriber speichert Audio vorübergehend auf Ihrem Gerät, wenn Sie eine Aufnahme machen, eine Audiodatei auswählen, mit Transcriber öffnen oder an die App weitergeben. Die Originaldatei bleibt am ursprünglichen Speicherort erhalten. Diese Arbeitskopien dienen der Verarbeitung und ermöglichen die Wiederholung eines fehlgeschlagenen Vorgangs. Nach 24 Stunden entfernt die App ungenutzte Arbeitskopien bei der nächsten Bereinigung. Wenn im Zwischenspeicher Platz benötigt wird, kann die App ungenutzte Kopien schon früher entfernen.
 
 #### Gespeicherte Notizen
 
@@ -70,9 +70,15 @@ Die weitere Verarbeitung des eingefügten Texts durch die empfangende App richte
 
 Die Diktier-Tastatur verwendet Angaben zur Cursorposition und zur Auswahl, um den erkannten Text einzufügen oder eine Auswahl auf Ihre Anforderung zu löschen. Dabei liest sie den Inhalt des Textfelds nicht aus.
 
+Beim Live-Diktat übergibt die Tastatur den vorläufig erkannten Text bereits während der Aufnahme an das aktive Textfeld. Wenn Sie abbrechen, versucht Transcriber, seinen Entwurf zu entfernen. Kann die App den Entwurf nicht mehr sicher zuordnen oder lässt das Eingabefeld die Entfernung nicht zu, kann der Text in der empfangenden App verbleiben.
+
 #### Diktier-Pille unter Android
 
-Für die optionale Diktier-Pille aktivieren Sie den Bedienungshilfedienst von Transcriber in Android. Er prüft auf dem Gerät die Art des aktiven Eingabefelds und die Sichtbarkeit der Tastatur. Er liest keinen bestehenden Feldtext aus. Beim Live-Diktat sehen Sie den Entwurf in der Pille. Der Dienst fügt den Text erst nach dem Ende der Aufnahme in das aktive Feld ein. Wenn Sie das Diktat vorher abbrechen, wird kein Text eingefügt. Die App speichert die Position der Pille auf dem Gerät. Sie können den Dienst jederzeit in Android deaktivieren.
+Für die optionale Diktier-Pille aktivieren Sie den Bedienungshilfedienst von Transcriber in Android. Er prüft auf dem Gerät die Art des aktiven Eingabefelds und die Sichtbarkeit der Tastatur. Er liest keinen bestehenden Feldtext aus.
+
+Beim Live-Diktat sehen Sie den Entwurf in der Pille. Der Dienst fügt den Text erst nach dem Ende der Aufnahme in das aktive Feld ein. Wenn Sie das Diktat vorher abbrechen, wird kein Text eingefügt.
+
+Die App speichert die Position der Pille auf dem Gerät. Sie können den Dienst jederzeit in Android deaktivieren.
 
 #### Diktieren unter Linux und Windows
 
@@ -98,7 +104,7 @@ Unter KDE Plasma mit Wayland kann Transcriber Sie fragen, ob Sie den Inhalt der 
 
 Unter Linux mit Wayland können Sie für das Einfügen in bestimmten Apps Tastatureingaben und Zugriff auf die Zwischenablage freigeben. Der Systemdialog kann dies als Fernsteuerung bezeichnen. Transcriber nutzt die Freigabe nur zum Einfügen und fordert keinen Bildschirm- oder Mauszugriff an. Während der Freigabe meldet das System Änderungen der Zwischenablageformate. Wenn die Sitzung endet, verwirft Transcriber die zwischengespeicherten Inhalte. Unter KDE kann die App die wiederhergestellte Kopie darüber hinaus im Arbeitsspeicher bereithalten, bis Sie etwas anderes kopieren oder die App beenden.
 
-Wenn Ihr System dies unterstützt, speichert Transcriber die Freigabe im lokalen Schlüsselspeicher und kann sie nach einem Neustart erneut nutzen. Speichert die App die Freigabe, beendet sie den Zugriff nach der Einrichtung sofort. Zum späteren Einfügen öffnet sie eine neue Sitzung. Ohne gespeicherte Freigabe wartet die App höchstens zwei Minuten auf einen Einfügevorgang. Der Zugriff endet nach dem Einfügen und dem Wiederherstellungsversuch, beim Beenden der App oder wenn Sie die Sitzung unter „Diktieren“ beenden.
+Wenn Ihr System dies unterstützt, speichert Transcriber die Freigabe im lokalen Schlüsselspeicher und kann sie nach einem Neustart erneut nutzen. Wenn Transcriber die Freigabe speichert, endet der Zugriff nach der Einrichtung. Für späteres Einfügen nutzt Transcriber die Freigabe nur für den jeweiligen Einfügevorgang. Ohne gespeicherte Freigabe wartet die App höchstens zwei Minuten auf einen Einfügevorgang. Der Zugriff endet nach dem Einfügen und dem Wiederherstellungsversuch, beim Beenden der App oder wenn Sie die Sitzung unter „Diktieren“ beenden.
 
 Wenn Sie die Funktion ausschalten oder alle App-Daten löschen, entfernt die App den lokalen Berechtigungsnachweis. Sie können die Freigabe auch in den Systemeinstellungen widerrufen, sofern Ihr System dies unterstützt.
 
@@ -144,17 +150,23 @@ Ihre jeweilige Vertragsbeziehung bestimmt die Rollen und Bedingungen der Verarbe
 
 ### OpenAI
 
+#### Vertragspartner und Auftragsverarbeitung
+
 Für API-Kunden mit Sitz im Europäischen Wirtschaftsraum oder in der Schweiz ist nach den regulären API-Bedingungen OpenAI Ireland Ltd., 1st Floor, The Liffey Trust Centre, 117–126 Sheriff Street Upper, Dublin 1, D01 YC43, Irland, Vertragspartner. Für Kundendaten, die OpenAI im Auftrag des API-Kunden verarbeitet, gelten die [Auftragsverarbeitungsbedingungen](https://openai.com/policies/data-processing-addendum/).
+
+#### Training und Aufbewahrung
 
 OpenAI verwendet API-Daten standardmäßig nicht zum Training seiner Modelle. Abweichungen sind möglich, wenn Sie die Freigabe im Anbieterkonto aktivieren.
 
 Bei gewöhnlicher Dateitranskription führt OpenAI laut seinen API-Datenkontrollen keine Missbrauchsprotokolle. Bei Live-Transkription und Live-Diktat, bei bestimmten Dateitranskriptionsmodellen sowie bei Zusammenfassungen und erweiterter Textbereinigung können solche Protokolle standardmäßig bis zu 30 Tage gespeichert werden. Kontoeinstellungen, gesetzliche Anforderungen und konkrete Schutzfälle können diese Aufbewahrung beeinflussen.
 
-Die App verwendet die reguläre API-Adresse. Damit ist eine Verarbeitung außerhalb des Europäischen Wirtschaftsraums, insbesondere in den USA, möglich. Die [OpenAI-Datenschutzinformationen](https://openai.com/policies/eu-privacy-policy/) und die [OpenAI-API-Datenkontrollen](https://developers.openai.com/api/docs/guides/your-data) erläutern Kontodaten, Verarbeitung und Speicherregeln. Die im API-Vertrag vorgesehenen internationalen Garantien ergeben sich unter anderem aus den dort eingebundenen Standardvertragsklauseln.
-
 Bei Zusammenfassungen, erweiterter Textbereinigung und Dateitranskription mit Audiomodellen, die ihre Antworten sonst zusätzlich speichern können, deaktiviert die App diese zusätzliche Speicherung bei OpenAI. Die Regeln für Missbrauchsprotokolle gelten weiterhin.
 
-Je nach Modell und Kontoeinstellungen kann OpenAI aus dem Anfang Ihrer Eingabe berechnete Zwischenzustände [bis zu 24 Stunden zwischenspeichern](https://developers.openai.com/api/docs/guides/prompt-caching#data-retention), um wiederkehrende Anfragen schneller zu bearbeiten.
+Je nach Modell und Kontoeinstellungen kann OpenAI Daten, die es aus dem Anfang Ihrer Eingabe ableitet, [bis zu 24 Stunden zwischenspeichern](https://developers.openai.com/api/docs/guides/prompt-caching#data-retention), um spätere Anfragen mit demselben Anfang schneller zu bearbeiten.
+
+#### Internationale Übermittlungen
+
+OpenAI kann die Daten außerhalb des Europäischen Wirtschaftsraums verarbeiten, insbesondere in den USA. Die [OpenAI-Datenschutzinformationen](https://openai.com/policies/eu-privacy-policy/) und die [OpenAI-API-Datenkontrollen](https://developers.openai.com/api/docs/guides/your-data) erläutern Kontodaten, Verarbeitung und Speicherregeln. Die im API-Vertrag vorgesehenen internationalen Garantien ergeben sich unter anderem aus den dort eingebundenen Standardvertragsklauseln.
 
 ### Google Gemini
 
@@ -208,7 +220,11 @@ Für Empfang, Zustellung und Spamfilterung nutzen wir Hostinger Mail. Der Dienst
 
 [Datenschutzerklärung von Hostinger](https://www.hostinger.com/legal/privacy-policy)
 
+#### Vertragspartner und Verarbeitung von E-Mails
+
 Für Kunden mit Sitz in Deutschland nennen die [Hostinger-Geschäftsbedingungen](https://www.hostinger.com/legal/universal-terms-of-service-agreement) Hostinger International Ltd., 61 Lordou Vironos Str., 6023 Larnaka, Zypern, als Vertragspartner. Hostinger verarbeitet die Kundendaten nach seinen [Auftragsverarbeitungsbedingungen](https://www.hostinger.com/de/legal/dpa) in unserem Auftrag.
+
+#### Unterauftragnehmer, Speicherung und Übermittlungen
 
 Hostinger nennt für den Maildienst Proofpoint, Inc., Cloudflare, Inc. und MailChannels Corporation als weitere Auftragsverarbeiter. Nach den [Angaben zu Hostinger Mail](https://www.hostinger.com/support/hostinger-mail-data-location-backups-and-subprocessors/) werden Postfachdaten und Sicherungen in Deutschland und Frankreich gespeichert.
 
@@ -250,7 +266,9 @@ Für Daten, die auf Ihrem Gerät liegen, stehen Ihnen die Funktionen der App und
 
 ### Widerspruchsrecht nach Art. 21 DSGVO
 
-Beruht die Verarbeitung auf Art. 6 Abs. 1 Buchst. e oder f DSGVO, können Sie aus Gründen, die sich aus Ihrer besonderen Situation ergeben, jederzeit widersprechen. Wir stellen die betroffene Verarbeitung ein. Wir dürfen sie nur fortsetzen, wenn wir zwingende schutzwürdige Gründe nachweisen können, die Ihre Interessen, Rechte und Freiheiten überwiegen, oder wenn die Verarbeitung der Geltendmachung, Ausübung oder Verteidigung von Rechtsansprüchen dient. Gegen Verarbeitung für Direktwerbung können Sie jederzeit widersprechen. Nach einem Widerspruch werden die betroffenen Daten für diesen Zweck nicht mehr verarbeitet.
+Beruht die Verarbeitung auf Art. 6 Abs. 1 Buchst. e oder f DSGVO, können Sie aus Gründen, die sich aus Ihrer besonderen Situation ergeben, jederzeit widersprechen. Wir stellen die betroffene Verarbeitung ein. Wir dürfen sie nur fortsetzen, wenn wir zwingende schutzwürdige Gründe nachweisen können, die Ihre Interessen, Rechte und Freiheiten überwiegen, oder wenn die Verarbeitung der Geltendmachung, Ausübung oder Verteidigung von Rechtsansprüchen dient.
+
+Gegen Verarbeitung für Direktwerbung können Sie jederzeit widersprechen. Nach einem Widerspruch werden die betroffenen Daten für diesen Zweck nicht mehr verarbeitet.
 
 ### Beschwerderecht
 

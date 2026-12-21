@@ -94,37 +94,69 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-node-tools
         id: node-tools
+        with:
+          warmup-only: 'true'
+      - uses: ./.github/actions/dependency-cache
+        id: gradle-lookup
+        with:
+          store: gradle
+          mode: lookup
+      - uses: ./.github/actions/dependency-cache
+        id: flutter-lookup
+        with:
+          store: flutter-sdk
+          mode: lookup
+      - uses: ./.github/actions/dependency-cache
+        id: pub-lookup
+        with:
+          store: pub
+          mode: lookup
+      - uses: ./.github/actions/dependency-cache
+        id: detekt-lookup
+        with:
+          store: detekt
+          mode: lookup
+      - uses: ./.github/actions/setup-android-ndk
+        id: ndk-lookup
+        with:
+          mode: lookup
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        if: steps.gradle-lookup.outputs.cache-hit != 'true'
         with:
           distribution: temurin
           java-version: "25"
           check-latest: true
       - uses: ./.github/actions/dependency-cache
         id: gradle
+        if: steps.gradle-lookup.outputs.cache-hit != 'true'
         with:
           store: gradle
       - uses: ./.github/actions/setup-flutter
         id: flutter
-      - name: Populate Flutter and Pub stores
-        run: |
-          flutter precache --android
-          flutter pub get --enforce-lockfile
-          flutter build apk --debug --config-only --no-pub
+        if: steps.flutter-lookup.outputs.cache-hit != 'true' || steps.pub-lookup.outputs.cache-hit != 'true' || steps.gradle-lookup.outputs.cache-hit != 'true'
+        with:
+          restore-pub: ${{ steps.pub-lookup.outputs.cache-hit != 'true' || steps.gradle-lookup.outputs.cache-hit != 'true' }}
+      - name: Populate Flutter Android artifacts
+        if: steps.flutter.outcome == 'success' && steps.flutter.outputs.flutter-sdk-hit != 'true'
+        run: flutter precache --android
+      - name: Resolve locked Dart dependencies
+        if: steps.pub-lookup.outputs.cache-hit != 'true' || steps.gradle-lookup.outputs.cache-hit != 'true'
+        run: flutter pub get --enforce-lockfile
       - name: Record start of explicit cache saves
         id: saving
         run: echo "start=$(date -u +%FT%T.%3NZ)" >> "$GITHUB_OUTPUT"
       - uses: ./.github/actions/setup-android-ndk
         id: ndk
+        if: steps.ndk-lookup.outputs.cache-hit != 'true' || steps.gradle-lookup.outputs.cache-hit != 'true'
         with:
-          save-cache: 'true'
-      - uses: ./.github/actions/dependency-cache
-        id: detekt
-        with:
-          store: detekt
+          save-cache: ${{ steps.ndk-lookup.outputs.cache-hit != 'true' }}
       - name: Prepare checksum-verified Detekt tools
+        if: steps.detekt-lookup.outputs.cache-hit != 'true'
         run: bash tool/quality/check_kotlin_quality.sh --prepare-only
       - name: Populate Android and standalone JVM dependency roots
+        if: steps.gradle-lookup.outputs.cache-hit != 'true'
         run: |
+          flutter build apk --debug --config-only --no-pub
           bash tool/ci/retry-gradle-download.sh android/gradlew -p android -I "$PWD/tool/ci/warm-gradle-cache.init.gradle" warmDependencyCache --no-daemon
           bash tool/ci/retry-gradle-download.sh android/gradlew -p tool/ci/jvm -I "$PWD/tool/ci/warm-gradle-cache.init.gradle" warmDependencyCache --no-daemon
       - uses: ./.github/actions/dependency-cache
@@ -138,30 +170,33 @@ jobs:
         with:
           store: pub
           mode: save
-          exact-hit: ${{ steps.flutter.outputs.pub-hit }}
+          exact-hit: ${{ steps.pub-lookup.outputs.cache-hit == 'true' || steps.flutter.outputs.pub-hit == 'true' }}
       - uses: ./.github/actions/dependency-cache
         id: gradle-save
         with:
           store: gradle
           mode: save
-          exact-hit: ${{ steps.gradle.outputs.cache-hit }}
+          exact-hit: ${{ steps.gradle-lookup.outputs.cache-hit == 'true' || steps.gradle.outputs.cache-hit == 'true' }}
       - uses: ./.github/actions/dependency-cache
         id: detekt-save
         with:
           store: detekt
           mode: save
-          exact-hit: ${{ steps.detekt.outputs.cache-hit }}
+          exact-hit: ${{ steps.detekt-lookup.outputs.cache-hit }}
       - name: Release scratch space before archiving the SDK
+        if: steps.flutter-lookup.outputs.cache-hit != 'true' && steps.flutter.outputs.flutter-sdk-hit != 'true'
         run: |
           rm -rf build android/app/build .dart_tool/flutter_build android/.gradle
-          find "$HOME/.gradle/caches" -mindepth 1 -maxdepth 1 \
-            ! -name modules-2 -exec rm -rf -- {} +
+          if [[ -d "$HOME/.gradle/caches" ]]; then
+            find "$HOME/.gradle/caches" -mindepth 1 -maxdepth 1 \
+              ! -name modules-2 -exec rm -rf -- {} +
+          fi
       - uses: ./.github/actions/dependency-cache
         id: flutter-save
         with:
           store: flutter-sdk
           mode: save
-          exact-hit: ${{ steps.flutter.outputs.flutter-sdk-hit }}
+          exact-hit: ${{ steps.flutter-lookup.outputs.cache-hit == 'true' || steps.flutter.outputs.flutter-sdk-hit == 'true' }}
       - name: Publish native replacement identities
         env:
           NPM_KEY: ${{ steps.npm-save.outputs.cache-key }}
@@ -176,8 +211,8 @@ jobs:
           WINDOWS_FLUTTER_PREFIX: ${{ needs.warm-windows.outputs.prefix }}
           DETEKT_KEY: ${{ steps.detekt-save.outputs.cache-key }}
           DETEKT_PREFIX: ${{ steps.detekt-save.outputs.cache-prefix }}
-          NDK_KEY: ${{ steps.ndk.outputs.cache-key }}
-          NDK_PREFIX: ${{ steps.ndk.outputs.cache-prefix }}
+          NDK_KEY: ${{ steps.ndk-lookup.outputs.cache-key }}
+          NDK_PREFIX: ${{ steps.ndk-lookup.outputs.cache-prefix }}
         run: |
           node <<'NODE'
           const stores = { npm: 'NPM', pub: 'PUB', gradle: 'GRADLE', 'flutter-sdk': 'FLUTTER', ndk: 'NDK', detekt: 'DETEKT' };
@@ -198,6 +233,7 @@ jobs:
       - name: Confirm newly saved stores in the main inventory
         id: confirm
         continue-on-error: true
+        timeout-minutes: 2
         env:
           GH_TOKEN: ${{ github.token }}
           SAVE_START: ${{ steps.saving.outputs.start }}
@@ -207,26 +243,7 @@ jobs:
           FLUTTER: ${{ steps.flutter-save.outputs.save-outcome }}
           DETEKT: ${{ steps.detekt-save.outputs.save-outcome }}
           NDK: ${{ steps.ndk.outputs.save-outcome }}
-        run: |
-          node <<'NODE' >> "$GITHUB_OUTPUT"
-          const { createGhApi } = require('./tool/ci/cache-lifecycle/github.cjs');
-          const { cache, replacements } = require('./tool/ci/cache-lifecycle/planner.cjs');
-          const policy = require('./tool/ci/cache-lifecycle/policy.json');
-          const receipts = require(`${process.env.RUNNER_TEMP}/replacements.json`);
-          replacements([], receipts, policy);
-          const saved = receipts.filter(({ family }) =>
-            family !== 'flutter-sdk-windows' &&
-            process.env[family === 'flutter-sdk' ? 'FLUTTER' : family.toUpperCase()] === 'success');
-          if (!saved.length) process.exit(0);
-          const api = createGhApi(policy.repository);
-          const rows = api.list(`repos/${policy.repository}/actions/caches?ref=refs/heads/main&per_page=100`, 'actions_caches').map(cache);
-          const start = Date.parse(process.env.SAVE_START);
-          const fresh = saved.filter(({ key }) => {
-            const matches = rows.filter(row => row.ref === 'refs/heads/main' && row.key === key);
-            return matches.length === 1 && matches[0].size_in_bytes > 0 && Date.parse(matches[0].created_at) >= start;
-          });
-          if (fresh.length) console.log(`json=${JSON.stringify(fresh)}`);
-          NODE
+        run: node tool/ci/cache-lifecycle/confirm-saves.cjs
 
   cleanup:
     name: Retire replaced dependency caches

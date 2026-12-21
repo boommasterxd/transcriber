@@ -110,7 +110,8 @@ class HistoryController extends AsyncNotifier<HistoryFeed> {
     return HistoryFeed(await repository.loadHistoryPage(query: _query));
   }
 
-  void search(String query) {
+  void search(String input) {
+    final query = historySearchInput(input);
     final changed = normalizeTitleSearch(query) != normalizeTitleSearch(_query);
     _query = query;
     if (changed) retry();

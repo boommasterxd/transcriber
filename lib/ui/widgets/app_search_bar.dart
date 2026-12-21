@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -17,17 +18,17 @@ class AppSearchBar extends ConsumerWidget {
   const AppSearchBar({
     super.key,
     required this.hint,
-    required this.onChanged,
+    required this.search,
     required this.onToggle,
-    this.query = '',
     this.collapsedTitle,
+    this.inputFormatters,
   });
 
+  final List<TextInputFormatter>? inputFormatters;
   final Widget? collapsedTitle;
   final VoidCallback onToggle;
   final String hint;
-  final ValueChanged<String> onChanged;
-  final String query;
+  final ({String query, ValueChanged<String> onChanged}) search;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => Row(
@@ -39,7 +40,12 @@ class AppSearchBar extends ConsumerWidget {
             value: collapsedTitle == null,
             child:
                 collapsedTitle ??
-                _SearchInput(hint: hint, query: query, onChanged: onChanged),
+                _SearchInput(
+                  inputFormatters: inputFormatters,
+                  hint: hint,
+                  query: search.query,
+                  onChanged: search.onChanged,
+                ),
           ),
         ),
       ),
@@ -55,7 +61,9 @@ class AppSearchBar extends ConsumerWidget {
 }
 
 class _SearchInput extends StatefulWidget {
+  final List<TextInputFormatter>? inputFormatters;
   const _SearchInput({
+    required this.inputFormatters,
     required this.hint,
     required this.query,
     required this.onChanged,
@@ -137,6 +145,7 @@ class _SearchInputState extends State<_SearchInput> {
       valueListenable: _controller,
       builder: (context, value, _) => TextField(
         controller: _controller,
+        inputFormatters: widget.inputFormatters,
         focusNode: _focus,
         autofocus: true,
         enableIMEPersonalizedLearning: false,

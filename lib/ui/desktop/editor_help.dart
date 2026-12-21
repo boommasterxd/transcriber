@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -21,7 +22,10 @@ final _discovery = FutureProvider.autoDispose<FieldDiscoveryHelp>((ref) {
 });
 
 bool _usesFields(DesktopPreferences preferences) =>
-    Platform.isLinux && (preferences.hasShortcut || preferences.keepVisible);
+    (kDebugMode
+        ? defaultTargetPlatform == TargetPlatform.linux
+        : Platform.isLinux) &&
+    (preferences.hasShortcut || preferences.keepVisible);
 
 Widget? fieldDiscoveryRow(
   WidgetRef ref,
@@ -171,7 +175,9 @@ class _EditorHelpState extends State<_EditorHelp> {
     mainAxisSize: MainAxisSize.min,
     spacing: 12,
     children: [
-      if (Platform.isWindows)
+      if (kDebugMode
+          ? defaultTargetPlatform == TargetPlatform.windows
+          : Platform.isWindows)
         Text(strings.windowsFieldHelp)
       else if (widget.help == FieldDiscoveryHelp.gnome ||
           widget.help == FieldDiscoveryHelp.terminal) ...[

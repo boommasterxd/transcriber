@@ -91,7 +91,10 @@ function requireCiSuccess(needs, revisions, recompute) {
     }
   }
   if (plan['workflow-lint']) {
-    requireGitleaksTests(needs['workflow-lint'].outputs, outputs.gitleaks_updater_only === 'true');
+    requireWorkflowChecks(needs['workflow-lint'].outputs, outputs.gitleaks_updater_only === 'true');
+  }
+  if (plan['jvm-quality']) {
+    requireJvmTests(needs['jvm-quality'].outputs, outputs);
   }
   if (plan['kotlin-quality'] && needs['kotlin-quality'].outputs?.native_tests !== 'success') {
     throw new Error('Android unit tests must succeed.');
@@ -102,14 +105,39 @@ function requireCiSuccess(needs, revisions, recompute) {
   requireBuildAndEditionChecks(needs, outputs);
 }
 
-function requireGitleaksTests(outputs, updaterOnly) {
-  const updater = updaterOnly ? 'success' : 'skipped';
-  const integration = updaterOnly ? 'skipped' : 'success';
-  if (outputs?.gitleaks_updater_tests !== updater) {
-    throw new Error(`The dedicated Gitleaks updater test step must be ${updater}.`);
+function requireWorkflowChecks(outputs, updaterOnly) {
+  for (const [step, label] of [
+    ['node_quality', 'Node quality check'],
+    ['native_file_lengths', 'Native file length check'],
+    ['ci_helper_tests', 'CI helper test step'],
+    ['gitleaks_integration', 'The proposed Gitleaks integration test step'],
+    ['workflow_lint', 'Workflow lint step'],
+    ['shell_lint', 'Shell lint step'],
+    ['apk_signing', 'APK signing test step'],
+  ]) {
+    requireStepOutcome(outputs?.[step], !updaterOnly, label);
   }
-  if (outputs?.gitleaks_integration !== integration) {
-    throw new Error(`The proposed Gitleaks integration test step must be ${integration}.`);
+  requireStepOutcome(
+    outputs?.node_updater_quality,
+    updaterOnly,
+    'Node quality check for the Gitleaks updater',
+  );
+  requireStepOutcome(
+    outputs?.gitleaks_updater_tests,
+    updaterOnly,
+    'The dedicated Gitleaks updater test step',
+  );
+}
+
+function requireJvmTests(outputs, planOutputs) {
+  requireStepOutcome(outputs?.jvm_tests, planOutputs.native !== 'true', 'Pure JVM unit test step');
+  requireStepOutcome(outputs?.jvm_fixtures, planOutputs.workflow === 'true', 'JVM fixture test step');
+}
+
+function requireStepOutcome(actual, required, label) {
+  const expected = required ? 'success' : 'skipped';
+  if (actual !== expected) {
+    throw new Error(`${label} must be ${expected}.`);
   }
 }
 

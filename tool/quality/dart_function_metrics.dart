@@ -10,14 +10,17 @@ const _cyclomaticLimit = 20;
 const _cognitiveLimit = 25;
 const _nestingLimit = 4;
 
-List<String> dartFunctionMetricViolations(
+({Map<String, int> dclFunctions, List<String> violations}) checkDartFunctions(
   CompilationUnit unit,
   LineInfo lineInfo,
   String path,
 ) {
   final collector = _FunctionCollector(path, lineInfo);
   unit.accept(collector);
-  return collector.violations;
+  return (
+    dclFunctions: collector.dclFunctions,
+    violations: collector.violations,
+  );
 }
 
 final class _FunctionCollector extends RecursiveAstVisitor<void> {
@@ -25,48 +28,66 @@ final class _FunctionCollector extends RecursiveAstVisitor<void> {
 
   final String path;
   final LineInfo lineInfo;
+  final Map<String, int> dclFunctions = {};
   final List<String> violations = [];
 
   @override
   void visitFunctionDeclaration(FunctionDeclaration node) {
-    _measure(node.name.lexeme, node.functionExpression.body);
+    _measureDeclaration(node.name.lexeme, node, node.functionExpression.body);
     super.visitFunctionDeclaration(node);
   }
 
   @override
   void visitMethodDeclaration(MethodDeclaration node) {
-    _measure(node.name.lexeme, node.body);
+    _measureDeclaration(node.name.lexeme, node, node.body);
     super.visitMethodDeclaration(node);
   }
 
   @override
   void visitConstructorDeclaration(ConstructorDeclaration node) {
-    _measure(node.name?.lexeme ?? 'new', node.body);
+    final name =
+        node.name?.lexeme ??
+        switch (node.parent?.parent) {
+          ClassDeclaration(:final namePart) ||
+          EnumDeclaration(:final namePart) => namePart.typeName.lexeme,
+          MixinDeclaration(:final name) => name.lexeme,
+          _ => '',
+        };
+    _measureDeclaration(name, node, node.body);
     super.visitConstructorDeclaration(node);
   }
 
   @override
   void visitFunctionExpression(FunctionExpression node) {
     if (node.parent is! FunctionDeclaration) {
-      _measure('<closure>', node.body, closure: node);
+      _measure('<closure>', node, node.body);
     }
     super.visitFunctionExpression(node);
   }
 
-  void _measure(String name, FunctionBody body, {FunctionExpression? closure}) {
+  void _measureDeclaration(
+    String name,
+    Declaration declaration,
+    FunctionBody body,
+  ) {
+    final scope = _dclScope(declaration);
+    final key = scope.isEmpty || name.isEmpty ? name : '$scope.$name';
+    // DCL's JSON map keeps the last declaration for a repeated key.
+    dclFunctions[key] = declaration.firstTokenAfterCommentAndMetadata.offset;
+    _measure(name.isEmpty ? 'new' : name, declaration, body);
+  }
+
+  void _measure(String name, AstNode function, FunctionBody body) {
     final metrics = _FunctionMetricsVisitor();
     body.accept(metrics);
-    final location = lineInfo.getLocation((closure ?? body).offset);
+    final location = lineInfo.getLocation(function.beginToken.offset);
     final line = location.lineNumber;
-    final point = closure == null ? '$line' : '$line:${location.columnNumber}';
-    final key = '$path|$name@$point';
+    final key = '$path|$name@$line:${location.columnNumber}';
     _record(key, 'cognitive complexity', metrics.cognitive, _cognitiveLimit);
     _record(key, 'cyclomatic complexity', metrics.cyclomatic, _cyclomaticLimit);
-    if (closure != null) {
-      final endLine = lineInfo.getLocation(closure.endToken.offset).lineNumber;
-      _record(key, 'lines of code', endLine - line + 1, _lineLimit);
-      _record(key, 'maximum nesting level', metrics.blockDepth, _nestingLimit);
-    }
+    final endLine = lineInfo.getLocation(function.endToken.offset).lineNumber;
+    _record(key, 'lines of code', endLine - line + 1, _lineLimit);
+    _record(key, 'maximum nesting level', metrics.blockDepth, _nestingLimit);
   }
 
   void _record(String key, String metric, int value, int limit) {
@@ -74,6 +95,21 @@ final class _FunctionCollector extends RecursiveAstVisitor<void> {
       violations.add('$key has $metric $value (limit $limit).');
     }
   }
+}
+
+String _dclScope(Declaration declaration) {
+  // DCL 4.4.5 qualifies keys only for classes, extensions, and mixins.
+  for (var node = declaration.parent; node != null; node = node.parent) {
+    switch (node) {
+      case ClassDeclaration(:final namePart):
+        return namePart.typeName.lexeme;
+      case ExtensionDeclaration(:final name):
+        return name?.lexeme ?? '';
+      case MixinDeclaration(:final name):
+        return name.lexeme;
+    }
+  }
+  return '';
 }
 
 final class _FunctionMetricsVisitor extends UnifyingAstVisitor<void> {

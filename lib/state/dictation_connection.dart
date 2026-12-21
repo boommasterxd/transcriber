@@ -61,14 +61,34 @@ extension _DictationConnection on DictationController {
         _partial = '';
         _presentTranscript(sessionId, generation, text, partial: false);
       case LiveTranscriptionDisconnected():
-        if (_state.phase == DictationPhase.connecting) {
+        if (_manuallyPaused) {
+          unawaited(_detachStream());
+        } else if (_state.phase == DictationPhase.connecting) {
           unawaited(_abortWithError('connection_failed'));
         } else {
           unawaited(_reconnect(sessionId, generation));
         }
       case LiveTranscriptionFailure(:final code):
+        if (_manuallyPaused &&
+            (code == 'connection_failed' || code == 'connection_timeout')) {
+          unawaited(_detachStream());
+          return;
+        }
         unawaited(_abortWithError(code));
     }
+  }
+
+  // Preserve one extra code unit so pillPreview can discard a cut grapheme.
+  String _previewTail() {
+    const window = pillPreviewLimit + 1;
+    if (_partial.length >= window) {
+      return _partial.substring(_partial.length - window);
+    }
+    final start = _finalized.length + _partial.length - window;
+    return _joinTranscript(
+      start > 0 ? _finalized.substring(start) : _finalized,
+      _partial,
+    );
   }
 
   void _presentTranscript(
@@ -77,13 +97,18 @@ extension _DictationConnection on DictationController {
     String segment, {
     required bool partial,
   }) {
-    final text = _sessionTranscript;
-    final draftLength = _partial.length;
+    final previewOnly = _pill || _platform is PreviewOnlyPlatform;
+    final text = previewOnly ? _previewTail() : _sessionTranscript;
+    final draftLength = _partial.length.clamp(0, text.length);
     _setState(
       _state.copyWith(
         phase: _streamingPhase(partial),
         progress: _state.progress.copyWith(
-          preview: _pill ? pillPreview(text, draftLength) : segment,
+          preview: _pill
+              ? pillPreview(text, draftLength)
+              : previewOnly
+              ? ''
+              : segment,
         ),
       ),
     );
@@ -149,6 +174,40 @@ extension _DictationConnection on DictationController {
     unawaited(_abortWithError('editor_rejected'));
   }
 
+  bool get _manuallyPaused =>
+      _state.isPaused &&
+      _pauseDeadline == null &&
+      _config?.mode.streamsAudio == true;
+
+  // During startup the microphone may already be available while the
+  // original connection is still negotiating and owns the buffered audio.
+  bool get _needsResumeConnection => !_connected && _startingAudio == null;
+
+  Future<bool> _readyToResume(String sessionId, int generation) async {
+    // Keep the microphone paused until the replacement stream is ready.
+    await _reconnect(sessionId, _connectionGeneration);
+    return _canChangePause(sessionId, generation) &&
+        _state.isPaused &&
+        _connected;
+  }
+
+  void _recoverResumeDisconnect(String sessionId) {
+    // The old socket can close while native resume is being acknowledged.
+    if (_needsResumeConnection && _state.isPaused) {
+      unawaited(_reconnect(sessionId, _connectionGeneration));
+    }
+  }
+
+  Future<void> _detachStream() {
+    // Never replay acknowledged audio. Preserve the last visible draft
+    // as a local prefix before a new stream can replace it.
+    if (_partial.isNotEmpty) {
+      _finalized = _sessionTranscript;
+      _partial = '';
+    }
+    return _disconnectClient();
+  }
+
   Future<void> _reconnect(String sessionId, int generation) async {
     final sessionGeneration = _sessionGeneration;
     if (generation != _connectionGeneration ||
@@ -161,13 +220,7 @@ extension _DictationConnection on DictationController {
       return;
     }
     final delay = _reconnectDelays[_reconnectAttempt++];
-    // Audio acknowledged by the old socket must never be replayed. Keep its
-    // last visible draft locally instead of losing it to the next partial.
-    if (_partial.isNotEmpty) {
-      _finalized = _sessionTranscript;
-      _partial = '';
-    }
-    final cleanup = _disconnectClient();
+    final cleanup = _detachStream();
     final disconnectedGeneration = _connectionGeneration;
     _setState(_state.copyWith(phase: DictationPhase.reconnecting));
     await cleanup;

@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -6,6 +7,7 @@ import '../../../../core/platform.dart';
 import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../data/models/note_history.dart';
 import '../../../../state/settings_controller.dart';
 import '../../../desktop/window_frame.dart';
 import '../../../navigation.dart';
@@ -54,9 +56,21 @@ class LibraryHeader extends ConsumerWidget {
                 Expanded(
                   child: AppSearchBar(
                     hint: strings.search,
-                    onChanged: onSearch,
+                    inputFormatters: [
+                      TextInputFormatter.withFunction((old, next) {
+                        final text = historySearchInput(next.text);
+                        return text == next.text
+                            ? next
+                            : TextEditingValue(
+                                text: text,
+                                selection: TextSelection.collapsed(
+                                  offset: text.length,
+                                ),
+                              );
+                      }),
+                    ],
+                    search: (query: query, onChanged: onSearch),
                     onToggle: onToggleSearch,
-                    query: query,
                     collapsedTitle: searching
                         ? null
                         : WindowCaption(child: _title(context, strings)),

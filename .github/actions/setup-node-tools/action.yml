@@ -1,9 +1,13 @@
 name: Set up locked Node tools
-description: Reuse the shared npm content store and always validate the locked install.
+description: Reuse the shared npm content store and install the locked Node tools.
+inputs:
+  warmup-only:
+    description: Skip archive transfer and installation when only seeding the exact cache.
+    default: 'false'
 outputs:
   npm-hit:
-    description: Native exact npm restore result.
-    value: ${{ steps.npm.outputs.cache-hit }}
+    description: Native exact npm lookup or restore result.
+    value: ${{ steps.lookup.outputs.cache-hit == 'true' && 'true' || steps.npm.outputs.cache-hit }}
 runs:
   using: composite
   steps:
@@ -13,9 +17,17 @@ runs:
         check-latest: true
         package-manager-cache: false
     - uses: ./.github/actions/dependency-cache
+      id: lookup
+      if: inputs.warmup-only == 'true'
+      with:
+        store: npm
+        mode: lookup
+    - uses: ./.github/actions/dependency-cache
       id: npm
+      if: steps.lookup.outputs.cache-hit != 'true'
       with:
         store: npm
     - name: Resolve locked Node quality tools
+      if: steps.lookup.outputs.cache-hit != 'true'
       shell: bash
       run: npm ci --prefix tool/quality/node --ignore-scripts --no-audit --prefer-offline

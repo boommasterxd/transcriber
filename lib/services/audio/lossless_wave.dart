@@ -4,6 +4,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import '../remote/remote_audio_limits.dart';
+import '../remote/remote_cancellation.dart';
 import 'recording_limits.dart';
 import 'wave_header.dart';
 
@@ -25,11 +26,56 @@ enum FlacTarget {
   }
 }
 
+typedef _Pages = List<Uint8List>?;
+
+// Keep file ownership in the worker. Cooperatively stop at a block boundary
+// so that its finally clauses close the file even when cancellation races startup.
+Future<_Pages> _compress(
+  Future<_Pages> Function(bool Function()) encode,
+  RemoteCancellation? cancellation,
+) async {
+  if (cancellation == null) return _runEncoder(encode, null);
+  cancellation.throwIfCancelled();
+  SendPort? worker;
+  var cancelled = false;
+  final ready = RawReceivePort((SendPort port) {
+    worker = port;
+    if (cancelled) port.send(null);
+  });
+  final remove = cancellation.listen(() {
+    cancelled = true;
+    worker?.send(null);
+  });
+  try {
+    return await _runEncoder(encode, ready.sendPort);
+  } finally {
+    remove();
+    ready.close();
+  }
+}
+
+Future<_Pages> _runEncoder(
+  Future<_Pages> Function(bool Function()) encode,
+  SendPort? ready,
+) => Isolate.run(() async {
+  var cancelled = false;
+  final stop = RawReceivePort((_) {
+    cancelled = true;
+  });
+  ready?.send(stop.sendPort);
+  try {
+    return await encode(() => cancelled);
+  } finally {
+    stop.close();
+  }
+});
+
 /// Optimize only finalized 16 kHz mono PCM16 files. Keep the original file
 /// authoritative and fall back before sending any request.
 Future<List<Uint8List>?> losslessWave(
   String path,
   int length, {
+  RemoteCancellation? cancellation,
   int? sourceLength,
   FlacTarget target = FlacTarget.inline,
 }) async {
@@ -42,20 +88,22 @@ Future<List<Uint8List>?> losslessWave(
     return null;
   }
   try {
-    return await Isolate.run(
-      () => _encodeFile(path, length, sourceLength, target),
+    return await _compress(
+      (cancelled) => _encodeFile(path, length, sourceLength, target, cancelled),
+      cancellation,
     );
   } on Exception {
     return null;
   }
 }
 
-List<Uint8List>? _encodeFile(
+Future<_Pages> _encodeFile(
   String path,
   int length,
   int? sourceLength,
   FlacTarget target,
-) {
+  bool Function() cancelled,
+) async {
   final file = File(path).openSync();
   try {
     final size = sourceLength ?? length;
@@ -69,7 +117,7 @@ List<Uint8List>? _encodeFile(
     // A validated live prefix must never be part of the tail upload.
     file.setPositionSync(wave.offset + size - length);
     final block = Uint8List(4096 * 2);
-    return _encode(length - wave.offset, target, (_, bytes) {
+    return await _encode(length - wave.offset, target, cancelled, (_, bytes) {
       if (file.readIntoSync(block, 0, bytes) != bytes) return null;
       return ByteData.sublistView(block, 0, bytes);
     });
@@ -83,6 +131,7 @@ List<Uint8List>? _encodeFile(
 Future<List<Uint8List>?> losslessPcm(
   Iterable<Uint8List> pages,
   int bytes, {
+  RemoteCancellation? cancellation,
   FlacTarget target = FlacTarget.inline,
 }) async {
   if (bytes < 256 * 1024 || bytes + _header > target.maxInput || bytes.isOdd) {
@@ -99,26 +148,35 @@ Future<List<Uint8List>?> losslessPcm(
   if (remaining != 0) return null;
   try {
     final data = TransferableTypedData.fromList(chunks);
-    return await Isolate.run(() => _encodePcm(data, target));
+    return await _compress(
+      (cancelled) => _encodePcm(data, target, cancelled),
+      cancellation,
+    );
   } on Exception {
     return null;
   }
 }
 
-List<Uint8List>? _encodePcm(TransferableTypedData data, FlacTarget target) {
+Future<_Pages> _encodePcm(
+  TransferableTypedData data,
+  FlacTarget target,
+  bool Function() cancelled,
+) {
   final buffer = data.materialize();
   return _encode(
     buffer.lengthInBytes,
     target,
+    cancelled,
     (offset, bytes) => buffer.asByteData(offset, bytes),
   );
 }
 
-List<Uint8List>? _encode(
+Future<_Pages> _encode(
   int size,
   FlacTarget target,
+  bool Function() cancelled,
   ByteData? Function(int, int) read,
-) {
+) async {
   // Allocate only the pages that contain encoded audio. Views into the last
   // page can retain at most one partial page throughout a slow upload.
   final budget = target._budget(size + _header);
@@ -141,6 +199,10 @@ List<Uint8List>? _encode(
   final residuals = Uint32List(4096 - 1);
   var index = 0;
   for (var offset = 0; offset < size; offset += 8192) {
+    if (index % 16 == 0) {
+      await Future<void>.delayed(Duration.zero);
+      if (cancelled()) return null;
+    }
     final data = read(offset, min(size - offset, 8192));
     if (data == null) return null;
     final frame = _frame(data, index++, residuals);

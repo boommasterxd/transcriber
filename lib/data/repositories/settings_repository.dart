@@ -116,6 +116,11 @@ class SettingsRepository {
     return Map.fromEntries(entries);
   }
 
+  RemoteProviderId _other(RemoteProviderId provider) => switch (provider) {
+    RemoteProviderId.openai => RemoteProviderId.google,
+    RemoteProviderId.google => RemoteProviderId.openai,
+  };
+
   AppSettings _fromRow(AppSettingsTableData row) {
     final asrProvider = RemoteProviderId.fromId(row.asrProvider);
     final summaryProvider = RemoteProviderId.fromId(row.summaryProvider);
@@ -131,11 +136,17 @@ class SettingsRepository {
       transcription: TranscriptionSettings(
         language: TranscriptionLanguage.fromCode(row.transcriptionLanguage),
         provider: asrProvider,
-        models: {asrProvider: row.asrModel},
+        models: {
+          asrProvider: row.asrModel,
+          _other(asrProvider): ?row.otherAsrModel,
+        },
       ),
       summary: SummarySettings(
         provider: summaryProvider,
-        models: {summaryProvider: row.summaryModel},
+        models: {
+          summaryProvider: row.summaryModel,
+          _other(summaryProvider): ?row.otherSummaryModel,
+        },
         enabled: row.summarizeEnabled,
       ),
       autoDeleteAudio: row.autoDeleteAudio,
@@ -154,6 +165,12 @@ class SettingsRepository {
         summaryProvider: settings.summaryProvider.id,
         asrModel: settings.asrModelId(settings.asrProvider),
         summaryModel: settings.summaryModelId(settings.summaryProvider),
+        otherAsrModel: Value(
+          settings.asrModelByProvider[_other(settings.asrProvider)],
+        ),
+        otherSummaryModel: Value(
+          settings.chatModelByProvider[_other(settings.summaryProvider)],
+        ),
         autoDeleteAudio: settings.autoDeleteAudio,
         summarizeEnabled: settings.summarizeEnabled,
         onboarded: settings.onboarded,

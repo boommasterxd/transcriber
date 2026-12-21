@@ -297,7 +297,11 @@ void DesktopHost::Commit(FlMethodCall* call, FlValue* args) {
   const std::string id = Label(args, "id");
   const auto* text = Label(args, "text");
   const bool clipboard = clipboard_ && Flag(args, "clipboard");
-  if (paste_ && clipboard && editor_.NeedsPaste()) {
+  const bool portal = paste_ && clipboard;
+  const auto done = portal && editor_.NeedsPaste()
+                        ? InsertResult::kNotSent
+                        : editor_.Commit(id, text, clipboard);
+  if (portal && done == InsertResult::kNotSent && editor_.NeedsPaste()) {
     g_object_ref(call);
     const auto since = id == prepared_id_ ? prepared_at_ : g_get_monotonic_time();
     paste_->Paste(
@@ -315,7 +319,6 @@ void DesktopHost::Commit(FlMethodCall* call, FlValue* args) {
         });
     return;
   }
-  const auto done = editor_.Commit(id, text, clipboard);
   editor_.End(id);
   g_autoptr(FlValue) result = fl_value_new_string(InsertName(done));
   Success(call, result);

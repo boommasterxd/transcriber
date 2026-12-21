@@ -33,7 +33,7 @@ final class NotesHistoryQuery {
     if (previous && cursor == null) {
       throw ArgumentError('Previous pages require a cursor');
     }
-    final text = normalizeTitleSearch(query);
+    final text = normalizeTitleSearch(historySearchInput(query));
     var filter = await _pagePlan(text);
     var rows = await _readPage(filter, cursor, previous, limit);
     if (filter.fullText && rows.first.read<bool>('overflow')) {
@@ -151,6 +151,7 @@ final class NotesHistoryQuery {
   }
 
   _HistoryFilter _titleFilter(String filter, {bool fullText = false}) {
+    filter = historySearchInput(filter);
     if (filter.isEmpty) return _HistoryFilter(filter, [], []);
     final escaped = filter.replaceAllMapped(
       RegExp(r'[\\%_]'),

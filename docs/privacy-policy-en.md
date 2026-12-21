@@ -18,7 +18,7 @@ You or your organisation decide why you process content on your device and which
 
 #### Working copies
 
-When you record audio, select an audio file, open one with Transcriber or share one to the app, Transcriber temporarily stores the audio on your device. Your original files stay in their original location. These working copies are used for processing and allow you to retry a failed operation. After 24 hours, the app removes unused working copies the next time it cleans up.
+When you record audio, select an audio file, open one with Transcriber or share one to the app, Transcriber temporarily stores the audio on your device. Your original files stay in their original location. These working copies are used for processing and allow you to retry a failed operation. After 24 hours, the app removes unused working copies the next time it cleans up. If the cache needs more space, the app may remove unused copies sooner.
 
 #### Saved notes
 
@@ -70,9 +70,15 @@ The receiving app's settings and privacy information govern what it does with th
 
 The dictation keyboard uses cursor and selection positions to insert recognized text or delete a selection at your request. It does not read the contents of the text field when doing so.
 
+During live dictation, the keyboard sends the draft text to the active text field while you are still recording. If you cancel, Transcriber tries to remove its draft. The text may remain in the receiving app if Transcriber can no longer identify its draft reliably or the text field prevents removal.
+
 #### Dictation pill on Android
 
-To use the optional dictation pill, enable Transcriber’s accessibility service in Android. It checks the type of the active input field and whether the keyboard is visible on your device. It does not read existing text from the field. During live dictation, you see a draft in the pill. The service inserts the text into the active field only after recording ends. If you cancel dictation before then, no text is inserted. The app stores the pill’s position on your device. You can disable the service at any time in Android.
+To use the optional dictation pill, enable Transcriber’s accessibility service in Android. It checks the type of the active input field and whether the keyboard is visible on your device. It does not read existing text from the field.
+
+During live dictation, you see a draft in the pill. The service inserts the text into the active field only after recording ends. If you cancel dictation before then, no text is inserted.
+
+The app stores the pill’s position on your device. You can disable the service at any time in Android.
 
 #### Dictation on Linux and Windows
 
@@ -98,7 +104,7 @@ On KDE Plasma with Wayland, Transcriber may ask to replace the clipboard content
 
 On Linux with Wayland, you can grant keyboard input and clipboard access to paste into certain apps. The system dialog may call this remote control. Transcriber uses this permission only for pasting and requests no screen or mouse access. While permission is active, the system reports changes to the available clipboard formats. When the session ends, Transcriber discards the cached contents. On KDE, the app may keep the restored copy in memory beyond the end of the session until you copy something else or quit the app.
 
-If your system supports it, Transcriber stores a permission token in the local keyring and can reuse it after a restart. When the app saves a token, it ends access immediately after setup. It opens a new session to paste later. Without a saved token, the app waits up to two minutes for one paste. Access ends after pasting and attempting to restore the clipboard, when you quit the app or when you end the session under “Dictation”.
+If your system supports it, Transcriber stores a permission token in the local keyring and can reuse it after a restart. If Transcriber saves the permission token, access ends after setup. Transcriber uses the permission again only for each paste operation. Without a saved token, the app waits up to two minutes for one paste. Access ends after pasting and attempting to restore the clipboard, when you quit the app or when you end the session under “Dictation”.
 
 Turning off the feature or deleting all app data removes the local token. You can also revoke permission in system settings if your system supports this.
 
@@ -144,17 +150,23 @@ Your agreement with your provider determines the roles and conditions for its pr
 
 ### OpenAI
 
+#### Contracting party and data processing
+
 Under its standard API terms, the contracting party for API customers based in the European Economic Area or Switzerland is OpenAI Ireland Ltd., 1st Floor, The Liffey Trust Centre, 117–126 Sheriff Street Upper, Dublin 1, D01 YC43, Ireland. The [Data Processing Addendum](https://openai.com/policies/data-processing-addendum/) applies to customer data that OpenAI processes on behalf of the API customer.
+
+#### Training and retention
 
 By default, OpenAI does not use API data to train its models. This may change if you opt in to sharing in your provider account.
 
 OpenAI's API data controls state that it does not keep abuse monitoring logs for standard audio file transcription. It may keep these logs for up to 30 days by default for live transcription, live dictation, file transcription with certain audio models, summarization and advanced text cleanup. Account settings, legal requirements and specific safety cases can affect retention.
 
-The app connects to the global API address. This means that processing may take place outside the European Economic Area, particularly in the United States. [OpenAI's privacy policy](https://openai.com/policies/eu-privacy-policy/) and [OpenAI's API data controls](https://developers.openai.com/api/docs/guides/your-data) explain account data, processing and retention. The international safeguards under the API agreement include the standard contractual clauses incorporated in that agreement.
-
 The app disables additional storage of responses by OpenAI for summarization, advanced text cleanup and file transcription with audio models whose responses could otherwise be stored. The rules for abuse monitoring logs still apply.
 
-Depending on the model and account settings, OpenAI may cache intermediate states computed from the start of your input [for up to 24 hours](https://developers.openai.com/api/docs/guides/prompt-caching#data-retention) to speed up repeated requests.
+Depending on the model and account settings, OpenAI may [cache data derived from the beginning of your input for up to 24 hours](https://developers.openai.com/api/docs/guides/prompt-caching#data-retention) to process later requests that start the same way more quickly.
+
+#### International transfers
+
+OpenAI may process the data outside the European Economic Area, particularly in the United States. [OpenAI's privacy policy](https://openai.com/policies/eu-privacy-policy/) and [OpenAI's API data controls](https://developers.openai.com/api/docs/guides/your-data) explain account data, processing and retention. The international safeguards under the API agreement include the standard contractual clauses incorporated in that agreement.
 
 ### Google Gemini
 
@@ -208,7 +220,11 @@ We use Hostinger Mail to receive and deliver emails and filter spam. The service
 
 [Hostinger privacy policy](https://www.hostinger.com/legal/privacy-policy)
 
+#### Contracting party and email processing
+
 For customers based in Germany, the [Hostinger Terms of Service](https://www.hostinger.com/legal/universal-terms-of-service-agreement) identify Hostinger International Ltd., 61 Lordou Vironos Str., 6023 Larnaca, Cyprus, as the contracting party. Hostinger processes customer data on our behalf under its [Data Processing Addendum](https://www.hostinger.com/legal/dpa).
+
+#### Subprocessors, storage and transfers
 
 Hostinger identifies Proofpoint, Inc., Cloudflare, Inc. and MailChannels Corporation as subprocessors for the mail service. According to the [Hostinger Mail documentation](https://www.hostinger.com/support/hostinger-mail-data-location-backups-and-subprocessors/), mailbox data and backups are stored in Germany and France.
 
@@ -250,7 +266,9 @@ For data on your device, you can use the features provided by the app and your o
 
 ### Right to object under Article 21 GDPR
 
-Where processing is based on Article 6(1)(e) or (f) GDPR, you may object at any time on grounds relating to your particular situation. We stop the processing. We may continue only if we can demonstrate compelling legitimate grounds that override your interests, rights and freedoms, or if the processing is for the establishment, exercise or defence of legal claims. You may object to processing for direct marketing at any time. After you object, the data concerned will no longer be processed for that purpose.
+Where processing is based on Article 6(1)(e) or (f) GDPR, you may object at any time on grounds relating to your particular situation. We stop the processing. We may continue only if we can demonstrate compelling legitimate grounds that override your interests, rights and freedoms, or if the processing is for the establishment, exercise or defence of legal claims.
+
+You may object to processing for direct marketing at any time. After you object, the data concerned will no longer be processed for that purpose.
 
 ### Right to lodge a complaint
 

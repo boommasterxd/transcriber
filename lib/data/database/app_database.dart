@@ -49,7 +49,7 @@ class AppDatabase extends _$AppDatabase {
       );
 
   @override
-  int get schemaVersion => 11;
+  int get schemaVersion => 12;
 
   // Detect both local and external writes without opening a manual transaction
   // on the shared isolate. Retry once under Drift's lock on contention.
@@ -109,6 +109,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   Future<void> _upgradeSchema(Migrator migrator, int from) async {
+    if (from < 12) await _addModelChoices(migrator);
     if (from < 2) {
       await migrator.alterTable(TableMigration(transcriptSegmentsTable));
     }
@@ -145,6 +146,19 @@ class AppDatabase extends _$AppDatabase {
         pendingAudioDeletionsTable,
         pendingAudioDeletionsTable.reservedUntil,
       );
+    }
+  }
+
+  Future<void> _addModelChoices(Migrator migrator) async {
+    final columns = await customSelect('PRAGMA table_info(app_settings)').get();
+    final names = columns.map((row) => row.read<String>('name')).toSet();
+    for (final column in [
+      appSettingsTable.otherAsrModel,
+      appSettingsTable.otherSummaryModel,
+    ]) {
+      if (!names.contains(column.$name)) {
+        await migrator.addColumn(appSettingsTable, column);
+      }
     }
   }
 

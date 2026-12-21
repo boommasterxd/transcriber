@@ -146,7 +146,7 @@ class SettingsController extends Notifier<AppSettings> {
     return current.copyWith(
       transcription: current.transcription.copyWith(
         provider: provider,
-        models: {provider: modelId},
+        models: {...current.asrModelByProvider, provider: modelId},
       ),
     );
   });
@@ -160,7 +160,7 @@ class SettingsController extends Notifier<AppSettings> {
     return current.copyWith(
       summary: current.summary.copyWith(
         provider: provider,
-        models: {provider: modelId},
+        models: {...current.chatModelByProvider, provider: modelId},
       ),
     );
   });

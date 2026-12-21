@@ -31,13 +31,28 @@ function requireCiSuccess(needs, expectedRevisions) {
   return validateCiSuccess(needs, expectedRevisions, () => needs?.changes?.outputs);
 }
 
+function workflowOutcomes(regular, updater) {
+  return {
+    node_quality: regular,
+    node_updater_quality: updater,
+    native_file_lengths: regular,
+    ci_helper_tests: regular,
+    gitleaks_updater_tests: updater,
+    gitleaks_integration: regular,
+    workflow_lint: regular,
+    shell_lint: regular,
+    apk_signing: regular,
+  };
+}
+
 function prerequisites(docsOnly = 'false') {
   const result = docsOnly === 'true' ? 'skipped' : 'success';
   const stepOutputs = {
     desktop: { linux: result, windows: result },
     'dart-quality': { bundle: result, dart_tests: result, edition_updates: result },
     'kotlin-quality': { bundle: result, native_tests: result },
-    'workflow-lint': { gitleaks_updater_tests: 'skipped', gitleaks_integration: result },
+    'workflow-lint': workflowOutcomes(result, 'skipped'),
+    'jvm-quality': { jvm_tests: 'skipped', jvm_fixtures: result },
   };
   return {
     changes: {
@@ -76,14 +91,33 @@ function scopedPrerequisites(selected, required) {
     needs['dart-quality'].outputs.edition_updates = 'success';
   }
   if (selected.includes('gitleaks_updater_only')) {
-    needs['workflow-lint'].outputs.gitleaks_updater_tests = 'success';
+    needs['workflow-lint'].outputs = workflowOutcomes('skipped', 'success');
   } else if (selected.includes('workflow')) {
-    needs['workflow-lint'].outputs.gitleaks_integration = 'success';
+    needs['workflow-lint'].outputs = workflowOutcomes('success', 'skipped');
+  }
+  if (required.includes('jvm-quality')) {
+    needs['jvm-quality'].outputs = {
+      jvm_tests: selected.includes('native') ? 'skipped' : 'success',
+      jvm_fixtures: selected.includes('workflow') ? 'success' : 'skipped',
+    };
   }
   for (const job of required) {
     needs[job].result = 'success';
   }
   return needs;
+}
+
+function assertInvalidStepOutcomes(needs, job, steps) {
+  const { outputs } = needs[job];
+  for (const [step, label] of steps) {
+    const expected = outputs[step];
+    const unexpected = expected === 'success' ? 'skipped' : 'success';
+    for (const result of ['failure', 'cancelled', unexpected, '', undefined]) {
+      outputs[step] = result;
+      assert.throws(() => requireCiSuccess(needs, revisions), new RegExp(`${label} must be ${expected}`));
+    }
+    outputs[step] = expected;
+  }
 }
 
 test('full CI requires all quality, build and security jobs', () => {
@@ -146,13 +180,6 @@ test('scoped plans require only their exact jobs, and every other job must be sk
       }
       needs[job].result = expected;
     }
-    if (selected.includes('gitleaks_updater_only')) {
-      const { outputs } = needs['workflow-lint'];
-      for (const result of ['failure', 'cancelled', 'skipped', '', undefined]) {
-        outputs.gitleaks_updater_tests = result;
-        assert.throws(() => requireCiSuccess(needs, revisions), /Gitleaks updater test step must be success/);
-      }
-    }
   }
 });
 
@@ -171,11 +198,44 @@ test('selected builds and edition checks need successful steps even when their j
   }
 });
 
-test('broad workflow checks require the proposed Gitleaks test to execute successfully', () => {
-  for (const result of ['failure', 'cancelled', 'skipped', '', undefined]) {
-    const needs = prerequisites();
-    needs['workflow-lint'].outputs.gitleaks_integration = result;
-    assert.throws(() => requireCiSuccess(needs, revisions), /Gitleaks integration test step must be success/);
+test('workflow checks require the exact step outcomes for regular and updater-only scopes', () => {
+  const steps = [
+    ['node_quality', 'Node quality check'],
+    ['node_updater_quality', 'Node quality check for the Gitleaks updater'],
+    ['native_file_lengths', 'Native file length check'],
+    ['ci_helper_tests', 'CI helper test step'],
+    ['gitleaks_updater_tests', 'Gitleaks updater test step'],
+    ['gitleaks_integration', 'Gitleaks integration test step'],
+    ['workflow_lint', 'Workflow lint step'],
+    ['shell_lint', 'Shell lint step'],
+    ['apk_signing', 'APK signing test step'],
+  ];
+  for (const selected of [['workflow'], ['workflow', 'gitleaks_updater_only']]) {
+    const needs = scopedPrerequisites(selected, ['workflow-lint']);
+    assert.doesNotThrow(() => requireCiSuccess(needs, revisions));
+    assertInvalidStepOutcomes(needs, 'workflow-lint', steps);
+  }
+});
+
+test('JVM checks require the exact test and fixture outcomes for each selected scope', () => {
+  const cases = [
+    [['jvm'], ['jvm-quality']],
+    [
+      ['workflow', 'jvm'],
+      ['workflow-lint', 'jvm-quality'],
+    ],
+    [
+      ['workflow', 'jvm', 'native'],
+      ['workflow-lint', 'jvm-quality', 'kotlin-quality'],
+    ],
+  ];
+  for (const [selected, required] of cases) {
+    const needs = scopedPrerequisites(selected, required);
+    assert.doesNotThrow(() => requireCiSuccess(needs, revisions));
+    assertInvalidStepOutcomes(needs, 'jvm-quality', [
+      ['jvm_tests', 'Pure JVM unit test step'],
+      ['jvm_fixtures', 'JVM fixture test step'],
+    ]);
   }
 });
 

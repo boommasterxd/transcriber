@@ -39,9 +39,8 @@ void main() {
             home: Scaffold(
               body: AppSearchBar(
                 hint: 'Search',
-                query: 'abcd',
+                search: (query: 'abcd', onChanged: queries.add),
                 onToggle: () {},
-                onChanged: queries.add,
               ),
             ),
           ),

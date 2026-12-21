@@ -8,14 +8,14 @@ inputs:
     description: Resolve identity, restore (default), look up an exact key, or save during trusted main warmup.
     default: restore
   exact-hit:
-    description: Skip saving a store already restored by its exact key.
+    description: Skip saving a store already found by its exact key.
     default: 'false'
 outputs:
   cache-paths:
     description: Native cache paths for the same-runner restore pair.
     value: ${{ steps.identity.outputs.paths }}
   cache-hit:
-    description: Native exact restore result.
+    description: Native exact lookup or restore result.
     value: ${{ steps.restore.outputs.cache-hit }}
   save-outcome:
     description: Native save step outcome, pending independent inventory verification.
@@ -30,7 +30,7 @@ runs:
   using: composite
   steps:
     - name: Verify the Gradle Wrapper JAR
-      if: inputs.store == 'gradle' && inputs.mode != 'save'
+      if: inputs.store == 'gradle' && (inputs.mode == 'restore' || inputs.mode == 'identity')
       uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
     - name: Resolve compatible store identity
       id: identity
