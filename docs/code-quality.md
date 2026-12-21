@@ -31,7 +31,7 @@ Nested configurations cannot override the central checks. The command rejects na
 
 The sole generated Dart source exception is `lib/data/database/app_database.g.dart`. The checked-in adapter lets builds run without generation and remains compiled through `app_database.dart`. Analyzer and Dart duplication exclusions name its exact path. The quality gate requires that file to be regular and to carry the generated header and the `app_database.dart` part declaration before omitting it from direct metrics. Maintained database declarations, queries, repositories, and migrations remain fully subject to the gates.
 
-The pinned Flutter SDK requires `test_api` 0.7.14, compatible with the `test` 1.32.0 package used by the pure Dart tests. The project resolves Analyzer 14.7.0 and Build Runner 2.17.1. Test 1.33.0 requires `test_api` 0.7.15 and cannot be adopted with the current SDK pin. Compiler-tool upgrades must preserve the repository-owned AST consumers, code generation, and quality checks without dependency overrides.
+The pinned Flutter SDK requires `test_api` 0.7.14, compatible with the `test` 1.32.0 package used by the pure Dart tests. The project resolves Analyzer 14.8.0 and Build Runner 2.17.2. Test 1.33.0 requires `test_api` 0.7.15 and cannot be adopted with the current SDK pin. Compiler-tool upgrades must preserve the repository-owned AST consumers, code generation, and quality checks without dependency overrides.
 
 ## Local Commands
 
