@@ -1,6 +1,7 @@
 "use strict";
 
-const { identifier, object, replacements, run: parseRun, text } = require("./planner.cjs");
+const { posix } = require("node:path");
+const { object, replacements, run: parseRun, text } = require("./planner.cjs");
 const MAX_RECEIPTS = 20;
 const MAX_PRODUCER_RUNS = 20;
 const MAX_COMPARE_COMMITS = 100;
@@ -24,31 +25,37 @@ function receipts(value, rules) {
   return result;
 }
 
-/** @param {RecoveryOptions} options @param {Policy} rules @param {string} base @param {string} head @param {boolean} exact */
-function producerRuns(options, rules, base, head, exact) {
-  const page = object(
-    options.api.read(
-      `${base}/actions/runs?${exact ? `head_sha=${head}&` : ""}branch=${rules.defaultBranch}&status=success&per_page=${MAX_PRODUCER_RUNS}`,
-    ),
-  );
-  const rows = page.workflow_runs;
+/** @param {RecoveryOptions['api']} api @param {string} route */
+function readProducerRuns(api, route) {
+  const rows = object(api.read(route)).workflow_runs;
   if (!Array.isArray(rows) || rows.length > MAX_PRODUCER_RUNS) {
     throw new Error("Invalid producer recovery page");
   }
-  const runs = rows
-    .map(parseRun)
-    .filter(
-      (run) =>
-        run.status === "completed" &&
-        run.conclusion === "success" &&
-        (!exact || run.head_sha === head) &&
-        run.head_branch === rules.defaultBranch &&
-        ["push", "workflow_dispatch"].includes(run.event) &&
-        rules.producerWorkflows.some(
-          (workflow) => workflow.name === run.name && workflow.path === run.path.split("@")[0],
-        ),
-    );
-  return runs.toSorted((first, second) => second.id - first.id);
+  return rows.map(parseRun);
+}
+
+/** @param {RecoveryOptions['api']} api @param {Policy} rules @param {string} base @param {string} [head] */
+function latestProducer(api, rules, base, head) {
+  const branch = encodeURIComponent(rules.defaultBranch);
+  const revision = head ? `head_sha=${encodeURIComponent(head)}&` : "";
+  const query = `${revision}branch=${branch}&status=success&per_page=${MAX_PRODUCER_RUNS}`;
+  const candidates = rules.producerWorkflows.flatMap((workflow) => {
+    const file = encodeURIComponent(posix.basename(workflow.path));
+    const runs = readProducerRuns(api, `${base}/actions/workflows/${file}/runs?${query}`);
+    return runs
+      .filter(
+        (run) =>
+          run.name === workflow.name &&
+          run.path.split("@")[0] === workflow.path &&
+          run.status === "completed" &&
+          run.conclusion === "success" &&
+          (!head || run.head_sha === head) &&
+          run.head_branch === rules.defaultBranch &&
+          ["push", "workflow_dispatch"].includes(run.event),
+      )
+      .map((run) => ({ run, workflow }));
+  });
+  return candidates.toSorted((first, second) => second.run.id - first.run.id)[0];
 }
 
 /** @param {RecoveryOptions} options @param {Policy} rules @param {string} base @param {string} source @param {string} head */
@@ -97,29 +104,22 @@ function unchangedInputs(options, rules, base, source, head) {
 
 /** @param {RecoveryOptions} options @param {Policy} rules @param {string} base @param {string} head @returns {Replacement[]} */
 function recoverReceipts(options, rules, base, head) {
-  const latest =
-    producerRuns(options, rules, base, head, true)[0] || producerRuns(options, rules, base, head, false)[0];
+  const latest = latestProducer(options.api, rules, base, head) || latestProducer(options.api, rules, base);
   if (!latest) {
     return [];
   }
-  if (!unchangedInputs(options, rules, base, latest.head_sha, head)) {
+  const { run, workflow } = latest;
+  if (!unchangedInputs(options, rules, base, run.head_sha, head)) {
     return [];
   }
-  const attempt = identifier(object(latest).run_attempt);
-  const producer = rules.producerWorkflows.find(
-    (workflow) => workflow.name === latest.name && workflow.path === latest.path.split("@")[0],
-  );
   const jobs = options.api
-    .list(`${base}/actions/runs/${latest.id}/attempts/${attempt}/jobs?per_page=100`, "jobs")
+    .list(`${base}/actions/runs/${run.id}/attempts/${run.run_attempt}/jobs?per_page=100`, "jobs")
     .map(object);
-  if (
-    !jobs.some(
-      (job) => job.name === producer?.job && job.status === "completed" && job.conclusion === "success",
-    )
-  ) {
+  const [job, duplicate] = jobs.filter((item) => item.name === workflow.job);
+  if (!job || duplicate || job.status !== "completed" || job.conclusion !== "success") {
     throw new Error("Recovered producer attempt has no successful warmup job");
   }
-  return receipts(options.api.readReceipts(latest.id, attempt), rules);
+  return receipts(options.api.readReceipts(run.id, run.run_attempt), rules);
 }
 
 module.exports = { recoverReceipts };

@@ -11,7 +11,7 @@ class PillPrompt {
   void Build(GtkWidget* surface, std::function<void(const char*)> action);
   void Configure(FlValue* style);
   void Show(bool grant, bool animate);
-  bool Replace(bool show, FlValue* style);
+  bool Replace(int seconds, bool can_extend, FlValue* style);
   bool replacing() const { return replacing_; }
   bool open() const { return gtk_revealer_get_reveal_child(GTK_REVEALER(panel_)); }
   GtkWidget* content() const { return content_; }
@@ -27,5 +27,8 @@ class PillPrompt {
   GtkWidget* help_ = nullptr;
   GtkWidget* cancel_ = nullptr;
   GtkWidget* accept_ = nullptr;
+  GtkWidget* timing_ = nullptr;
+  GtkWidget* countdown_ = nullptr;
+  GtkWidget* extend_ = nullptr;
   bool replacing_ = false;
 };

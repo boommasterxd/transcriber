@@ -128,7 +128,7 @@ On Linux, use the option that suits you if it appears.
 2. Review the system request for keyboard and clipboard access. Screen and pointer access are not needed.
 3. Return to your field. If the countdown is visible, confirm insertion.
 
-On KDE Plasma with Wayland, Transcriber restores supported text, formatting and images after pasting. If you see **Replace clipboard contents?**, choose **Replace once** only if you can lose the current copy. **Cancel** keeps your copy and lets you choose another field while the countdown runs.
+On KDE Plasma with Wayland, Transcriber restores supported text, formatting and images after pasting. If you see **Replace clipboard contents?**, choose **Replace once** only if you can lose the current copy. The prompt shows a 30-second countdown. Choose **20 more seconds** up to ten times while the destination and clipboard remain unchanged. This does not extend the five-minute dictation limit. **Cancel** or expiry leaves your copy intact.
 
 To revoke the saved permission, choose **Reset access**. If the desktop does not remember the grant, it can ask again.
 
@@ -270,6 +270,8 @@ Test an assigned shortcut, a rejected binding, tap, hold, pause, discard, active
 Verify that two takes at the end and one in the middle preserve the original text. Start without a field and focus one while speaking, then repeat after leaving and returning to the original field. Verify direct insertion at the current caret for both tap and hold. Switch windows while speaking and stop with a verified field focused. Check the original field within the active window and the fallback in a different window. Switch again while the provider finishes. Confirm that the result waits for the check mark or dictation shortcut, inserts once and expires after five minutes. An automatic stop must never redirect text.
 
 Exercise a password, read-only field and selection. Paste twice with a screenshot on the clipboard, then with mixed LF and CRLF text. Check the restored image, text bytes, formatted text, a protected offer and a copy made during paste. Repeat with clipboard fallback off.
+
+The Linux package check runs `test/linux/wayland_paste_test.cc` against a private D-Bus portal to verify refusal after a target change or permission loss before dispatch.
 
 On KDE Wayland, check that supported copies survive portal closure and repeated pastes. Cancel a one-time replacement, change the copied item while the question is open, then confirm a fresh request. Only the last case may replace the copy. On GNOME Wayland, repeat after clearing a previous copy. Distinguish an empty selection from an owner that does not respond.
 

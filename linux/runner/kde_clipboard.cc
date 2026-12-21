@@ -3,6 +3,12 @@
 #include "wayland_selection.h"
 
 namespace paste {
+namespace {
+constexpr int kQuestionSeconds = 30;
+constexpr int kExtensionSeconds = 20;
+constexpr int kMaxExtensions = 10;
+}  // namespace
+
 void Clipboard::InspectKde() {
   snapshot_ = std::make_unique<WaylandSelection>();
   const auto weak = weak_from_this();
@@ -22,43 +28,62 @@ void Clipboard::InspectKde() {
 
 void Clipboard::LostSelection() {
   // A change can arrive via either the portal or KWin, in either order.
-  ++generation_;
-  owned_ = false;
-  CancelTimer();
-  snapshot_.reset();
-  previous_.clear();
-  served_.clear();
-  restoring_ = false;
   if (reply_) problem_ = "pasteInspect";
-  Finish(false);
+  Revoke();
 }
 
 void Clipboard::Ask() {
   auto check = check_;
-  if (!check || !check() || !reply_) return Finish(false);
-  if (!prompt_ || !prompt_(true)) {
+  if (!check || !check() || !reply_ || !snapshot_ || !snapshot_->Current())
+    return Finish(false);
+  if (!prompt_ || !prompt_(kQuestionSeconds, true)) {
     problem_ = "pasteRich";
     return Finish(false);
   }
   asking_ = true;
-  timer_ = g_timeout_add_seconds(30, [](gpointer data) -> gboolean {
+  extensions_ = 0;
+  question_deadline_ =
+      g_get_monotonic_time() + kQuestionSeconds * G_TIME_SPAN_SECOND;
+  timer_ = g_timeout_add(1000, [](gpointer data) -> gboolean {
     auto self = static_cast<Clipboard*>(data)->shared_from_this();
+    if (self->UpdateQuestion()) return G_SOURCE_CONTINUE;
     self->timer_ = 0;
     self->Decide(false);
     return G_SOURCE_REMOVE;
   }, this);
 }
 
+bool Clipboard::UpdateQuestion() {
+  const auto left = question_deadline_ - g_get_monotonic_time();
+  return left > 0 &&
+         prompt_(static_cast<int>((left + G_TIME_SPAN_SECOND - 1) /
+                                  G_TIME_SPAN_SECOND),
+                 extensions_ < kMaxExtensions);
+}
+
+void Clipboard::Extend() {
+  if (!asking_ || extensions_ >= kMaxExtensions) return;
+  auto check = check_;
+  if (!check || !check() || !asking_ || !reply_ || !snapshot_ ||
+      !snapshot_->Current() || g_get_monotonic_time() >= question_deadline_)
+    return Decide(false);
+  ++extensions_;
+  question_deadline_ += kExtensionSeconds * G_TIME_SPAN_SECOND;
+  if (!UpdateQuestion()) Decide(false);
+}
+
 void Clipboard::Dismiss() {
   if (!std::exchange(asking_, false)) return;
   CancelTimer();
-  prompt_(false);
+  question_deadline_ = 0;
+  prompt_(0, false);
 }
 
 void Clipboard::Decide(bool replace) {
   if (!asking_) return;
+  const bool in_time = g_get_monotonic_time() < question_deadline_;
   Dismiss();
-  if (!replace) return Finish(false);
+  if (!replace || !in_time) return Finish(false);
   VerifyOffer();
 }
 

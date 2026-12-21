@@ -14,6 +14,7 @@ import '../../../widgets/state_message.dart';
 import '../../../widgets/motion_transition.dart';
 import 'dictionary_actions.dart';
 import 'dictionary_motion.dart';
+import 'dictionary_rows.dart';
 import 'dictionary_term.dart';
 import 'word_editor.dart';
 
@@ -36,7 +37,6 @@ class _DictionarySettingsState extends ConsumerState<DictionarySettings> {
   @override
   void didUpdateWidget(DictionarySettings oldWidget) {
     super.didUpdateWidget(oldWidget);
-    _widths.removeWhere((word, _) => !widget.words.contains(word));
     if ((_tool.value == _Tool.add &&
             widget.words.length >= SpeechPreferences.maxWords) ||
         (_tool.value == _Tool.search && widget.words.isEmpty)) {
@@ -97,88 +97,14 @@ class _DictionarySettingsState extends ConsumerState<DictionarySettings> {
           words: matches,
           filter: filter,
           term: _term,
-          layout: _terms,
+          layout: (terms, term) => DictionaryRows(
+            words: terms,
+            term: term,
+            sourceWords: words,
+            editing: _editing,
+          ),
         ),
       ],
-    );
-  }
-
-  final _widths = <String, double>{};
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _widths.clear();
-  }
-
-  Widget _terms(List<String> matches, TermBuilder term) {
-    final style = Theme.of(context).textTheme.labelLarge;
-    final scaler = MediaQuery.textScalerOf(context);
-    final direction = Directionality.of(context);
-    final locale = Localizations.maybeLocaleOf(context);
-    final widths = [
-      for (final word in matches)
-        _widths.putIfAbsent(word, () {
-          final painter = TextPainter(
-            text: TextSpan(text: word, style: style),
-            textDirection: direction,
-            textScaler: scaler,
-            locale: locale,
-          );
-          try {
-            painter.layout();
-            return painter.width + 15 + AppTheme.fieldActionExtent;
-          } finally {
-            painter.dispose();
-          }
-        }),
-    ];
-    double? previous;
-    late Widget list;
-    return SliverLayoutBuilder(
-      builder: (_, constraints) {
-        final width = constraints.crossAxisExtent;
-        if (width != previous) {
-          previous = width;
-          list = _rows(matches, widths, width, term);
-        }
-        return list;
-      },
-    );
-  }
-
-  Widget _rows(
-    List<String> words,
-    List<double> widths,
-    double width,
-    TermBuilder term,
-  ) {
-    final rows = <List<String>>[];
-    final indices = <Key, int>{};
-    var remaining = 0.0;
-    for (var i = 0; i < words.length; i++) {
-      final word = words[i];
-      final extent = word == _editing ? width : widths[i];
-      if (rows.isEmpty || remaining < extent) {
-        indices[ValueKey(word)] = rows.length;
-        rows.add([]);
-        remaining = width;
-      }
-      rows.last.add(word);
-      remaining -= extent + 8;
-    }
-    return SliverList.builder(
-      itemCount: rows.length,
-      findChildIndexCallback: (key) => indices[key],
-      itemBuilder: (_, i) => Padding(
-        key: ValueKey(rows[i].first),
-        padding: EdgeInsets.only(bottom: i == rows.length - 1 ? 0 : 8),
-        child: Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: rows[i].map(term).toList(),
-        ),
-      ),
     );
   }
 

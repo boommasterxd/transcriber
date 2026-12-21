@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../widgets/pill_face.dart';
+import 'pill_draft_gap.dart';
 
 const _verticalPadding = 9.0;
 
@@ -44,7 +45,7 @@ class PillViewport extends StatefulWidget {
   final PillLayout layout;
   final ValueChanged<String> shortcut;
   final VoidCallback dismissError;
-  final ({List<TextSpan> labels, String draft}) copy;
+  final ({List<TextSpan> labels, String draft, int? draftGap}) copy;
   final Widget Function(double expansion, double contentHeight) builder;
 
   @override
@@ -98,38 +99,52 @@ class _PillViewportState extends State<PillViewport> {
   Widget build(BuildContext context) {
     final alignment = _anchor;
     if (alignment == null) return const SizedBox.shrink();
-    return LayoutBuilder(
-      builder: (context, bounds) {
-        final size = bounds.biggest;
-        final target = _measureBase(context, size);
-        final draft = _draft(
-          context,
-          target.width,
-          size.height - target.height,
-        );
-        final goal = (
-          width: target.width,
-          height: target.height + (draft?.extent ?? 0),
-          bar: math.max(0.0, target.height - 2 * _verticalPadding),
-          expansion: widget.layout.expansion,
-        );
-        return Align(
-          alignment: alignment,
-          child: MediaQuery.disableAnimationsOf(context)
-              ? _frame(context, goal, size, draft)
-              : TweenAnimationBuilder<_PillFrame>(
-                  tween: _PillFrameTween(goal),
-                  curve: AppMotion.travel,
-                  duration: goal.expansion == 0
-                      ? AppMotion.feedback
-                      : AppMotion.swap,
-                  builder: (context, frame, _) =>
-                      _frame(context, frame, size, draft),
-                ),
-        );
-      },
+    return PillDraftGap(
+      draft: widget.copy.labels.isEmpty ? widget.copy.draft : '',
+      take: widget.copy.draftGap,
+      builder: (text, opacity) => _viewport(alignment, text, opacity),
     );
   }
+
+  Widget _viewport(
+    Alignment alignment,
+    String text,
+    Animation<double> opacity,
+  ) => LayoutBuilder(
+    builder: (context, bounds) {
+      final size = bounds.biggest;
+      final target = _measureBase(context, size);
+      final draft = _draft(
+        context,
+        text,
+        target.width,
+        size.height - target.height,
+      );
+      final preview = draft == null
+          ? null
+          : FadeTransition(opacity: opacity, child: draft);
+      final goal = (
+        width: target.width,
+        height: target.height + (draft?.extent ?? 0),
+        bar: math.max(0.0, target.height - 2 * _verticalPadding),
+        expansion: widget.layout.expansion,
+      );
+      return Align(
+        alignment: alignment,
+        child: MediaQuery.disableAnimationsOf(context)
+            ? _frame(context, goal, size, preview)
+            : TweenAnimationBuilder<_PillFrame>(
+                tween: _PillFrameTween(goal),
+                curve: AppMotion.travel,
+                duration: goal.expansion == 0
+                    ? AppMotion.feedback
+                    : AppMotion.swap,
+                builder: (context, frame, _) =>
+                    _frame(context, frame, size, preview),
+              ),
+      );
+    },
+  );
 
   Size _measureBase(BuildContext context, Size bounds) {
     final scaler = MediaQuery.textScalerOf(context);
@@ -168,11 +183,16 @@ class _PillViewportState extends State<PillViewport> {
     return Size(width, math.min(bounds.height, height));
   }
 
-  PillDraft? _draft(BuildContext context, double width, double available) {
-    if (widget.copy.draft.isEmpty || widget.copy.labels.isNotEmpty) return null;
+  PillDraft? _draft(
+    BuildContext context,
+    String text,
+    double width,
+    double available,
+  ) {
+    if (text.isEmpty) return null;
     return PillDraft.measure(
       context,
-      widget.copy.draft,
+      text,
       width - 2 * _horizontalPadding,
       available,
     );
@@ -182,7 +202,7 @@ class _PillViewportState extends State<PillViewport> {
     BuildContext context,
     _PillFrame frame,
     Size bounds,
-    PillDraft? draft,
+    Widget? draft,
   ) {
     final width = math.min(bounds.width, frame.width);
     final height = math.min(bounds.height, frame.height);
@@ -210,7 +230,7 @@ class _PillViewportState extends State<PillViewport> {
     );
   }
 
-  Widget _body(_PillFrame frame, double height, PillDraft? draft) {
+  Widget _body(_PillFrame frame, double height, Widget? draft) {
     // At stop the draft is cleared immediately. Keep its shrinking space
     // above the controls until the face has finished collapsing.
     final bar = math.min(height, frame.bar);

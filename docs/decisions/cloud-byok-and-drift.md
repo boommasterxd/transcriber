@@ -35,3 +35,11 @@ Users entering from another app may miss which provider receives audio or option
 summary text before processing begins. Recovered picker results still require
 confirmation of all applicable recipients. This decision does not establish legal
 compliance or extend to other data flows.
+
+## Live recording notice (PRIV-02)
+
+The owner accepts keeping the current recording controls without an additional
+recipient and timing notice at the point of activation. With microphone access
+already granted, users may start streaming audio to their transcription provider
+without seeing the recipient or the immediate transfer at that moment. This
+decision covers live recordings only and does not establish legal compliance.

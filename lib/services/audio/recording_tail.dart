@@ -15,7 +15,7 @@ final class RecordingTail {
   final int _end;
   int get length => RecordingLimits.headerBytes + _end - _start;
 
-  Future<Uint8List?> lossless(
+  Future<List<Uint8List>?> lossless(
     String path, {
     FlacTarget target = FlacTarget.inline,
   }) {

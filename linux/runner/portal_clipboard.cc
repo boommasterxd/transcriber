@@ -23,6 +23,17 @@ Clipboard::~Clipboard() {
   Finish(false);
 }
 
+void Clipboard::Revoke() {
+  ++generation_;
+  owned_ = false;
+  CancelTimer();
+  snapshot_.reset();
+  previous_.clear();
+  served_.clear();
+  restoring_ = false;
+  Finish(false);
+}
+
 void Clipboard::Formats(const char* const* types, gsize count) {
   inspected_ = true;
   formats_ = Plan(types, count);

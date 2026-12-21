@@ -75,6 +75,8 @@ final class DesktopPill {
       'replaceTitle': strings.desktopReplaceClipboard,
       'replaceHelp': strings.desktopReplaceClipboardHelp,
       'replaceAccept': strings.desktopReplaceOnce,
+      'replaceTimeRemaining': strings.desktopReplaceTimeRemaining,
+      'replaceExtend': strings.desktopReplaceExtend,
       ...trayLabels(strings),
       'title': strings.desktopPill,
     };

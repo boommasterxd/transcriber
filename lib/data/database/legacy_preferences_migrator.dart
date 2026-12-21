@@ -32,12 +32,14 @@ class LegacyPreferencesMigrator {
   static const rejectedNotesRecoveryKey = 'legacy_unimported_notes_v1';
   static const _cleanupClassified = '${marker}_cleanup_classified';
   static const _notesClassified = '${marker}_note_partition_classified';
+  static const _recoveryClassified = '${marker}_recovery_sqlite';
   static const _credentialsCleaned = '${marker}_credentials_cleaned';
   static const _settingsKey = 'app_settings';
   static const _notesKey = 'notes';
   static const _pendingPreferenceMarkers = {
     _settingsKey: '${marker}_cleanup_settings',
     _notesKey: '${marker}_cleanup_notes',
+    rejectedNotesRecoveryKey: '${marker}_cleanup_recovery',
   };
   static const obsoleteCredentialKeys = [
     'hf_token',
@@ -67,7 +69,11 @@ class LegacyPreferencesMigrator {
     final markers = await _readMarkers();
     final checkSettings = !markers.contains(_cleanupClassified);
     final checkNotes = !markers.contains(_notesClassified);
-    if (!checkSettings && !checkNotes) return markers;
+    if (!checkSettings &&
+        !checkNotes &&
+        markers.contains(_recoveryClassified)) {
+      return markers;
+    }
 
     final settings = checkSettings ? _readSettings() : null;
     final notes = checkNotes
@@ -95,29 +101,58 @@ class LegacyPreferencesMigrator {
         ? null
         : preparedSettings;
     final notes = markers.contains(_notesClassified) ? null : preparedNotes;
-    if (settings == null && notes == null) return markers;
+    final archive = !markers.contains(_recoveryClassified);
+    if (settings == null && notes == null && !archive) return markers;
 
     final needsImport = !markers.contains(marker);
+    var removeSettings = settings?.canRemove ?? false;
     if (needsImport) {
-      await SettingsRepository(database).save(settings!.value);
+      final current = await database
+          .select(database.appSettingsTable)
+          .getSingleOrNull();
+      if (current == null) {
+        await SettingsRepository(database).save(settings!.value);
+      } else {
+        removeSettings = false;
+      }
       await LegacyImportStage(database, marker).publish(notes!);
     }
 
     final rejected = notes?.rejected;
-    final ready = rejected == null || await _storeRejectedNotes(rejected);
-    // The successful import marker is independent of platform cleanup. Once
-    // it commits, a retry only partitions and removes legacy preferences.
+    final prior = archive ? preferences.get(rejectedNotesRecoveryKey) : null;
+    await _archiveRecovery(prior, rejected);
+    // Never rewrite the preferences file until recovery data is committed.
     final added = [
       if (needsImport) marker,
       if (settings != null) _cleanupClassified,
-      if (settings?.canRemove ?? false)
-        _pendingPreferenceMarkers[_settingsKey]!,
-      if (notes != null && ready) _notesClassified,
-      if (rejected != null && ready) _pendingPreferenceMarkers[_notesKey]!,
+      if (archive) _recoveryClassified,
+      if (prior != null) _pendingPreferenceMarkers[rejectedNotesRecoveryKey]!,
+      if (removeSettings) _pendingPreferenceMarkers[_settingsKey]!,
+      if (notes != null) _notesClassified,
+      if (rejected != null) _pendingPreferenceMarkers[_notesKey]!,
     ];
     await _recordMarkers(added);
     return markers..addAll(added);
   }
+
+  Future<void> _archiveRecovery(Object? prior, List<Object?>? rejected) async {
+    if (prior is String && prior.length > 524288) {
+      // Preserve large recovery payloads verbatim without parsing them.
+      await _archive('previous', prior);
+      prior = null;
+    }
+    if (prior == null && (rejected == null || rejected.isEmpty)) return;
+    await _archive(
+      rejectedNotesRecoveryKey,
+      await mergeLegacyRecoveryRecords(prior, rejected ?? []),
+    );
+  }
+
+  Future<void> _archive(String source, String payload) =>
+      database.customStatement(
+        'INSERT INTO note_import_recovery (source, payload) VALUES (?, ?)',
+        [source, payload],
+      );
 
   Future<Set<String>> _readMarkers() async {
     final table = database.migrationStateTable;
@@ -129,6 +164,7 @@ class LegacyPreferencesMigrator {
           _cleanupClassified,
           _notesClassified,
           _credentialsCleaned,
+          _recoveryClassified,
           ..._pendingPreferenceMarkers.values,
         ]),
       );
@@ -231,24 +267,6 @@ class LegacyPreferencesMigrator {
       return preferences.getString(_notesKey);
     } catch (_) {
       return null;
-    }
-  }
-
-  Future<bool> _storeRejectedNotes(List<Object?> rejected) async {
-    if (rejected.isEmpty) return true;
-    try {
-      // Another engine may already have written the recovery preference.
-      await preferences.reload();
-      final current = preferences.get(rejectedNotesRecoveryKey);
-      // Keep both original preferences intact if a prior recovery is large.
-      if (current is String && current.length > 524288) return false;
-      // Commit a readable recovery copy before marking the original removable.
-      return await preferences.setString(
-        rejectedNotesRecoveryKey,
-        await mergeLegacyRecoveryRecords(current, rejected),
-      );
-    } catch (_) {
-      return false;
     }
   }
 

@@ -44,6 +44,33 @@ env -u AT_SPI_BUS_ADDRESS HOME="$work/focus" XDG_RUNTIME_DIR="$work/focus/run" \
   XDG_CACHE_HOME="$work/focus/cache" NO_AT_BRIDGE=0 GDK_BACKEND=x11 \
   timeout 20 xvfb-run -a dbus-run-session -- bash test/linux/editor_session.sh "$work/editor-focus-test"
 echo 'Linux dictation preserved the caret and address, and rejected changed or protected targets.'
+
+verify_wayland_paste() {
+  local test_dir="$work/wayland-paste"
+  local native="linux/runner"
+  local xml="$native/ext-data-control-v1.xml"
+  local engine pkg_flags
+  local -a paste_flags
+  engine=$(realpath build/linux/x64/release/bundle/lib)
+  mkdir -m700 "$test_dir"
+  pkg_flags=$(pkg-config --cflags --libs gtk+-3.0 wayland-client libei-1.0 x11)
+  read -r -a paste_flags <<<"$pkg_flags"
+  wayland-scanner client-header "$xml" "$test_dir/ext-data-control-v1.h"
+  wayland-scanner private-code "$xml" "$test_dir/ext-data-control-v1.c"
+  clang -c "$test_dir/ext-data-control-v1.c" -o "$test_dir/control.o"
+  clang++ -std=c++17 -Wall -Werror '-DAPPLICATION_ID="com.transcriber.app"' \
+    -I"$native" -Idesktop -Ilinux/flutter/ephemeral -I"$test_dir" \
+    test/linux/wayland_paste_test.cc "$native"/{wayland_paste,portal_clipboard,kde_clipboard,portal_pipe}.cc \
+    "$native"/{wayland_selection,wayland_copy,gnome_selection}.cc \
+    "$test_dir/control.o" -L"$engine" -Wl,-rpath,"$engine" -lflutter_linux_gtk \
+    "${paste_flags[@]}" -o "$test_dir/test"
+  env -u DISPLAY -u WAYLAND_DISPLAY -u AT_SPI_BUS_ADDRESS \
+    -u DBUS_SESSION_BUS_ADDRESS TMPDIR="$test_dir" GSETTINGS_BACKEND=memory \
+    timeout 20 "$test_dir/test"
+}
+
+verify_wayland_paste
+echo 'Wayland dictation rejected stale targets and revoked grants and never retried an uncertain paste.'
 cd "$work"
 mkdir rpm
 (cd rpm && rpm2cpio "$base.rpm" | cpio --extract --make-directories --no-absolute-filenames --quiet)

@@ -49,7 +49,7 @@ class AppDatabase extends _$AppDatabase {
       );
 
   @override
-  int get schemaVersion => 10;
+  int get schemaVersion => 11;
 
   // Detect both local and external writes without opening a manual transaction
   // on the shared isolate. Retry once under Drift's lock on contention.
@@ -97,7 +97,13 @@ class AppDatabase extends _$AppDatabase {
     } else {
       await _upgradeSchema(migrator, from);
     }
-    if (from >= 4) await _populateTitleSearch(embeddedNullOnly: true);
+    if (from >= 4 && from < 10) {
+      await _populateTitleSearch(embeddedNullOnly: true);
+    }
+    await customStatement(
+      'CREATE TABLE IF NOT EXISTS note_import_recovery ('
+      'source TEXT PRIMARY KEY NOT NULL, payload TEXT NOT NULL)',
+    );
     if (from < 9) await createShortTitleIndex(this);
     await customStatement('PRAGMA user_version = $schemaVersion');
   }

@@ -15,7 +15,7 @@ class Overlay {
   ~Overlay();
   void Configure(FlValue* values);
   void Present(FlValue* values);
-  bool ReplaceClipboard(bool show);
+  bool ReplaceClipboard(int seconds, bool can_extend);
   void Follow(std::optional<FieldPoint> point);
   bool Available();
   void Reset();

@@ -19,6 +19,7 @@ function fixture() {
         conclusion: "success",
       },
     ],
+    unrelatedRuns: /** @type {Record<string, unknown>[]} */ ([]),
     jobs: [{ name: "warm", status: "completed", conclusion: "success" }],
     receipts: /** @type {unknown} */ ([
       { family: "npm", key: "npm-v1-Linux-X64-current", prefix: "npm-v1-Linux-X64-" },
@@ -49,12 +50,15 @@ function fixture() {
       /** @param {string} route */
       read(route) {
         state.routes.push(route);
-        if (route.includes("/actions/runs?")) {
+        const producer = route.includes("/actions/workflows/warm.yml/runs?");
+        if (producer || route.includes("/actions/runs?")) {
+          const runs = producer ? state.runs : [...state.unrelatedRuns, ...state.runs];
+          const eligible = route.includes("head_sha=")
+            ? runs.filter((record) => record.head_sha === HEAD)
+            : runs;
           return {
             total_count: state.totalCount,
-            workflow_runs: route.includes("head_sha=")
-              ? state.runs.filter((record) => record.head_sha === HEAD)
-              : state.runs,
+            workflow_runs: producer ? eligible : eligible.slice(0, 20),
           };
         }
         return state.comparison;
@@ -87,10 +91,7 @@ function registerRecoveryTests(test, assert, directory) {
     assert.deepEqual(state.downloads, [[10, 2]]);
     assert.ok(state.routes[0].includes(`head_sha=${HEAD}&branch=main&status=success`));
     assert.ok(state.routes[1].endsWith("/runs/10/attempts/2/jobs?per_page=100"));
-    assert.equal(
-      state.routes.some((route) => route.includes("/compare/")),
-      false,
-    );
+    assert.ok(!state.routes.some((route) => route.includes("/compare/")));
   });
   test("failed, PR and unlisted producers cannot supply recovery receipts", () => {
     for (const change of ["failure", "active", "pr", "branch", "name", "path", "empty"]) {
@@ -126,6 +127,7 @@ function registerRecoveryTests(test, assert, directory) {
       "job",
       "job-status",
       "job-name",
+      "duplicate-job",
       "shape",
       "size",
       "family",
@@ -145,6 +147,9 @@ function registerRecoveryTests(test, assert, directory) {
         },
         "job-name": () => {
           state.jobs[0].name = "other";
+        },
+        "duplicate-job": () => {
+          state.jobs.push({ ...state.jobs[0] });
         },
         shape: () => {
           state.receipts = {};
@@ -168,7 +173,7 @@ function registerRecoveryTests(test, assert, directory) {
       };
       changes[change]();
       assert.throws(() => recoverReceipts(options, rules, "repos/example/project", HEAD), Error, change);
-      if (["attempt", "job", "job-status", "job-name", "candidates"].includes(change)) {
+      if (["attempt", "job", "job-status", "job-name", "duplicate-job", "candidates"].includes(change)) {
         assert.deepEqual(state.downloads, []);
       }
     }
@@ -178,18 +183,24 @@ function registerRecoveryTests(test, assert, directory) {
 /** @param {(name:string,fn:()=>void)=>unknown} test @param {typeof import('node:assert/strict')} assert @param {string} directory */
 function registerAncestryTests(test, assert, directory) {
   const { recoverReceipts } = require(path.join(directory, "recovery.cjs"));
-  test("recovery searches only the latest twenty runs despite a large historical total", () => {
+  test("newer unrelated workflows cannot crowd out the bounded producer search", () => {
     const { state, options, rules } = fixture();
     state.runs[0].head_sha = OLD;
     state.totalCount = 1000;
-    for (let i = 0; i < 19; i++) {
-      state.runs.push({ ...state.runs[0], id: 100 + i, name: "Other" });
-    }
+    state.unrelatedRuns = Array.from(Array(20).keys(), (index) => ({
+      ...state.runs[0],
+      id: 100 + index,
+      name: "Other",
+      path: ".github/workflows/other.yml",
+    }));
     assert.deepEqual(recoverReceipts(options, rules, "repos/example/project", HEAD), state.receipts);
     assert.deepEqual(state.downloads, [[10, 2]]);
-    const searches = state.routes.filter((route) => route.includes("/actions/runs?"));
-    assert.equal(searches.length, 2);
-    assert.ok(searches.every((route) => route.endsWith("per_page=20")));
+    const endpoint = "repos/example/project/actions/workflows/warm.yml/runs";
+    const query = "branch=main&status=success&per_page=20";
+    assert.deepEqual(state.routes.slice(0, 2), [
+      `${endpoint}?head_sha=${HEAD}&${query}`,
+      `${endpoint}?${query}`,
+    ]);
   });
   test("unchanged producer inputs permit recovery after unrelated main commits", () => {
     const { state, options, rules } = fixture();

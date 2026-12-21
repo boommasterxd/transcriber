@@ -76,7 +76,7 @@ function fixture(closed = false) {
       if (route.includes("/git/ref/")) {
         return { object: { sha: state.main } };
       }
-      if (route.includes("/actions/runs?")) {
+      if (route.includes("/actions/runs?") || route.includes("/actions/workflows/warm.yml/runs?")) {
         return { workflow_runs: [] };
       }
       const pr = /\/pulls\/(?<id>\d+)$/.exec(route);
@@ -303,8 +303,9 @@ function registerRotationTests(test, assert, directory) {
     closePullRequest();
     options.api.readReceipts = () => options.replacements;
     const read = options.api.read.bind(options.api);
+    const endpoint = "/actions/workflows/warm.yml/runs?";
     options.api.read = (route) =>
-      route.includes("status=success") ? { workflow_runs: [state.runs[10]] } : read(route);
+      route.includes(endpoint) ? { workflow_runs: [state.runs[10]] } : read(route);
     runLifecycle(options);
     assert.deepEqual(state.removed, [1]);
   });

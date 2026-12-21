@@ -26,15 +26,15 @@ final class AudioUpload {
        _bytes = bytes;
 
   AudioUpload._lossless(
-    Uint8List bytes,
+    List<Uint8List> pages,
     AudioUpload source,
     RemoteCancellation? cancellation,
   ) : path = 'recording.flac',
       speech = source.speech,
       _dictation = source._dictation,
       _encode = null,
-      _wave = _chunks(bytes, cancellation),
-      _bytes = bytes.length;
+      _wave = _chunks(pages, cancellation),
+      _bytes = pages.fold<int>(0, (total, page) => total + page.length);
 
   AudioUpload.recordingTail(String source, RecordingTail tail, this.speech)
     : path = 'recording.wav',
@@ -52,7 +52,7 @@ final class AudioUpload {
   final String path;
   final Stream<List<int>>? _wave;
   final int? _bytes;
-  final Future<Uint8List?> Function(FlacTarget)? _encode;
+  final Future<List<Uint8List>?> Function(FlacTarget)? _encode;
 
   /// Choose the upload representation before opening the one-shot stream.
   Future<({AudioUpload audio, int length})> prepareLossless(
@@ -66,24 +66,17 @@ final class AudioUpload {
         : await _encode?.call(target);
     cancellation?.throwIfCancelled();
     if (flac == null) return (audio: this, length: length);
-    return (
-      audio: AudioUpload._lossless(flac, this, cancellation),
-      length: flac.length,
-    );
+    final audio = AudioUpload._lossless(flac, this, cancellation);
+    return (audio: audio, length: audio._bytes!);
   }
 
   static Stream<List<int>> _chunks(
-    Uint8List bytes,
+    List<Uint8List> pages,
     RemoteCancellation? cancellation,
   ) async* {
-    const block = 64 * 1024;
-    for (var start = 0; start < bytes.length; start += block) {
+    for (final page in pages) {
       cancellation?.throwIfCancelled();
-      yield Uint8List.sublistView(
-        bytes,
-        start,
-        (start + block).clamp(0, bytes.length),
-      );
+      yield page;
     }
   }
 

@@ -18,6 +18,7 @@ import '../../../widgets/motion_transition.dart';
 import '../../../widgets/preference_layout.dart';
 import '../../../widgets/provider_logo.dart';
 import 'dictionary_motion.dart';
+import 'dictionary_rows.dart';
 import 'dictionary_term.dart';
 
 Future<void> showDictionaryHelp(BuildContext context, AppStrings s) =>
@@ -223,22 +224,25 @@ class _ImportTerms extends StatelessWidget {
       constraints: BoxConstraints(
         maxHeight: MediaQuery.sizeOf(context).height * .32,
       ),
-      child: FadingScrollView(
-        primary: false,
-        padding: const EdgeInsetsDirectional.only(end: 10),
-        child: DictionaryMotion(
-          words: List.unmodifiable(words),
-          animateInitial: true,
-          term: (word) => DictionaryTerm(
-            key: ValueKey(word),
-            word: word,
-            s: s,
-            onRemove: () => remove(word),
-          ),
-          layout: (terms, term) => Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: terms.map(term).toList(),
+      child: DictionaryMotion(
+        words: List.unmodifiable(words),
+        animateInitial: true,
+        term: (word) => DictionaryTerm(
+          key: ValueKey(word),
+          word: word,
+          s: s,
+          onRemove: () => remove(word),
+        ),
+        layout: (terms, term) => FadeEdges(
+          child: CustomScrollView(
+            primary: false,
+            shrinkWrap: true,
+            slivers: [
+              SliverPadding(
+                padding: const EdgeInsetsDirectional.only(end: 10),
+                sliver: DictionaryRows(words: terms, term: term),
+              ),
+            ],
           ),
         ),
       ),

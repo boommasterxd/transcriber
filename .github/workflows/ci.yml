@@ -144,7 +144,7 @@ jobs:
         if: needs.changes.outputs.gitleaks_updater_only != 'true'
         run: |
           "$SHELLCHECK_PATH" .github/scripts/*.sh tool/package/*.sh tool/package/linux/*.sh \
-            tool/package/linux/AppRun tool/quality/*.sh tool/ci/*.sh
+            tool/package/linux/AppRun tool/quality/*.sh tool/ci/*.sh test/linux/editor_session.sh
       - name: Set up Node 24 for local action compatibility
         if: needs.changes.outputs.gitleaks_updater_only != 'true'
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0

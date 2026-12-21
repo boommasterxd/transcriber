@@ -58,7 +58,7 @@ Sie können den Notiztext auch als Datei speichern. Diese Kopie bleibt am gewäh
 
 Die Diktier-Tastatur und die Diktier-Pille verwenden das ausgewählte Modell oder eine passende Live-Variante desselben Anbieters. Beim Start eines Diktats kann das Mikrofon bereits aufnehmen, während die App die Verbindung zum gewählten KI-Anbieter aufbaut. Bis die App diese Verbindung geprüft hat, speichert sie den Anfang kurz im Arbeitsspeicher.
 
-Bei der Prüfung, ob der Anbieter das Live-Diktat unterstützt, sendet die App kein Audio, keine persönlichen Texte und keine Wörterbucheinträge. Um wiederholte Prüfungen zu vermeiden, speichert sie technische Angaben zum Modell und seinen Funktionen auf dem Gerät. Vorläufige Angaben verwendet sie höchstens 24 Stunden, bestätigte Angaben ohne feste Frist. Wenn Sie den API-Schlüssel wechseln oder entfernen, setzt die App diese Angaben für den jeweiligen Anbieter zurück.
+Bei der Prüfung der Live-Diktierfunktion sendet die App kein Audio, keine persönlichen Texte und keine Wörterbucheinträge. Um wiederholte Prüfungen zu vermeiden, speichert sie die unterstützten Modellfunktionen auf dem Gerät. Unbestätigte Ergebnisse nutzt sie höchstens 24 Stunden, bestätigte ohne feste Frist. Beim Wechsel oder Entfernen des API-Schlüssels löscht sie diese Angaben für den Anbieter.
 
 Beim Live-Diktat überträgt die App das Mikrofonsignal während des Diktats an den gewählten Anbieter. Bei anderen Modellen hält die App das Audio vorübergehend im Arbeitsspeicher und sendet es erst am Ende der Aufnahme, auch beim Erreichen des Zeitlimits. Verwerfen Sie die Aufnahme vorher, wird in diesem Fall kein Audio gesendet. Die App legt für Diktate keine lokale Audiodatei an. Der erkannte Text erscheint im aktiven Textfeld.
 
@@ -78,7 +78,13 @@ Für die optionale Diktier-Pille aktivieren Sie den Bedienungshilfedienst von Tr
 
 Transcriber speichert Ihre Diktier-Einstellungen auf dem Gerät. Bei einer neuen Einrichtung sind ein globales Diktierkürzel, der Start bei der Anmeldung und der Hintergrundbetrieb nach dem Schließen des Fensters voreingestellt. Die beim Betriebssystem angemeldeten Kürzel bleiben bis zum Beenden der App aktiv. Das Hauptkürzel, den Autostart und den Hintergrundbetrieb können Sie bei der Einrichtung und später in den Einstellungen ändern. Das Mikrofon startet erst, wenn Sie eine Aufnahme oder ein Diktat beginnen.
 
-Damit das Diktat im richtigen Feld ankommt, wertet Transcriber bei aktivierter Diktierfunktion lokale Fokusmeldungen des Betriebssystems aus. Die App prüft Merkmale des Eingabefelds, die Cursorposition und die Auswahl, ohne den vorhandenen Feldtext abzurufen. Beim Live-Diktat sehen Sie den Entwurf in der Pille. Das Diktat läuft weiter, wenn Sie das Fenster oder Textfeld wechseln. Beim Stoppen versucht die App, den Text im ursprünglichen Feld einzufügen. Dazu kann sie den Fokus im aktiven Fenster auf dieses Feld zurücksetzen. Ist das nicht sicher möglich, verwendet sie das beim Stoppen aktive geeignete Textfeld. Bei einem automatischen Stopp fügt die App den Text nur ein, wenn das ursprüngliche Feld und die Cursorposition weiterhin bestätigt sind.
+Damit das Diktat im richtigen Feld ankommt, wertet Transcriber bei aktivierter Diktierfunktion lokale Fokusmeldungen des Betriebssystems aus. Die App prüft Merkmale des Eingabefelds, die Cursorposition und die Auswahl, ohne den vorhandenen Feldtext abzurufen.
+
+Unter GNOME können Sie die Felderkennung für Ihr Benutzerkonto systemweit aktivieren. Diese Einstellung zur Barrierefreiheit betrifft auch andere Apps und bleibt nach dem Beenden von Transcriber aktiv. Sie können sie über die Systemeinstellung „toolkit-accessibility“ wieder ausschalten. Alternativ können Sie eine unterstützte App mit aktivierter Felderkennung für eine einzelne Sitzung starten.
+
+Beim Live-Diktat sehen Sie den Entwurf in der Pille. Das Diktat läuft weiter, wenn Sie das Fenster oder Textfeld wechseln.
+
+Beim Stoppen versucht die App, den Text im ursprünglichen Feld einzufügen. Dazu kann sie den Fokus im aktiven Fenster auf dieses Feld zurücksetzen. Ist das nicht sicher möglich, verwendet sie das beim Stoppen aktive geeignete Textfeld. Bei einem automatischen Stopp fügt die App den Text nur ein, wenn das ursprüngliche Feld und die Cursorposition weiterhin bestätigt sind.
 
 Fehlt ein geeignetes Ziel oder wechselt es vor dem Einfügen, hält Transcriber den fertigen Text bis zu fünf Minuten im Arbeitsspeicher bereit. Sie können ein Textfeld wählen und das Einfügen bestätigen oder den Text verwerfen. Transcriber speichert diesen Text nicht als Notiz. Wenn Sie die App beenden, verfällt der ausstehende Text.
 
@@ -86,11 +92,15 @@ Fehlt ein geeignetes Ziel oder wechselt es vor dem Einfügen, hält Transcriber 
 
 Wenn direktes Einfügen nicht möglich ist, kann Transcriber die Zwischenablage verwenden. Diese Funktion ist voreingestellt und lässt sich unter „Diktieren“ ausschalten. Um den bisherigen Inhalt wiederherzustellen, kann die App Text, Formatierungen oder Bilder aus der Zwischenablage in den Arbeitsspeicher lesen. Sie legt das Diktat kurzzeitig in der Zwischenablage ab und versucht danach, den vorherigen Inhalt wiederherzustellen. Unter Linux kann dieser Inhalt im Arbeitsspeicher bleiben, bis Sie etwas anderes kopieren oder die App beenden. Die App sendet den vorherigen Inhalt nicht an den KI-Anbieter. Solange das Diktat in der Zwischenablage liegt, können andere Programme es lesen und speichern.
 
+Unter KDE Plasma mit Wayland kann Transcriber Sie fragen, ob Sie den Inhalt der Zwischenablage einmalig ersetzen möchten. Wenn Sie zustimmen, kann der bisherige Inhalt verloren gehen. Wenn Sie abbrechen, bleibt er erhalten.
+
 #### Systemfreigabe für das Einfügen unter Wayland
 
 Unter Linux mit Wayland können Sie für das Einfügen in bestimmten Apps Tastatureingaben und Zugriff auf die Zwischenablage freigeben. Der Systemdialog kann dies als Fernsteuerung bezeichnen. Transcriber nutzt die Freigabe nur zum Einfügen und fordert keinen Bildschirm- oder Mauszugriff an. Während der Freigabe meldet das System Änderungen der Zwischenablageformate. Wenn die Sitzung endet, verwirft Transcriber die zwischengespeicherten Inhalte. Unter KDE kann die App die wiederhergestellte Kopie darüber hinaus im Arbeitsspeicher bereithalten, bis Sie etwas anderes kopieren oder die App beenden.
 
-Unterstützt Ihr System die Wiederverwendung der Freigabe, speichert die App den Berechtigungsnachweis im lokalen Schlüsselspeicher und kann ihn nach einem Neustart erneut verwenden. Die Einrichtungssitzung endet dann sofort. Zum Einfügen öffnet die App später eine neue Sitzung. Ohne gespeicherten Nachweis hält die App die Sitzung höchstens zwei Minuten für einen Einfügevorgang offen. Die Sitzung endet nach dem Einfügen und dem Wiederherstellungsversuch, beim Beenden der App oder wenn Sie die Sitzung unter „Diktieren“ beenden. Wenn Sie die Funktion ausschalten oder alle App-Daten löschen, wird der lokale Berechtigungsnachweis entfernt. Sie können die Systemfreigabe in den Systemeinstellungen widerrufen, sofern Ihr System dies unterstützt.
+Wenn Ihr System dies unterstützt, speichert Transcriber die Freigabe im lokalen Schlüsselspeicher und kann sie nach einem Neustart erneut nutzen. Speichert die App die Freigabe, beendet sie den Zugriff nach der Einrichtung sofort. Zum späteren Einfügen öffnet sie eine neue Sitzung. Ohne gespeicherte Freigabe wartet die App höchstens zwei Minuten auf einen Einfügevorgang. Der Zugriff endet nach dem Einfügen und dem Wiederherstellungsversuch, beim Beenden der App oder wenn Sie die Sitzung unter „Diktieren“ beenden.
+
+Wenn Sie die Funktion ausschalten oder alle App-Daten löschen, entfernt die App den lokalen Berechtigungsnachweis. Sie können die Freigabe auch in den Systemeinstellungen widerrufen, sofern Ihr System dies unterstützt.
 
 ## KI-Anbieter
 
@@ -114,17 +124,21 @@ Wenn Sie „Strukturiert“ oder „Markdown“ wählen, formatiert Transcriber 
 
 ### Beginn der Verarbeitung
 
-Bei einer neuen Einrichtung startet die Live-Transkription automatisch, wenn das gewählte Modell sie unterstützt. Bei einem Update bleiben frühere Einschränkungen für die Live-Transkription erhalten. Bei aktiver Live-Transkription sendet Transcriber das Audio ab Aufnahmebeginn an Ihren Transkriptionsanbieter. Die App kann dafür eine Live-Variante des gewählten Modells verwenden. Wenn Sie abbrechen, können bereits gesendete Daten beim Anbieter verbleiben.
+Bei der Einrichtung ist die Live-Transkription für unterstützte Modelle standardmäßig aktiv. Dann sendet Transcriber Ihr Audio ab Aufnahmebeginn an Ihren Transkriptionsanbieter. Die App kann dafür eine Live-Variante des gewählten Modells verwenden. Wenn Sie abbrechen, können bereits gesendete Daten beim Anbieter verbleiben.
 
 Die App zeichnet das Audio weiterhin lokal auf. Die Live-Verbindung dauert höchstens acht Minuten. Läuft die Aufnahme danach weiter, sendet Transcriber nach dem Stopp nur den noch nicht übertragenen Teil als Datei. Scheitert die Live-Transkription, sendet die App die gesamte Aufnahme nur, wenn Sie einen neuen Versuch starten. Dabei können weitere Kosten entstehen.
 
-Ohne Live-Transkription sendet die App das Audio erst, wenn Sie auf „Transkribieren“ tippen oder nach dem Gedrückthalten zum Aufnehmen oder Fortsetzen loslassen. Wenn Sie zum Pausensymbol ziehen, wird die Aufnahme nur unterbrochen.
+Ohne Live-Transkription beginnt die Übertragung erst mit „Transkribieren“ oder wenn Sie die zum Aufnehmen oder Fortsetzen gedrückt gehaltene Taste loslassen. Beim Pausieren wird kein Audio gesendet.
 
 Wenn Sie eine Audiodatei auswählen, mit Transcriber öffnen oder an Transcriber teilen, startet die Verarbeitung automatisch. Die gewählten Empfänger sehen Sie in der Modellauswahl. Wird eine unterbrochene Dateiauswahl wiederhergestellt, startet die Verarbeitung erst nach Ihrer Bestätigung.
 
 ### API-Schlüssel und Verbindung
 
-Beim Verbinden sendet die App den neu eingegebenen API-Schlüssel zur Prüfung an den jeweiligen Anbieter. Erst nach erfolgreicher Prüfung speichert sie ihn im sicheren Speicher des Geräts. Bei späteren Verbindungsprüfungen, beim Abrufen der Modellliste und bei Anfragen zur Verarbeitung verwendet die App den gespeicherten Schlüssel zur Authentifizierung beim Anbieter. Der Anbieter erhält bei der Verbindung auch technische Angaben wie Ihre IP-Adresse und den Zeitpunkt. Beim Trennen entfernt die App den Schlüssel von diesem Gerät. Damit er auch beim Anbieter ungültig wird, müssen Sie ihn dort widerrufen.
+Beim Verbinden sendet die App den neu eingegebenen API-Schlüssel zur Prüfung an den jeweiligen Anbieter. Erst nach erfolgreicher Prüfung speichert sie ihn im sicheren Speicher des Geräts.
+
+Bei späteren Verbindungsprüfungen, beim Abrufen der Modellliste und bei Anfragen zur Verarbeitung verwendet die App den gespeicherten Schlüssel zur Authentifizierung beim Anbieter. Der Anbieter erhält bei der Verbindung auch technische Angaben wie Ihre IP-Adresse und den Zeitpunkt.
+
+Beim Trennen entfernt die App den Schlüssel von diesem Gerät. Damit er auch beim Anbieter ungültig wird, müssen Sie ihn dort widerrufen.
 
 Ihre jeweilige Vertragsbeziehung bestimmt die Rollen und Bedingungen der Verarbeitung beim Anbieter. Wenn Sie beruflich Daten anderer Personen verarbeiten, prüfen Sie vor Aufzeichnung und Übermittlung die Voraussetzungen dafür. Nichtöffentlich gesprochene Worte anderer Personen dürfen Sie nur mit entsprechender Befugnis aufnehmen oder weitergeben.
 
@@ -144,13 +158,15 @@ Je nach Modell und Kontoeinstellungen kann OpenAI aus dem Anfang Ihrer Eingabe b
 
 ### Google Gemini
 
-Welches Google-Unternehmen Ihr Vertragspartner ist, hängt von der Rechnungsadresse Ihres Cloud-Projekts ab. In Deutschland ist es nach den regulären Bedingungen Google Cloud EMEA Limited, 70 Sir John Rogerson’s Quay, Dublin 2, Irland.
+Bei kostenpflichtigen Gemini-API-Diensten bestimmt die Rechnungsadresse Ihres Cloud-Projekts, welches Google-Unternehmen Ihr Vertragspartner ist. In Deutschland ist es nach den regulären Bedingungen Google Cloud EMEA Limited, 70 Sir John Rogerson’s Quay, Dublin 2, Irland. Für unbezahlte Dienste nennen die [allgemeinen API-Bedingungen](https://developers.google.com/terms) Google LLC in den USA, sofern keine abweichenden Zusatzbedingungen gelten.
 
 Konto-, Abrechnungs- und Nutzungsdaten verarbeitet Google gesondert nach seiner [Datenschutzerklärung](https://policies.google.com/privacy?hl=de).
 
 Nach den [Gemini-API-Bedingungen](https://ai.google.dev/gemini-api/terms) verarbeitet Google Inhalte kostenpflichtiger Dienste nach seinen [Auftragsverarbeitungsbedingungen](https://business.safety.google/processorterms/) und nutzt diese Inhalte nicht zur Produktverbesserung.
 
 Für Nutzer im Europäischen Wirtschaftsraum, in der Schweiz und im Vereinigten Königreich gelten Googles Regeln zur Datennutzung bei kostenpflichtigen Diensten auch für kostenlose Kontingente. Für API-Clients, die Nutzern in diesen Regionen angeboten werden, verlangt Google eine aktive Abrechnung.
+
+Bei kostenpflichtigen Diensten kann Google auch Audio, hochgeladene Dateien, Texte und Antworten außerhalb des Europäischen Wirtschaftsraums verarbeiten, wo Google oder seine Unterauftragnehmer Einrichtungen betreiben. Je nach Empfänger kann ein Angemessenheitsbeschluss der EU-Kommission gelten, etwa für Übermittlungen an [Google LLC](https://www.dataprivacyframework.gov/s/participant-search/participant-detail?hl=en&id=a2zt000000001L5AAI&status=Active), soweit sie von der Zertifizierung nach dem EU-US Data Privacy Framework erfasst sind. Greift kein solcher Übermittlungsmechanismus, sehen Googles Auftragsverarbeitungsbedingungen für entsprechende Übermittlungen EU-Standardvertragsklauseln vor. Einzelheiten und Verweise auf die Garantien finden Sie in [Abschnitt 10 und Anhang 3A](https://business.safety.google/processorterms/).
 
 #### Missbrauchsprüfung bei Google
 
@@ -164,11 +180,13 @@ Hochgeladene Audiodateien löscht der [Gemini-Dateidienst](https://aistudio.goog
 
 Die App deaktiviert die zusätzliche Protokollierung für jede einzelne Anfrage zur Transkription von Audiodateien, zur Zusammenfassung und zur erweiterten Textbereinigung. Die Einstellungen Ihres Google-Cloud-Projekts bleiben unverändert. Googles [Missbrauchsüberwachung](https://aistudio.google.com/docs/usage-policies#how-we-handle-data) bleibt davon unberührt. Nach [Googles Regeln für Projektprotokolle](https://aistudio.google.com/docs/logs-policy) werden Einträge, die in Ihrem Projekt gespeichert sind, je nach Einstellung spätestens nach 55 Tagen zur Löschung vorgemerkt. In Datensätze übernommene Einträge haben keine feste Aufbewahrungsfrist.
 
-Wenn Sie solche Datensätze über Ihr Projekt mit Google teilen, kann Google die Inhalte zur Produktverbesserung und zum Modelltraining verwenden. Google untersagt die Weitergabe personenbezogener, sensibler oder vertraulicher Daten und von Daten aus Anwendungen, die für Nutzer im Europäischen Wirtschaftsraum, in der Schweiz oder im Vereinigten Königreich verfügbar sind.
+Wenn Sie solche Datensätze über Ihr Projekt mit Google teilen, kann Google die Inhalte zur Produktverbesserung und zum Modelltraining verwenden. Menschliche Prüfer können die geteilten Eingaben und Antworten lesen, kennzeichnen und verarbeiten. Google untersagt die Weitergabe personenbezogener, sensibler oder vertraulicher Daten und von Daten aus Anwendungen, die für Nutzer im Europäischen Wirtschaftsraum, in der Schweiz oder im Vereinigten Königreich verfügbar sind.
+
+Für freiwillig mit Google geteilte Datensätze gelten die [Bedingungen für unbezahlte Dienste](https://aistudio.google.com/docs/terms#data-use-unpaid). Eine Beschränkung der Verarbeitung auf den Europäischen Wirtschaftsraum ist dort nicht zugesichert.
 
 #### Datennutzung bei unbezahlten Gemini-Diensten
 
-Die Regeln für unbezahlte Dienste gelten auch für rabattierte Modelle im freiwilligen [Contributor Tier](https://aistudio.google.com/docs/logs-policy#contributor-tier). Google untersagt diesen Tarif, wenn der API-Client Nutzern im Europäischen Wirtschaftsraum, in der Schweiz oder im Vereinigten Königreich zur Verfügung steht.
+Wenn Sie Ihr Projekt für den [Contributor Tier](https://aistudio.google.com/docs/logs-policy#contributor-tier) anmelden, gelten die Regeln für unbezahlte Dienste in diesem Projekt nur für die teilnehmenden Modelle. Google untersagt diese Option für Anwendungen, die im Europäischen Wirtschaftsraum, in der Schweiz oder im Vereinigten Königreich verfügbar sind.
 
 Nutzen Sie Gemini außerhalb des Europäischen Wirtschaftsraums, der Schweiz und des Vereinigten Königreichs über einen nicht kostenpflichtigen Dienst, verwendet Google die übermittelten Inhalte und Antworten zur Bereitstellung, Verbesserung und Entwicklung seiner Produkte und Dienste. Dabei können menschliche Prüfer Inhalte und Antworten lesen, kennzeichnen und verarbeiten. Google untersagt es, bei diesen Diensten sensible, vertrauliche oder personenbezogene Informationen zu übermitteln.
 
@@ -218,7 +236,7 @@ Beim Aufruf des öffentlichen Repositorys, beim Download oder beim Öffnen diese
 
 Wenn Sie auf GitHub einen öffentlichen Fehlerbericht einstellen, können Inhalte und der verwendete Kontoname öffentlich sichtbar sein. BoomApps verwendet die freiwillig eingereichten Angaben, um Fehler einzugrenzen, zu beheben und Rückfragen zu klären. Rechtsgrundlage ist unser berechtigtes Interesse an der Fehlerbearbeitung nach Art. 6 Abs. 1 Buchst. f DSGVO. Öffentliche Berichte können im Projektverlauf bestehen bleiben, solange sie für die Nachvollziehbarkeit der Fehlerbehebung erforderlich sind. Nutzen Sie für vertrauliche Anfragen [unsere E-Mail-Adresse](mailto:yannickschaefer@boomapps.de).
 
-GitHub verarbeitet Plattformdaten in eigener Verantwortung. Die [Angaben zu GitHubs internationalen Datenübermittlungen](#technische-protokolldaten-und-download) gelten auch für öffentliche Fehlerberichte.
+GitHub verarbeitet Plattformdaten in eigener Verantwortung. Die [Angaben zu GitHubs internationalen Datenübermittlungen](#updates-über-github) gelten auch für öffentliche Fehlerberichte.
 
 ## Sicherheit der Übertragung
 

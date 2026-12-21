@@ -32,7 +32,9 @@ DesktopHost::DesktopHost(GtkWindow* window, FlEngine* engine, bool login)
           g_autoptr(FlValue) value = fl_value_new_string(token.c_str());
           Send("pasteRenewed", value);
         },
-        [this](bool show) { return overlay_.ReplaceClipboard(show); });
+        [this](int seconds, bool can_extend) {
+          return overlay_.ReplaceClipboard(seconds, can_extend);
+        });
   }
   activated_ = g_signal_connect(
       window_, "notify::is-active",
@@ -203,8 +205,10 @@ void DesktopHost::Activate(const std::string& action, gint64 elapsed) {
   }
   if (paste_ && paste_->Asking()) {
     if (action == "shortcutDiscard") paste_->Decide(false);
+    if (action == "replaceExtend") paste_->Extend();
     return;
   }
+  if (action == "replaceExtend") return;
   if (action == "shortcutPause" || action == "shortcutDiscard")
     return DictationShortcut(action);
   if (action == "pasteAllow" || action == "pasteDismiss")
@@ -279,11 +283,8 @@ void DesktopHost::Prepare(FlMethodCall* call, const std::string& original) {
     if (id.empty() && editor_.Selected()) problem = "selectionActive";
     if (problem) {
       editor_.End(id);
-      // An explicit confirmation can open a permission prompt. A stop only
-      // carries the reason to the pill once the final transcript is ready.
-      if (!confirm) return Failure(call, problem);
-      Send(problem);
-      id.clear();
+      prepared_id_.clear();
+      return Failure(call, problem);
     }
   }
   prepared_id_ = id;

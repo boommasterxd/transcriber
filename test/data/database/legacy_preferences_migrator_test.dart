@@ -13,6 +13,7 @@ import 'package:transcriber/data/models/app_language.dart';
 import 'package:transcriber/data/models/app_settings.dart';
 import 'package:transcriber/data/models/transcript_note.dart';
 import 'package:transcriber/data/repositories/notes_repository.dart';
+import 'package:transcriber/data/repositories/settings_repository.dart';
 
 void main() {
   group('preference import', _inMemoryTests);
@@ -67,7 +68,7 @@ void _registerMigrationTests(_MigrationContext Function() contextFactory) {
     );
     await context.migrator().migrate();
     expect(await NotesRepository(context.database).load(), hasLength(65));
-    expect(_recoveredNotes(context), [rows.first]);
+    expect(await _recoveredNotes(context), [rows.first]);
   });
 
   test('a malformed last record never commits earlier batches', () async {
@@ -79,6 +80,37 @@ void _registerMigrationTests(_MigrationContext Function() contextFactory) {
     expect(context.preferences.getString('notes'), raw);
     expect(await NotesRepository(context.database).load(), isEmpty);
   });
+
+  test(
+    'delayed import preserves current settings and complete note families',
+    () async {
+      final context = contextFactory();
+      final db = context.database;
+      final repo = NotesRepository(db);
+      final settings = SettingsRepository(db);
+      await settings.save(AppSettings.initial(language: AppLanguage.en));
+      await repo.saveAll([_note('current'), _note('collision')]);
+      await _seedLegacyStorage(context, _note('old'));
+      final collision = _note('collision').toJson()
+        ..['title'] = 'Old title'
+        ..['points'] = ['Old', 'Additional point'];
+      await context.preferences.setString(
+        'notes',
+        jsonEncode([collision, _note('old').toJson()]),
+      );
+      await _migrate(context);
+      expect((await settings.load()).language, AppLanguage.en);
+      expect(
+        (await repo.load()).map((n) => n.id),
+        unorderedEquals(['current', 'collision', 'old']),
+      );
+      final current = await repo.findById('collision');
+      expect(current?.title, 'Legacy title');
+      expect(current?.points, ['Legacy point']);
+      expect((await repo.findById('old'))?.points, ['Legacy point']);
+      expect(await _recoveredNotes(context), collision);
+    },
+  );
 
   _registerPartialMigrationTest(contextFactory);
   _registerFailedMigrationTest(contextFactory);
@@ -99,38 +131,36 @@ void _registerPartialMigrationTest(
       await context.preferences.setString('notes', raw);
       final preferences = _ReadTrackingPreferences(context.preferences);
       final migrator = context.migrator(preferences: preferences);
-      preferences.setOverride = (key, value) async => false;
-
-      await migrator.migrate();
-      expect(preferences.reads, ['app_settings', 'notes']);
-      final imported = await context.database
-          .select(context.database.notesTable)
-          .get();
-      expect(imported.single.id, note.id);
-      expect(context.preferences.getString('notes'), raw);
-      expect(_recoveredNotes(context), isNull);
-      await NotesRepository(context.database).remove(note.id);
-      preferences.reads.clear();
-
       final previous = {'id': 'previously rejected'};
       await context.preferences.setString(
         LegacyPreferencesMigrator.rejectedNotesRecoveryKey,
         jsonEncode([previous]),
       );
-      final expectedRecovery = [previous, invalid, duplicate];
-      preferences.setOverride = null;
+      final db = context.database;
+      await db.customStatement('''
+        CREATE TRIGGER reject_backup BEFORE INSERT ON note_import_recovery
+        BEGIN SELECT RAISE(ABORT, 'backup unavailable'); END
+      ''');
+      await expectLater(migrator.migrate(), throwsA(isA<Exception>()));
+      expect(context.preferences.getString('notes'), raw);
+      expect(await _recoveredNotes(context), isNull);
+      expect(await NotesRepository(db).load(), isEmpty);
+      await db.customStatement('DROP TRIGGER reject_backup');
       preferences.removeOverride = (_) async => false;
       await migrator.migrate();
-      expect(preferences.reads, ['notes']);
+      expect((await NotesRepository(db).load()).single.id, note.id);
       expect(context.preferences.getString('notes'), raw);
-      expect(_recoveredNotes(context), expectedRecovery);
+      final expectedRecovery = [previous, invalid, duplicate];
+      expect(await _recoveredNotes(context), expectedRecovery);
+      await NotesRepository(db).remove(note.id);
       preferences.reads.clear();
+      await context.preferences.clear();
       preferences.removeOverride = null;
 
       await migrator.migrate();
       expect(preferences.reads, isEmpty);
       expect(context.preferences.containsKey('notes'), isFalse);
-      expect(_recoveredNotes(context), expectedRecovery);
+      expect(await _recoveredNotes(context), expectedRecovery);
       expect(
         await context.database.select(context.database.notesTable).get(),
         isEmpty,
@@ -139,11 +169,11 @@ void _registerPartialMigrationTest(
   );
 }
 
-Object? _recoveredNotes(_MigrationContext context) {
-  final raw = context.preferences.getString(
-    LegacyPreferencesMigrator.rejectedNotesRecoveryKey,
-  );
-  return raw == null ? null : jsonDecode(raw);
+Future<Object?> _recoveredNotes(_MigrationContext context) async {
+  final row = await context.database
+      .customSelect('SELECT payload FROM note_import_recovery')
+      .getSingleOrNull();
+  return row == null ? null : jsonDecode(row.read<String>('payload'));
 }
 
 void _registerFailedMigrationTest(_MigrationContext Function() contextFactory) {
@@ -224,7 +254,6 @@ class _ReadTrackingPreferences implements SharedPreferences {
   final SharedPreferences delegate;
   final reads = <String>[];
   Future<bool> Function(String key)? removeOverride;
-  Future<bool> Function(String key, String value)? setOverride;
 
   @override
   Future<void> reload() => delegate.reload();
@@ -241,10 +270,6 @@ class _ReadTrackingPreferences implements SharedPreferences {
   @override
   Future<bool> remove(String key) =>
       removeOverride?.call(key) ?? delegate.remove(key);
-
-  @override
-  Future<bool> setString(String key, String value) =>
-      setOverride?.call(key, value) ?? delegate.setString(key, value);
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

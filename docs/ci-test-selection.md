@@ -147,8 +147,10 @@ Deferred main rotation can resume at the next PR closure using only a verified s
 main producer and its exact run attempt. An earlier main revision is accepted only
 after a complete bounded ancestor comparison proves that all declared native key,
 setup and install-hook inputs remain unchanged, including rename sources. Producer
-input paths also trigger the warmup. Recovery considers at most 20 successful main runs, 100 commits and fewer
-than 300 changed files. Missing or expired proof preserves caches until another
+input paths also trigger the warmup. Recovery queries each allowlisted producer workflow
+directly for at most 20 successful main runs, preferring a run at the current main revision.
+An earlier revision requires a comparison of at most 100 commits and fewer than 300 changed
+files. Missing or expired proof preserves caches until another
 authorized warmup establishes a replacement. Its tiny
 `cache-lifecycle-receipts-<attempt>` artifact contains only `replacements.json`, retained
 for seven days and bounded to 64 KiB/20 identities. PR artifacts are never used.
@@ -162,3 +164,9 @@ Graph snapshots read Git blobs in a single bounded `git cat-file --batch -z` pro
 Signed APK builds and releases use their own [workflows and signing requirements](operations.md#release).
 
 When evaluating a CI change, compare equivalent source scopes and cache states. The final job summarizes completed prerequisite jobs from the current GitHub run attempt. It reports job creation to start as the queue estimate and start to completion as runner execution. Missing or invalid timestamps are marked unavailable, and timing availability has no effect on the gate. Track overall workflow elapsed time separately from the sum of runner execution times and apply billing rules when estimating costs. Report local Git or test-runtime timings separately from hosted workflow timings.
+
+Use the Windows job's step durations to compare SDK setup, locked resolution, release build,
+installer creation and verification, the native editor test, the audio preview fixture build
+and execution, and the asset check. CMake can schedule up to four concurrent build workers on
+the standard Windows runner. The Flutter release and fixture builds execute sequentially
+because they share generated files.

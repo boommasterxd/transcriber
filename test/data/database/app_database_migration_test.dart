@@ -38,7 +38,7 @@ void _registerLeaseUpgradeTest() {
       expect(await repository.pendingAudioDeletionPaths(), [
         '/fixture/old.wav',
       ]);
-      await database.migration.onUpgrade(database.createMigrator(), 7, 10);
+      await database.migration.onUpgrade(database.createMigrator(), 7, 11);
       expect(await repository.pendingAudioDeletionPaths(), [
         '/fixture/old.wav',
       ]);
@@ -79,7 +79,7 @@ void _registerVersionTests() {
   });
 
   test(
-    'v1 to v10 preserves note content and leaves title provenance unknown',
+    'v1 to v11 preserves note content and leaves title provenance unknown',
     () async {
       final database = AppDatabase(
         NativeDatabase.memory(
@@ -101,7 +101,7 @@ void _registerVersionTests() {
           .customSelect('PRAGMA table_info(transcript_segments)')
           .get();
 
-      expect(database.schemaVersion, 10);
+      expect(database.schemaVersion, 11);
       final match = await NotesRepository(database)
           .loadHistoryPage(query: 'es');
       expect(match.entries.single.id, 'note-1');
@@ -257,7 +257,7 @@ void _registerBackfillRollbackTest() {
     expect(note?.points, ['Original point']);
     expect(note?.todos.single.text, 'Original todo');
     expect(note?.fullTranscriptText, 'Original transcript');
-    expect(restarted.schemaVersion, 10);
+    expect(restarted.schemaVersion, 11);
     expect(
       (await restarted.customSelect('PRAGMA foreign_keys').getSingle())
           .read<int>('foreign_keys'),
@@ -266,7 +266,7 @@ void _registerBackfillRollbackTest() {
     expect(
       (await restarted.customSelect('PRAGMA user_version').getSingle())
           .read<int>('user_version'),
-      10,
+      11,
     );
   });
 }
@@ -294,7 +294,7 @@ void _registerPartialMigrationTests() {
     final note = await NotesRepository(database)
         .loadHistoryPage(query: 'preserved');
     expect(note.entries.single.id, 'note-1');
-    expect(database.schemaVersion, 10);
+    expect(database.schemaVersion, 11);
     expect(
       await database
           .customSelect('SELECT path FROM pending_audio_deletions')

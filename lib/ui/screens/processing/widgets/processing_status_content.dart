@@ -34,9 +34,6 @@ class ProcessingStatusContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final summarizing = state.step == ProcessingStep.summarizing;
-    final cleaning = state.step == ProcessingStep.cleaning;
-    final transcribing = state.step == ProcessingStep.transcribing;
     final editor = state.editor;
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -75,8 +72,9 @@ class ProcessingStatusContent extends StatelessWidget {
                 _Stage(
                   label: strings.shStep1,
                   info: profile.asr,
-                  active: transcribing,
-                  completed: !transcribing,
+                  strings: strings,
+                  step: ProcessingStep.transcribing,
+                  current: state.step,
                 ),
                 if (editor != null) ...[
                   const Divider(height: 1),
@@ -86,8 +84,9 @@ class ProcessingStatusContent extends StatelessWidget {
                       name: editor.modelId,
                       provider: editor.provider,
                     ),
-                    active: cleaning,
-                    completed: summarizing,
+                    strings: strings,
+                    step: ProcessingStep.cleaning,
+                    current: state.step,
                   ),
                 ],
                 if (summarize) ...[
@@ -95,7 +94,9 @@ class ProcessingStatusContent extends StatelessWidget {
                   _Stage(
                     label: strings.shStep2,
                     info: profile.summary,
-                    active: summarizing,
+                    strings: strings,
+                    step: ProcessingStep.summarizing,
+                    current: state.step,
                   ),
                 ],
               ],
@@ -132,15 +133,25 @@ class ProcessingStatusContent extends StatelessWidget {
 class _Stage extends StatelessWidget {
   const _Stage({
     required this.label,
+    required this.strings,
     required this.info,
-    required this.active,
-    this.completed = false,
+    required this.step,
+    required this.current,
   });
 
   final String label;
+  final AppStrings strings;
   final StageInfo info;
-  final bool active;
-  final bool completed;
+  final ProcessingStep step;
+  final ProcessingStep current;
+
+  bool get active => step == current;
+  bool get completed => step.index < current.index;
+
+  String get status {
+    if (active) return strings.stageActive;
+    return completed ? strings.stageCompleted : strings.stagePending;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -157,7 +168,11 @@ class _Stage extends StatelessWidget {
                 ? CrossAxisAlignment.center
                 : CrossAxisAlignment.start,
             children: [
-              Text(label, style: type.titleMedium),
+              Text(
+                label,
+                semanticsLabel: '$label, $status',
+                style: type.titleMedium,
+              ),
               const SizedBox(height: 3),
               Text.rich(
                 TextSpan(

@@ -27,7 +27,7 @@ enum FlacTarget {
 
 /// Optimize only finalized 16 kHz mono PCM16 files. Keep the original file
 /// authoritative and fall back before sending any request.
-Future<Uint8List?> losslessWave(
+Future<List<Uint8List>?> losslessWave(
   String path,
   int length, {
   int? sourceLength,
@@ -50,7 +50,7 @@ Future<Uint8List?> losslessWave(
   }
 }
 
-Uint8List? _encodeFile(
+List<Uint8List>? _encodeFile(
   String path,
   int length,
   int? sourceLength,
@@ -80,7 +80,7 @@ Uint8List? _encodeFile(
 
 /// Snapshot only the used PCM bytes after Stop. Keep the original pages for
 /// the single WAV upload if encoding is unavailable or not worthwhile.
-Future<Uint8List?> losslessPcm(
+Future<List<Uint8List>?> losslessPcm(
   Iterable<Uint8List> pages,
   int bytes, {
   FlacTarget target = FlacTarget.inline,
@@ -105,7 +105,7 @@ Future<Uint8List?> losslessPcm(
   }
 }
 
-Uint8List? _encodePcm(TransferableTypedData data, FlacTarget target) {
+List<Uint8List>? _encodePcm(TransferableTypedData data, FlacTarget target) {
   final buffer = data.materialize();
   return _encode(
     buffer.lengthInBytes,
@@ -114,28 +114,42 @@ Uint8List? _encodePcm(TransferableTypedData data, FlacTarget target) {
   );
 }
 
-Uint8List? _encode(
+List<Uint8List>? _encode(
   int size,
   FlacTarget target,
   ByteData? Function(int, int) read,
 ) {
-  // Keep one bounded destination instead of retaining an 8 KiB backing
-  // buffer per frame, even when a long recording is mostly silence.
-  final output = Uint8List(target._budget(size + _header));
-  final info = _streamInfo(size ~/ 2);
-  output.setAll(0, info);
-  var used = info.length;
+  // Allocate only the pages that contain encoded audio. Views into the last
+  // page can retain at most one partial page throughout a slow upload.
+  final budget = target._budget(size + _header);
+  final pages = <Uint8List>[];
+  const pageSize = 64 * 1024;
+  var used = 0;
+  void append(Uint8List bytes) {
+    var start = 0;
+    while (start < bytes.length) {
+      final offset = used % pageSize;
+      if (offset == 0) pages.add(Uint8List(min(pageSize, budget - used)));
+      final count = min(pages.last.length - offset, bytes.length - start);
+      pages.last.setRange(offset, offset + count, bytes, start);
+      start += count;
+      used += count;
+    }
+  }
+
+  append(_streamInfo(size ~/ 2));
   final residuals = Uint32List(4096 - 1);
   var index = 0;
   for (var offset = 0; offset < size; offset += 8192) {
     final data = read(offset, min(size - offset, 8192));
     if (data == null) return null;
     final frame = _frame(data, index++, residuals);
-    if (frame.length > output.length - used) return null;
-    output.setAll(used, frame);
-    used += frame.length;
+    if (frame.length > budget - used) return null;
+    append(frame);
   }
-  return Uint8List.sublistView(output, 0, used);
+  final last = used - (pages.length - 1) * pageSize;
+  pages.last = Uint8List.sublistView(pages.last, 0, last);
+  return pages;
 }
 
 // RFC 9639, fixed-block stream. Frame lengths and MD5 are unspecified.

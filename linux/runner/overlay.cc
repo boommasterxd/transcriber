@@ -387,9 +387,13 @@ struct Overlay::Window {
     gtk_widget_set_size_request(surface, active || label ? width : -1, -1);
   }
 
-  bool ReplaceClipboard(bool show) {
-    if (!shell || (show && !showing) || !prompt.Replace(show, owner->style_))
+  bool ReplaceClipboard(int seconds, bool can_extend) {
+    const bool show = seconds > 0;
+    const bool changed = show != prompt.replacing();
+    if (!shell || (show && !showing) ||
+        !prompt.Replace(seconds, can_extend, owner->style_))
       return false;
+    if (!changed) return true;
     gtk_widget_set_visible(body, !show);
     gtk_widget_set_visible(content->line(), !show);
     if (show) gtk_widget_set_size_request(surface, -1, -1);
@@ -448,8 +452,8 @@ void Overlay::Present(FlValue* values) {
   if (window_) window_->Render(values);
 }
 
-bool Overlay::ReplaceClipboard(bool show) {
-  return window_ && window_->ReplaceClipboard(show);
+bool Overlay::ReplaceClipboard(int seconds, bool can_extend) {
+  return window_ && window_->ReplaceClipboard(seconds, can_extend);
 }
 
 void Overlay::Follow(std::optional<FieldPoint> point) {

@@ -231,6 +231,9 @@ class AppStrings {
   String get shTranscribe => _string(_StringKey.shTranscribe);
   String get shSummarize => _string(_StringKey.shSummarize);
   String get shStep1 => _string(_StringKey.shStep1);
+  String get stagePending => isDe ? 'Ausstehend' : 'Pending';
+  String get stageActive => isDe ? 'In Bearbeitung' : 'In progress';
+  String get stageCompleted => isDe ? 'Abgeschlossen' : 'Completed';
   String get shStep2 => _string(_StringKey.shStep2);
   String get shSummary => _string(_StringKey.shSummary);
   String get aiGeneratedSummary => _string(_StringKey.aiGeneratedSummary);

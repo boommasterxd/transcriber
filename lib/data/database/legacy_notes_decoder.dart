@@ -15,13 +15,18 @@ final class LegacyNotes {
   final String fingerprint;
   int get count => _ranges.length;
   final String _raw;
-  final List<_Span> _ranges;
+  final Map<String, _Span> _ranges;
+  String original(String id) {
+    final (start, end) = _ranges[id]!;
+    return _raw.substring(start, end);
+  }
+
   final List<Object?>? rejected;
 
   Stream<List<TranscriptNote>> batches(int offset) async* {
     var batch = <_Span>[];
     var size = 0;
-    for (final span in _ranges.skip(offset)) {
+    for (final span in _ranges.values.skip(offset)) {
       final length = span.$2 - span.$1;
       if (batch.isNotEmpty && (batch.length >= 32 || size + length > 524288)) {
         yield await _readBatch(_raw, batch);
@@ -45,7 +50,7 @@ Future<List<TranscriptNote>> _readBatch(String raw, List<_Span> spans) =>
       ],
     );
 
-const _preserveSource = LegacyNotes('', [], null, '');
+const _preserveSource = LegacyNotes('', {}, null, '');
 
 Future<LegacyNotes> decodeLegacyNotes(
   String? raw, {
@@ -56,15 +61,16 @@ Future<LegacyNotes> decodeLegacyNotes(
 }
 
 LegacyNotes _decodeNotes(String raw, bool includeValues) {
-  final ranges = <_Span>[];
+  final ranges = <String, _Span>{};
   final ids = <String>{};
   List<Object?>? rejected = [];
   var rejectedSize = 0;
   try {
     for (final (start, end) in legacyItems(raw)) {
       final value = jsonDecode(raw.substring(start, end));
-      if (_tryReadNote(value, ids) != null) {
-        if (includeValues) ranges.add((start, end));
+      final note = _tryReadNote(value, ids);
+      if (note != null) {
+        if (includeValues) ranges[note.id] = (start, end);
       } else {
         rejectedSize += end - start;
         // Keep the original preference instead of duplicating a large recovery.

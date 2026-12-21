@@ -157,16 +157,15 @@ class _PolicyContentState extends State<PolicyContent> {
       headingLevel: level,
       child: Text(title, style: style),
     );
-    if (level == 2) {
-      final anchor = title.toLowerCase().replaceAll(' ', '-');
-      label = Focus(
-        focusNode: _targets.putIfAbsent(
-          anchor,
-          () => FocusNode(skipTraversal: true),
-        ),
-        child: label,
-      );
-    }
+    final anchor = Uri(fragment: title.toLowerCase().replaceAll(' ', '-'))
+        .fragment;
+    label = Focus(
+      focusNode: _targets.putIfAbsent(
+        anchor,
+        () => FocusNode(skipTraversal: true),
+      ),
+      child: label,
+    );
     return Padding(
       padding: EdgeInsets.only(
         top: index == 0
