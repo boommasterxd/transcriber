@@ -95,6 +95,10 @@ bool Editor::Copy(const char* text) {
   return *text && Own(gtk_clipboard_get(GDK_SELECTION_CLIPBOARD), PrivateText(text));
 }
 
+bool UsesX11Clipboard() {
+  return GDK_IS_X11_DISPLAY(gdk_display_get_default());
+}
+
 bool StillOwnsClipboard() {
   auto* gdk = gdk_display_get_default();
   if (!GDK_IS_X11_DISPLAY(gdk)) return true;

@@ -10,6 +10,7 @@
 // still owns the same selection, never over a subsequent user copy.
 InsertResult WithClipboard(const char* text, const std::function<bool()>& valid,
                            const std::function<InsertResult()>& paste);
+bool UsesX11Clipboard();
 bool StillOwnsClipboard();
 unsigned long X11Focus();
 InsertResult PasteToX11Window(unsigned long window);

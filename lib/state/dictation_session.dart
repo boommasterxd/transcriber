@@ -61,7 +61,10 @@ extension _DictationSession on DictationController {
   }
 
   Future<void> _resumeCapture(String sessionId, int generation) async {
-    if (!_connected && !await _readyToResume(sessionId, generation)) return;
+    if (_needsResumeConnection &&
+        !await _readyToResume(sessionId, generation)) {
+      return;
+    }
     await _changeRecording(() => _platform.resumeRecording(sessionId));
     if (!_canChangePause(sessionId, generation)) return;
     _capturePaused = false;

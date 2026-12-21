@@ -179,6 +179,10 @@ extension _DictationConnection on DictationController {
       _pauseDeadline == null &&
       _config?.mode.streamsAudio == true;
 
+  // During startup the microphone may already be available while the
+  // original connection is still negotiating and owns the buffered audio.
+  bool get _needsResumeConnection => !_connected && _startingAudio == null;
+
   Future<bool> _readyToResume(String sessionId, int generation) async {
     // Keep the microphone paused until the replacement stream is ready.
     await _reconnect(sessionId, _connectionGeneration);
@@ -189,7 +193,7 @@ extension _DictationConnection on DictationController {
 
   void _recoverResumeDisconnect(String sessionId) {
     // The old socket can close while native resume is being acknowledged.
-    if (!_connected && _state.isPaused) {
+    if (_needsResumeConnection && _state.isPaused) {
       unawaited(_reconnect(sessionId, _connectionGeneration));
     }
   }
