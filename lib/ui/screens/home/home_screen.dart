@@ -2,9 +2,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/l10n/app_strings.dart';
+import '../../../core/platform.dart';
+import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../state/history_controller.dart';
 import '../../../state/settings_controller.dart';
+import '../../../state/sidebar_preview.dart';
 import '../../widgets/app_scaffold.dart';
 import '../../widgets/motion_transition.dart';
 import '../../widgets/state_message.dart';
@@ -70,41 +73,47 @@ class _TranscriptLibraryState extends ConsumerState<TranscriptLibrary> {
   Widget _library(BuildContext context) {
     final page = ref.watch(historyControllerProvider);
     final history = ref.read(historyControllerProvider.notifier);
-    final feed = history.feedForQuery(page);
+    final stored = history.feedForQuery(page);
+    final split = widget.onSelect != null;
+    final preview = split && history.query.isEmpty && stored?.offset == 0
+        ? ref.watch(sidebarPreviewProvider)
+        : null;
+    final feed = preview == null ? stored : stored?.withPreview(preview);
+    final selectedId = feed?.previewId ?? widget.selectedId;
     final strings = ref.watch(stringsProvider);
     final bottom = widget.keyboardVisible
         ? 16.0
         : CaptureDock.clearance(context);
-    final split = widget.onSelect != null;
+    final header = LibraryHeader(
+      title: (count: feed?.totalCount, compact: split),
+      query: history.query,
+      searching: _searching,
+      onSearch: (query) {
+        if (_searching) history.search(query);
+      },
+      onToggleSearch: _searching
+          ? _closeSearch
+          : () => setState(() => _searching = true),
+    );
     return Stack(
       children: [
         Column(
           children: [
+            if (isDesktop) header,
             Expanded(
               child: HistoryScroll(
+                selection: (id: selectedId, preview: feed?.previewId != null),
                 strings: strings,
                 emptyView: _emptyView(strings, history, split),
                 trailingSpace: bottom,
                 slivers: [
-                  SliverToBoxAdapter(
-                    child: LibraryHeader(
-                      title: (count: feed?.totalCount, compact: split),
-                      query: history.query,
-                      searching: _searching,
-                      onSearch: (query) {
-                        if (_searching) history.search(query);
-                      },
-                      onToggleSearch: _searching
-                          ? _closeSearch
-                          : () => setState(() => _searching = true),
-                    ),
-                  ),
+                  if (!isDesktop) SliverToBoxAdapter(child: header),
                   TranscriptHistory(
                     key: ValueKey(history.query.toLowerCase()),
                     feed: feed,
                     history: history,
                     strings: strings,
-                    selectedId: widget.selectedId,
+                    selectedId: selectedId,
                     onSelect: widget.onSelect,
                   ),
                 ],
@@ -112,7 +121,7 @@ class _TranscriptLibraryState extends ConsumerState<TranscriptLibrary> {
             ),
             // A late suggestion must never displace a visible transcript row.
             FeatureTipCard(
-              bottom: bottom,
+              bottom: CaptureDock.clearance(context, forTip: true),
               visible:
                   !_searching &&
                   !widget.keyboardVisible &&
@@ -143,11 +152,11 @@ class _TranscriptLibraryState extends ConsumerState<TranscriptLibrary> {
       return split ? null : HomeEmptyState(title: strings.emptyTitle);
     }
     return StateMessage(
-      icon: Icons.search_off_rounded,
+      icon: AppIcons.searchX,
       title: strings.noResults,
       action: StateAction(
         label: strings.clearFilter,
-        icon: Icons.backspace_outlined,
+        icon: AppIcons.delete,
         onPressed: () => history.search(''),
       ),
     );
@@ -155,7 +164,7 @@ class _TranscriptLibraryState extends ConsumerState<TranscriptLibrary> {
 
   Widget _dock(BuildContext context, AppStrings strings) => Center(
     child: ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: AppTheme.dockWidth),
+      constraints: BoxConstraints(maxWidth: AppTheme.dockWidth),
       child: CaptureDock(
         strings: strings,
         onPickFile: () => pickHomeAudio(context, ref),

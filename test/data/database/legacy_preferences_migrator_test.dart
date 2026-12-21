@@ -346,6 +346,35 @@ final class _InterruptSecondBatch extends QueryInterceptor {
 }
 
 void _registerResumeTest() {
+  test('old staged title keys are rebuilt before publishing', () async {
+    final root = await Directory.systemTemp.createTemp('legacy-index-');
+    addTearDown(() => root.delete(recursive: true));
+    final file = File('${root.path}/notes.db');
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final rows = List.generate(65, (i) => _note('item-$i').toJson());
+    const title = 'Before\u0000Zebra';
+    rows.first['title'] = title;
+    final raw = jsonEncode(rows);
+    await prefs.setString('notes', raw);
+    await _interruptImport(file, prefs, raw);
+    final db = AppDatabase(NativeDatabase(file));
+    addTearDown(db.close);
+    await db.customStatement(
+      'UPDATE legacy_progress SET source = substr(source, 5)',
+    );
+    await db.customStatement(
+      "UPDATE legacy_stage_notes SET title_search = 'before' WHERE id = 'item-0'",
+    );
+    await LegacyPreferencesMigrator(database: db, preferences: prefs).migrate();
+    final repository = NotesRepository(db);
+    expect((await repository.findById('item-0'))?.title, title);
+    for (final query in ['ze', 'zebra']) {
+      final result = await repository.loadHistoryPage(query: query);
+      expect(result.entries.single.id, 'item-0');
+    }
+  });
+
   test(
     'reopening resumes after the last committed batch without replay',
     () async {

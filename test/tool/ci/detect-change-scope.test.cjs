@@ -122,6 +122,8 @@ test('known paths request precisely their relevant checks', () => {
     ['lib/data/models/app_release.dart', ['dart', 'native', 'build', 'editions']],
     ['test/services/updates/github_releases_test.dart', ['dart', 'native', 'build', 'editions']],
     ['test/services/example_test.dart', ['dart']],
+    ['test/desktop/audio_handoff_app.dart', ['dart', 'build']],
+    ['tool/desktop/check_audio_handoff.dart', ['dart', 'build']],
     ['assets/images/example.png', ['dart', 'build']],
     ['docs/privacy-policy.md', ['dart', 'build']],
     ['docs/privacy-policy-en.md', ['dart', 'build']],
@@ -132,6 +134,26 @@ test('known paths request precisely their relevant checks', () => {
   const cache = 'tool/ci/cache-lifecycle/policy.json';
   assert.deepEqual(classifyPaths([cache, 'docs/guide.md']), scope('workflow'));
   assert.deepEqual(classifyPaths([cache, 'lib/main.dart']), scope('workflow', 'dart', 'native', 'build'));
+});
+
+test('known desktop runner and fixture paths retain Dart, audit and both desktop builds', () => {
+  for (const file of [
+    'desktop/pill_motion.h',
+    'linux/runner/shortcut_portal.cc',
+    'linux/com.transcriber.app.desktop',
+    'test/linux/editor_focus_test.cc',
+    'test/linux/editor_session.sh',
+    'test/windows/CMakeLists.txt',
+    'test/windows/editor_test.cpp',
+    'windows/runner/pill_accessibility.cpp',
+    'windows/runner/resources/app_icon.ico',
+  ]) {
+    assert.deepEqual(classifyPaths([file]), scope('dart', 'build'), file);
+  }
+  assert.deepEqual(
+    classifyPaths(['desktop/pill_motion.h', 'lib/services/dictation/dictation_platform.dart']),
+    scope('dart', 'native', 'build'),
+  );
 });
 
 test('shared foundations, unknown paths and incomplete inputs require every check', () => {
@@ -171,6 +193,9 @@ test('shared foundations, unknown paths and incomplete inputs require every chec
     'tool/ci/jvm/sources.txt',
     'README.md',
     'new/config.toml',
+    'desktop/new-config.toml',
+    'linux/flutter/generated_plugins.cmake',
+    'windows/unknown.cmake',
     '',
   ]) {
     assert.deepEqual(classifyPaths([name]), full, name);
@@ -195,6 +220,12 @@ function write(cwd, name, content) {
 function commit(cwd) {
   git(cwd, ['add', '.']);
   git(cwd, ['commit', '-qm', 'test: update fixture']);
+  return git(cwd, ['rev-parse', 'HEAD']);
+}
+
+function merge(cwd, base, head) {
+  git(cwd, ['checkout', '--detach', base]);
+  git(cwd, ['merge', '--no-edit', '--no-ff', head]);
   return git(cwd, ['rev-parse', 'HEAD']);
 }
 
@@ -335,20 +366,25 @@ test('plans bind the checkout and narrow only a modified updater test with optio
   const { cwd, base } = fixture(context);
   write(cwd, 'docs/guide.md', 'Updated\n');
   const head = commit(cwd);
+  assert.throws(() => createChangePlan('pull_request', base, head, cwd), /merge of the event base and head/);
+  const merged = merge(cwd, base, head);
   const plan = createChangePlan('pull_request', base, head, cwd);
-  assert.deepEqual(plan, { ...scope(), base_sha: base, head_sha: head, merge_sha: head });
+  assert.deepEqual(plan, { ...scope(), base_sha: base, head_sha: head, merge_sha: merged });
+  assert.throws(() => createChangePlan('pull_request', head, base, cwd), /in that order/);
+  assert.throws(() => createChangePlan('pull_request', base, 'f'.repeat(40), cwd), /merge of the event/);
   const manual = createChangePlan('workflow_dispatch', undefined, undefined, cwd);
   assert.deepEqual(manual, {
     ...scope('workflow', 'dart', 'jvm', 'native', 'build', 'editions'),
-    base_sha: head,
-    head_sha: head,
-    merge_sha: head,
+    base_sha: merged,
+    head_sha: merged,
+    merge_sha: merged,
   });
   assert.throws(() => createChangePlan('pull_request', '', head, cwd), /valid.*revisions/);
   assert.throws(() => createChangePlan('pull_request', base, head, path.join(cwd, 'missing')));
 
   const updaterTest = 'test/tool/ci/gitleaks-release.test.cjs';
   const full = scope('workflow', 'dart', 'jvm', 'native', 'build', 'editions');
+  git(cwd, ['checkout', 'main']);
   write(cwd, updaterTest, '// New test\n');
   const added = commit(cwd);
   assert.deepEqual(detectChangeScope('pull_request', head, added, cwd), full);
@@ -366,29 +402,37 @@ test('plans bind the checkout and narrow only a modified updater test with optio
   assert.deepEqual(detectChangeScope('pull_request', mixed, commit(cwd), cwd), full);
 });
 
-test('planning CLI cannot emit an unbound plan when comparison revisions are missing', (context) => {
+test('the scope action cannot emit an unbound plan when comparison revisions are missing', (context) => {
   const { cwd } = fixture(context);
-  const script = path.join(__dirname, '../../../tool/ci/detect-change-scope.cjs');
+  const script = path.join(__dirname, '../../../tool/ci/action.cjs');
+  const output = path.join(cwd, 'output');
   const result = childProcess.spawnSync(process.execPath, [script], {
     cwd,
     encoding: 'utf8',
     timeout: 5000,
-    env: { ...process.env, CHANGE_EVENT: 'pull_request', CHANGE_BASE_SHA: '', CHANGE_HEAD_SHA: '' },
+    env: {
+      ...process.env,
+      INPUT_OPERATION: 'scope',
+      GITHUB_OUTPUT: output,
+      CHANGE_EVENT: 'pull_request',
+      CHANGE_BASE_SHA: '',
+      CHANGE_HEAD_SHA: '',
+    },
   });
   assert.equal(result.status, 1);
   assert.equal(result.stdout, '');
+  assert.equal(fs.readFileSync(output, 'utf8'), '');
 });
 
 test('final CI independently proves docs-only from every commit in the PR', (context) => {
   const { cwd, base } = fixture(context);
-  const script = path.join(__dirname, '../../../tool/ci/require-ci-success.cjs');
+  const script = path.join(__dirname, '../../../tool/ci/action.cjs');
   const skippedJobs = Object.fromEntries(
-    ['workflow-lint', 'dart-quality', 'jvm-quality', 'kotlin-quality', 'dependency-audit'].map((name) => [
-      name,
-      { result: 'skipped' },
-    ]),
+    ['workflow-lint', 'dart-quality', 'jvm-quality', 'kotlin-quality', 'desktop', 'dependency-audit'].map(
+      (name) => [name, { result: 'skipped' }],
+    ),
   );
-  function run(head) {
+  function run(head, merged) {
     const outputs = Object.fromEntries(Object.entries(scope()).map(([key, value]) => [key, String(value)]));
     return childProcess.spawnSync(process.execPath, [script], {
       cwd,
@@ -396,14 +440,15 @@ test('final CI independently proves docs-only from every commit in the PR', (con
       timeout: 5000,
       env: {
         ...process.env,
+        INPUT_OPERATION: 'gate',
         CI_EVENT: 'pull_request',
         CI_BASE_SHA: base,
         CI_HEAD_SHA: head,
-        CI_MERGE_SHA: head,
+        CI_MERGE_SHA: merged,
         CI_NEEDS: JSON.stringify({
           changes: {
             result: 'success',
-            outputs: { ...outputs, base_sha: base, head_sha: head, merge_sha: head },
+            outputs: { ...outputs, base_sha: base, head_sha: head, merge_sha: merged },
           },
           ...skippedJobs,
         }),
@@ -411,11 +456,15 @@ test('final CI independently proves docs-only from every commit in the PR', (con
     });
   }
   write(cwd, 'docs/guide.md', 'First documentation change\n');
-  assert.equal(run(commit(cwd)).status, 0);
+  const docsHead = commit(cwd);
+  assert.match(run(docsHead, docsHead).stderr, /merge of the event base and head/);
+  assert.equal(run(docsHead, merge(cwd, base, docsHead)).status, 0);
+  git(cwd, ['checkout', 'main']);
   write(cwd, 'android/app/build.gradle.kts', '// Changes Android build configuration\n');
   commit(cwd);
   write(cwd, 'docs/guide.md', 'Only docs in the last PR commit\n');
-  const forged = run(commit(cwd));
+  const mixedHead = commit(cwd);
+  const forged = run(mixedHead, merge(cwd, base, mixedHead));
   assert.equal(forged.status, 1);
   assert.match(forged.stderr, /docs_only differs from the recomputed change scope/);
 });

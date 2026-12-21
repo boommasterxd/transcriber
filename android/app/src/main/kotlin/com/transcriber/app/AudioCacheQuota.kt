@@ -2,6 +2,7 @@ package com.transcriber.app
 
 import java.io.File
 import java.io.IOException
+import java.util.TreeSet
 
 /** Shared by every Flutter engine. Call all filesystem operations on worker threads. */
 internal class AudioCacheQuota(private val maximumBytes: Long = defaultMaximumBytes) {
@@ -114,21 +115,20 @@ internal class AudioCacheQuota(private val maximumBytes: Long = defaultMaximumBy
         // Snapshot reservations before stat calls. A writer finishing during the
         // scan can only make the snapshot more conservative.
         val remaining = leases.values.associate { it.file to if (it.writing) it.maximum else 0L }.toMutableMap()
-        val eligible = mutableListOf<CacheEntry>()
+        val usage = Usage(owner.paths)
         val expiredBefore = System.currentTimeMillis() - temporaryTtlMillis
-        var used = 0L
-        for (file in owner.paths.files()) {
+        owner.paths.forEachFile { file ->
             val reserved = remaining.remove(file)
             val size = file.length()
             if (reserved == null) {
                 val modified = file.lastModified()
-                if (modified < expiredBefore && AudioCachePaths.delete(file)) continue
-                eligible.add(CacheEntry(file, size, modified))
+                if (modified < expiredBefore && AudioCachePaths.delete(file)) return@forEachFile
+                usage.consider(CacheEntry(file, size, modified))
             }
-            used += maxOf(size, reserved ?: 0L)
+            usage.used += maxOf(size, reserved ?: 0L)
         }
-        used += remaining.values.sum()
-        return Usage(used, eligible)
+        usage.used += remaining.values.sum()
+        return usage
     }
 
     private fun retryPendingDiscards() {
@@ -150,14 +150,41 @@ internal class AudioCacheQuota(private val maximumBytes: Long = defaultMaximumBy
         false
     }
 
-    private class Usage(private var used: Long, private val eligible: List<CacheEntry>) {
+    private inner class Usage(private val paths: AudioCachePaths) {
+        var used = 0L
+        private val order = compareBy<CacheEntry> { it.modified }.thenBy { it.file.path }
+        private val oldest = TreeSet(order)
+        private var more = false
+
+        fun consider(entry: CacheEntry) {
+            if (oldest.size == evictionBatchSize) {
+                more = true
+                if (order.compare(entry, oldest.last()) >= 0) return
+                oldest.pollLast()
+            }
+            oldest.add(entry)
+        }
+
         fun reclaim(target: Long): Long {
-            if (used <= target) return used
-            for (entry in eligible.sortedBy { it.modified }) {
+            while (used > target && oldest.isNotEmpty()) {
+                val entry = oldest.first()
+                oldest.remove(entry)
                 if (AudioCachePaths.delete(entry.file)) used -= entry.size
-                if (used <= target) break
+                if (used > target && oldest.isEmpty() && more) refill(entry)
             }
             return used
+        }
+
+        // The quota lock keeps leases stable. Advance past failed deletions
+        // too, even when every file in a batch has the same timestamp.
+        private fun refill(after: CacheEntry) {
+            more = false
+            paths.forEachFile { file ->
+                if (file !in leases) {
+                    val entry = CacheEntry(file, file.length(), file.lastModified())
+                    if (order.compare(entry, after) > 0) consider(entry)
+                }
+            }
         }
     }
 
@@ -167,6 +194,7 @@ internal class AudioCacheQuota(private val maximumBytes: Long = defaultMaximumBy
         private const val defaultMaximumBytes = 512L * 1024 * 1024
         private const val maximumReservationBytes = 250L * 1024 * 1024
         private const val maximumDiscardRetries = 16
+        private const val evictionBatchSize = 256
         private const val temporaryTtlMillis = 24L * 60 * 60 * 1000
         val shared = AudioCacheQuota()
     }

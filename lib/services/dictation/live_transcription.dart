@@ -71,7 +71,7 @@ class LiveTranscriptionConfig {
     required String modelId,
     required this.credentials,
     required this.languageCode,
-    this.requireFinalSegments = false,
+    this.pill = false,
     this.speech = const SpeechPreferences(),
   }) : fileId = modelId,
        target = null,
@@ -89,9 +89,12 @@ class LiveTranscriptionConfig {
           ? DictationCredentials(source.apiKey)
           : source.credentials,
       languageCode = source.languageCode,
-      requireFinalSegments = source.requireFinalSegments,
+      pill = source.pill,
       speech = inspectSetup && source.speech.words.isNotEmpty
-          ? SpeechPreferences(dictation: source.speech.dictation)
+          ? SpeechPreferences(
+              cleanup: CleanupModes(dictation: source.speech.dictation),
+              format: source.speech.format,
+            )
           : source.speech;
 
   final RemoteProviderId provider;
@@ -103,7 +106,7 @@ class LiveTranscriptionConfig {
   final DictationCredentials credentials;
   String get apiKey => credentials.transcription;
   final String? languageCode;
-  final bool requireFinalSegments;
+  final bool pill;
   final SpeechPreferences speech;
 
   DictationMode get mode =>
@@ -112,7 +115,7 @@ class LiveTranscriptionConfig {
   DictationProfile get profile => (
     language: languageCode,
     cleanup: speech.dictation,
-    pill: requireFinalSegments,
+    pill: pill,
     vocabulary: speech.words.isNotEmpty,
   );
 
@@ -122,15 +125,15 @@ class LiveTranscriptionConfig {
     required void Function(DictationFeature) record,
   }) => LiveTranscriptionConfig._resolved(this, endpoint, inspect, record);
 
-  // SMART revises the full transcript on each turn. Only a keyboard with
-  // an editable composing range can apply those revisions safely.
+  // Each SMART final replaces this connection's document, even an empty one.
   bool get smartTranscript =>
       provider == RemoteProviderId.google &&
-      (target?.smart ?? (mode == DictationMode.live)) &&
-      !requireFinalSegments &&
-      speech.dictation == CleanupMode.automatic;
+      mode.streamsAudio &&
+      speech.dictation.useSmartRecognition;
 
-  int get sampleRate =>
+  int get sampleRate => captureRate(provider, mode);
+
+  static int captureRate(RemoteProviderId provider, DictationMode mode) =>
       mode.streamsAudio && provider == RemoteProviderId.openai ? 24000 : 16000;
 }
 
@@ -175,3 +178,13 @@ abstract interface class LiveTranscriptionClient {
 typedef LiveTranscriptionClientFactory = LiveTranscriptionClient Function(
   LiveTranscriptionConfig config,
 );
+
+/// A burst of locally buffered audio must not exhaust the socket send queue.
+abstract interface class AudioBackpressure {
+  Future<void> get writesDrained;
+}
+
+Future<void> drainLiveAudio(LiveTranscriptionClient client) =>
+    client is AudioBackpressure
+    ? (client as AudioBackpressure).writesDrained
+    : Future.value();

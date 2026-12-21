@@ -2,10 +2,12 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
+import '../../data/catalog/remote_catalog.dart';
 import '../../data/models/processing_speed.dart'
     show RemoteStage, supportsSpeed;
 import '../../data/models/remote_provider.dart';
 import '../../data/models/transcription_result.dart';
+import '../audio/lossless_wave.dart';
 import '../service_exceptions.dart';
 import 'gemini_interaction.dart';
 import 'gemini_upload_uri.dart';
@@ -132,17 +134,27 @@ class GoogleClient
     if (!ProviderModelCapabilities.isGeminiTranscriptionModel(modelId, const {
       'generateContent',
     })) {
-      throw const RemoteApiException(
-        'The selected Gemini model does not support audio transcription.',
-      );
+      throw const RemoteApiException.unsupportedModel();
     }
 
     final length = await file.validate(cancellation: cancellation);
     cancellation?.throwIfCancelled();
     if (_closed) throw StateError('The Gemini client is closed.');
-    // Bound the extra Base64 traffic to 342 KiB. Large files stay binary.
-    if (length <= 1024 * 1024) {
-      return _interact(file, length, modelId, languageCode, cancellation);
+    // Four MiB remains below the total inline limit even after Base64.
+    final upload = await file.prepareLossless(
+      length,
+      FlacTarget.inline,
+      cancellation,
+    );
+    if (_closed) throw StateError('The Gemini client is closed.');
+    if (upload.length <= FlacTarget.inline.maxOutput) {
+      return _interact(
+        upload.audio,
+        upload.length,
+        modelId,
+        languageCode,
+        cancellation,
+      );
     }
     _fileCleanup.reserve();
     String? uploadedName;
@@ -311,13 +323,15 @@ class GoogleClient
   ) async {
     var state = initialState ?? 'PROCESSING';
     final stopwatch = Stopwatch()..start();
-    // Probe early for near-ready uploads, then back off to the normal cadence.
+    // The upload can be ready almost immediately. Spend at most one extra
+    // status read near the start, then retain the normal two-second cadence.
     var probes = 0;
     while (state == 'PROCESSING') {
       var remaining = _remainingPollTime(stopwatch);
       final interval = switch (probes++) {
-        0 => pollInterval ~/ 4,
-        1 => pollInterval ~/ 2,
+        0 => pollInterval ~/ 16,
+        1 => pollInterval ~/ 4,
+        2 => pollInterval ~/ 2,
         _ => pollInterval,
       };
       await waitForRemotePoll(
@@ -350,7 +364,7 @@ class GoogleClient
   Duration _remainingPollTime(Stopwatch stopwatch) {
     final remaining = pollTimeout - stopwatch.elapsed;
     if (remaining <= Duration.zero) {
-      throw const RemoteApiException('Gemini file processing timed out.');
+      throw const RemoteApiException.timeout();
     }
     return remaining;
   }
@@ -449,6 +463,7 @@ class GoogleClient
   }
 
   bool _supportsThinkingLevel(String modelId) {
+    if (modelId == RemoteCatalog.geminiHelium) return true;
     final match = RegExp(r'^gemini-(\d+)').firstMatch(modelId.toLowerCase());
     final major = match == null ? null : int.tryParse(match.group(1)!);
     return major != null && major >= 3;

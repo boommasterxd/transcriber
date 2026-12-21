@@ -8,103 +8,120 @@ class ImeEditorContext(
     private val service: TranscriberInputMethodService,
 ) : DictationEditor {
     private val gate = EditorSessionGate()
-    private var visible = false
-    private var composition: Pair<InputConnection, Int>? = null
-    private var compositionConfirmed = false
-    private var draft: String? = null
+    private var startedField: Field? = null
+    private var connectionAtStart: InputConnection? = null
+    var visible = false
+        set(value) {
+            field = value
+            gate.setVisible(value)
+        }
 
-    private var safeSelection = true
+    private var draft: ImeDraft? = null
+    internal val confirmedCaret: Int? get() = draft?.confirmedCaret
+    private val canWrite: Boolean get() = draft?.intact ?: safeSelection
+    private var safeSelection = false
+    internal var hasSelection: Boolean? = null
     private var anchor = -1
-    private val pendingLengths = ArrayDeque<Int>()
 
     override val sessionId: String
         get() = gate.sessionId
 
+    override val canInsert: Boolean
+        get() = safeSelection && draft == null
+
+    internal val activeConnection: InputConnection?
+        get() = service.currentInputConnection?.takeIf { it === connectionAtStart }
+
     fun start(editorInfo: EditorInfo?) {
         clearComposition()
-        safeSelection = editorInfo?.initialSelStart == editorInfo?.initialSelEnd
+        startedField = editorInfo?.identity()
+        connectionAtStart = service.currentInputConnection
+        safeSelection = EditorFieldPolicy.hasCaret(editorInfo)
+        hasSelection = selectionAt(editorInfo?.initialSelStart ?: -1, editorInfo?.initialSelEnd ?: -1)
         anchor = editorInfo?.initialSelStart ?: -1
-        pendingLengths.clear()
         gate.startEditor(EditorFieldPolicy.isSupported(editorInfo))
     }
 
-    fun setVisible(isVisible: Boolean) {
-        visible = isVisible
-        gate.setVisible(isVisible)
+    // Android can restart input in the same editor while the microphone opens.
+    // Never carry a composing range across a restart: EditorInfo has no span ID.
+    fun refresh(info: EditorInfo?): Boolean {
+        val current = info?.identity() ?: return false
+        val connection = service.currentInputConnection
+        val unchanged = current == startedField && info.initialSelStart == anchor
+        val attached = connection != null && (connection === connectionAtStart || current.hasStableId)
+        val eligible = gate.accepts(sessionId) && canInsert && EditorFieldPolicy.isSupported(info)
+        val keep = eligible && unchanged && attached && EditorFieldPolicy.hasCaret(info)
+        if (keep) connectionAtStart = connection
+        return keep
     }
 
     override fun invalidate() {
         clearComposition()
+        safeSelection = false
+        hasSelection = null
         visible = false
+        connectionAtStart = null
+        startedField = null
         gate.invalidate()
     }
 
     override fun write(text: String, composing: Boolean): Boolean {
-        val connection = service.currentInputConnection ?: return false
-        return if (composing) setComposition(connection, text) else commitComposition(connection, text)
+        val connection = activeConnection ?: return false
+        hasSelection = null
+        return when {
+            !canWrite -> false
+            draft == null && text.isEmpty() -> true
+            // A previous keyboard or take may have left a composing span.
+            // Close it in place before starting our own range at the caret.
+            draft == null && !connection.finishComposingText() -> false
+            composing -> setComposition(connection, text)
+            else -> commitComposition(connection, text)
+        }
     }
 
     fun setComposition(connection: InputConnection, text: String): Boolean {
-        if (!safeSelection || !composition.belongsTo(connection)) return false
-        val changed = connection.setComposingText(text, 1)
-        if (changed) {
-            composition = if (text.isEmpty()) null else connection to text.length
-            draft = text.takeIf { it.isNotEmpty() }
-            if (pendingLengths.size == MAX_PENDING) pendingLengths.removeFirst()
-            pendingLengths.addLast(text.length)
-            compositionConfirmed = false
-        }
+        val current = draft ?: ImeDraft(connection, anchor)
+        if (!canWrite || current.connection !== connection) return false
+        val changed = current.replace(text)
+        if (changed) draft = current.takeIf { text.isNotEmpty() }
         return changed
     }
 
     fun commitComposition(connection: InputConnection, text: String): Boolean {
-        if (!safeSelection || !composition.belongsTo(connection)) return false
-        // The host may have already finalized our last composing update.
-        // Finishing it in place cannot append a duplicate of the same words.
-        val changed = if (draft == text) connection.finishComposingText() else connection.commitText(text, 1)
-        if (changed) {
-            draft = null
-            composition = null
-            pendingLengths.clear()
-            anchor = -1
-        }
-        return changed
+        val current = draft
+        if (!canWrite || current != null && current.connection !== connection) return false
+        // A final write consumes ownership even if the host declines it.
+        // Cleanup must never delete text after an uncertain delivery.
+        draft = null
+        anchor = -1
+        safeSelection = true
+        return current?.commit(text) ?: connection.commitText(text, 1)
     }
 
     override fun clearComposition(): Boolean {
+        val current = draft ?: return false
+        val confirmed = confirmedCaret != null
         draft = null
-        val (connection) = composition ?: return false
-        composition = null
-        pendingLengths.clear()
-        anchor = -1
-        val confirmed = compositionConfirmed
-        compositionConfirmed = false
-        val cleared = confirmed && connection.setComposingText("", 1)
-        if (cleared) connection.finishComposingText()
+        hasSelection = null
+        if (current.intact) {
+            anchor = -1
+            safeSelection = true
+        }
+        val cleared = confirmed && current.connection.setComposingText("", 1)
+        if (cleared) current.connection.finishComposingText()
         return cleared
     }
 
     fun updateSelection(selectionStart: Int, selectionEnd: Int, candidatesStart: Int, candidatesEnd: Int) {
-        val collapsed = selectionStart >= 0 && selectionStart == selectionEnd
-        val expected = composition?.second
-        if (expected == null) {
-            safeSelection = collapsed && candidatesStart < 0 && candidatesEnd < 0
-            anchor = selectionStart
-            return
-        }
-        // Android may acknowledge several drafts at once. A moved cursor,
-        // unrelated span or lost composition must never become our edit target.
-        val length = candidatesEnd - candidatesStart
-        if (anchor < 0) anchor = candidatesStart
-        safeSelection = safeSelection && collapsed && candidatesStart >= 0 &&
-            candidatesStart == anchor && selectionEnd == candidatesEnd &&
-            (length == expected || length in pendingLengths)
-        compositionConfirmed = safeSelection && length == expected
-        if (compositionConfirmed) pendingLengths.clear()
-    }
-
-    private companion object {
-        const val MAX_PENDING = 32
+        val noCandidates = candidatesStart < 0 && candidatesEnd < 0
+        val selected = selectionAt(selectionStart, selectionEnd)
+        val caret = selectionStart.takeIf { selected == false }
+        hasSelection = selected.takeIf { draft == null && noCandidates }
+        // A plain caret can be used after cleanup, even when the previous
+        // take lost its range and Android sends no further selection events.
+        safeSelection = noCandidates && caret != null
+        anchor = caret ?: -1
+        draft?.observe(caret, candidatesStart, candidatesEnd)
     }
 
     override fun accepts(candidate: String?): Boolean =
@@ -122,5 +139,66 @@ class ImeEditorContext(
     }
 }
 
-private fun Pair<InputConnection, Int>?.belongsTo(connection: InputConnection): Boolean =
-    this == null || first === connection
+private fun selectionAt(start: Int, end: Int): Boolean? =
+    if (start >= 0 && end >= 0) start != end else null
+
+/** Owns exactly one composing span. A lost span stays lost for this take. */
+private class ImeDraft(val connection: InputConnection, private var start: Int) {
+    private val pendingLengths = ArrayDeque<Int>()
+    private var text = ""
+    var intact = true
+        private set
+    var confirmedCaret: Int? = null
+        private set
+
+    fun replace(next: String): Boolean {
+        if (!connection.setComposingText(next, 1)) return false
+        // A tap on the previous revision can arrive before its replacement
+        // is acknowledged. Only the newest length permits deleting the span.
+        if (text.isNotEmpty() && text.length != next.length) {
+            if (pendingLengths.size == MAX_PENDING) pendingLengths.removeFirst()
+            pendingLengths.addLast(text.length)
+        }
+        text = next
+        confirmedCaret = null
+        return true
+    }
+
+    fun observe(caret: Int?, from: Int, to: Int) {
+        // A cursor can be inside or outside the range without changing it.
+        if (start < 0 && caret == to) start = from
+        val length = to - from
+        intact = intact && caret != null && from >= 0 && from == start &&
+            (length == text.length || length in pendingLengths)
+        confirmedCaret = caret.takeIf { intact && length == text.length }
+        if (confirmedCaret != null) pendingLengths.clear()
+    }
+
+    fun commit(finalText: String): Boolean {
+        if (finalText != text) return connection.commitText(finalText, 1)
+        // Finishing in place avoids duplicating words the host already kept.
+        // Unlike commitText it leaves a displaced cursor where the user tapped.
+        val end = start + text.length
+        val moved = confirmedCaret?.let { it != end } == true
+        val finished = connection.finishComposingText()
+        if (finished && moved) {
+            try {
+                connection.setSelection(end, end)
+            } catch (_: RuntimeException) {
+                // The editor can detach after it accepted the final text.
+            }
+        }
+        return finished
+    }
+
+    private companion object {
+        const val MAX_PENDING = 32
+    }
+}
+
+// Snapshot scalar metadata only. EditorInfo itself can contain surrounding text.
+private data class Field(val owner: String?, val id: Int, val name: String?, val type: Int) {
+    val hasStableId: Boolean get() = !owner.isNullOrBlank() && id > 0
+}
+
+private fun EditorInfo.identity() = Field(packageName, fieldId, fieldName, inputType)

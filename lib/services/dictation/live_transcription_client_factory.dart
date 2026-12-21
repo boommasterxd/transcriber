@@ -25,9 +25,8 @@ LiveTranscriptionClient createLiveTranscriptionClient(
   if (config.smartTranscript) return client;
   final speech = config.speech;
   final cleanupAvailable =
-      speech.dictation == CleanupMode.automatic ||
-      (speech.dictation == CleanupMode.advanced &&
-          speech.editor != null &&
-          config.credentials.cleanup.isNotEmpty);
+      speech.dictation == CleanupMode.advanced &&
+      speech.editor != null &&
+      config.credentials.cleanup.isNotEmpty;
   return cleanupAvailable ? CleanDictationClient(client, config) : client;
 }

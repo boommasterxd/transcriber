@@ -25,14 +25,10 @@ final class RemoteRequestOperation {
     final removeListener = cancellation?.listen(
       () => _fail(const RemoteRequestCancelledException()),
     );
-    final timer = Timer(timeout, () {
-      _fail(
-        const RemoteApiException(
-          'Request timed out - the provider did not respond in time. '
-          'Check your connection and try again.',
-        ),
-      );
-    });
+    final timer = Timer(
+      timeout,
+      () => _fail(const RemoteApiException.timeout()),
+    );
     unawaited(_send());
     try {
       return await _result.future;

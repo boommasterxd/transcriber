@@ -23,11 +23,14 @@ internal class PillEditor(
     override val sessionId: String
         get() = gate.sessionId
 
+    override val canInsert: Boolean
+        get() = safeSelection
+
     val visible: Boolean
         get() = gate.accepts(sessionId)
 
     fun begin(attribute: EditorInfo): Boolean {
-        safeSelection = attribute.initialSelStart == attribute.initialSelEnd
+        safeSelection = EditorFieldPolicy.hasCaret(attribute)
         active = EditorFieldPolicy.isSupported(attribute) && allowed()
         return active
     }

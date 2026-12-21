@@ -15,6 +15,7 @@ import 'notes_controller.dart';
 import 'providers.dart';
 import 'settings_controller.dart';
 
+part 'processing_setup.dart';
 part 'processing_state.dart';
 
 /// Runs the [ProcessingPipeline] and exposes progress for the processing screen.
@@ -42,6 +43,9 @@ class ProcessingController extends Notifier<ProcessingState> {
   }
 
   bool isOwnedBy(Object owner) => identical(owner, _owner);
+
+  bool hasSaved(ManagedAudioFile audio) =>
+      _committed && state.isDone && identical(_input?.audio, audio);
 
   /// Runs the pipeline. When [save] is false the finished note is exposed via
   /// [ProcessingState.result] but NOT persisted. The share overlay shows it as
@@ -146,14 +150,19 @@ class ProcessingController extends Notifier<ProcessingState> {
         await _discardCancelledRun(input);
         return;
       }
-      final note = retryNote ?? await _process(input, cancellation);
+      final note = retryNote ?? await _process(input, cancellation, save);
       _pendingNote = note;
       if (_discardRequested) {
         await _discardCancelledRun(input);
         return;
       }
       final result = save
-          ? await _save(note, input, finishWhenDiscarded: false)
+          ? await _save(
+              note,
+              input,
+              finishWhenDiscarded: false,
+              prepared: retryNote == null ? _stagedAudio : null,
+            )
           : _withAudio(note, input.audio);
       if (_discardRequested) {
         await _discardCancelledRun(input);
@@ -196,56 +205,85 @@ class ProcessingController extends Notifier<ProcessingState> {
   Future<TranscriptNote> _process(
     ProcessingInput input,
     RemoteCancellation cancellation,
+    bool save,
   ) async {
-    cancellation.throwIfCancelled();
-    final settings =
-        input.settings ??
-        await ref.read(settingsControllerProvider.notifier).readCurrent();
-    cancellation.throwIfCancelled();
-    _processingSettings = settings;
-    _retainAudio = !settings.autoDeleteAudio;
-    state = state.copyWith(settings: settings);
-    final speech =
-        (input.approvedSpeech ??
-                await ref.read(settingsRepositoryProvider).speechPreferences())
-            .forProvider(settings.asrProvider);
-    cancellation.throwIfCancelled();
-    final editor = speech.recordings == CleanupMode.advanced
-        ? speech.editor
-        : null;
-    final credentials = await _credentialsFor(settings, editor);
-    cancellation.throwIfCancelled();
-    state = state.copyWith(
-      progress: (
-        step: ProcessingStep.transcribing,
-        editor: credentials.editorApiKey.trim().isEmpty ? null : editor,
-      ),
-    );
-    return ref
-        .read(processingPipelineProvider)
-        .process(
-          ProcessingRequest(
-            input: input,
-            settings: settings,
-            credentials: credentials,
-            speech: speech,
-          ),
-          callbacks: ProcessingCallbacks(
-            onStep: _updateStep,
-            onTranscript: (note) => _publishTranscript(note, cancellation),
-            cancellation: cancellation,
-          ),
-        );
+    Future<ProcessingRequest> prepare() async {
+      final request = await _prepareRequest(ref, input, cancellation, (
+        settings,
+      ) {
+        _processingSettings = settings;
+        _retainAudio = !settings.autoDeleteAudio;
+        state = state.copyWith(settings: settings);
+      });
+      cancellation.throwIfCancelled();
+      state = state._transcribing(request);
+      return request;
+    }
+
+    final pipeline = ref.read(processingPipelineProvider);
+    Future<StagedAudioRetention>? copy;
+    void preview(TranscriptNote note) {
+      if (!ref.mounted ||
+          _discardRequested ||
+          !identical(_runCancellation, cancellation)) {
+        return;
+      }
+      state = ProcessingState.summarizing(state, note, previewInLibrary: save);
+      // Only a private working copy for an automatic save can be staged
+      // early. A share preview must wait for an explicit Save.
+      if (save &&
+          _retainAudio &&
+          !_discardRequested &&
+          input.audio.ownership == AudioOwnership.temporary) {
+        final pending = _prepareRetainedAudio(input.audio);
+        // A fast disk failure must wait for the summary, so a save retry
+        // can reuse the complete result without another paid request.
+        pending.ignore();
+        copy = pending;
+      }
+    }
+
+    late final TranscriptNote result;
+    try {
+      result = await pipeline.process(
+        input,
+        prepare: prepare,
+        callbacks: ProcessingCallbacks(
+          onStep: _updateStep,
+          onTranscript: preview,
+          cancellation: cancellation,
+        ),
+      );
+    } catch (_) {
+      // A replacement or discard must not race a worker reading the source.
+      await copy?.then<void>((_) {}, onError: (Object _) {});
+      rethrow;
+    }
+    if (copy == null) return result;
+    try {
+      await copy;
+    } catch (_) {
+      _pendingNote = result;
+      _persistencePending = true;
+      rethrow;
+    }
+    return result;
   }
 
   Future<TranscriptNote> _save(
     TranscriptNote note,
     ProcessingInput input, {
     required bool finishWhenDiscarded,
+    StagedAudioRetention? prepared,
   }) async {
     _persistencePending = true;
     if (!_committed) {
-      final saved = await _persist(note, input.audio, finishWhenDiscarded);
+      final saved = await _persist(
+        note,
+        input.audio,
+        finishWhenDiscarded,
+        prepared,
+      );
       if (saved == null) return note;
       _pendingNote = saved;
       _stagedAudio = null;
@@ -260,6 +298,7 @@ class ProcessingController extends Notifier<ProcessingState> {
     TranscriptNote note,
     ManagedAudioFile source,
     bool finishWhenDiscarded,
+    StagedAudioRetention? prepared,
   ) async {
     final notes = ref.read(notesControllerProvider.notifier);
     if (!_retainAudio || source.ownership == AudioOwnership.retained) {
@@ -267,7 +306,7 @@ class ProcessingController extends Notifier<ProcessingState> {
       await notes.add(saved);
       return saved;
     }
-    final staged = await _prepareRetainedAudio(source);
+    final staged = prepared ?? await _prepareRetainedAudio(source);
     if (_discardRequested && !finishWhenDiscarded) return null;
     final saved = _withAudio(note, staged.destination);
     await notes.addWithStagedAudio(saved, staged.promote);
@@ -276,60 +315,20 @@ class ProcessingController extends Notifier<ProcessingState> {
 
   Future<StagedAudioRetention> _prepareRetainedAudio(
     ManagedAudioFile source,
-  ) async {
-    final manager = ref.read(audioCacheManagerProvider)..markActive(source);
-    try {
-      final previous = _stagedAudio;
-      if (previous != null) {
-        await previous.prepare();
-        return previous;
-      }
-      return _stagedAudio = await manager.stageRetention(source);
-    } finally {
-      manager.markInactive(source);
-    }
-  }
+  ) async => _stagedAudio = await _stageAudio(
+    ref.read(audioCacheManagerProvider),
+    source,
+    _stagedAudio,
+  );
 
   TranscriptNote _withAudio(TranscriptNote note, ManagedAudioFile audio) =>
       _retainAudio
       ? note.copyWith(audioPath: audio.path, audioOwnership: audio.ownership)
       : note;
 
-  Future<ProcessingCredentials> _credentialsFor(
-    AppSettings settings,
-    CleanupEditor? editor,
-  ) async {
-    final connections = ref.read(connectionsControllerProvider.notifier);
-    final editorProvider = editor?.provider;
-    final providers = <RemoteProviderId>{
-      settings.asrProvider,
-      if (settings.summarizeEnabled) settings.summaryProvider,
-      ?editorProvider,
-    };
-    final keys = Map.fromIterables(
-      providers,
-      await Future.wait(providers.map(connections.apiKey)),
-    );
-    return ProcessingCredentials(
-      asrApiKey: keys[settings.asrProvider]!,
-      summaryApiKey: settings.summarizeEnabled
-          ? keys[settings.summaryProvider]!
-          : '',
-      editorApiKey: keys[editorProvider] ?? '',
-    );
-  }
-
   void _updateStep(ProcessingStep step) {
     if (ref.mounted && !_discardRequested && state.step != step) {
       state = state.copyWith(progress: (step: step, editor: state.editor));
-    }
-  }
-
-  void _publishTranscript(TranscriptNote note, RemoteCancellation token) {
-    if (ref.mounted &&
-        !_discardRequested &&
-        identical(_runCancellation, token)) {
-      state = ProcessingState.summarizing(state, note);
     }
   }
 
@@ -413,7 +412,7 @@ class ProcessingController extends Notifier<ProcessingState> {
     }
   }
 
-  /// Cancels unfinished work and waits for the dedicated share engine to drain.
+  /// Cancels unfinished work and waits for any commit before storage closes.
   Future<void> close() async {
     _closing = true;
     final running = _runOperation;
@@ -458,6 +457,7 @@ class ProcessingController extends Notifier<ProcessingState> {
     }
     if (_runOperation != null) {
       _discardRequested = true;
+      if (state.preview != null) state = state.copyWith();
       _runCancellation?.cancel();
       return;
     }

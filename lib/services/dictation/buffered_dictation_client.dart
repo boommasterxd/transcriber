@@ -5,12 +5,15 @@ import 'dart:typed_data';
 
 import '../../data/models/remote_provider.dart';
 import '../../data/models/speech_preferences.dart';
+import '../audio/lossless_wave.dart';
 import '../audio/recording_limits.dart';
+import '../audio/wave_header.dart';
 import '../remote/provider_model_capabilities.dart';
 import '../remote/remote_api_client.dart';
 import '../remote/remote_client_factory.dart';
 import '../service_exceptions.dart';
 import '../transcription/text_cleanup.dart';
+import 'dictation_timing.dart';
 import 'live_failure_classifier.dart';
 import 'live_transcription.dart';
 
@@ -90,21 +93,30 @@ final class BufferedDictationClient implements LiveTranscriptionClient {
         _wave(),
         _length + RecordingLimits.headerBytes,
         speech: _config.speech,
+        encode: _config.sampleRate == 16000
+            ? (target) => losslessPcm(_pages, _length, target: target)
+            : null,
       );
-      final result = await client.transcribeAudio(
-        audio,
-        modelId: _config.modelId,
-        languageCode: _config.languageCode?.split('-').first,
-        cancellation: _cancellation,
+      final result = await DictationTiming.transcription.measure(
+        () => client.transcribeAudio(
+          audio,
+          modelId: _config.modelId,
+          languageCode: _config.languageCode?.split('-').first,
+          cancellation: _cancellation,
+        ),
       );
       if (_closed) return;
       final text = result.text.trim();
-      if (text.isEmpty ||
-          text.length > LiveTranscriptionLimits.maximumTranscriptCharacters) {
+      if (text.isEmpty) return;
+      if (text.length > LiveTranscriptionLimits.maximumTranscriptCharacters) {
         throw const LiveConnectionException('provider_rejected');
       }
-      final cleaned = await _clean(text, clients);
+      final cleaned = await DictationTiming.cleanup.measure(
+        () => _clean(text, clients),
+      );
       if (!_closed) _events.add(LiveTranscriptionFinal(cleaned));
+    } on EmptyTranscriptException {
+      return;
     } on RemoteApiException catch (error) {
       throw LiveConnectionException(
         classifyProviderFailure(code: error.statusCode),
@@ -123,10 +135,6 @@ final class BufferedDictationClient implements LiveTranscriptionClient {
 
   Future<String> _clean(String text, RemoteClientScope clients) async {
     final speech = _config.speech;
-    if (speech.dictation == CleanupMode.automatic) {
-      final cleaned = await TextCleanup.cleanRecording(text);
-      return cleaned.isEmpty ? text : cleaned;
-    }
     final editor = speech.editor;
     final key = _config.credentials.cleanup;
     if (speech.dictation != CleanupMode.advanced ||
@@ -143,7 +151,7 @@ final class BufferedDictationClient implements LiveTranscriptionClient {
   Stream<List<int>> _wave() async* {
     _cancellation.throwIfCancelled();
     var remaining = _length;
-    yield _waveHeader(remaining, _config.sampleRate);
+    yield waveHeader(remaining, _config.sampleRate);
     while (remaining > 0) {
       _cancellation.throwIfCancelled();
       final page = _pages.removeFirst();
@@ -162,22 +170,4 @@ final class BufferedDictationClient implements LiveTranscriptionClient {
     _pages.clear();
     await _events.close();
   }
-}
-
-Uint8List _waveHeader(int length, int rate) {
-  final header = ByteData(RecordingLimits.headerBytes)
-    ..setUint32(0, 0x52494646) // RIFF
-    ..setUint32(4, length + 36, Endian.little)
-    ..setUint32(8, 0x57415645) // WAVE
-    ..setUint32(12, 0x666d7420) // fmt
-    ..setUint32(16, 16, Endian.little)
-    ..setUint16(20, 1, Endian.little)
-    ..setUint16(22, 1, Endian.little)
-    ..setUint32(24, rate, Endian.little)
-    ..setUint32(28, rate * 2, Endian.little)
-    ..setUint16(32, 2, Endian.little)
-    ..setUint16(34, 16, Endian.little)
-    ..setUint32(36, 0x64617461) // data
-    ..setUint32(40, length, Endian.little);
-  return header.buffer.asUint8List();
 }

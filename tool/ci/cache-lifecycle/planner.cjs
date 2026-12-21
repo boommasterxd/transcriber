@@ -101,7 +101,8 @@ function validatePolicy(value) {
   }
   for (const raw of settings.retiredPrefixes) {
     const retired = object(raw);
-    if (!/^[\w.-]{8,}-$/.test(text(retired.prefix)) || !families[text(retired.replacement)]) {
+    const pattern = retired.exact === true ? /^[\w.-]{8,}$/ : /^[\w.-]{8,}-$/;
+    if (!pattern.test(text(retired.prefix)) || !families[text(retired.replacement)]) {
       throw new Error("Invalid retired namespace mapping");
     }
   }
@@ -193,7 +194,9 @@ function replacements(caches, receipts, rules) {
       }
       const obsolete = entry.version === replacement.version && entry.key.startsWith(prefix);
       const retired = rules.retiredPrefixes.some(
-        (record) => record.replacement === receipt.family && entry.key.startsWith(record.prefix),
+        (record) =>
+          record.replacement === receipt.family &&
+          (record.exact === true ? entry.key === record.prefix : entry.key.startsWith(record.prefix)),
       );
       if (obsolete || retired) {
         result.push({

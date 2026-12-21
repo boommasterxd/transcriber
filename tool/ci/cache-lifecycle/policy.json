@@ -25,12 +25,14 @@
     "detekt": "deps-v1-",
     "gradle": "deps-v1-",
     "flutter-sdk": "deps-v1-",
+    "flutter-sdk-windows": "deps-v1-Windows-X64-flutter-",
     "ndk": "android-ndk-v1-"
   },
   "codeqlWorkflows": [
     { "name": "CodeQL", "path": ".github/workflows/codeql.yml" }
   ],
   "retiredPrefixes": [
+    { "prefix": "android-ndk-v1-Linux-X64-28.0.13004108-28.2.13676358", "exact": true, "replacement": "ndk" },
     { "prefix": "flutter-action-setup-flutter-sdk-", "replacement": "flutter-sdk" },
     { "prefix": "flutter-action-setup-flutter-pub-", "replacement": "pub" },
     { "prefix": "codeql-dependencies-1-Linux-java-", "replacement": "gradle" }

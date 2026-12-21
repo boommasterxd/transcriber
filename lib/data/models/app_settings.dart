@@ -45,7 +45,7 @@ class AppSettings {
   final bool onboarded;
 
   String summaryModelId(RemoteProviderId p) =>
-      chatModelByProvider[p] ?? RemoteCatalog.chatDefault(p);
+      chatModelByProvider[p] ?? RemoteCatalog.summaryDefault(p);
 
   String asrModelId(RemoteProviderId p) =>
       asrModelByProvider[p] ?? RemoteCatalog.asrDefault(p);

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/l10n/app_strings.dart';
 import 'state_message.dart';
+import '../../core/theme/app_icons.dart';
 
 /// Recovery for local reads. Retrying never resends audio to a provider.
 class LoadFailure extends StatelessWidget {
@@ -10,7 +11,7 @@ class LoadFailure extends StatelessWidget {
     required this.message,
     required this.strings,
     required this.retry,
-    this.icon = Icons.folder_off_outlined,
+    this.icon = AppIcons.folderX,
     this.compact = false,
   });
 

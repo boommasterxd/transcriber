@@ -1,6 +1,33 @@
 part of 'processing_controller_test.dart';
 
+Future<void> _discardWhileSummarizing() async {
+  final harness = await _Harness.create();
+  addTearDown(harness.dispose);
+  final gate = _pauseStage(harness, ProcessingStep.summarizing);
+  final run = harness.run(save: true);
+  try {
+    await gate.started.future;
+    expect(harness.container.read(sidebarPreviewProvider), isNotNull);
+    await harness.controller.discardCurrent();
+    expect(harness.container.read(sidebarPreviewProvider), isNull);
+  } finally {
+    gate.resume.complete();
+    await run;
+  }
+
+  await _expectDiscardedRun(harness);
+  final files = harness.root
+      .list(recursive: true)
+      .where((entry) => entry is File);
+  expect(await files.isEmpty, isTrue);
+}
+
 void _registerRunningDiscardTests() {
+  test(
+    'discard during an automatic summary drains the private audio copy',
+    _discardWhileSummarizing,
+  );
+
   test('discard during transcription preserves external source', () async {
     final harness = await _Harness.create();
     addTearDown(harness.dispose);
@@ -41,6 +68,7 @@ void _registerRunningDiscardTests() {
     );
     try {
       await stage.started.future.timeout(const Duration(seconds: 5));
+      expect(harness.container.read(sidebarPreviewProvider), isNull);
       expect(metadata.probedPath, input.path);
       expect(harness.state.fileName, 'Interview.m4a');
       expect(harness.state.result, isNull);
@@ -54,6 +82,27 @@ void _registerRunningDiscardTests() {
     expect(note.durationSec, 23);
     expect(note.title, 'Interview.m4a');
     expect(await input.exists(), isTrue);
+  });
+
+  test('a late duration is retained without blocking the summary', () async {
+    final metadata = _PendingAudioMetadata();
+    final harness = await _Harness.create(metadata: metadata);
+    addTearDown(harness.dispose);
+    final stage = _pauseStage(harness, ProcessingStep.summarizing);
+    final run = harness.run(save: true, knownDurationSec: null);
+    try {
+      await stage.started.future.timeout(const Duration(seconds: 5));
+      expect(harness.state.preview?.fullTranscriptText, 'Transcript');
+      expect(await harness.notesRepository.load(), isEmpty);
+    } finally {
+      stage.resume.complete();
+      metadata.result.complete(const Duration(seconds: 37));
+      await run;
+    }
+    final note = (await harness.notesRepository.load()).single;
+    expect(note.durationSec, 37);
+    expect(note.fullTranscriptText, 'Transcript');
+    expect(note.hasOverview, isTrue);
   });
 }
 

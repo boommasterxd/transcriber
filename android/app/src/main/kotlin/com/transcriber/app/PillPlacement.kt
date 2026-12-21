@@ -26,7 +26,7 @@ internal class PillPlacement(private val context: Context) {
     private var pillHeight = 0
     private val touchBounds = Rect()
 
-    fun bind(messenger: BinaryMessenger, window: View) {
+    fun bind(messenger: BinaryMessenger, window: View, watchOutside: (Boolean) -> Unit) {
         channel = MethodChannel(messenger, "app/dictation/pillWindow").apply {
             setMethodCallHandler { call, result ->
                 when (call.method) {
@@ -34,7 +34,8 @@ internal class PillPlacement(private val context: Context) {
                     "size" -> {
                         val size = call.arguments as List<*>
                         pillWidth = size.first() as Int
-                        pillHeight = size.last() as Int
+                        pillHeight = size[1] as Int
+                        watchOutside(size[2] == true)
                         updateTouches(window)
                         result.success(null)
                     }
@@ -57,6 +58,10 @@ internal class PillPlacement(private val context: Context) {
         channel?.invokeMethod("anchor", anchor)
     }
 
+    fun outside() {
+        channel?.invokeMethod("outside", null)
+    }
+
     fun shortcut(sessionId: String) {
         channel?.invokeMethod("shortcut", sessionId)
     }
@@ -65,13 +70,9 @@ internal class PillPlacement(private val context: Context) {
         prefs.edit().putFloat("horizontal", horizontal).putFloat("vertical", vertical).apply()
     }
 
-    // A reattached Flutter view gets a new surface even if its bounds did not change.
-    fun attached(window: View) {
-        touchBounds.setEmpty()
-        updateTouches(window, force = true)
-    }
-
     fun updateTouches(window: View, force: Boolean = false) {
+        // A reattached Flutter view has a new surface even at identical bounds.
+        if (force) touchBounds.setEmpty()
         val surface = window.rootSurfaceControl ?: return
         val width = pillWidth.coerceAtMost(window.width)
         val height = pillHeight.coerceAtMost(window.height)
@@ -98,7 +99,8 @@ internal class PillPlacement(private val context: Context) {
         // Keep the texture stable across pill states while reserving room for enlarged text.
         val fontScale = context.resources.configuration.fontScale.coerceAtLeast(1f)
         val availableHeight = if (vertical < 0f) {
-            (area.height() - bottomGap).coerceAtLeast(dp(baseHeight))
+            val oneLine = dp(controlsAndInsets) + (dp(draftLine) * fontScale).roundToInt()
+            (area.height() - bottomGap).coerceAtLeast(oneLine)
         } else {
             area.height()
         }
@@ -126,8 +128,14 @@ internal class PillPlacement(private val context: Context) {
     private fun dp(value: Int) = (value * context.resources.displayMetrics.density).roundToInt()
 
     private companion object {
-        const val maxWidth = 328
-        const val baseHeight = 96
+        // Flutter keeps one transparent surface for the controls and up to
+        // five preview lines. Only the painted face accepts input.
+        const val maxWidth = 410
+        const val baseHeight = 220
+
+        // Flutter needs a 56dp bar, two 9dp shadows and at least 8dp above the draft.
+        const val controlsAndInsets = 84
+        const val draftLine = 22
         const val shadowX = 10
         const val shadowY = 9
         const val edgeGap = 3

@@ -3,14 +3,14 @@ part of 'dictation_controller_test.dart';
 void _registerSpeechConfigurationTest() {
   test('reloads dictionary and uses only the approved cleanup key', () async {
     const speech = SpeechPreferences(
-      dictation: CleanupMode.advanced,
+      cleanup: CleanupModes(dictation: CleanupMode.advanced),
       words: ['Lübeck'],
       editor: (provider: RemoteProviderId.google, modelId: 'gemini-3.8-flash'),
     );
     await repository.saveSpeechPreferences(speech);
     await controller.start();
     final first = configurations.single;
-    expect(first.speech.dictation, CleanupMode.off);
+    expect(first.speech.dictation, CleanupMode.automatic);
     expect(first.speech.words, speech.words);
     expect(first.credentials.cleanup, isEmpty);
     await controller.stop();
@@ -144,6 +144,46 @@ void _registerAutomaticFinalizationTest() {
 }
 
 void _registerCompositionSessionChangeTest() {
+  test('a rejected preview reports the field error without retrying', () async {
+    platform.compositionGate = Completer<bool>()..complete(false);
+    final stop = platform.stopGate = Completer<bool>();
+    await controller.start();
+    clients.single.controller.add(const LiveTranscriptionPartial('Test'));
+    await pumpEventQueue();
+    expect(controller.state.errorCode, 'editor_rejected');
+    expect(platform.compositions, hasLength(1));
+    expect(platform.commits, isEmpty);
+    expect(controller.canStart, isFalse);
+    await controller.start();
+    stop.complete(true);
+    await pumpEventQueue();
+    expect(platform.starts, hasLength(1));
+    expect(controller.canStart, isTrue);
+    await controller.start();
+    expect(platform.starts.last.sessionId, 'editor-1');
+    expect(controller.state.phase, DictationPhase.recording);
+    await controller.cancel();
+  });
+
+  test(
+    'a rejected final edit releases the same editor for a new take',
+    () async {
+      platform.commitGate = Completer<bool>()..complete(false);
+      await controller.start();
+      clients.single.controller.add(const LiveTranscriptionPartial('First'));
+      await controller.stop();
+      expect(controller.state.errorCode, 'editor_rejected');
+      expect(platform.clears, ['editor-1']);
+
+      platform.commitGate = null;
+      await controller.start();
+      clients.last.controller.add(const LiveTranscriptionPartial('Second'));
+      await controller.stop();
+      expect(platform.commits.map((edit) => edit.text), ['First', 'Second']);
+      expect(controller.state.phase, DictationPhase.ready);
+    },
+  );
+
   test('drops pending old text before composing in the next editor', () async {
     final compositionGate = Completer<bool>();
     platform.compositionGate = compositionGate;
@@ -196,7 +236,7 @@ Future<void> _verifyBufferedSession({required bool pill}) async {
   controller = DictationController(
     settingsRepository: repository,
     platform: platform,
-    appendConfirmed: pill,
+    pill: pill,
   );
   await controller.initialize();
   var calls = 0;

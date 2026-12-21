@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:collection';
+import 'dart:typed_data' show BytesBuilder;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -12,24 +13,30 @@ import '../data/models/remote_provider.dart';
 import '../data/models/speech_preferences.dart';
 import '../data/repositories/dictation_lease.dart';
 import '../data/repositories/settings_repository.dart';
+import '../services/audio/pcm_rate_converter.dart';
 import '../services/dictation/dictation_platform.dart';
+import '../services/dictation/dictation_timing.dart';
 import '../services/dictation/live_transcription.dart';
 import '../services/dictation/live_transcription_client_factory.dart';
+import '../services/dictation/pill_preview.dart';
 import '../services/remote/provider_model_capabilities.dart';
 import '../services/remote/remote_api_client.dart';
 import '../services/remote/remote_client_factory.dart';
+import '../services/transcription/text_cleanup.dart';
+import '../services/transcription/transcript_formatter.dart';
 import 'dictation_state.dart';
 
 part 'dictation_connection.dart';
 part 'dictation_negotiation.dart';
 part 'dictation_session.dart';
+part 'dictation_start.dart';
 
 /// Coordinates one editor-bound, non-persistent dictation session.
 final class DictationController extends ChangeNotifier {
   factory DictationController({
     required SettingsRepository settingsRepository,
     required DictationPlatform platform,
-    bool appendConfirmed = false,
+    bool pill = false,
     LiveTranscriptionClientFactory clientFactory =
         createLiveTranscriptionClient,
     List<Duration> reconnectDelays = const [
@@ -42,7 +49,7 @@ final class DictationController extends ChangeNotifier {
     platform,
     clientFactory,
     reconnectDelays,
-    appendConfirmed,
+    pill,
   );
 
   DictationController._(
@@ -50,21 +57,23 @@ final class DictationController extends ChangeNotifier {
     this._platform,
     this._clientFactory,
     this._reconnectDelays,
-    this._appendConfirmed,
+    this._pill,
   );
 
-  // Accessibility editors cannot replace a composing range.
-  final bool _appendConfirmed;
-  int _insertedLength = 0;
-  bool get _insertsLive =>
-      _appendConfirmed && _config?.mode.streamsAudio == true;
+  // Android accessibility editors must never receive provisional writes.
+  final bool _pill;
+  RemoteCancellation? _finalEdit;
 
   final SettingsRepository _settingsRepository;
   final DictationPlatform _platform;
   final LiveTranscriptionClientFactory _clientFactory;
   final List<Duration> _reconnectDelays;
   final Queue<Uint8List> _pendingAudio = Queue();
-  final _waveformLevels = ValueNotifier<List<double>>(_idleWaveform);
+  int _pendingSourceBytes = 0;
+  final _waveformLevel = ValueNotifier(_idleLevel);
+  final _editorChanges = ValueNotifier(0);
+  Duration _nextWaveform = Duration.zero;
+  double _peakLevel = 0;
   DictationState _state = DictationState.initial();
   StreamSubscription<DictationPlatformEvent>? _platformSubscription;
   StreamSubscription<LiveTranscriptionEvent>? _clientSubscription;
@@ -72,6 +81,7 @@ final class DictationController extends ChangeNotifier {
   LiveTranscriptionConfig? _config;
   RemoteProviderClient? _catalogClient;
   int _idleRevision = 0;
+  int? _bootstrapRate;
   KeyboardEditorState? _editor;
   KeyboardEditorState? _reportedEditor;
   Timer? _elapsedTimer;
@@ -87,7 +97,7 @@ final class DictationController extends ChangeNotifier {
   Future<void>? _sessionCleanup;
   Future<void>? _recordingChange;
   Future<bool>? _recordingStop;
-  ({String sessionId, String text, int generation})? _pendingEdit;
+  _EditorEdit? _pendingEdit;
   String _finalized = '';
   String _partial = '';
   int _connectionGeneration = 0;
@@ -96,22 +106,46 @@ final class DictationController extends ChangeNotifier {
   int _reconnectAttempt = 0;
   int _remainingPcmBytes = 0;
   bool _writerRunning = false;
+  _StartBuffer? _startingAudio;
+  PcmRateConverter? _converter;
+  int _captureRate = 16000;
   bool _connected = false;
   bool _capturePaused = false;
   bool _stoppingAtLimit = false;
   bool _disposed = false;
 
   DictationState get state => _state;
-  ValueListenable<List<double>> get waveformLevels => _waveformLevels;
+  ValueListenable<double> get waveformLevel => _waveformLevel;
+  Listenable get editorChanges => _editorChanges;
+  bool get canStart => _startEditor != null;
+
+  KeyboardEditorState? get _startEditor {
+    final editor = _editor;
+    if (editor == null || _state.isActive || _sessionCleanup != null) {
+      return null;
+    }
+    return _isCurrent(editor.sessionId) ? editor : null;
+  }
 
   Future<void> initialize({AppSettings? initialSettings}) async {
+    _bootstrapRate = _knownRate(initialSettings);
+    try {
+      await attachEditor();
+      await _displayIdle(
+        initialSettings ?? await _settingsRepository.load(),
+        ++_idleRevision,
+      );
+    } finally {
+      _bootstrapRate = null;
+    }
+  }
+
+  /// A direct desktop take has no idle model picker. Its start reads the
+  /// current settings and credentials once the target has been validated.
+  Future<void> attachEditor() async {
     _platformSubscription ??= _platform.events.listen(_handlePlatformEvent);
     final editor = await _platform.editorState();
     await _applyEditor(_reportedEditor ?? editor);
-    await _displayIdle(
-      initialSettings ?? await _settingsRepository.load(),
-      ++_idleRevision,
-    );
   }
 
   /// A delayed Android shortcut cannot start dictation in a different field.
@@ -124,21 +158,18 @@ final class DictationController extends ChangeNotifier {
     }
   }
 
-  Future<void> start() async {
-    final editor = _editor;
-    if (_state.isActive ||
-        _sessionCleanup != null ||
-        editor == null ||
-        !_isCurrent(editor.sessionId)) {
-      return;
-    }
+  Future<void> start({RemoteProviderId? captureProvider}) async {
+    final editor = _startEditor;
+    if (editor == null) return;
     if (!editor.microphoneGranted) {
       _fail('microphone_denied');
       return;
     }
     final sessionId = editor.sessionId;
     final generation = ++_sessionGeneration;
-    _waveformLevels.value = _idleWaveform;
+    _nextWaveform = Duration.zero;
+    _peakLevel = 0;
+    _waveformLevel.value = _idleLevel;
     _setState(
       _state.copyWith(
         phase: DictationPhase.connecting,
@@ -147,18 +178,14 @@ final class DictationController extends ChangeNotifier {
       ),
     );
     try {
+      final rate = _localCaptureRate(captureProvider);
+      if (rate != null) {
+        await _bufferTake(sessionId, generation, rate);
+        return;
+      }
       final requested = await _readConfiguration(sessionId, generation);
       if (requested == null || !_ownsSession(sessionId, generation)) return;
-      await _negotiate(requested, sessionId, generation);
-      if (!_ownsSession(sessionId, generation)) return;
-      final config = _config!;
-      _startSessionLimits(sessionId, generation, config.sampleRate);
-      await _changeRecording(
-        () => _platform.startRecording(sessionId, config.sampleRate),
-      );
-      if (!_ownsSession(sessionId, generation)) return;
-      _startCaptureTimer(sessionId, generation);
-      _setState(_state.copyWith(phase: DictationPhase.recording));
+      await _openTake(requested, sessionId, generation);
     } on LiveConnectionException catch (error) {
       await _handleStartFailure(sessionId, generation, error.code);
     } on PlatformException catch (error) {
@@ -170,11 +197,14 @@ final class DictationController extends ChangeNotifier {
 
   Future<void> stop() => _stop();
 
-  Future<void> _stop({bool atLimit = false}) async {
+  Future<void> _stop({bool atLimit = false}) =>
+      DictationTiming.stop.measure(() => _completeTake(atLimit));
+
+  Future<void> _completeTake(bool atLimit) async {
     final sessionId = _editor?.sessionId;
     final generation = _sessionGeneration;
     if (sessionId == null || !_canChangePause(sessionId, generation)) return;
-    if (_state.phase == DictationPhase.connecting) {
+    if (_state.phase == DictationPhase.connecting && _startingAudio == null) {
       await cancel();
       return;
     }
@@ -189,13 +219,7 @@ final class DictationController extends ChangeNotifier {
     _releaseReconnectDelay();
     try {
       if (!_ownsSession(sessionId, generation)) return;
-      final stopped = await _stopRecording(sessionId);
-      if (!_ownsSession(sessionId, generation)) return;
-      if (!stopped) {
-        await cancel();
-        return;
-      }
-      await _finishClient(sessionId, generation);
+      await _finishCapture(sessionId, generation);
       if (!_ownsSession(sessionId, generation)) return;
       await _editorWrites;
       if (!_ownsSession(sessionId, generation)) return;
@@ -263,13 +287,14 @@ final class DictationController extends ChangeNotifier {
   }
 
   Future<void> cancel() async {
-    final cleanup = _endSession(discard: true);
+    final cleanup = _endSession(reason: _SessionEnd.discarded);
     final generation = _sessionGeneration;
     await cleanup;
     if (generation == _sessionGeneration) _setReadyState();
   }
 
   Future<void> switchBack() async {
+    _editorChanges.value++;
     await cancel();
     await _platform.switchToPreviousInputMethod();
   }
@@ -293,14 +318,6 @@ final class DictationController extends ChangeNotifier {
     }
   }
 
-  void _queueEditorTransition(KeyboardEditorState editor) {
-    // Stop audio and text delivery before asynchronous editor cleanup begins.
-    _reportedEditor = editor;
-    final transition = _editorTransitions.then((_) => _applyEditor(editor));
-    _editorTransitions = transition.onError((_, _) {});
-    unawaited(_editorTransitions);
-  }
-
   void _handleAudio(String sessionId, Uint8List pcm, double level) {
     final generation = _sessionGeneration;
     if (pcm.isEmpty ||
@@ -308,7 +325,12 @@ final class DictationController extends ChangeNotifier {
         !_canChangePause(sessionId, generation)) {
       return;
     }
-    if (!_connected && _pendingAudio.length >= maximumPendingChunks) {
+    // Keep at most 1.2 seconds of unsent mono PCM16 across native packet
+    // sizes. The item cap also bounds overhead from tiny partial reads.
+    if (!_connected &&
+        _startingAudio == null &&
+        (_pendingAudio.length >= maximumPendingChunks ||
+            _pendingSourceBytes + pcm.length > _captureRate * 12 ~/ 5)) {
       unawaited(_pauseForGap(sessionId, generation));
       return;
     }
@@ -316,20 +338,35 @@ final class DictationController extends ChangeNotifier {
       _finishAtLimit(sessionId, generation);
       return;
     }
-    _waveformLevels.value = List.unmodifiable([
-      ..._waveformLevels.value.skip(1),
-      level,
-    ]);
+    _sampleLevel(level);
     if (_capturePaused || !_canChangePause(sessionId, generation)) return;
     // Audio queued during reconnect has already been charged when it is sent.
     _remainingPcmBytes -= pcm.length;
     _lastPcmAt = _captureElapsed.elapsed;
-    if (_connected) {
-      _client?.addAudio(pcm);
+    if (_startingAudio case final buffer?) {
+      if (!buffer.add(pcm, _captureRate)) {
+        unawaited(_abortWithError('connection_timeout'));
+      }
+    } else if (_connected) {
+      _client?.addAudio(_converter?.convert(pcm) ?? pcm);
     } else {
-      _pendingAudio.addLast(Uint8List.fromList(pcm));
+      _pendingSourceBytes += pcm.length;
+      _pendingAudio.addLast(
+        Uint8List.fromList(_converter?.convert(pcm) ?? pcm),
+      );
     }
     if (_remainingPcmBytes == 0) _finishAtLimit(sessionId, generation);
+  }
+
+  // Keep the first sample responsive and retain peaks between visual updates.
+  // Sending the original PCM never depends on the display refresh rate.
+  void _sampleLevel(double level) {
+    if (level > _peakLevel) _peakLevel = level;
+    final now = _captureElapsed.elapsed;
+    if (now < _nextWaveform) return;
+    _nextWaveform = now + const Duration(milliseconds: 32);
+    _waveformLevel.value = _peakLevel;
+    _peakLevel = 0;
   }
 
   Future<void> _applyEditor(KeyboardEditorState editor) async {
@@ -337,7 +374,7 @@ final class DictationController extends ChangeNotifier {
     final changed = _editor?.sessionId != editor.sessionId;
     final available = editor.visible && editor.supported;
     if (_state.isActive && (changed || !available)) {
-      await _endSession(discard: true);
+      await _endSession(reason: _SessionEnd.discarded);
     }
     if (_disposed) return;
     _editor = editor;
@@ -401,23 +438,26 @@ final class DictationController extends ChangeNotifier {
 
   void _setState(DictationState next) {
     if (_disposed) return;
-    _state = next;
+    _state = _pill && !next.isActive && next.preview.isNotEmpty
+        ? next.copyWith(progress: const DictationProgress())
+        : next;
     notifyListeners();
   }
 
   @override
   void dispose() {
     _disposed = true;
-    unawaited(_endSession(discard: true));
+    unawaited(_endSession(reason: _SessionEnd.discarded));
     final platformSubscription = _platformSubscription;
     _platformSubscription = null;
     unawaited(platformSubscription?.cancel());
-    _waveformLevels.dispose();
+    _waveformLevel.dispose();
+    _editorChanges.dispose();
     super.dispose();
   }
 
-  static final _idleWaveform = List<double>.unmodifiable(List.filled(42, 0.12));
-  static const int maximumPendingChunks = 12;
+  static const _idleLevel = .05;
+  static const int maximumPendingChunks = 120;
 
   String get _sessionTranscript => _joinTranscript(_finalized, _partial);
 }
@@ -425,11 +465,9 @@ final class DictationController extends ChangeNotifier {
 String _joinTranscript(String finalized, String current) {
   if (finalized.isEmpty) return current;
   if (current.isEmpty) return finalized;
-  if (_hasBoundaryWhitespace(finalized, current) ||
-      _startsWithPunctuation(current)) {
-    return '$finalized$current';
-  }
-  return '$finalized $current';
+  return _needsSeparator(finalized, current)
+      ? '$finalized $current'
+      : '$finalized$current';
 }
 
 bool _fitsSessionTranscript(String finalized, String current) =>
@@ -440,14 +478,15 @@ int _joinedTranscriptLength(String finalized, String current) {
   if (finalized.isEmpty || current.isEmpty) {
     return finalized.length + current.length;
   }
-  final needsSeparator =
-      !_hasBoundaryWhitespace(finalized, current) &&
-      !_startsWithPunctuation(current);
-  return finalized.length + current.length + (needsSeparator ? 1 : 0);
+  return finalized.length +
+      current.length +
+      (_needsSeparator(finalized, current) ? 1 : 0);
 }
 
-bool _hasBoundaryWhitespace(String left, String right) =>
-    RegExp(r'\s$').hasMatch(left) || RegExp(r'^\s').hasMatch(right);
+final _whitespace = RegExp(r'\s');
+final _attachedPrefix = RegExp(r'[\s.,!?;:)}\]]');
 
-bool _startsWithPunctuation(String value) =>
-    RegExp(r'^[.,!?;:)}\]]').hasMatch(value);
+// Both inputs are nonempty. Only the two adjacent characters affect spacing.
+bool _needsSeparator(String left, String right) =>
+    !left.startsWith(_whitespace, left.length - 1) &&
+    !right.startsWith(_attachedPrefix);

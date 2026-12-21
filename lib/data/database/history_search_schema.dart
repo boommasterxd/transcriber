@@ -1,5 +1,8 @@
 import 'package:drift/drift.dart';
 
+String normalizeTitleSearch(String text) =>
+    text.replaceAll('\u0000', '').toLowerCase();
+
 /// Runs inside the schema transaction after title normalization.
 Future<void> createHistorySearchSchema(GeneratedDatabase database) async {
   final availability = await database

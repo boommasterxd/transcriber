@@ -12,34 +12,47 @@ void _registerPillTests() {
       expect(configurations.single.mode.streamsAudio, isTrue);
     });
 
+    test('a revoked recorder cannot insert a concurrent final', () async {
+      final stop = platform.stopGate = Completer<bool>();
+      clients.single.onFinish = const LiveTranscriptionFinal('Last word');
+      final stopping = controller.stop();
+      await pumpEventQueue();
+      expect(platform.commits, isEmpty);
+      stop.complete(false);
+      await stopping;
+      expect(platform.commits, isEmpty);
+      expect(controller.state.phase, DictationPhase.ready);
+    });
+
     test(
-      'only inserts confirmed suffixes and drains the tail exactly once',
+      'previews every turn but inserts the complete text only once on stop',
       () async {
         final client = clients.single;
         client.controller.add(const LiveTranscriptionPartial('Hel'));
         await pumpEventQueue();
         expect(platform.commits, isEmpty);
         expect(platform.compositions, isEmpty);
+        expect(controller.state.preview, 'Hel');
 
         client.controller.add(const LiveTranscriptionFinal('Hello'));
         await pumpEventQueue();
-        expect(platform.commits.single.text, 'Hello');
+        expect(platform.commits, isEmpty);
         client.controller.add(const LiveTranscriptionFinal(','));
         client.controller.add(const LiveTranscriptionFinal('world'));
         client.controller.add(const LiveTranscriptionPartial('draft'));
+        expect(controller.state.preview, 'Hello, world draft');
+        expect(platform.commits, isEmpty);
         client.onFinish = const LiveTranscriptionFinal('!');
         await Future.wait([controller.stop(), controller.stop()]);
-        expect(
-          platform.commits.map((item) => item.text).join(),
-          'Hello, world!',
-        );
+        expect(platform.commits.single.text, 'Hello, world!');
+        expect(controller.state.preview, isEmpty);
         expect(platform.compositions, isEmpty);
         expect(controller.state.phase, DictationPhase.ready);
       },
     );
 
     test(
-      'cancel leaves inserted words and drops drafts and delayed results',
+      'cancel drops the whole preview and never writes to the editor',
       () async {
         final old = clients.single.controller;
         old.add(const LiveTranscriptionFinal('First'));
@@ -47,22 +60,25 @@ void _registerPillTests() {
         old.add(const LiveTranscriptionPartial('not confirmed'));
         await controller.cancel();
         expect(platform.clears, isEmpty);
+        expect(controller.state.preview, isEmpty);
+        expect(platform.commits, isEmpty);
         await controller.start();
         old.add(const LiveTranscriptionFinal('late'));
         clients.last.controller.add(const LiveTranscriptionFinal('Next'));
         clients.last.controller.add(const LiveTranscriptionPartial('draft'));
         await controller.stop();
-        expect(platform.commits.map((item) => item.text), ['First', 'Next']);
+        expect(platform.commits.single.text, 'Next draft');
         expect(platform.compositions, isEmpty);
       },
     );
 
     test(
-      'a field change invalidates queued writes behind a slow insert',
+      'a field change during stop never inserts into either field',
       () async {
-        final gate = platform.commitGate = Completer<bool>();
+        final gate = platform.stopGate = Completer<bool>();
         clients.single.controller.add(const LiveTranscriptionFinal('First'));
         clients.single.controller.add(const LiveTranscriptionFinal('Second'));
+        final stopped = controller.stop();
         platform.changeEditor(
           const KeyboardEditorState(
             sessionId: 'other',
@@ -73,8 +89,11 @@ void _registerPillTests() {
         );
         await pumpEventQueue();
         gate.complete(true);
+        await stopped;
         await pumpEventQueue();
-        expect(platform.commits.single, (sessionId: 'editor-1', text: 'First'));
+        expect(platform.commits, isEmpty);
+        expect(platform.clears, isEmpty);
+        expect(controller.state.preview, isEmpty);
         expect(controller.state.phase, DictationPhase.ready);
       },
     );

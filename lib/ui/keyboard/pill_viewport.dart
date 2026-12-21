@@ -8,22 +8,43 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/theme/app_theme.dart';
 import '../widgets/pill_face.dart';
 
+const _verticalPadding = 9.0;
+
+/// Each face reserves its own space for controls before measuring the labels.
+enum PillLayout {
+  compact(width: 210, controls: 76, expansion: 0),
+  active(width: AppTheme.mobilePillWidth + 20, controls: 158, expansion: 1),
+  error(width: 312, controls: 96, expansion: .86, minHeight: 96);
+
+  const PillLayout({
+    required this.width,
+    required this.controls,
+    required this.expansion,
+    this.minHeight = AppTheme.mobilePillBar + 2 * _verticalPadding,
+  });
+
+  final double width;
+  final double controls;
+  final double expansion;
+  final double minHeight;
+}
+
 /// The Android texture stays fixed. The face, ribbon and controls share this
 /// single reversible tween, even if a session ends during expansion.
 class PillViewport extends StatefulWidget {
   const PillViewport({
-    required this.expanded,
-    required this.error,
-    required this.labels,
+    required this.layout,
+    required this.copy,
     required this.builder,
     required this.shortcut,
+    required this.dismissError,
     super.key,
   });
 
-  final bool expanded;
+  final PillLayout layout;
   final ValueChanged<String> shortcut;
-  final bool error;
-  final List<TextSpan> labels;
+  final VoidCallback dismissError;
+  final ({List<TextSpan> labels, String draft}) copy;
   final Widget Function(double expansion, double contentHeight) builder;
 
   @override
@@ -32,19 +53,10 @@ class PillViewport extends StatefulWidget {
 
 class _PillViewportState extends State<PillViewport> {
   static const _window = MethodChannel('app/dictation/pillWindow');
-  static final _buttons = IconButtonThemeData(
-    style: IconButton.styleFrom(
-      fixedSize: AppTheme.controlSize,
-      padding: EdgeInsets.zero,
-    ),
-  );
   static const _horizontalPadding = 10.0;
-  static const _verticalPadding = 9.0;
-  static const _compactWidth = 210.0;
-  static const _activeWidth = 328.0;
-  static const _errorWidth = 312.0;
+  final _contentKey = GlobalKey();
   Alignment? _anchor;
-  (int, int)? _reported;
+  (int, int, bool)? _reported;
 
   @override
   void initState() {
@@ -59,6 +71,10 @@ class _PillViewportState extends State<PillViewport> {
   }
 
   Future<void> _handleCall(MethodCall call) async {
+    if (call.method == 'outside') {
+      if (widget.layout == PillLayout.error) widget.dismissError();
+      return;
+    }
     if (call.method == 'shortcut') {
       widget.shortcut(call.arguments as String);
       return;
@@ -84,50 +100,55 @@ class _PillViewportState extends State<PillViewport> {
     if (alignment == null) return const SizedBox.shrink();
     return LayoutBuilder(
       builder: (context, bounds) {
-        final target = _target(context, bounds.biggest);
+        final size = bounds.biggest;
+        final target = _measureBase(context, size);
+        final draft = _draft(
+          context,
+          target.width,
+          size.height - target.height,
+        );
+        final goal = (
+          width: target.width,
+          height: target.height + (draft?.extent ?? 0),
+          bar: math.max(0.0, target.height - 2 * _verticalPadding),
+          expansion: widget.layout.expansion,
+        );
         return Align(
           alignment: alignment,
-          child: TweenAnimationBuilder<_PillFrame>(
-            tween: _PillFrameTween(target),
-            curve: AppMotion.travel,
-            duration: AppTheme.motion(
-              context,
-              target.expansion == 0 ? 240 : 310,
-            ),
-            builder: (context, frame, _) =>
-                _frame(context, frame, bounds.biggest),
-          ),
+          child: MediaQuery.disableAnimationsOf(context)
+              ? _frame(context, goal, size, draft)
+              : TweenAnimationBuilder<_PillFrame>(
+                  tween: _PillFrameTween(goal),
+                  curve: AppMotion.travel,
+                  duration: goal.expansion == 0
+                      ? AppMotion.feedback
+                      : AppMotion.swap,
+                  builder: (context, frame, _) =>
+                      _frame(context, frame, size, draft),
+                ),
         );
       },
     );
   }
 
-  _PillFrame _target(BuildContext context, Size bounds) {
+  Size _measureBase(BuildContext context, Size bounds) {
     final scaler = MediaQuery.textScalerOf(context);
-    final baseWidth = widget.error
-        ? _errorWidth + 2 * math.max(0.0, scaler.scale(14) - 14)
-        : widget.expanded
-        ? _activeWidth
-        : _compactWidth;
-    final minimumHeight = widget.error ? 96.0 : 74.0;
-    final maxWidth = math.min(bounds.width, _activeWidth);
-    var width = math.min(baseWidth, maxWidth);
-    var height = minimumHeight;
-    if (widget.labels.isNotEmpty) {
-      // The label slots reserve space for the controls on each face.
-      final horizontal =
-          2 * _horizontalPadding +
-          (widget.error
-              ? 96
-              : widget.expanded
-              ? 158
-              : 76);
+    final layout = widget.layout;
+    final extraWidth = layout == PillLayout.error
+        ? 2 * math.max(0.0, scaler.scale(14) - 14)
+        : 0.0;
+    final maxWidth = math.min(bounds.width, PillLayout.active.width);
+    var width = math.min(layout.width + extraWidth, maxWidth);
+    var height = layout.minHeight;
+    final labels = widget.copy.labels;
+    if (labels.isNotEmpty) {
+      final horizontal = 2 * _horizontalPadding + layout.controls;
       final painter = TextPainter(
         textDirection: Directionality.of(context),
         textScaler: scaler,
       );
-      if (!widget.error && !widget.expanded) {
-        for (final label in widget.labels) {
+      if (layout == PillLayout.compact) {
+        for (final label in labels) {
           painter.text = label;
           painter.layout(maxWidth: math.max(0.0, maxWidth - horizontal));
           width = math.max(width, painter.width.ceilToDouble() + horizontal);
@@ -135,32 +156,40 @@ class _PillViewportState extends State<PillViewport> {
         width = math.min(width, maxWidth);
       }
       var textHeight = 0.0;
-      for (final (index, label) in widget.labels.indexed) {
+      for (final (index, label) in labels.indexed) {
         painter.maxLines = index == 1 ? 1 : null;
         painter.text = label;
         painter.layout(maxWidth: math.max(0.0, width - horizontal));
         textHeight += painter.height;
       }
       painter.dispose();
-      height = math.max(minimumHeight, textHeight.ceilToDouble() + 26);
+      height = math.max(layout.minHeight, textHeight.ceilToDouble() + 26);
     }
-    return (
-      width: width,
-      height: math.min(bounds.height, height),
-      expansion: widget.error
-          ? .86
-          : widget.expanded
-          ? 1
-          : 0,
+    return Size(width, math.min(bounds.height, height));
+  }
+
+  PillDraft? _draft(BuildContext context, double width, double available) {
+    if (widget.copy.draft.isEmpty || widget.copy.labels.isNotEmpty) return null;
+    return PillDraft.measure(
+      context,
+      widget.copy.draft,
+      width - 2 * _horizontalPadding,
+      available,
     );
   }
 
-  Widget _frame(BuildContext context, _PillFrame frame, Size bounds) {
+  Widget _frame(
+    BuildContext context,
+    _PillFrame frame,
+    Size bounds,
+    PillDraft? draft,
+  ) {
     final width = math.min(bounds.width, frame.width);
     final height = math.min(bounds.height, frame.height);
     final contentHeight = math.max(0.0, height - 2 * _verticalPadding);
     _syncTouchArea(width, height, MediaQuery.devicePixelRatioOf(context));
     return SizedBox(
+      key: _contentKey,
       width: width,
       height: height,
       child: Padding(
@@ -172,8 +201,8 @@ class _PillViewportState extends State<PillViewport> {
           child: Material(
             type: MaterialType.transparency,
             child: IconButtonTheme(
-              data: _buttons,
-              child: widget.builder(frame.expansion, contentHeight),
+              data: AppButtons.pillIcons,
+              child: _body(frame, contentHeight, draft),
             ),
           ),
         ),
@@ -181,19 +210,50 @@ class _PillViewportState extends State<PillViewport> {
     );
   }
 
+  Widget _body(_PillFrame frame, double height, PillDraft? draft) {
+    // At stop the draft is cleared immediately. Keep its shrinking space
+    // above the controls until the face has finished collapsing.
+    final bar = math.min(height, frame.bar);
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Positioned(
+          bottom: 0,
+          left: 0,
+          right: 0,
+          height: bar,
+          child: widget.builder(frame.expansion, bar),
+        ),
+        if (draft != null && height > bar)
+          Positioned(left: 0, right: 0, top: 0, bottom: bar, child: draft),
+      ],
+    );
+  }
+
   // Only report a changed pixel footprint. No updates for audio meter frames.
   void _syncTouchArea(double width, double height, double scale) {
-    final pixels = ((width * scale).round(), (height * scale).round());
+    final pixels = (
+      (width * scale).round(),
+      (height * scale).round(),
+      widget.layout == PillLayout.error,
+    );
     if (_reported == pixels) return;
     _reported = pixels;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || pixels != _reported) return;
-      unawaited(_window.invokeMethod<void>('size', [pixels.$1, pixels.$2]));
+      unawaited(
+        _window.invokeMethod<void>('size', [pixels.$1, pixels.$2, pixels.$3]),
+      );
     });
   }
 }
 
-typedef _PillFrame = ({double width, double height, double expansion});
+typedef _PillFrame = ({
+  double width,
+  double height,
+  double bar,
+  double expansion,
+});
 
 class _PillFrameTween extends Tween<_PillFrame> {
   _PillFrameTween(_PillFrame target) : super(end: target);
@@ -202,6 +262,7 @@ class _PillFrameTween extends Tween<_PillFrame> {
   _PillFrame lerp(double t) => (
     width: lerpDouble(begin!.width, end!.width, t)!,
     height: lerpDouble(begin!.height, end!.height, t)!,
+    bar: lerpDouble(begin!.bar, end!.bar, t)!,
     expansion: lerpDouble(begin!.expansion, end!.expansion, t)!,
   );
 }

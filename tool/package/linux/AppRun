@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+root=$(dirname "$(readlink -f -- "$0")")
+export XDG_DATA_DIRS="$root/usr/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+exec "$root/usr/lib/transcriber/transcriber" "$@"

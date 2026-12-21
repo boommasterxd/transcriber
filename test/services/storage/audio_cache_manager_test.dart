@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
+import 'package:transcriber/services/audio/wave_header.dart';
 import 'package:transcriber/services/storage/audio_cache_manager.dart';
 import 'package:transcriber/services/storage/bounded_audio_copy.dart';
 import 'package:transcriber/services/storage/managed_audio_file.dart';
@@ -25,23 +26,56 @@ void main() {
   _registerOwnershipTests(() => harness);
   _registerCleanupTests(() => harness);
 
+  test('desktop opens process only a bounded private audio copy', () async {
+    final manager = AudioCacheManager(
+      paths: Future.value(harness.paths),
+      maximumFileBytes: 48,
+    );
+    final original = File(p.join(harness.externalRoot.path, 'VOICE.WAV'));
+    final samples = [...waveHeader(4, 16000), 0, 0, 1, 0];
+    await original.writeAsBytes(samples);
+    final path = await manager.importDesktopFile(original.path);
+    final audio = await manager.registerShared(path, name: 'VOICE.WAV');
+    expect(audio.displayName, 'VOICE.WAV');
+    expect(p.basename(audio.path), isNot(contains('VOICE')));
+    expect(await File(path).readAsBytes(), samples);
+    await manager.discard(audio);
+    expect(await File(path).exists(), isFalse);
+    expect(await original.readAsBytes(), samples);
+
+    await original.writeAsString('A note renamed to audio');
+    await expectLater(
+      manager.importDesktopFile(original.path),
+      throwsFormatException,
+    );
+    await original.writeAsBytes([...samples, 2]);
+    await expectLater(
+      manager.importDesktopFile(original.path),
+      throwsA(isA<FileSystemException>()),
+    );
+    expect(await original.length(), 49);
+    final cache = await harness.paths.sharedCacheDir();
+    expect(await cache.list().isEmpty, isTrue);
+  });
+
   test(
-    'retention never writes more than the limit or alters the source',
+    'the copy worker never exceeds the limit or alters the source',
     () async {
-      const cap = 256 * 1024;
-      final source = await _writeAudio(
-        harness.externalRoot,
-        'source.wav',
-        cap + 1,
-      );
-      final target = File(p.join(harness.cacheRoot.path, 'stage'));
+      const cap = 256 * 1024 + 1;
+      const samples = cap + 1 - 44;
+      final source = File(p.join(harness.externalRoot.path, 'source.wav'));
+      await source.writeAsBytes([
+        ...waveHeader(samples, 16000),
+        ...List.filled(samples, 3),
+      ]);
+      final target = File(p.join(harness.cacheRoot.path, 'copy.wav'));
       await expectLater(
-        copyAudioWithinLimit(source, target, cap),
+        copyDesktopAudioWithinLimit(source, target, cap),
         throwsA(isA<FileSystemException>()),
       );
       expect(await target.length(), lessThanOrEqualTo(cap));
       expect(await source.length(), cap + 1);
-      await copyAudioWithinLimit(source, target, cap + 1);
+      await copyDesktopAudioWithinLimit(source, target, cap + 1);
       expect(await target.readAsBytes(), await source.readAsBytes());
     },
   );
@@ -199,6 +233,50 @@ void _registerSharedOwnershipTest(_HarnessGetter getHarness) {
 void _registerCleanupTests(_HarnessGetter getHarness) {
   group('cleanup', () {
     _registerActiveCleanupTest(getHarness);
+    test(
+      'a recording reserves its full size exactly once during imports',
+      () async {
+        final harness = getHarness();
+        const capture = 32044;
+        final samples = [...waveHeader(4, 16000), 0, 0, 1, 0];
+        final manager = AudioCacheManager(
+          paths: Future.value(harness.paths),
+          cacheQuotaBytes: capture + samples.length,
+          now: () => harness.now,
+        );
+        final source = File(p.join(harness.externalRoot.path, 'input.wav'));
+        await source.writeAsBytes(samples);
+        final path = await manager.recordingDestination();
+        final release = await manager.reserveDesktopRecording(path, capture);
+        final take = File(path);
+        final shared = await harness.paths.sharedCacheDir();
+        final active = await _writeAudio(shared, 'active.wav', 1);
+        final audio = await manager.registerShared(active.path);
+        manager.markActive(audio);
+        try {
+          await expectLater(
+            manager.importDesktopFile(source.path),
+            throwsA(isA<FileSystemException>()),
+          );
+          expect(await active.length(), 1);
+          expect(await source.readAsBytes(), samples);
+          manager.markInactive(audio);
+          await take.writeAsBytes(waveHeader(0, 16000));
+          await take.setLastModified(
+            harness.now.subtract(const Duration(days: 2)),
+          );
+          final copy = await manager.importDesktopFile(source.path);
+          expect(await active.exists(), isFalse);
+          expect(await File(copy).readAsBytes(), samples);
+          expect(await take.length(), 44);
+        } finally {
+          release();
+        }
+        await manager.cleanup();
+        expect(await take.exists(), isFalse);
+        expect(await source.readAsBytes(), samples);
+      },
+    );
   });
 }
 
@@ -216,6 +294,8 @@ void _registerActiveCleanupTest(_HarnessGetter getHarness) {
     );
     harness.manager.markActive(activeManaged);
 
+    await harness.manager.cleanup(enforceQuota: false);
+    expect(await other.exists(), isTrue);
     await harness.manager.cleanup();
 
     expect(await active.exists(), isTrue);

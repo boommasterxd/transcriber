@@ -1,0 +1,4 @@
+# Git Bash runs the same version and checksum scripts on Windows and Linux.
+*.sh text eol=lf
+/tool/package/linux/AppRun text eol=lf
+/pubspec.yaml text eol=lf

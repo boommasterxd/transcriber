@@ -1,9 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/theme/hover_icon.dart';
 import '../../../widgets/motion.dart';
 import '../../../widgets/motion_transition.dart';
+import '../../../widgets/preference_layout.dart';
 
 typedef SetupAction = ({
   String title,
@@ -44,8 +47,8 @@ class KeyboardSetupAction extends StatelessWidget {
       duration: duration,
       curve: AppMotion.travel,
       padding: EdgeInsets.symmetric(
-        horizontal: 18,
-        vertical: current == null ? 4 : 15,
+        horizontal: PreferenceLayout.inset,
+        vertical: current == null ? 8 : PreferenceLayout.vertical,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -79,7 +82,7 @@ class KeyboardSetupAction extends StatelessWidget {
                           value: current.invoke == null,
                           child: current.invoke == null
                               ? const BusyDots(width: 20)
-                              : Icon(current.icon, size: 19),
+                              : MotionIcon(current.icon, size: 19),
                         ),
                         label: Text(current.title, textAlign: TextAlign.center),
                       ),
@@ -127,15 +130,17 @@ class KeyboardSetupAction extends StatelessWidget {
     return MotionSwap(
       value: done,
       child: done
-          ? Icon(Icons.check_circle_rounded, color: palette.mintInk, size: 24)
+          ? MotionIcon(AppIcons.circleCheck, color: palette.mintInk, size: 24)
           : CircleAvatar(
               radius: 12,
-              backgroundColor: action == null ? palette.chip : palette.action,
+              backgroundColor: action == null
+                  ? palette.chip
+                  : palette.controlFill,
               child: Text(
                 '$number',
                 textScaler: TextScaler.noScaling,
                 style: type.labelLarge?.copyWith(
-                  color: action == null ? palette.muted : palette.onAction,
+                  color: action == null ? palette.muted : palette.onControlFill,
                 ),
               ),
             ),

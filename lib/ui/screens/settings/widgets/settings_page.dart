@@ -1,10 +1,18 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/fade_edges.dart';
+import '../../../../core/platform.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../desktop/window_frame.dart';
 import '../../../widgets/app_scaffold.dart';
 import '../../../widgets/buttons.dart';
+import '../../../widgets/hover_group.dart';
 import '../../../widgets/navigation_title.dart';
+import '../../../widgets/preference_layout.dart';
+import '../../../widgets/tab_slide.dart';
 
 /// Settings can be pushed on a phone or occupy the secondary tablet pane.
 class SettingsPage extends StatelessWidget {
@@ -15,98 +23,136 @@ class SettingsPage extends StatelessWidget {
     this.footer,
     this.list,
     this.isMenu = false,
-  });
+  }) : listTab = null;
+
+  const SettingsPage.tabs({
+    super.key,
+    required this.title,
+    required this.children,
+    required int this.listTab,
+    required Widget this.list,
+  }) : isMenu = false,
+       footer = null;
 
   final String title;
   final List<Widget> children;
   final Widget? footer;
   final Widget? list;
+  final int? listTab;
   final bool isMenu;
 
   @override
   Widget build(BuildContext context) {
-    final split = SettingsPane.maybeOf(context) != null;
+    final pane = SettingsPane.maybeOf(context);
+    final split = pane?.split ?? false;
     final embedded = !isMenu && split;
+    final inset = PreferenceLayout.pageInset;
+    final column = isMenu
+        ? AppTheme.readingWidth
+        : PreferenceLayout.contentWidth;
     final page = SafeArea(
-      child: Align(
-        alignment: Alignment.topCenter,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: AppTheme.readingWidth),
-          child: Column(
+      child: LayoutBuilder(
+        builder: (context, bounds) {
+          // Limit the rows, keeping the scrollbar and hit area at the pane edge.
+          final margin = math.max(0.0, (bounds.maxWidth - column) / 2);
+          final edge = margin + inset;
+          return Column(
             children: [
               Padding(
                 padding: EdgeInsets.fromLTRB(
-                  embedded ? 22 : 18,
-                  embedded ? 16 : 8,
-                  18,
+                  margin +
+                      (embedded
+                          ? inset + AppTheme.cardInset
+                          : WindowFrame.edge(context)),
+                  WindowFrame.top(context, mobile: embedded ? 16 : 8),
+                  margin +
+                      (isDesktop && (!split || embedded)
+                          ? WindowFrame.trailing(context)
+                          : 18),
                   5,
                 ),
                 child: Row(
                   children: [
                     if (!embedded) ...[
                       IconCircleButton(
-                        icon: Icons.arrow_back_ios_new_rounded,
+                        icon: AppIcons.chevronLeft,
                         onTap: () => Navigator.of(context).maybePop(),
                       ),
-                      const SizedBox(width: 14),
+                      SizedBox(width: isDesktop ? 10 : 14),
                     ],
-                    Expanded(child: NavigationTitle(title)),
+                    Expanded(
+                      child: WindowCaption(child: NavigationTitle(title)),
+                    ),
                   ],
                 ),
               ),
-              Expanded(
-                child: FadeEdges.builder(
-                  builder: (context, controller) => CustomScrollView(
-                    keyboardDismissBehavior:
-                        ScrollViewKeyboardDismissBehavior.onDrag,
-                    controller: controller,
-                    slivers: [
-                      SliverPadding(
-                        padding: EdgeInsets.fromLTRB(
-                          20,
-                          14,
-                          20,
-                          footer == null && list == null ? 32 : 0,
-                        ),
-                        sliver: SliverList.list(children: children),
-                      ),
-                      if (list != null)
-                        SliverPadding(
-                          padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
-                          sliver: list,
-                        ),
-                      if (footer != null)
-                        SliverFillRemaining(
-                          hasScrollBody: false,
-                          child: Padding(
-                            padding: const EdgeInsets.fromLTRB(20, 28, 20, 18),
-                            child: Align(
-                              alignment: Alignment.bottomCenter,
-                              child: footer,
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
+              Expanded(child: _scrollArea(edge)),
             ],
-          ),
-        ),
+          );
+        },
       ),
     );
-    return split ? page : AppScaffold(body: page);
+    return pane == null ? AppScaffold(body: page) : page;
+  }
+
+  Widget _scrollArea(double edge) => FadeEdges.builder(
+    builder: (context, controller) => HoverGroup(
+      child: CustomScrollView(
+        key: isMenu ? const PageStorageKey<String>('settings-menu') : null,
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        controller: controller,
+        slivers: [
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(
+              edge,
+              isDesktop ? 12 : 10,
+              edge,
+              footer == null && list == null ? 32 : 0,
+            ),
+            sliver: SliverList.list(children: children),
+          ),
+          if (list != null) _listBody(edge),
+          if (footer != null)
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(edge, 28, edge, 18),
+                child: Align(alignment: Alignment.bottomCenter, child: footer),
+              ),
+            ),
+        ],
+      ),
+    ),
+  );
+
+  Widget _listBody(double edge) {
+    final body = SliverPadding(
+      padding: EdgeInsets.fromLTRB(edge, 0, edge, 32),
+      sliver: list,
+    );
+    return listTab == null
+        ? body
+        : SliverClipRect(
+            sliver: TabSlide.sliver(index: listTab, child: body),
+          );
   }
 }
 
 /// Let links in the active pane use the same presentation as the sidebar.
 class SettingsPane extends InheritedWidget {
-  const SettingsPane({super.key, required this.open, required super.child});
+  const SettingsPane({
+    super.key,
+    required this.split,
+    required this.open,
+    required super.child,
+  });
+  final bool split;
   final ValueChanged<Widget> open;
 
   static SettingsPane? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<SettingsPane>();
 
   @override
-  bool updateShouldNotify(SettingsPane oldWidget) => open != oldWidget.open;
+  bool updateShouldNotify(SettingsPane oldWidget) =>
+      split != oldWidget.split || open != oldWidget.open;
 }

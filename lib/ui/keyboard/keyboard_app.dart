@@ -93,10 +93,10 @@ class _KeyboardAppState extends State<KeyboardApp> with WidgetsBindingObserver {
       GlobalWidgetsLocalizations.delegate,
       GlobalCupertinoLocalizations.delegate,
     ],
-    themeAnimationDuration: AppTheme.motion(context, 260),
+    themeAnimationDuration: AppTheme.motion(context, AppMotion.expand),
     themeAnimationCurve: AppMotion.fade,
-    theme: AppTheme.build(Brightness.light, _settings.accent),
-    darkTheme: AppTheme.build(Brightness.dark, _settings.accent),
+    theme: AppTheme.forView(context, Brightness.light, _settings.accent),
+    darkTheme: AppTheme.forView(context, Brightness.dark, _settings.accent),
     themeMode: _settings.themeMode.flutterThemeMode,
     builder: (context, child) => widget.pill
         ? child!

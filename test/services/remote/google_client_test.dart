@@ -3,7 +3,6 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
-import 'package:transcriber/data/catalog/remote_catalog.dart';
 import 'package:transcriber/data/models/app_settings.dart';
 import 'package:transcriber/data/models/processing_speed.dart';
 import 'package:transcriber/data/models/remote_provider.dart';
@@ -53,12 +52,12 @@ Future<void> _testSummary(ProcessingSpeed speed) async {
     speed: speed,
     systemPrompt: 'system',
     userPrompt: 'user',
-    modelId: RemoteCatalog.chatDefault(RemoteProviderId.google),
+    modelId: const AppSettings().summaryModelId(RemoteProviderId.google),
   );
   final captured = httpClient.requests.single as http.Request;
 
   expect(result, 'summary');
-  expect(captured.url.path, '/v1beta/models/gemini-4-hydrogen:generateContent');
+  expect(captured.url.path, '/v1beta/models/gemini-helium:generateContent');
   expect(captured.headers['x-goog-api-key'], 'secret-key');
   expect(captured.url.queryParameters, isEmpty);
   expect(jsonDecode(captured.body), {
@@ -86,13 +85,15 @@ Future<void> _testSummary(ProcessingSpeed speed) async {
 }
 
 void _registerTranscriptionTest() {
-  test(
-    'transcribes with the default Gemini model and deletes the remote file',
-    _testTranscription,
-  );
+  for (final mode in CleanupMode.values) {
+    test(
+      'Gemini uses the recording mode ${mode.name} and deletes the remote file',
+      () => _testTranscription(mode),
+    );
+  }
 }
 
-Future<void> _testTranscription() async {
+Future<void> _testTranscription(CleanupMode mode) async {
   const expectedMimeType = 'audio/wav';
   final modelId = const AppSettings().asrModelId(RemoteProviderId.google);
   await withGeminiFileUpload(
@@ -134,8 +135,20 @@ Future<void> _testTranscription() async {
         () => httpClient,
       );
       var resultReturned = false;
+      final speech = SpeechPreferences(
+        cleanup: CleanupModes(
+          recordings: mode,
+          dictation: mode == CleanupMode.off
+              ? CleanupMode.automatic
+              : CleanupMode.off,
+        ),
+      );
       final pending = client
-          .transcribe(file.path, modelId: modelId, languageCode: 'de')
+          .transcribeAudio(
+            AudioUpload.file(file.path, speech: speech),
+            modelId: modelId,
+            languageCode: 'de',
+          )
           .whenComplete(() {
             client.close();
             resultReturned = true;
@@ -151,7 +164,7 @@ Future<void> _testTranscription() async {
       final result = await pending;
       await Future<void>(() {});
       expect(httpClient.closeCalls, 1);
-      _expectTranscriptionRequests(httpClient.requests, expectedMimeType);
+      _expectTranscriptionRequests(httpClient.requests, expectedMimeType, mode);
       expect(result.text, 'Transcript');
       expect(result.segments.single.text, 'Transcript');
     },
@@ -161,6 +174,7 @@ Future<void> _testTranscription() async {
 void _expectTranscriptionRequests(
   List<http.BaseRequest> requests,
   String expectedMimeType,
+  CleanupMode mode,
 ) {
   expect(requests, hasLength(5));
   expect(requests[0].url.path, '/upload/v1beta/files');
@@ -190,8 +204,8 @@ void _expectTranscriptionRequests(
   expect((interaction['input'] as List).single['type'], 'audio');
   expect((interaction['input'] as List).single['mime_type'], expectedMimeType);
   expect(interaction['generation_config']['transcription_config'], {
-    'mode': {'type': 'verbatim'},
-    'language_codes': ['de-DE'],
+    'mode': {'type': mode == CleanupMode.off ? 'verbatim' : 'smart'},
+    'language_codes': ['de-DE', 'en-US'],
   });
 }
 
@@ -236,6 +250,7 @@ Future<void> _testMultimodalTranscription() async {
           file.path,
           speech: SpeechPreferences(
             speeds: speeds,
+            format: TranscriptFormat.structured,
             words: const ['Nordlicht', 'Test "data":""'],
           ),
         ),
@@ -254,8 +269,9 @@ Future<void> _testMultimodalTranscription() async {
       expect(interaction['service_tier'], 'priority');
       expect(input, hasLength(2));
       expect((input.first as Map)['type'], 'text');
-      expect((input.first as Map)['text'], contains('Language: en.'));
+      expect((input.first as Map)['text'], contains('Main language: English.'));
       expect((input.first as Map)['text'], contains('Nordlicht'));
+      expect((input.first as Map)['text'], contains('No Markdown'));
       expect(input.last, {
         'type': 'audio',
         'mime_type': 'audio/wav',

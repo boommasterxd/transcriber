@@ -25,7 +25,7 @@ class _TopBar extends StatelessWidget {
         IconButton(
           tooltip: strings.keyboardSwitchBack,
           onPressed: onBack,
-          icon: const Icon(Icons.keyboard_alt_outlined),
+          icon: const MotionIcon(AppIcons.keyboard),
         ),
         Expanded(
           child: MotionSwap(
@@ -96,11 +96,21 @@ class _RepeatingDeleteButtonState extends State<_RepeatingDeleteButton> {
   Timer? _repeatTimer;
   Duration _repeatElapsed = Duration.zero;
   bool _suppressTap = false;
+  int? _pointer;
 
-  void _handlePointerDown(PointerDownEvent _) {
-    _stopTimers();
+  void _handlePointerDown(PointerDownEvent event) {
+    if (event.buttons != kPrimaryButton || _pointer != null) return;
+    _pointer = event.pointer;
     _suppressTap = false;
     _holdTimer = Timer(kLongPressTimeout, _startRepeating);
+  }
+
+  void _handlePointerMove(PointerMoveEvent event) {
+    if (_pointer != event.pointer || !mounted) return;
+    if (!context.size!.contains(event.localPosition)) {
+      _endPress(event);
+      GestureBinding.instance.cancelPointer(event.pointer);
+    }
   }
 
   void _startRepeating() {
@@ -122,24 +132,20 @@ class _RepeatingDeleteButtonState extends State<_RepeatingDeleteButton> {
     });
   }
 
-  void _stopTimers([Object? _]) {
+  void _stopTimers() {
+    _pointer = null;
     _holdTimer?.cancel();
     _holdTimer = null;
     _repeatTimer?.cancel();
     _repeatTimer = null;
   }
 
-  void _handlePointerCancel(PointerCancelEvent _) {
+  void _endPress(PointerEvent event) {
+    if (_pointer != event.pointer) return;
     _stopTimers();
-    _suppressTap = false;
-  }
-
-  void _handleTap() {
-    if (_suppressTap) {
-      _suppressTap = false;
-      return;
-    }
-    widget.onDelete();
+    // The tap recognizer runs after this listener. Suppress this release only,
+    // even if the gesture is cancelled and no tap is delivered.
+    if (_suppressTap) scheduleMicrotask(() => _suppressTap = false);
   }
 
   @override
@@ -152,12 +158,15 @@ class _RepeatingDeleteButtonState extends State<_RepeatingDeleteButton> {
   Widget build(BuildContext context) => Listener(
     behavior: HitTestBehavior.opaque,
     onPointerDown: _handlePointerDown,
-    onPointerUp: _stopTimers,
-    onPointerCancel: _handlePointerCancel,
+    onPointerMove: _handlePointerMove,
+    onPointerUp: _endPress,
+    onPointerCancel: _endPress,
     child: IconButton(
       tooltip: widget.tooltip,
-      onPressed: _handleTap,
-      icon: const Icon(Icons.backspace_outlined),
+      onPressed: () {
+        if (!_suppressTap) widget.onDelete();
+      },
+      icon: const MotionIcon.action(AppIcons.delete),
     ),
   );
 
@@ -197,12 +206,6 @@ class _Controls extends StatelessWidget {
   }
 
   Widget _controls(GlobalKey resume, RecordingSlide? slide) {
-    if (state.phase == DictationPhase.connecting) {
-      return _ConnectionCancelControl(
-        label: strings.keyboardCancel,
-        onCancel: actions.cancel,
-      );
-    }
     if (state.phase == DictationPhase.loading ||
         state.phase == DictationPhase.stopping) {
       return ConstrainedBox(
@@ -238,7 +241,7 @@ class _Controls extends StatelessWidget {
       constraints: const BoxConstraints(maxWidth: 360),
       child: PillButton(
         label: label,
-        icon: settings ? Icons.settings_outlined : Icons.mic_rounded,
+        icon: settings ? AppIcons.settings : AppIcons.mic,
         onTap: settings ? actions.openAppSettings : actions.start,
       ),
     );
@@ -246,59 +249,39 @@ class _Controls extends StatelessWidget {
 
   Widget _activeControls(GlobalKey resume) => RecordControls(
     compact: true,
-    paused: state.phase == DictationPhase.paused,
+    paused: state.isPaused,
     strings: strings,
     actions: RecordingActions(
-      resumeKey: state.phase == DictationPhase.paused ? resume : null,
+      resumeKey: state.isPaused ? resume : null,
       cancel: actions.cancel,
-      stop: actions.stop,
-      togglePause:
-          state.phase == DictationPhase.recording ||
-              state.phase == DictationPhase.correcting ||
-              state.phase == DictationPhase.paused
-          ? actions.togglePause
-          : null,
-    ),
-  );
-}
-
-class _ConnectionCancelControl extends StatelessWidget {
-  const _ConnectionCancelControl({required this.label, required this.onCancel});
-
-  final String label;
-  final VoidCallback onCancel;
-
-  @override
-  Widget build(BuildContext context) => Center(
-    child: OutlinedButton.icon(
-      onPressed: onCancel,
-      icon: const Icon(Icons.close_rounded, size: 20),
-      label: Text(label),
-      style: OutlinedButton.styleFrom(
-        foregroundColor: context.palette.body,
-        minimumSize: const Size(152, AppTheme.actionHeight),
-        side: BorderSide(color: context.palette.line2),
-        shape: const StadiumBorder(),
-        textStyle: Theme.of(context).textTheme.labelLarge,
-      ),
+      stop: state.phase == DictationPhase.connecting ? null : actions.stop,
+      togglePause: state.canTogglePause ? actions.togglePause : null,
     ),
   );
 }
 
 class _Timer extends StatelessWidget {
-  const _Timer({required this.elapsed});
+  const _Timer({required this.elapsed, required this.announcement});
   final Duration elapsed;
+  final String? announcement;
 
   @override
   Widget build(BuildContext context) {
     final minutes = elapsed.inMinutes.toString().padLeft(2, '0');
     final seconds = (elapsed.inSeconds % 60).toString().padLeft(2, '0');
-    return Text(
-      '$minutes:$seconds',
-      style: AppTheme.mono(
-        color: context.palette.ink,
-        size: 21,
-        weight: FontWeight.w500,
+    // Keep the ticking time separate from recording and pause announcements.
+    return Semantics(
+      container: true,
+      explicitChildNodes: true,
+      liveRegion: announcement != null,
+      label: announcement,
+      child: Text(
+        '$minutes:$seconds',
+        style: AppTheme.mono(
+          color: context.palette.ink,
+          size: 21,
+          weight: FontWeight.w500,
+        ),
       ),
     );
   }
@@ -333,6 +316,7 @@ String _errorStatusText(String? errorCode, AppStrings strings) =>
       'model_unavailable' ||
       'provider_access_denied' => strings.keyboardModelError,
       'configuration_rejected' => strings.keyboardConfigurationError,
+      'editor_rejected' || 'invalid_session' => strings.keyboardEditorError,
       'connection_timeout' => strings.keyboardTimeoutError,
       _ => strings.keyboardConnectionError,
     };

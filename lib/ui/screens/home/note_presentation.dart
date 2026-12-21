@@ -1,7 +1,7 @@
+import 'package:material_ui/material_ui.dart';
+
 import '../../../core/l10n/app_strings.dart';
-import '../../../core/utils/formatting.dart';
 import '../../../data/models/transcript_note.dart';
-import '../../../data/models/note_history.dart';
 import 'history_logic.dart';
 
 String historyPeriodLabel(HistoryPeriod period, AppStrings strings) =>
@@ -11,12 +11,19 @@ String historyPeriodLabel(HistoryPeriod period, AppStrings strings) =>
       HistoryPeriod.earlier => strings.secEarlier,
     };
 
-String noteSubtitle(NoteHistoryEntry note, {required AppStrings strings}) {
-  final source = switch (note.source) {
-    NoteSource.recording => strings.recordingLabel,
-    NoteSource.file => strings.tabFile,
-    NoteSource.shared => strings.voiceNote,
-  };
-  final age = timeAgo(note.createdAt, t: strings);
-  return '$age · $source';
+String noteSourceLabel(NoteSource source, AppStrings strings) =>
+    switch (source) {
+      NoteSource.recording => strings.recordingLabel,
+      NoteSource.file => strings.tabFile,
+      NoteSource.shared => strings.voiceNote,
+    };
+
+String noteTimestamp(BuildContext context, DateTime createdAt) {
+  final local = createdAt.toLocal();
+  final format = MaterialLocalizations.of(context);
+  final time = format.formatTimeOfDay(
+    TimeOfDay.fromDateTime(local),
+    alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
+  );
+  return '${format.formatCompactDate(local)} · $time';
 }

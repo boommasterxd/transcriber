@@ -33,6 +33,8 @@ void main() {
       fixture.source.emit(const LiveTranscriptionPartial('draft'));
       fixture.source.emit(const LiveTranscriptionFinal('aus Lübeck'));
       final finishing = fixture.client.finish();
+      await pumpEventQueue();
+      expect(fixture.transport.requests, hasLength(2));
       expect(fixture.events, isEmpty);
 
       response.complete(
@@ -128,7 +130,7 @@ _Fixture _fixture(RequestHandler respond) {
       credentials: const DictationCredentials('asr', cleanup: 'editor'),
       languageCode: null,
       speech: SpeechPreferences(
-        dictation: CleanupMode.advanced,
+        cleanup: const CleanupModes(dictation: CleanupMode.advanced),
         words: const ['Lübeck'],
         editor: _editor,
         speeds: const ProcessingSpeeds().select(

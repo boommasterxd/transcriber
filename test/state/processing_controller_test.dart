@@ -13,6 +13,10 @@ import 'package:transcriber/data/models/transcript_note.dart';
 import 'package:transcriber/data/models/transcription_result.dart';
 import 'package:transcriber/data/repositories/notes_repository.dart';
 import 'package:transcriber/services/audio/audio_metadata.dart';
+import 'package:transcriber/services/audio/live_recording.dart';
+import 'package:transcriber/services/audio/recording_limits.dart';
+import 'package:transcriber/services/audio/recording_tail.dart';
+import 'package:transcriber/services/audio/wave_header.dart';
 import 'package:transcriber/services/processing/processing_pipeline.dart';
 import 'package:transcriber/services/processing/processing_profile.dart';
 import 'package:transcriber/services/remote/remote_api_client.dart';
@@ -23,6 +27,7 @@ import 'package:transcriber/services/storage/storage_paths.dart';
 import 'package:transcriber/state/note_summary_controller.dart';
 import 'package:transcriber/state/processing_controller.dart';
 import 'package:transcriber/state/settings_controller.dart';
+import 'package:transcriber/state/sidebar_preview.dart';
 import 'package:transcriber/state/providers.dart';
 
 import 'state_test_fakes.dart';
@@ -66,49 +71,65 @@ void main() {
 }
 
 void _registerSummaryFailureTests() {
-  test('a failed summary saves the transcript without provider keys', () async {
+  test('blank audio creates no note or summary request', () async {
     final harness = await _Harness.create();
     addTearDown(harness.dispose);
-    harness.clientFactory.summaryError = const RemoteApiException(
-      'Gemini error (400): Thinking is unavailable for summary-key.',
-    );
-    final summaryStarted = Completer<void>();
-    final finishSummary = Completer<void>();
-    harness.clientFactory.beforeStage = (stage, _) async {
-      if (stage == ProcessingStep.summarizing) {
-        summaryStarted.complete();
-        await finishSummary.future;
-      }
-    };
-
-    final processing = harness.run(save: true);
-    await summaryStarted.future;
-    final preview = harness.state.preview;
-    try {
-      expect(harness.state.running, isTrue);
-      expect(harness.state.result, isNull);
-      expect(preview?.fullTranscriptText, 'Transcript');
-      expect(await harness.notesRepository.load(), isEmpty);
-    } finally {
-      finishSummary.complete();
-      await processing;
-    }
-
-    expect(harness.state.hasError, isFalse);
-    expect(harness.state.preview, isNull);
-    expect(harness.clientFactory.calls, [
-      (RemoteProviderId.openai, 'asr-key'),
-      (RemoteProviderId.google, 'summary-key'),
-    ]);
-    final saved = (await harness.notesRepository.load()).single;
-    expect(saved.id, preview!.id);
-    expect(saved.fullTranscriptText, 'Transcript');
-    expect(saved.summaryError, contains('Thinking'));
-    expect(saved.summaryError, isNot(contains('summary-key')));
-    expect(saved.gist, isEmpty);
-    expect(await harness.staging.exists(), isFalse);
-    expect(await File(saved.audioPath!).exists(), isTrue);
+    harness.clientFactory.transcript = '  ';
+    await harness.run(save: true);
+    expect(harness.state.error, isA<EmptyTranscriptException>());
+    expect(harness.clientFactory.calls, hasLength(1));
+    expect(harness.clientFactory.summaryInput, isNull);
+    expect(await harness.notesRepository.load(), isEmpty);
   });
+
+  test(
+    'a failed summary saves the transcript with only a local error code',
+    () async {
+      final harness = await _Harness.create();
+      addTearDown(harness.dispose);
+      harness.clientFactory.summaryError = const RemoteApiException(
+        'Gemini error (400): Thinking is unavailable for summary-key.',
+      );
+      final summaryStarted = Completer<void>();
+      final finishSummary = Completer<void>();
+      harness.clientFactory.beforeStage = (stage, _) async {
+        if (stage == ProcessingStep.summarizing) {
+          summaryStarted.complete();
+          await finishSummary.future;
+        }
+      };
+
+      final processing = harness.run(save: true);
+      await summaryStarted.future;
+      final preview = harness.state.preview;
+      try {
+        expect(harness.state.running, isTrue);
+        expect(harness.state.result, isNull);
+        expect(preview?.fullTranscriptText, 'Transcript');
+        final row = harness.container.read(sidebarPreviewProvider);
+        expect(row?.id, preview!.id);
+        expect(row?.preview, 'Transcript');
+        expect(await harness.notesRepository.load(), isEmpty);
+      } finally {
+        finishSummary.complete();
+        await processing;
+      }
+
+      expect(harness.state.hasError, isFalse);
+      expect(harness.state.preview, isNull);
+      expect(harness.clientFactory.calls, [
+        (RemoteProviderId.openai, 'asr-key'),
+        (RemoteProviderId.google, 'summary-key'),
+      ]);
+      final saved = (await harness.notesRepository.load()).single;
+      expect(saved.id, preview.id);
+      expect(saved.fullTranscriptText, 'Transcript');
+      expect(saved.summaryError, 'summary_failed');
+      expect(saved.gist, isEmpty);
+      expect(await harness.staging.exists(), isFalse);
+      expect(await File(saved.audioPath!).exists(), isTrue);
+    },
+  );
 }
 
 void _registerCredentialTests() {

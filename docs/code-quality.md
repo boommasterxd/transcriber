@@ -17,6 +17,12 @@ Review thresholds guide refactoring before CI limits are reached. CI limits are 
 
 Permanent tests protect the critical outcomes listed in [repository instructions](../AGENTS.md#testing-requirements). Verify changed app interactions directly, including relevant contrast, focus visibility, reduced motion, touch targets, overflow, scrolling, and keyboard behavior.
 
+The desktop workflow applies the same six limits to maintained C++ and PowerShell sources, including test programs. Run `node tool/quality/node/check-cpp-quality.mjs` after the locked Node install and `pwsh -NoProfile -File tool/quality/check-powershell-quality.ps1`. The C++ check parses source with Tree-sitter. PowerShell uses its own parser. Run `node --test test/tool/quality/cpp_quality.test.cjs test/tool/quality/powershell_quality.test.cjs` to check enforcement.
+
+GLib fixes the parameter lists for the signal callback of `g_dbus_connection_signal_subscribe` and the method and property callbacks of `GDBusInterfaceVTable`. The C++ gate recognizes these exact callback slots and signatures only. They retain every limit except the six-parameter maximum.
+
+The [Windows focus callback](../windows/runner/editor.cpp) `Editor::Changed` must match [WinEventProc](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nc-winuser-wineventproc). Windows specifies all seven parameters and their calling convention. A parameter-count check cannot distinguish this required signature from an application-defined function. This exception applies only to that entry point. Keep the editor logic outside it.
+
 The parameter gate walks every analyzer `FormalParameterList`, including constructors, factories, `copyWith`, functions, closures, callbacks, and function types. Analyzer AST checks also measure cyclomatic and cognitive complexity, including collection branches and switch expressions, and cover closure length and block depth. DCL size, cyclomatic complexity, and nesting measurements must be present exactly once and contain valid numeric values for each reported function. Malformed or incomplete reports fail.
 
 `analysis_options.yaml` excludes generated build output and platform roots from Dart analysis. CI explicitly formats and analyzes maintained Dart code in `lib/`, `test/`, and `tool/`. Detekt inventories every maintained `.kt` and `.kts` file through Git, including unit tests, instrumented tests, and Gradle scripts. Required complexity rules include test paths. The native file-size check also covers Java fixtures and shell scripts. Generated and ignored build output is outside the maintained inventory. An unavailable or empty inventory fails.
@@ -141,7 +147,9 @@ test -s build/flutter_assets/AssetManifest.bin
 
 ## CI Jobs
 
-All Flutter jobs, including manual APK validation and releases, use `.github/actions/setup-flutter` to read the exact version from `.fvmrc`. It calls the MIT-licensed `flutter-actions/setup-flutter` at commit `0e3ac53a5126c46be01612423cf26b5d59018adc`, which pins both cache dependencies to full SHAs and verifies downloaded SDK archives against the official Flutter release checksum. Shared restore-only SDK and lockfile-keyed package stores are managed by `.github/actions/dependency-cache`, with the trusted `main` warmup as their producer. The upstream action's automatic caches are disabled to avoid duplicate transfers. This replaces `subosito/flutter-action`, whose internally tagged cache dependency is incompatible with enforced SHA pinning.
+Linux-hosted Flutter jobs, including manual APK validation and releases, use `.github/actions/setup-flutter` to read the exact version from `.fvmrc`. It calls the MIT-licensed `flutter-actions/setup-flutter` at commit `0e3ac53a5126c46be01612423cf26b5d59018adc`, which pins both cache dependencies to full SHAs and verifies downloaded SDK archives against the official Flutter release checksum. Shared restore-only SDK and lockfile-keyed package stores are managed by `.github/actions/dependency-cache`, with the trusted `main` warmup as their producer. The upstream action's automatic caches are disabled to avoid duplicate transfers. This replaces `subosito/flutter-action`, whose internally tagged cache dependency is incompatible with enforced SHA pinning.
+
+The Windows desktop job uses the shared Flutter setup action. The optional [Windows SDK cache](ci-test-selection.md) has its own identity and a trusted producer. A cache miss uses the pinned installer. Desktop runners, headers and package scripts remain subject to the file-length gate.
 
 `.github/workflows/ci.yml` starts only jobs required by the complete change scope:
 
@@ -149,6 +157,7 @@ All Flutter jobs, including manual APK validation and releases, use `.github/act
 - `Dart quality, tests and bundle` shares one Flutter installation and locked dependency resolution across formatting, analysis, critical tests, size and complexity, unused code and files, duplication, and applicable bundle builds. Independent checks still run after a failure, and the job fails.
 - `JVM quality and tests` runs the manifest-listed pure Kotlin tests without Flutter or an Android SDK, plus Detekt and the native file-length gate, only when the plan excludes Android. CI-tool changes additionally exercise the JVM defect and skip fixtures.
 - `Android quality and unit tests` checks file lengths, then runs Detekt alongside the single Gradle invocation for audited dependency resolution and native unit tests. The final gate requires the combined step to succeed whenever this job is selected.
+- When the plan requires a build, [Desktop packages](../.github/workflows/desktop.yml) also runs Linux and Windows release builds, packaging, startup, second launch, shutdown and checksum checks. The final gate requires success from both jobs and both asset-verification steps. See [desktop validation](desktop.md#validation).
 - Full plans and edition changes require successful update selection for both editions and Flutter bundle verification. Application APK builds and manifest verification run only in dedicated build and release workflows.
 - Duplication still rejects every Dart clone of at least 50 tokens; static Dart checks retain their full source scope.
 - Bundle verification runs for Dart production changes, assets, dependencies, packaging and global configuration, and unknown impact. When Gradle assembles the debug bundle, the native job verifies its kernel and asset manifest.
@@ -165,7 +174,7 @@ The reusable dependency audit runs the npm preflight and OSV scan in one blockin
 
 The only historical exceptions are three commit/path/rule/line fingerprints in [`.gitleaksignore`](../.gitleaksignore), covering Google keys the project owner confirmed are no longer usable. Their rationale and limits are recorded in [security](security.md#historical-scanner-exceptions). Scanner regressions also prove that the same synthetic credential in a later commit remains blocked.
 
-Lightweight classification, Gitleaks, metadata and publication jobs use `ubuntu-slim` with five- or ten-minute timeouts. The dedicated Gitleaks updater test-only plan also uses `ubuntu-slim` for workflow lint. Broader workflow lint, Dart and native quality/build jobs, and the direct OSV scan use regular runners. The [final verification job](ci-test-selection.md) uses a regular runner for successfully classified non-documentation plans and Slim otherwise.
+Lightweight classification, Gitleaks, metadata and publication jobs use `ubuntu-slim` with five- or ten-minute timeouts. The dedicated Gitleaks updater test-only plan also uses `ubuntu-slim` for workflow lint. Broader workflow lint, Dart and native quality/build jobs, and the direct OSV scan use regular runners. The [final verification job](ci-test-selection.md) always uses `ubuntu-slim`.
 
 ### Local Node Dependency Review
 

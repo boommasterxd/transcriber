@@ -11,6 +11,10 @@ export '../../data/models/app_language.dart';
 
 part 'app_string_key.dart';
 part 'app_strings_dictation.dart';
+part 'app_strings_dictionary.dart';
+part 'app_strings_installer.dart';
+part 'app_strings_reset.dart';
+part 'app_strings_desktop.dart';
 part 'app_strings_de.dart';
 part 'app_strings_en.dart';
 
@@ -47,11 +51,16 @@ class AppStrings {
   String get cleanupAdvanced => _string(_StringKey.cleanupAdvanced);
   String get cleanupOffBody => _string(_StringKey.cleanupOffBody);
   String get cleanupAutoBody => _string(_StringKey.cleanupAutoBody);
-  String get cleanupSmartBody => _string(_StringKey.cleanupSmartBody);
-  String get cleanupDictationBody => _string(_StringKey.cleanupDictationBody);
   String get cleanupAdvancedBody => _string(_StringKey.cleanupAdvancedBody);
   String get cleanupModel => _string(_StringKey.cleanupModel);
-  String get cleanupInactive => _string(_StringKey.cleanupInactive);
+  String get textFormat => _string(_StringKey.textFormat);
+  String get formatSample => _string(_StringKey.formatSample);
+  String get spokenExample => _string(_StringKey.spokenExample);
+  String get resultExample => _string(_StringKey.resultExample);
+  String get formatStandard => _string(_StringKey.formatStandard);
+  String get formatStructured => _string(_StringKey.formatStructured);
+  String get formatMarkdown => _string(_StringKey.formatMarkdown);
+  String get formatMarkdownBody => _string(_StringKey.formatMarkdownBody);
   String get cleanupDelay => _string(_StringKey.cleanupDelay);
   String get cleanupDelayLive => _string(_StringKey.cleanupDelayLive);
   String get cleanupConfirm => _string(_StringKey.cleanupConfirm);
@@ -96,11 +105,13 @@ class AppStrings {
   String get keyPageError => _string(_StringKey.keyPageError);
   String get homeTitle => _string(_StringKey.homeTitle);
   String get homeSubTemplate => _string(_StringKey.homeSubTemplate);
+  String get closeSearch => isDe ? 'Suche schließen' : 'Close search';
   String get search => _string(_StringKey.search);
   String get secToday => _string(_StringKey.secToday);
   String get secWeek => _string(_StringKey.secWeek);
   String get secEarlier => _string(_StringKey.secEarlier);
   String get emptyTitle => _string(_StringKey.emptyTitle);
+  String get tabEmptyTitle => _string(_StringKey.tabEmptyTitle);
   String get pickTitle => _string(_StringKey.pickTitle);
   String get importAudio => _string(_StringKey.importAudio);
   String get noResults => _string(_StringKey.noResults);
@@ -130,6 +141,7 @@ class AppStrings {
   String get appVersion => _string(_StringKey.appVersion);
   String get versionUnavailable => _string(_StringKey.versionUnavailable);
   String get setAppear => _string(_StringKey.setAppear);
+  String get colorScheme => _string(_StringKey.colorScheme);
   String get setLlm => _string(_StringKey.setLlm);
   String get setLang => _string(_StringKey.setLang);
   String get setPriv => _string(_StringKey.setPriv);
@@ -179,6 +191,10 @@ class AppStrings {
   String get actionClose => _string(_StringKey.actionClose);
   String get actionBack => _string(_StringKey.actionBack);
   String get actionDelete => _string(_StringKey.actionDelete);
+  String get menuOpen => _string(_StringKey.menuOpen);
+  String get menuCopy => _string(_StringKey.menuCopy);
+  String get menuShare => _string(_StringKey.menuShare);
+  String get menuDelete => _string(_StringKey.menuDelete);
   String get actionShare => _string(_StringKey.actionShare);
   String get delete => _string(_StringKey.delete);
   String get transLang => _string(_StringKey.transLang);
@@ -194,7 +210,7 @@ class AppStrings {
   String get disconnect => _string(_StringKey.disconnect);
   String get testKey => _string(_StringKey.testKey);
   String get replaceKey => _string(_StringKey.replaceKey);
-  String get keyVerified => _string(_StringKey.keyVerified);
+  String get testSuccessful => _string(_StringKey.testSuccessful);
   String get keyCheckFailed => _string(_StringKey.keyCheckFailed);
   String get geminiTerms => _string(_StringKey.geminiTerms);
   String get keyHint => _string(_StringKey.keyHint);
@@ -219,8 +235,6 @@ class AppStrings {
   String get shSummary => _string(_StringKey.shSummary);
   String get aiGeneratedSummary => _string(_StringKey.aiGeneratedSummary);
   String get aiGeneratedTitle => _string(_StringKey.aiGeneratedTitle);
-  String get aiGeneratedPoints => _string(_StringKey.aiGeneratedPoints);
-  String get aiGeneratedActions => _string(_StringKey.aiGeneratedActions);
   String get unknownSummaryOrigin =>
       _string(_StringKey.unknownSummaryOrigin)
           .replaceAll('{summary}', shSummary);
@@ -238,11 +252,11 @@ class AppStrings {
       _string(_StringKey.shareTranscriptRecipient)
           .replaceAll('{provider}', provider);
   String get shareSaving => _string(_StringKey.shareSaving);
+  String get shareSaved => _string(_StringKey.shareSaved);
   String get copyFailed => _string(_StringKey.copyFailed);
   String get shareFailed => _string(_StringKey.shareFailed);
   String get voiceNote => _string(_StringKey.voiceNote);
   String get recordingLabel => _string(_StringKey.recordingLabel);
-  String get justNow => _string(_StringKey.justNow);
   String get errorTitle => _string(_StringKey.errorTitle);
   String get startupFailed => _string(_StringKey.startupFailed);
   String get audioPreparing => _string(_StringKey.audioPreparing);
@@ -250,6 +264,10 @@ class AppStrings {
   String get saveNoteFailed => _string(_StringKey.saveNoteFailed);
   String get retrySaveHint => _string(_StringKey.retrySaveHint);
   String get processingFailedBody => _string(_StringKey.processingFailedBody);
+  String get providerAccessFailed => _string(_StringKey.providerAccessFailed);
+  String get providerFileTooLarge => _string(_StringKey.providerFileTooLarge);
+  String get providerWavOrMp3 => _string(_StringKey.providerWavOrMp3);
+  String get providerTryLater => _string(_StringKey.providerTryLater);
   String get geminiAudioDurationUnknown =>
       _string(_StringKey.geminiAudioDurationUnknown);
   String get geminiAudioTooLong => _string(_StringKey.geminiAudioTooLong);
@@ -311,7 +329,6 @@ class AppStrings {
   String get goToSettings => _string(_StringKey.goToSettings);
   String get todoSingular => _string(_StringKey.todoSingular);
   String get todoPlural => _string(_StringKey.todoPlural);
-  String get tabEmptyTitle => _string(_StringKey.tabEmptyTitle);
   String get tabRecord => _string(_StringKey.tabRecord);
   String get tabFile => _string(_StringKey.tabFile);
   String get audioDelTitle => _string(_StringKey.audioDelTitle);
@@ -359,9 +376,6 @@ class AppStrings {
   String get openPage => _string(_StringKey.openPage);
   String get keyHelp => _string(_StringKey.keyHelp);
   String get ownRecording => _string(_StringKey.ownRecording);
-  String get minutesAgoTemplate => _string(_StringKey.minutesAgoTemplate);
-  String get hoursAgoTemplate => _string(_StringKey.hoursAgoTemplate);
-  String get dateMonthDayTemplate => _string(_StringKey.dateMonthDayTemplate);
   String get pillSection => _string(_StringKey.pillSection);
   String get pillPosition => _string(_StringKey.pillPosition);
   String get pillLeft => _string(_StringKey.pillLeft);
@@ -369,6 +383,7 @@ class AppStrings {
   String get pillRight => _string(_StringKey.pillRight);
   String get pillReset => _string(_StringKey.pillReset);
   String get pillMoved => _string(_StringKey.pillMoved);
+  String get pillMoveFailed => _string(_StringKey.pillMoveFailed);
   String get dictationLiveShort => _string(_StringKey.dictationLiveShort);
   String get dictationStopShort => _string(_StringKey.dictationStopShort);
   String get pillStart => _string(_StringKey.pillStart);
@@ -389,7 +404,6 @@ class AppStrings {
   String get micNotGranted => _string(_StringKey.micNotGranted);
   String get micBlockedHelp => _string(_StringKey.micBlockedHelp);
   String get recordMicHelp => _string(_StringKey.recordMicHelp);
-  String get dictationDefault => _string(_StringKey.dictationDefault);
   String get pillEnable => _string(_StringKey.pillEnable);
   String get pillSetup => _string(_StringKey.pillSetup);
   String get pillUnavailable => _string(_StringKey.pillUnavailable);
@@ -426,6 +440,7 @@ class AppStrings {
   String get keyboardMicEnable => _string(_StringKey.keyboardMicEnable);
   String get keyboardMicGranted => _string(_StringKey.keyboardMicGranted);
   String get keyboardKeyMissing => _string(_StringKey.keyboardKeyMissing);
+  String get keyboardEditorError => _string(_StringKey.keyboardEditorError);
   String get keyboardConnectionError =>
       _string(_StringKey.keyboardConnectionError);
   String get keyboardAuthenticationError =>
@@ -436,7 +451,6 @@ class AppStrings {
       _string(_StringKey.keyboardConfigurationError);
   String get keyboardTimeoutError => _string(_StringKey.keyboardTimeoutError);
   String get keyboardRetry => _string(_StringKey.keyboardRetry);
-  String get keyboardCancel => _string(_StringKey.keyboardCancel);
   String get keyboardSwitchBack => _string(_StringKey.keyboardSwitchBack);
   String get keyboardDeleteCharacter =>
       _string(_StringKey.keyboardDeleteCharacter);
@@ -452,24 +466,6 @@ class AppStrings {
       _string(_StringKey.audioPositionValue)
           .replaceAll('{current}', current)
           .replaceAll('{total}', total);
-
-  List<String> get weekdaysShort =>
-      _values[_StringKey.weekdaysShort]! as List<String>;
-
-  String minutesAgo(int count) =>
-      minutesAgoTemplate.replaceAll('{n}', '$count');
-
-  String hoursAgo(int count) => hoursAgoTemplate.replaceAll('{n}', '$count');
-
-  String weekdayShort(int weekday) => weekdaysShort[weekday - 1];
-
-  String dateMonthDay(int day, int month) {
-    final paddedDay = day.toString().padLeft(2, '0');
-    final paddedMonth = month.toString().padLeft(2, '0');
-    return dateMonthDayTemplate
-        .replaceAll('{d}', paddedDay)
-        .replaceAll('{m}', paddedMonth);
-  }
 
   String keyHelpTitle(String name) =>
       keyHelpTitleTemplate.replaceAll('{name}', name);

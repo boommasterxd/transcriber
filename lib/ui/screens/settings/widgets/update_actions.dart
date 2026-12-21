@@ -2,12 +2,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/platform.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/theme/hover_icon.dart';
 import '../../../../data/models/app_release.dart';
 import '../../../../services/updates/github_releases.dart';
 import '../../../../state/settings_controller.dart';
 import '../../../../state/update_controller.dart';
+import '../../../desktop/desktop_routes.dart';
 import '../../../widgets/buttons.dart';
 import '../../../widgets/motion.dart';
 import '../../../widgets/motion_transition.dart';
@@ -66,36 +70,39 @@ class UpdateActions extends ConsumerWidget {
     );
   }
 
-  Widget _action(
-    UpdateView state,
-    AppStrings s,
-    UpdateController controller,
-  ) => switch (state.stage) {
-    UpdateStage.idle => PillButton(
-      label: s.updateCheck,
-      onTap: controller.check,
-      icon: Icons.refresh_rounded,
-    ),
-    UpdateStage.checking => PillButton.status(
-      label: s.updateChecking,
-      onTap: null,
-    ),
-    UpdateStage.listed => const _ReleaseAction(),
-    UpdateStage.downloading || UpdateStage.paused => _DownloadProgress(state),
-    UpdateStage.verifying => PillButton.status(
-      label: s.updateVerifying,
-      onTap: null,
-    ),
-    UpdateStage.permission => _Guide(
-      permission: true,
-      onTap: controller.openSourceSettings,
-    ),
-    UpdateStage.ready => _Guide(permission: false, onTap: controller.install),
-    UpdateStage.installing => PillButton.status(
-      label: s.updateConfirm,
-      onTap: null,
-    ),
-  };
+  Widget _action(UpdateView state, AppStrings s, UpdateController controller) =>
+      switch (state.stage) {
+        UpdateStage.idle => PillButton(
+          label: s.updateCheck,
+          onTap: controller.check,
+          icon: AppIcons.refreshCw,
+        ),
+        UpdateStage.checking => PillButton.status(
+          label: s.updateChecking,
+          onTap: null,
+        ),
+        UpdateStage.listed => const _ReleaseAction(),
+        UpdateStage.downloading ||
+        UpdateStage.paused => _DownloadProgress(state),
+        UpdateStage.verifying => PillButton.status(
+          label: s.updateVerifying,
+          onTap: null,
+        ),
+        UpdateStage.permission => _Guide(
+          permission: true,
+          onTap: controller.openSourceSettings,
+        ),
+        UpdateStage.ready => _Guide(
+          permission: false,
+          onTap: isDesktop
+              ? () => desktopRoutes.installUpdate?.call()
+              : controller.install,
+        ),
+        UpdateStage.installing => PillButton.status(
+          label: isDesktop ? s.desktopUpdating : s.updateConfirm,
+          onTap: null,
+        ),
+      };
 
   String _message(AppStrings s, UpdateFailure failure) => switch (failure) {
     UpdateFailure.network => s.updateOffline,
@@ -104,7 +111,7 @@ class UpdateActions extends ConsumerWidget {
     UpdateFailure.storage => s.updateStorage,
     UpdateFailure.blocked => s.updateBlocked,
     UpdateFailure.cancelled => s.updateCancelled,
-    UpdateFailure.install => s.updateFailed,
+    UpdateFailure.install => isDesktop ? s.desktopUpdateError : s.updateFailed,
     UpdateFailure.downloadBlocked => s.updateDownloadBlocked,
   };
 }
@@ -119,7 +126,6 @@ class _ReleaseHeading extends StatelessWidget {
     final s = strings;
     final version = release.version;
     final type = Theme.of(context).textTheme;
-    final color = context.palette.accentDeep;
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
       child: Wrap(
@@ -135,12 +141,9 @@ class _ReleaseHeading extends StatelessWidget {
           TextButton.icon(
             onPressed: () => showReleaseNotes(context, release),
             iconAlignment: IconAlignment.end,
-            style: TextButton.styleFrom(
-              foregroundColor: color,
-              padding: const EdgeInsetsDirectional.only(start: 6),
-            ),
+            style: AppButtons.inlineLink,
             label: Text(s.updateNotes),
-            icon: const Icon(Icons.chevron_right_rounded, size: 20),
+            icon: const MotionIcon(AppIcons.chevronRight, size: 20),
           ),
         ],
       ),
@@ -159,8 +162,8 @@ class _ReleaseAction extends ConsumerWidget {
     if (!state.available) {
       return Row(
         children: [
-          Icon(
-            Icons.check_circle_rounded,
+          MotionIcon(
+            AppIcons.circleCheck,
             color: context.palette.mintInk,
             size: 20,
           ),
@@ -171,6 +174,18 @@ class _ReleaseAction extends ConsumerWidget {
     }
     final support = ref.watch(updateSupportProvider);
     final release = state.latest;
+    if (isDesktop) {
+      final link = release.desktopDownload;
+      return PillButton(
+        label: link == null
+            ? s.updateGithub
+            : '${s.updateDownload} · ${release.package.label}',
+        icon: link == null ? AppIcons.externalLink : AppIcons.download,
+        onTap: link == null
+            ? () => openReleasePage(release.page, s.updateLinkFailed)
+            : ref.read(updateProvider.notifier).download,
+      );
+    }
     final mb = (release.bytes / 1000000).ceil();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -184,7 +199,7 @@ class _ReleaseAction extends ConsumerWidget {
         else
           PillButton(
             label: '${s.updateDownload} · $mb MB',
-            icon: Icons.download_rounded,
+            icon: AppIcons.download,
             onTap: ref.read(updateProvider.notifier).download,
           ),
       ],
@@ -220,7 +235,7 @@ class _DownloadProgress extends ConsumerWidget {
           ],
         ),
         TweenAnimationBuilder<double>(
-          duration: AppTheme.motion(context, 380),
+          duration: AppTheme.motion(context, AppMotion.expand),
           curve: AppMotion.enter,
           tween: Tween(end: percent / 100),
           builder: (_, progress, _) => LinearProgressIndicator(
@@ -238,10 +253,10 @@ class _DownloadProgress extends ConsumerWidget {
               ? PillButton(
                   label: s.updateResume,
                   onTap: ref.read(updateProvider.notifier).download,
-                  icon: Icons.download_rounded,
+                  icon: AppIcons.download,
                 )
               : Text(
-                  s.updateBackground,
+                  isDesktop ? s.desktopKeepOpen : s.updateBackground,
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
         ),
@@ -265,8 +280,8 @@ class _Guide extends ConsumerWidget {
       children: [
         Row(
           children: [
-            Icon(
-              permission ? Icons.security_rounded : Icons.verified_rounded,
+            MotionIcon(
+              permission ? AppIcons.shieldCheck : AppIcons.badgeCheck,
               size: 20,
               color: permission ? p.action : p.mintInk,
             ),
@@ -281,16 +296,18 @@ class _Guide extends ConsumerWidget {
         ),
         const SizedBox(height: 7),
         Text(
-          permission ? s.updateSourceHint : s.updateRestart,
+          permission
+              ? s.updateSourceHint
+              : isDesktop
+              ? s.desktopUpdateInfo
+              : s.updateRestart,
           style: type.bodyMedium,
         ),
         const SizedBox(height: 16),
         PillButton(
           label: permission ? s.updateSourceOpen : s.updateInstall,
           onTap: onTap,
-          icon: permission
-              ? Icons.settings_outlined
-              : Icons.system_update_rounded,
+          icon: permission ? AppIcons.settings : AppIcons.monitorDown,
         ),
       ],
     );

@@ -52,16 +52,23 @@ TranscriptionResult geminiTranscript(Map<String, dynamic> json) {
     throw const RemoteApiException('Gemini returned an invalid transcription.');
   }
   final buffer = StringBuffer();
+  var receivedText = false;
   for (final step in steps.whereType<Map>()) {
     final content = step['content'];
     if (content is! List) continue;
     for (final item in content.whereType<Map>()) {
       if (item['type'] == 'text' && item['text'] is String) {
+        receivedText = true;
         buffer.write(item['text']);
       }
     }
   }
   final result = buffer.toString().trim();
+  if (receivedText && result.isEmpty) {
+    throw const EmptyTranscriptException(
+      'Gemini returned an empty transcription.',
+    );
+  }
   if (result.isEmpty) {
     throw const RemoteApiException('Gemini returned an empty transcription.');
   }

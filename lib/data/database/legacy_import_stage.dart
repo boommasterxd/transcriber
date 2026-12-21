@@ -23,11 +23,15 @@ final class LegacyImportStage {
       )..where((row) => row.key.equals(marker))).getSingleOrNull() !=
       null;
 
+  // Rebuild unpublished batches when derived data changes, even if the
+  // original JSON is identical. Version 10 normalizes NUL in title keys.
+  String _source(LegacyNotes notes) => 'v10:${notes.fingerprint}';
+
   Future<int?> _progress(LegacyNotes notes) async {
     final row = await db
         .customSelect(
           'SELECT completed FROM legacy_progress WHERE source = ?',
-          variables: [Variable(notes.fingerprint)],
+          variables: [Variable(_source(notes))],
         )
         .getSingleOrNull();
     return row?.read<int>('completed');
@@ -49,7 +53,7 @@ final class LegacyImportStage {
       );
     }
     await db.customStatement('INSERT INTO legacy_progress VALUES (?, 0)', [
-      notes.fingerprint,
+      _source(notes),
     ]);
     return 0;
   }

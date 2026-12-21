@@ -4,8 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../data/models/remote_provider.dart';
 import '../../../../state/settings_controller.dart';
+import '../../../widgets/preference_layout.dart';
 import '../../../widgets/privacy_policy_link.dart';
-import '../../settings/widgets/provider_connect_card.dart';
+import '../../settings/api_keys_screen.dart';
 
 class OnboardingCloudStep extends ConsumerStatefulWidget {
   const OnboardingCloudStep({super.key});
@@ -23,19 +24,16 @@ class _OnboardingCloudStepState extends ConsumerState<OnboardingCloudStep> {
     final strings = ref.watch(stringsProvider);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppTheme.cardGap,
       children: [
-        for (final provider in RemoteProviderId.values)
-          Padding(
-            padding: const EdgeInsets.only(bottom: AppTheme.rowGap),
-            child: ProviderConnectCard(
-              provider: provider,
-              expanded: _expandedProvider == provider,
-              onExpansionChanged: (expanded) => setState(
-                () => _expandedProvider = expanded ? provider : null,
-              ),
-            ),
-          ),
-        PrivacyPolicyLink(notice: strings.cloudNotice),
+        ProviderCards(
+          expanded: _expandedProvider,
+          onExpanded: (provider) =>
+              setState(() => _expandedProvider = provider),
+        ),
+        PreferenceLayout.card(
+          child: PrivacyPolicyLink(notice: strings.cloudNotice),
+        ),
       ],
     );
   }

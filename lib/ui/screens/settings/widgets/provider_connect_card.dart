@@ -5,16 +5,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/platform.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/toast.dart';
 import '../../../../data/catalog/remote_catalog.dart';
 import '../../../../data/models/remote_provider.dart';
+import '../../../../services/storage/keyring_failure.dart';
 import '../../../../state/connections_controller.dart';
 import '../../../../state/settings_controller.dart';
 import '../../../widgets/motion_transition.dart';
 import '../../../widgets/provider_logo.dart';
-import '../../../widgets/surfaces.dart';
+import '../../../widgets/preference_layout.dart';
 import 'provider_credential_form.dart';
 import 'provider_key_help_dialog.dart';
 
@@ -36,12 +39,14 @@ class ProviderConnectCard extends ConsumerStatefulWidget {
       _ProviderConnectCardState();
 }
 
+enum _Failure { keyring, connection }
+
 class _ProviderConnectCardState extends ConsumerState<ProviderConnectCard> {
   TextEditingController? _keyController;
   String? _loadedKey;
-  bool _busy = false;
-  bool _verified = false;
-  bool _failed = false;
+  CredentialTask? _pending;
+  Timer? _testFeedback;
+  _Failure? _failure;
   bool _expanded = false;
   int _keyLoadGeneration = 0;
 
@@ -58,9 +63,8 @@ class _ProviderConnectCardState extends ConsumerState<ProviderConnectCard> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.provider != widget.provider) {
       _closeEditor(discardDraft: true);
-      _busy = false;
-      _verified = false;
-      _failed = false;
+      _pending = null;
+      _failure = null;
       if (_isExpanded) _openEditor();
     } else if ((oldWidget.expanded ?? _expanded) != _isExpanded) {
       _syncEditor();
@@ -70,6 +74,7 @@ class _ProviderConnectCardState extends ConsumerState<ProviderConnectCard> {
   @override
   void dispose() {
     _keyLoadGeneration++;
+    _testFeedback?.cancel();
     _keyController?.dispose();
     super.dispose();
   }
@@ -84,19 +89,19 @@ class _ProviderConnectCardState extends ConsumerState<ProviderConnectCard> {
 
   void _openEditor() {
     final controller = _keyController ??= TextEditingController();
-    if (controller.text.isEmpty &&
-        ref.read(connectionsControllerProvider)[widget.provider] == true) {
+    if (ref.read(connectionsControllerProvider)[widget.provider] == true) {
       unawaited(_loadStoredKey(controller));
     }
   }
 
   void _closeEditor({bool discardDraft = false}) {
+    _clearTestFeedback();
     _keyLoadGeneration++;
     final controller = _keyController;
     if (controller != null &&
         (discardDraft ||
-            controller.text.isEmpty ||
-            controller.text == _loadedKey)) {
+            controller.text.trim().isEmpty ||
+            controller.text.trim() == _loadedKey)) {
       _keyController = null;
       // The collapsing field can still use its controller until it unmounts.
       WidgetsBinding.instance.addPostFrameCallback((_) => controller.dispose());
@@ -112,26 +117,37 @@ class _ProviderConnectCardState extends ConsumerState<ProviderConnectCard> {
           .read(connectionsControllerProvider.notifier)
           .apiKey(provider);
       if (!mounted || generation != _keyLoadGeneration) return;
-      if (controller.text.isNotEmpty) return;
-      _loadedKey = key;
-      controller.text = key;
-    } catch (_) {
+      setState(() {
+        _loadedKey = key;
+        if (controller.text.isEmpty) controller.text = key;
+        if (_failure == _Failure.keyring) _failure = null;
+      });
+    } catch (error) {
       if (!mounted || generation != _keyLoadGeneration) return;
-      setState(() => _failed = true);
+      _reportFailure(error);
     }
+  }
+
+  void _reportFailure(Object error) {
+    setState(() {
+      _failure = isKeyringFailure(error)
+          ? _Failure.keyring
+          : _Failure.connection;
+    });
   }
 
   Future<void> _connect() async {
     final controller = _keyController;
     if (controller == null) return;
     final candidate = controller.text;
-    await _run(() async {
+    await _run(CredentialTask.connect, () async {
       await ref
           .read(connectionsControllerProvider.notifier)
           .connect(widget.provider, candidate);
       if (!mounted || !identical(_keyController, controller)) return;
       if (controller.text != candidate) return;
-      _loadedKey = candidate;
+      _keyLoadGeneration++;
+      _loadedKey = candidate.trim();
       if (!_isExpanded) {
         _closeEditor();
       } else if (widget.onExpansionChanged != null) {
@@ -141,35 +157,66 @@ class _ProviderConnectCardState extends ConsumerState<ProviderConnectCard> {
     });
   }
 
-  Future<void> _test() => _run(
-    () =>
-        ref.read(connectionsControllerProvider.notifier).test(widget.provider),
-  );
+  void _clearTestFeedback() {
+    _testFeedback?.cancel();
+    _testFeedback = null;
+  }
 
-  Future<void> _disconnect() => _run(() async {
+  // Test always uses the stored credential. A draft is verified by Replace.
+  bool get _canTest =>
+      _loadedKey?.isNotEmpty == true &&
+      _keyController?.text.trim() == _loadedKey;
+
+  void _edited(bool wasTestable) {
+    if (_testFeedback == null && _failure == null && wasTestable == _canTest) {
+      return;
+    }
+    setState(() {
+      _clearTestFeedback();
+      _failure = null;
+    });
+  }
+
+  Future<void> _test() => _run(CredentialTask.test, () async {
+    final provider = widget.provider;
+    final connections = ref.read(connectionsControllerProvider.notifier);
+    final revision = connections.catalogRevision(provider);
+    final generation = _keyLoadGeneration;
+    await connections.test(provider);
+    if (!mounted ||
+        generation != _keyLoadGeneration ||
+        !_isExpanded ||
+        !_canTest) {
+      return;
+    }
+    if (revision != connections.catalogRevision(provider)) return;
+    _testFeedback = Timer(const Duration(milliseconds: 1600), () {
+      setState(_clearTestFeedback);
+    });
+  });
+
+  Future<void> _disconnect() => _run(CredentialTask.disconnect, () async {
     final provider = widget.provider;
     await ref.read(connectionsControllerProvider.notifier).disconnect(provider);
   });
 
-  Future<void> _run(Future<void> Function() action) async {
-    if (_busy) return;
+  Future<void> _run(CredentialTask task, Future<void> Function() action) async {
+    if (_pending != null || (task == CredentialTask.test && !_canTest)) return;
     final provider = widget.provider;
     setState(() {
-      _busy = true;
-      _verified = false;
-      _failed = false;
+      _pending = task;
+      _clearTestFeedback();
+      _failure = null;
     });
     try {
       await action();
+    } catch (error) {
       if (!mounted || provider != widget.provider) return;
-      setState(() {
-        _verified = ref.read(connectionsControllerProvider)[provider] ?? false;
-      });
-    } catch (_) {
-      if (!mounted || provider != widget.provider) return;
-      setState(() => _failed = true);
+      _reportFailure(error);
     } finally {
-      if (mounted && provider == widget.provider) setState(() => _busy = false);
+      if (mounted && provider == widget.provider) {
+        setState(() => _pending = null);
+      }
     }
   }
 
@@ -224,6 +271,7 @@ class _ProviderConnectCardState extends ConsumerState<ProviderConnectCard> {
       ),
       (previous, next) {
         if (!next) {
+          _clearTestFeedback();
           _keyLoadGeneration++;
           _loadedKey = null;
           _keyController?.clear();
@@ -232,36 +280,40 @@ class _ProviderConnectCardState extends ConsumerState<ProviderConnectCard> {
         }
       },
     );
-    return SurfaceCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _connectionRow(connected, expanded, strings),
-          // Keep a local scope when the editor disappears so an unrelated
-          // previously focused input cannot reopen its keyboard.
-          FocusScope(child: _credentialArea(connected, expanded)),
-        ],
-      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _connectionRow(connected, expanded, strings),
+        // Keep a local scope when the editor disappears so an unrelated
+        // previously focused input cannot reopen its keyboard.
+        FocusScope(child: _credentialArea(connected, expanded, strings)),
+      ],
     );
   }
 
-  Widget _credentialArea(bool connected, bool expanded) {
+  Widget _credentialArea(bool connected, bool expanded, AppStrings strings) {
+    final canTest = connected && _canTest;
     final child = expanded
         ? Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            padding: PreferenceLayout.padding.copyWith(top: 4),
             child: ProviderCredentialForm(
               provider: widget.provider,
               controller: _keyController!,
               status: CredentialFormStatus(
-                busy: _busy,
+                pending: _pending,
                 connected: connected,
-                verified: _verified,
-                failed: _failed,
+                testPassed: _testFeedback != null,
+                error: switch (_failure) {
+                  _Failure.keyring => strings.desktopKeyring,
+                  _Failure.connection => strings.keyCheckFailed,
+                  null => null,
+                },
               ),
               actions: CredentialFormActions(
                 connect: _connect,
+                onEdited: () => _edited(canTest),
                 showHelp: _showKeyHelp,
-                test: connected ? _test : null,
+                test: canTest ? _test : null,
                 disconnect: connected ? _disconnect : null,
               ),
             ),
@@ -272,58 +324,50 @@ class _ProviderConnectCardState extends ConsumerState<ProviderConnectCard> {
 
   Widget _connectionRow(bool connected, bool expanded, AppStrings strings) {
     final palette = context.palette;
-    final status = _busy
-        ? strings.providerChecking
-        : _failed
-        ? strings.providerConnectionFailed
-        : connected
-        ? strings.connected
-        : strings.addKey;
+    final checking = _pending == CredentialTask.connect;
+    final status = switch (_failure) {
+      _Failure.keyring => strings.keyringUnavailable,
+      _Failure.connection => strings.providerConnectionFailed,
+      null when checking => strings.providerChecking,
+      null => connected ? strings.connected : strings.addKey,
+    };
     return Semantics(
       expanded: expanded,
-      liveRegion: _busy || _failed || _verified,
-      child: Material(
-        color: Colors.transparent,
-        child: ListTile(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(22),
-          ),
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 20,
-            vertical: 8,
-          ),
-          onTap: _toggleExpanded,
-          leading: ProviderLogo(provider: widget.provider, size: 32),
-          title: Text(
-            RemoteCatalog.provider(widget.provider).name,
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          subtitle: MotionSwap(
-            value: status,
-            alignment: AlignmentDirectional.centerStart,
-            child: Text(
-              status,
-              style: TextStyle(
-                fontSize: 13,
-                color: _failed
-                    ? palette.coralInk
-                    : connected
-                    ? palette.mintInk
-                    : palette.muted,
-              ),
-            ),
-          ),
-          trailing: MotionSwap(
-            value: (expanded, connected),
-            child: Icon(
-              expanded
-                  ? Icons.expand_less_rounded
+      liveRegion: checking || _failure != null,
+      child: PreferenceTile(
+        onTap: _toggleExpanded,
+        leading: ProviderLogo(
+          provider: widget.provider,
+          size: isDesktop ? 26 : 32,
+        ),
+        title: Text(
+          RemoteCatalog.provider(widget.provider).name,
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+        subtitle: MotionSwap(
+          value: status,
+          alignment: AlignmentDirectional.centerStart,
+          child: Text(
+            status,
+            style: TextStyle(
+              fontSize: 13,
+              color: _failure != null
+                  ? palette.coralInk
                   : connected
-                  ? Icons.check_circle_rounded
-                  : Icons.add_circle_rounded,
-              color: connected ? palette.mintInk : palette.action,
-              size: 28,
+                  ? palette.mintInk
+                  : palette.muted,
             ),
+          ),
+        ),
+        trailing: MotionSwap(
+          value: (expanded, connected),
+          child: PreferenceIcon(
+            expanded
+                ? AppIcons.chevronUp
+                : connected
+                ? AppIcons.check
+                : AppIcons.plus,
+            color: connected ? palette.mintInk : palette.action,
           ),
         ),
       ),

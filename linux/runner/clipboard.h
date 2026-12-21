@@ -1,0 +1,15 @@
+#pragma once
+
+#include <gtk/gtk.h>
+
+#include <functional>
+
+#include "insert_result.h"
+
+// Snapshot supported clipboard formats before pasting. Restore only while GTK
+// still owns the same selection, never over a subsequent user copy.
+InsertResult WithClipboard(const char* text, const std::function<bool()>& valid,
+                           const std::function<InsertResult()>& paste);
+bool StillOwnsClipboard();
+unsigned long X11Focus();
+InsertResult PasteToX11Window(unsigned long window);

@@ -5,12 +5,17 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/fade_edges.dart';
+import '../../../../core/platform.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_palette.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../../../../core/theme/hover_icon.dart';
 import '../../../../core/toast.dart';
 import '../../../../data/models/app_release.dart';
 import '../../../../state/settings_controller.dart';
 import '../../../widgets/state_message.dart';
 import '../../../widgets/app_bottom_sheet.dart';
+import '../../../widgets/dialog_heading.dart';
 import '../../../widgets/surfaces.dart';
 
 Future<void> openReleasePage(Uri page, String failure) async {
@@ -40,35 +45,33 @@ class _ReleaseNotes extends ConsumerWidget {
     final date = MaterialLocalizations.of(context)
         .formatShortDate(release.published.toLocal());
     final entries = _entries(release.notes).take(100).toList();
+    final title = DialogHeading.icon(s.updateNotes, icon: AppIcons.sparkles);
     return AppBottomSheetFrame(
+      header: isDesktop ? title : null,
       child: FadeEdges(
         child: ListView(
           shrinkWrap: true,
-          padding: const EdgeInsets.fromLTRB(22, 16, 22, 20),
+          padding: AppTheme.sheetContentPadding(top: 16, bottom: 20),
           children: [
-            ScreenTitle(s.updateNotes),
-            const SizedBox(height: 4),
+            if (!isDesktop) ...[title, const SizedBox(height: 12)],
             Text(
               '${s.updateProgress(release.version)} · $date',
               style: type.bodyMedium?.copyWith(color: context.palette.muted),
             ),
             const SizedBox(height: 18),
             if (entries.isEmpty)
-              StateMessage(
-                icon: Icons.article_outlined,
-                title: s.updateNotesEmpty,
-              )
+              StateMessage(icon: AppIcons.fileText, title: s.updateNotesEmpty)
             else
               ...entries,
             const SizedBox(height: 14),
-            Divider(height: 1, color: context.palette.line),
+            const Divider(height: 1),
             const SizedBox(height: 8),
             Align(
               alignment: AlignmentDirectional.centerStart,
               child: TextButton.icon(
                 onPressed: () =>
                     openReleasePage(release.page, s.updateLinkFailed),
-                icon: const Icon(Icons.open_in_new_rounded, size: 18),
+                icon: const MotionIcon(AppIcons.externalLink, size: 18),
                 label: Text(s.updateGithub),
               ),
             ),

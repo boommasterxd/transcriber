@@ -29,6 +29,7 @@ class PillOverlay(private val service: DictationPillService) {
     private val layout = params()
     private val monitor = View(service)
     private val window = PillDragLayout(service, ::position, placement::save).apply {
+        onOutside = placement::outside
         addOnLayoutChangeListener { view, _, _, _, _, _, _, _, _ -> placement.updateTouches(view) }
     }
     private var observing = false
@@ -85,7 +86,9 @@ class PillOverlay(private val service: DictationPillService) {
         methodHandler.register()
         publisher.register(recorder, methodHandler::stopCapture)
         KeyboardSettingsChannel(service, messenger).register()
-        placement.bind(messenger, window)
+        placement.bind(messenger, window) { enabled ->
+            if (layout.watchOutside(enabled) && showing) manager.updateViewLayout(window, layout)
+        }
         val bundle = FlutterInjector.instance().flutterLoader().findAppBundlePath()
         host.dartExecutor.executeDartEntrypoint(DartExecutor.DartEntrypoint(bundle, "pillMain"))
         val texture = FlutterTextureView(service).apply { isOpaque = false }
@@ -98,7 +101,7 @@ class PillOverlay(private val service: DictationPillService) {
         placement.restore()
         position()
         manager.addView(window, layout)
-        placement.attached(window)
+        placement.updateTouches(window, force = true)
         content?.attachToFlutterEngine(checkNotNull(engine))
         showing = true
         engine?.lifecycleChannel?.appIsResumed()
@@ -150,6 +153,13 @@ class PillOverlay(private val service: DictationPillService) {
 }
 
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+private fun LayoutParams.watchOutside(enabled: Boolean): Boolean {
+    val flag = LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
+    if ((flags and flag != 0) == enabled) return false
+    flags = if (enabled) flags or flag else flags and flag.inv()
+    return true
+}
+
 private fun params() = LayoutParams(
     1,
     1,

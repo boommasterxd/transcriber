@@ -3,9 +3,12 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:record/record.dart';
 
+import '../../core/platform.dart';
 import '../remote/remote_audio_limits.dart';
 import '../storage/audio_cache_manager.dart';
 import '../storage/managed_audio_file.dart';
+import 'desktop_microphone.dart';
+import 'desktop_wave_capture.dart';
 import 'recording_limits.dart';
 
 class RecordingProgress {
@@ -46,6 +49,7 @@ class AudioRecorderService {
   bool _polling = false;
   int _generation = 0;
   String? _currentPath;
+  ({DesktopWaveCapture take, void Function() release})? _desktop;
 
   Stream<RecordingProgress> get progressStream => _progress.stream;
 
@@ -60,7 +64,8 @@ class AudioRecorderService {
     }
     final generation = ++_generation;
     final path = await _recordingDestination();
-    if (generation != _generation) throw StateError('Recording was cancelled.');
+    _checkGeneration(generation);
+    if (isDesktop) return _startDesktop(path, limits.captureBytes, generation);
     final startedPath =
         await _channel.invokeMethod<String>('start', {
           'path': path,
@@ -68,19 +73,67 @@ class AudioRecorderService {
         }) ??
         path;
     if (generation != _generation) {
-      await _channel.invokeMethod<void>('cancel');
-      await _cacheManager.discard(
-        ManagedAudioFile(
-          path: startedPath,
-          ownership: AudioOwnership.temporary,
-        ),
-      );
+      await _discardCapture();
+      await _discardFile(startedPath);
       throw StateError('Recording was cancelled.');
     }
     _currentPath = startedPath;
     _startPolling();
     return startedPath;
   }
+
+  void _checkGeneration(int generation) {
+    if (generation != _generation) throw StateError('Recording was cancelled.');
+  }
+
+  Future<String> _startDesktop(String path, int bytes, int generation) async {
+    final release = await _cacheManager.reserveDesktopRecording(path, bytes);
+    DesktopWaveCapture? started;
+    try {
+      _checkGeneration(generation);
+      final take = DesktopWaveCapture(DesktopMicrophone(() => _recorder));
+      await take.start(path, bytes);
+      started = take;
+      _checkGeneration(generation);
+      _startPolling();
+      _desktop = (take: take, release: release);
+      _currentPath = path;
+      return path;
+    } on Object {
+      // Only a successful start owns the exclusive destination. A late
+      // completion must never stop or release a newer generation's take.
+      try {
+        await started?.stop(discard: true);
+      } finally {
+        release();
+        if (started != null) await _discardFile(path);
+      }
+      rethrow;
+    }
+  }
+
+  Future<void> _closeDesktop({required bool discard}) async {
+    final session = _desktop;
+    if (session == null) return;
+    try {
+      await session.take.stop(discard: discard);
+    } finally {
+      session.release();
+      if (_desktop?.take == session.take) _desktop = null;
+    }
+  }
+
+  Future<void> _discardCapture({bool disposing = false}) async {
+    if (isDesktop) {
+      await _closeDesktop(discard: true);
+    } else {
+      await _channel.invokeMethod<void>(disposing ? 'dispose' : 'cancel');
+    }
+  }
+
+  Future<void> _discardFile(String path) => _cacheManager.discard(
+    ManagedAudioFile(path: path, ownership: AudioOwnership.temporary),
+  );
 
   void _startPolling() {
     if (_poller != null) return;
@@ -101,7 +154,10 @@ class AudioRecorderService {
   Future<void> _changeCapture({required bool pausing}) async {
     final generation = _generation;
     final method = pausing ? 'pause' : 'resume';
-    if (await _channel.invokeMethod<bool>(method) != true) {
+    final changed = isDesktop
+        ? await _desktop?.take.change(pausing: pausing)
+        : await _channel.invokeMethod<bool>(method);
+    if (changed != true) {
       throw StateError('Unable to change recording state.');
     }
     if (generation != _generation || _currentPath == null) return;
@@ -117,9 +173,9 @@ class AudioRecorderService {
     final generation = _generation;
     _polling = true;
     try {
-      final values = await _channel.invokeMapMethod<String, dynamic>(
-        'progress',
-      );
+      final values = isDesktop
+          ? _desktop?.take.progress()
+          : await _channel.invokeMapMethod<String, dynamic>('progress');
       if (values == null || generation != _generation || _currentPath == null) {
         return;
       }
@@ -146,7 +202,18 @@ class AudioRecorderService {
   /// Stops recording and returns the finished file path (or null on failure).
   Future<String?> stop() async {
     final generation = _generation;
-    final path = await _channel.invokeMethod<String>('stop');
+    if (isDesktop) {
+      try {
+        await _closeDesktop(discard: false);
+      } on Object {
+        if (generation == _generation) await cancel();
+        rethrow;
+      }
+      if (generation != _generation) return null;
+    }
+    final path = isDesktop
+        ? _currentPath
+        : await _channel.invokeMethod<String>('stop');
     if (generation != _generation) return path;
     final resolved = path ?? _currentPath;
     _generation++;
@@ -157,16 +224,13 @@ class AudioRecorderService {
 
   /// Cancels and discards the current recording.
   Future<void> cancel() async {
-    _generation++;
+    final generation = ++_generation;
     final path = _currentPath;
-    await _channel.invokeMethod<void>('cancel');
+    await _discardCapture();
+    if (generation != _generation) return;
     _stopPolling();
     _currentPath = null;
-    if (path != null) {
-      await _cacheManager.discard(
-        ManagedAudioFile(path: path, ownership: AudioOwnership.temporary),
-      );
-    }
+    if (path != null) await _discardFile(path);
   }
 
   /// Live amplitude stream (dBFS) for the waveform visualization.
@@ -176,7 +240,7 @@ class AudioRecorderService {
     _generation++;
     _stopPolling();
     try {
-      if (_currentPath != null) await _channel.invokeMethod<void>('dispose');
+      if (_currentPath != null) await _discardCapture(disposing: true);
     } on PlatformException {
       // Native cleanup releases capture before reporting finalization errors.
     } finally {

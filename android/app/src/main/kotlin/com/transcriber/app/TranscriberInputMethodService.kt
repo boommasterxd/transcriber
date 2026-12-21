@@ -17,7 +17,7 @@ class TranscriberInputMethodService : NonFullscreenInputMethodService() {
         onEditorSelectionChanged = coordinator::updateSelection
     }
 
-    override fun onCreateInputView(): View = coordinator.inputView
+    override fun onCreateInputView(): View = coordinator.createInputView()
 
     override fun onWindowShown() {
         super.onWindowShown()
@@ -32,12 +32,12 @@ class TranscriberInputMethodService : NonFullscreenInputMethodService() {
 
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
-        coordinator.startInput(attribute)
+        coordinator.startInput(attribute, restarting)
     }
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
-        coordinator.startInputView()
+        coordinator.startInputView(info, restarting)
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {

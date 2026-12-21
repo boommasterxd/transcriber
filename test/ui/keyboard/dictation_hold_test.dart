@@ -7,12 +7,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:transcriber/core/l10n/app_strings.dart';
 import 'package:transcriber/core/theme/app_accent.dart';
+import 'package:transcriber/core/theme/app_icons.dart';
 import 'package:transcriber/core/theme/app_theme.dart';
 import 'package:transcriber/data/models/app_settings.dart';
 import 'package:transcriber/data/models/remote_provider.dart';
 import 'package:transcriber/data/models/speech_preferences.dart';
 import 'package:transcriber/data/repositories/dictation_cache.dart';
 import 'package:transcriber/data/repositories/settings_repository.dart';
+import 'package:transcriber/services/dictation/dictation_platform.dart';
+import 'package:transcriber/services/dictation/live_transcription.dart';
 import 'package:transcriber/state/dictation_controller.dart';
 import 'package:transcriber/state/dictation_state.dart';
 import 'package:transcriber/ui/keyboard/keyboard_screen.dart';
@@ -35,6 +38,10 @@ class _Settings extends Fake implements SettingsRepository {
 
 void main() {
   setUp(() => FlutterSecureStorage.setMockInitialValues({}));
+
+  _testEditorChanges();
+  _testStopTwice();
+
   testWidgets('Pill semantics pause, resume, and discard one recording', (
     tester,
   ) async {
@@ -56,10 +63,11 @@ void main() {
     await _performPillAction(tester, strings.recPaused, strings.recResume);
     expect(controller.state.phase, DictationPhase.recording);
 
-    final discard = controller.state.mode.streamsAudio
-        ? strings.keyboardCancel
-        : strings.discardRecording;
-    await _performPillAction(tester, strings.keyboardRecording, discard);
+    await _performPillAction(
+      tester,
+      strings.keyboardRecording,
+      strings.recCancel,
+    );
     await _expectReady(tester, controller);
     expect(platform.commits, isEmpty);
     expect(platform.starts, hasLength(1));
@@ -75,7 +83,7 @@ void main() {
         final controller = await _mount(tester, platform, pill);
         final resume = find.byTooltip('Fortsetzen');
         final start = pill
-            ? find.byIcon(Icons.mic_rounded)
+            ? find.byIcon(AppIcons.mic)
             : find.text('Diktat starten');
         await _pause(tester, start);
         expect(controller.state.phase, DictationPhase.paused);
@@ -92,6 +100,103 @@ void main() {
         expect(platform.starts, hasLength(1));
         expect(platform.pauseCount, 3);
         expect(platform.resumeCount, 3);
+      },
+    );
+  }
+}
+
+void _testEditorChanges() {
+  const second = KeyboardEditorState(
+    sessionId: 'editor-2',
+    visible: true,
+    supported: true,
+    microphoneGranted: true,
+  );
+
+  testWidgets('a backspace press never follows focus to another editor', (
+    tester,
+  ) async {
+    final platform = FakeDictationPlatform();
+    await _mount(tester, platform, false);
+    final button = find.byTooltip(
+      AppStrings.of(AppLanguage.de).keyboardDeleteCharacter,
+    );
+    final first = platform.currentEditor;
+    final hold = await tester.startGesture(tester.getCenter(button));
+    await tester.pump(const Duration(milliseconds: 720));
+    final repeated = platform.deletes.length;
+    expect(repeated, greaterThan(1));
+    expect(platform.deletes, everyElement(first.sessionId));
+
+    platform.changeEditor(second);
+    await _settle(tester);
+    await hold.up();
+    expect(platform.deletes, hasLength(repeated));
+    await tester.tap(button);
+    expect(platform.deletes.last, second.sessionId);
+
+    final tap = await tester.startGesture(tester.getCenter(button));
+    platform.changeEditor(first);
+    await tester.pump();
+    await tap.up();
+    await _settle(tester);
+    expect(platform.deletes, hasLength(repeated + 1));
+  });
+
+  for (final pill in [false, true]) {
+    testWidgets(
+      '${pill ? "Pill" : "Keyboard"} never starts a recording from an earlier field',
+      (tester) async {
+        final platform = FakeDictationPlatform();
+        await _mount(tester, platform, pill);
+        final button = pill
+            ? find.byIcon(AppIcons.mic)
+            : find.text('Diktat starten');
+        final touch = await tester.startGesture(tester.getCenter(button));
+        platform.changeEditor(second);
+        await tester.pump();
+        await touch.up();
+        await _settle(tester);
+        expect(platform.starts, isEmpty);
+        await tester.tapAt(tester.getCenter(button));
+        await _settle(tester);
+        expect(platform.starts.single.sessionId, second.sessionId);
+      },
+    );
+  }
+}
+
+void _testStopTwice() {
+  for (final pill in [false, true]) {
+    testWidgets(
+      '${pill ? "Pill" : "Keyboard"} ignores the second tap on Stop after a fast result',
+      (tester) async {
+        final platform = FakeDictationPlatform();
+        final controller = await _mount(
+          tester,
+          platform,
+          pill,
+          finish: 'Hallo',
+        );
+        final start = pill
+            ? find.byIcon(AppIcons.mic)
+            : find.text('Diktat starten');
+        await tester.tapAt(tester.getCenter(start));
+        await _settle(tester);
+        final stop = tester.getCenter(
+          pill ? find.byTooltip('Stoppen') : find.text('Stoppen'),
+        );
+        await tester.tapAt(stop);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 80));
+        expect(controller.state.phase, DictationPhase.ready);
+        await tester.tapAt(stop);
+        await _settle(tester);
+        expect(platform.starts, hasLength(1));
+        expect(platform.commits.single.text, 'Hallo');
+        await tester.tapAt(tester.getCenter(start));
+        await _settle(tester);
+        expect(platform.starts, hasLength(2));
       },
     );
   }
@@ -143,8 +248,9 @@ Future<void> _pause(WidgetTester tester, Finder start) async {
 Future<DictationController> _mount(
   WidgetTester tester,
   FakeDictationPlatform platform,
-  bool pill,
-) async {
+  bool pill, {
+  String? finish,
+}) async {
   tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
     const MethodChannel('app/dictation/pillWindow'),
     (call) async => call.method == 'anchor' ? [0.5, 0.5] : null,
@@ -152,8 +258,10 @@ Future<DictationController> _mount(
   final controller = DictationController(
     settingsRepository: _Settings(),
     platform: platform,
-    appendConfirmed: pill,
-    clientFactory: (_) => FakeLiveTranscriptionClient(),
+    pill: pill,
+    clientFactory: (_) =>
+        FakeLiveTranscriptionClient()
+          ..onFinish = finish == null ? null : LiveTranscriptionFinal(finish),
   );
   addTearDown(platform.close);
   addTearDown(controller.dispose);

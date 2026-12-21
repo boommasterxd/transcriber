@@ -48,6 +48,7 @@ void main() {
       final controller = _FakeProcessingController(
         [
           const MissingApiKeyException('Provider key unavailable'),
+          const RemoteApiException('Private provider detail', statusCode: 429),
           finishSummary.future,
         ],
         preview: shareTestNote(
@@ -90,7 +91,7 @@ void main() {
       await tester.pageBack();
       await tester.pumpAndSettle();
 
-      expect(controller.runCalls, 2);
+      await _retryAfterQuotaError(tester, controller);
       expect(controller.lastSave, isFalse);
       expect(finished, isFalse);
       await _finishWhileReading(tester, controller, finishSummary);
@@ -105,10 +106,22 @@ void main() {
       await tester.tap(find.text(shareTestStrings.shSave));
       await tester.pumpAndSettle();
       expect(controller.commitCalls, 2);
-      expect(controller.runCalls, 2);
+      expect(controller.runCalls, 3);
       expect(finished, isTrue);
     },
   );
+}
+
+Future<void> _retryAfterQuotaError(
+  WidgetTester tester,
+  _FakeProcessingController controller,
+) async {
+  expect(controller.runCalls, 2);
+  expect(find.text(shareTestStrings.keyboardQuotaError), findsOneWidget);
+  expect(find.textContaining('Private provider detail'), findsNothing);
+  await tester.tap(find.text(shareTestStrings.retry));
+  await tester.pumpAndSettle();
+  expect(controller.runCalls, 3);
 }
 
 Future<void> _dismissSharedTranscript(

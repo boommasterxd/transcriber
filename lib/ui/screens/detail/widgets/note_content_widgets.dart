@@ -1,9 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/theme/hover_icon.dart';
 import '../../../../data/models/transcript_note.dart';
+import '../../../widgets/surfaces.dart';
 import '../../../widgets/todo_tile.dart';
 
 class NoteOverview extends StatelessWidget {
@@ -23,28 +26,29 @@ class NoteOverview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ai = note.hasAiGeneratedSummary;
+    final heading = ai
+        ? strings.aiGeneratedSummary
+        : strings.unknownSummaryOrigin;
     final todos = note.todos;
+    final gap = SliverToBoxAdapter(child: SizedBox(height: AppTheme.cardGap));
     final sections = <Widget>[
-      if (note.gist.isNotEmpty)
-        NoteSummary(
-          label: ai ? strings.aiGeneratedSummary : strings.unknownSummaryOrigin,
-          text: note.gist,
-          generated: ai,
-        ),
+      if (note.gist.trim().isNotEmpty) ...[
+        NoteSummary(label: heading, text: note.gist, generated: ai),
+        if (note.points.isNotEmpty || todos.isNotEmpty) gap,
+      ] else if (note.hasOverview)
+        NoteHeading(heading),
       if (note.points.isNotEmpty) ...[
-        NoteHeading(ai ? strings.aiGeneratedPoints : strings.shPoints),
-        NoteKeyPoints(points: note.points),
-        const SliverToBoxAdapter(child: SizedBox(height: 10)),
-      ],
-      if (todos.isNotEmpty) ...[
-        NoteHeading(
-          ai ? strings.aiGeneratedActions : strings.shActions,
-          counter: onToggle == null
-              ? null
-              : '${todos.where((item) => item.done).length} / ${todos.length}',
+        SurfaceCard.sliver(
+          context,
+          slivers: [
+            NoteHeading(strings.shPoints),
+            NoteKeyPoints(points: note.points),
+          ],
         ),
-        NoteTodos(todos: todos, onToggle: onToggle),
+        if (todos.isNotEmpty) gap,
       ],
+      if (todos.isNotEmpty)
+        NoteTodos(label: strings.shActions, todos: todos, onToggle: onToggle),
     ];
     return SliverFadeTransition(
       opacity: opacity,
@@ -70,17 +74,8 @@ class NoteSummary extends StatelessWidget {
     final p = context.palette;
     final type = Theme.of(context).textTheme;
     return SliverToBoxAdapter(
-      child: Container(
-        padding: const EdgeInsets.all(19),
-        margin: const EdgeInsets.only(bottom: 24),
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [p.accentSoft, p.surface],
-          ),
-          borderRadius: BorderRadius.circular(AppTheme.radiusCard),
-        ),
+      child: SurfaceCard(
+        highlighted: true,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -88,10 +83,8 @@ class NoteSummary extends StatelessWidget {
               header: true,
               child: Row(
                 children: [
-                  Icon(
-                    generated
-                        ? Icons.auto_awesome_rounded
-                        : Icons.notes_rounded,
+                  MotionIcon(
+                    generated ? AppIcons.sparkles : AppIcons.notebookText,
                     color: p.accentDeep,
                     size: 19,
                   ),
@@ -99,7 +92,7 @@ class NoteSummary extends StatelessWidget {
                   Expanded(
                     child: Text(
                       label,
-                      style: type.titleSmall?.copyWith(
+                      style: type.titleMedium?.copyWith(
                         color: p.accentDeep,
                         fontWeight: FontWeight.w700,
                       ),
@@ -108,7 +101,7 @@ class NoteSummary extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: AppTheme.rowGap),
             Text(text, style: type.bodyLarge?.copyWith(color: p.ink)),
           ],
         ),
@@ -118,14 +111,20 @@ class NoteSummary extends StatelessWidget {
 }
 
 class NoteHeading extends StatelessWidget {
-  const NoteHeading(this.label, {super.key, this.counter});
+  const NoteHeading(this.label, {super.key, this.counter, this.rowInset = 0});
   final String label;
   final String? counter;
+  final double rowInset;
 
   @override
   Widget build(BuildContext context) => SliverToBoxAdapter(
     child: Padding(
-      padding: const EdgeInsets.fromLTRB(2, 0, 2, 13),
+      padding: EdgeInsets.fromLTRB(
+        rowInset,
+        0,
+        rowInset,
+        AppTheme.rowGap - rowInset,
+      ),
       child: Semantics(
         header: true,
         child: Row(
@@ -153,35 +152,59 @@ class NoteKeyPoints extends StatelessWidget {
   final List<String> points;
 
   @override
-  Widget build(BuildContext context) => SliverList.builder(
+  Widget build(BuildContext context) => SliverList.separated(
     itemCount: points.length,
+    separatorBuilder: (_, _) => const SizedBox(height: AppTheme.rowGap),
     itemBuilder: (_, index) =>
         _NoteBullet(text: points[index], number: index + 1),
   );
 }
 
 class NoteTodos extends StatelessWidget {
-  const NoteTodos({super.key, required this.todos, this.onToggle});
+  const NoteTodos({
+    super.key,
+    required this.label,
+    required this.todos,
+    this.onToggle,
+  });
+  final String label;
   final List<TodoItem> todos;
   final ValueChanged<int>? onToggle;
 
   @override
-  Widget build(BuildContext context) => SliverList.builder(
-    itemCount: todos.length,
-    itemBuilder: (context, index) {
-      final todo = todos[index];
-      final toggle = onToggle;
-      if (toggle == null) return _NoteBullet(text: todo.text);
-      return Padding(
-        padding: const EdgeInsets.only(bottom: 7),
-        child: TodoTile(
-          text: todo.text,
-          done: todo.done,
-          onToggle: () => toggle(index),
+  Widget build(BuildContext context) {
+    final toggle = onToggle;
+    final rowInset = toggle == null ? 0.0 : TodoTile.inset;
+    final inset = AppTheme.cardInset - rowInset;
+    return SurfaceCard.sliver(
+      context,
+      padding: EdgeInsets.fromLTRB(inset, AppTheme.cardInset, inset, inset),
+      slivers: [
+        NoteHeading(
+          label,
+          rowInset: rowInset,
+          counter: toggle == null
+              ? null
+              : '${todos.where((item) => item.done).length} / ${todos.length}',
         ),
-      );
-    },
-  );
+        if (toggle == null)
+          SliverList.separated(
+            itemCount: todos.length,
+            separatorBuilder: (_, _) => const SizedBox(height: AppTheme.rowGap),
+            itemBuilder: (_, index) => _NoteBullet(text: todos[index].text),
+          )
+        else
+          SliverList.builder(
+            itemCount: todos.length,
+            itemBuilder: (_, index) => TodoTile(
+              text: todos[index].text,
+              done: todos[index].done,
+              onToggle: () => toggle(index),
+            ),
+          ),
+      ],
+    );
+  }
 }
 
 class _NoteBullet extends StatelessWidget {
@@ -192,38 +215,38 @@ class _NoteBullet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          ExcludeSemantics(
-            child: Container(
-              constraints: const BoxConstraints(minWidth: 25, minHeight: 25),
-              alignment: Alignment.center,
-              padding: const EdgeInsets.symmetric(horizontal: 6),
-              decoration: BoxDecoration(
-                color: palette.accentSoft,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: number == null
-                  ? Icon(
-                      Icons.subdirectory_arrow_right_rounded,
-                      color: palette.accentDeep,
-                      size: 15,
-                    )
-                  : Text(
-                      '$number',
-                      style: AppTheme.mono(color: palette.accentDeep, size: 13),
-                    ),
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ExcludeSemantics(
+          child: Container(
+            constraints: const BoxConstraints(
+              minWidth: AppTheme.noteMarkerSize,
+              minHeight: AppTheme.noteMarkerSize,
             ),
+            alignment: Alignment.center,
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            decoration: BoxDecoration(
+              color: palette.accentSoft,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: number == null
+                ? MotionIcon(
+                    AppIcons.cornerDownRight,
+                    color: palette.accentDeep,
+                    size: 15,
+                  )
+                : Text(
+                    '$number',
+                    style: AppTheme.mono(color: palette.accentDeep, size: 13),
+                  ),
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(text, style: Theme.of(context).textTheme.bodyLarge),
-          ),
-        ],
-      ),
+        ),
+        const SizedBox(width: AppTheme.rowGap),
+        Expanded(
+          child: Text(text, style: Theme.of(context).textTheme.bodyLarge),
+        ),
+      ],
     );
   }
 }

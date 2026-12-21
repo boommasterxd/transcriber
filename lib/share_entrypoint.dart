@@ -8,7 +8,7 @@ import 'app_bootstrap.dart';
 import 'core/toast.dart';
 import 'services/storage/audio_cache_manager.dart';
 import 'services/storage/managed_audio_file.dart';
-import 'state/processing_controller.dart';
+import 'state/app_shutdown.dart';
 import 'state/providers.dart';
 import 'state/settings_controller.dart';
 import 'ui/screens/share/share_overlay_sheet.dart';
@@ -37,7 +37,7 @@ Future<void> runShareEntrypoint({
     shutdown: BootstrapShutdown(
       drain: (container) async {
         try {
-          await _drainShareProcessing(container);
+          await drainAppWork(container);
         } finally {
           if (presentedAudio case final audio?) {
             await _discardAudio(
@@ -50,18 +50,6 @@ Future<void> runShareEntrypoint({
       finish: _finishActivity,
     ),
   );
-}
-
-Future<void> _drainShareProcessing(ProviderContainer container) async {
-  try {
-    if (container.read(processingControllerProvider.exists)) {
-      await container.read(processingControllerProvider.notifier).close();
-    }
-  } finally {
-    if (container.read(settingsControllerProvider.exists)) {
-      await container.read(settingsControllerProvider.notifier).close();
-    }
-  }
 }
 
 Future<void> _finishActivity() async {

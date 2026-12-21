@@ -16,9 +16,21 @@ final speechPreferencesProvider =
 class SpeechPreferencesController extends AsyncNotifier<SpeechPreferences> {
   Future<void> _writes = Future.value();
 
+  Future<void> get pendingWrites => _writes;
+
   @override
-  Future<SpeechPreferences> build() =>
-      ref.watch(settingsRepositoryProvider).speechPreferences();
+  Future<SpeechPreferences> build() {
+    final repository = ref.watch(settingsRepositoryProvider);
+    return ref.read(settingsControllerProvider).onboarded
+        ? repository.speechPreferences()
+        : repository.setupSpeechPreferences();
+  }
+
+  /// Save the initial defaults after any choices made during setup.
+  Future<bool> finishSetup() async {
+    await future;
+    return _save((value) => value, onlyIfFresh: true);
+  }
 
   Future<bool> setSpeed(
     RemoteStage stage,
@@ -62,6 +74,9 @@ class SpeechPreferencesController extends AsyncNotifier<SpeechPreferences> {
         return current.copyWith(editor: editor);
       });
 
+  Future<bool> setFormat(TranscriptFormat format) =>
+      _save((current) => current.copyWith(format: format));
+
   Future<bool> select(
     CleanupMode mode, {
     bool dictation = false,
@@ -78,8 +93,10 @@ class SpeechPreferencesController extends AsyncNotifier<SpeechPreferences> {
     }
     final base = mode == CleanupMode.advanced ? active : current;
     return base.copyWith(
-      recordings: dictation ? null : mode,
-      dictation: dictation ? mode : null,
+      cleanup: base.cleanup.copyWith(
+        recordings: dictation ? null : mode,
+        dictation: dictation ? mode : null,
+      ),
       editor: mode == CleanupMode.advanced ? confirmed : null,
     );
   });
@@ -101,11 +118,17 @@ class SpeechPreferencesController extends AsyncNotifier<SpeechPreferences> {
     return current.copyWith(words: words);
   });
 
-  Future<bool> _save(SpeechPreferences? Function(SpeechPreferences) change) {
+  Future<bool> _save(
+    SpeechPreferences? Function(SpeechPreferences) change, {
+    bool onlyIfFresh = false,
+  }) {
     final pending = _writes.then((_) async {
       if (!ref.mounted) return false;
       final current = state.asData?.value;
       if (current == null) return false;
+      if (onlyIfFresh && !identical(current, SpeechPreferences.fresh)) {
+        return true;
+      }
       final next = change(current);
       if (next == null) return false;
       try {

@@ -72,27 +72,35 @@ class NoteSummaryController extends Notifier<SummaryPhase> {
     _request = token;
     state = SummaryPhase.requesting;
     try {
-      final settings = await ref
+      final selection = ref
           .read(settingsControllerProvider.notifier)
           .readCurrent();
+      // Resolve the independent speed preference during the settings read.
+      // Only a matching, still active request may access the selected key.
+      final (settings, preferences, key) = await (
+        selection,
+        ref.read(settingsRepositoryProvider).speechPreferences(),
+        selection.then<String?>((settings) {
+          token.throwIfCancelled();
+          final current = ProcessingProfile.resolve(settings).summary;
+          if (target.provider != current.provider ||
+              target.name != current.name) {
+            return null;
+          }
+          return ref
+              .read(connectionsControllerProvider.notifier)
+              .apiKey(target.provider);
+        }),
+      ).wait;
       token.throwIfCancelled();
-      final current = ProcessingProfile.resolve(settings).summary;
-      if (target.provider != current.provider || target.name != current.name) {
+      if (key == null) {
         state = SummaryPhase.changed;
         return;
       }
-      final key = await ref
-          .read(connectionsControllerProvider.notifier)
-          .apiKey(target.provider);
-      token.throwIfCancelled();
       if (key.trim().isEmpty) {
         state = SummaryPhase.missingKey;
         return;
       }
-      final preferences = await ref
-          .read(settingsRepositoryProvider)
-          .speechPreferences();
-      token.throwIfCancelled();
       final speed = preferences.speeds.forModel(
         RemoteStage.summary,
         target.provider,
@@ -131,7 +139,6 @@ class NoteSummaryController extends Notifier<SummaryPhase> {
             client: client,
             apiModelId: target.name,
             speed: speed,
-            fallbackTitle: '',
           ).summarize(
             text,
             german: language == AppLanguage.de,

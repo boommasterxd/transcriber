@@ -37,7 +37,9 @@ final audioCacheManagerProvider = Provider<AudioCacheManager>(
 );
 
 final audioImportPickerProvider = Provider<AudioImportPickerService>(
-  (ref) => AudioImportPickerService(),
+  (ref) => AudioImportPickerService(
+    cacheManager: ref.watch(audioCacheManagerProvider),
+  ),
 );
 
 final settingsRepositoryProvider = Provider<SettingsRepository>(

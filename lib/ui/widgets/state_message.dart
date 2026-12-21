@@ -1,8 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/theme/app_icons.dart';
 import '../../core/theme/app_palette.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/theme/hover_icon.dart';
 
-/// One short status and, when there is a way forward, one action.
+/// Show empty states and recovery actions directly on the surrounding canvas.
 class StateMessage extends StatelessWidget {
   const StateMessage({
     super.key,
@@ -22,41 +25,38 @@ class StateMessage extends StatelessWidget {
     final type = Theme.of(context).textTheme;
     final short = MediaQuery.sizeOf(context).height < 440;
     if (short && detail == null) return _compact(context);
+    final content = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (!short) ...[StateMark(icon), const SizedBox(height: 15)],
+        Semantics(
+          liveRegion: true,
+          container: true,
+          child: Column(
+            children: [
+              Text(title, textAlign: TextAlign.center, style: type.titleMedium),
+              if (detail case final text?) ...[
+                const SizedBox(height: 6),
+                Text(
+                  text,
+                  textAlign: TextAlign.center,
+                  style: type.bodyMedium?.copyWith(
+                    color: context.palette.muted,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        if (action != null) ...[const SizedBox(height: 16), action!],
+      ],
+    );
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 360),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 18),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (!short) ...[StateMark(icon), const SizedBox(height: 15)],
-              Semantics(
-                liveRegion: true,
-                container: true,
-                child: Column(
-                  children: [
-                    Text(
-                      title,
-                      textAlign: TextAlign.center,
-                      style: type.titleMedium,
-                    ),
-                    if (detail case final text?) ...[
-                      const SizedBox(height: 6),
-                      Text(
-                        text,
-                        textAlign: TextAlign.center,
-                        style: type.bodyMedium?.copyWith(
-                          color: context.palette.muted,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              if (action != null) ...[const SizedBox(height: 16), action!],
-            ],
-          ),
+          child: content,
         ),
       ),
     );
@@ -127,7 +127,7 @@ class StateMark extends StatelessWidget {
                     end: Alignment.bottomRight,
                     colors: [p.bg.withValues(alpha: .92), p.accentSoft],
                   ),
-                  border: Border.all(color: p.accent.withValues(alpha: .19)),
+                  border: p.illustrationBorder,
                   boxShadow: [
                     BoxShadow(
                       color: p.accent.withValues(alpha: .08),
@@ -136,7 +136,7 @@ class StateMark extends StatelessWidget {
                     ),
                   ],
                 ),
-                child: Icon(icon, size: 29, color: p.accentDeep),
+                child: MotionIcon(icon, size: 29, color: p.accentDeep),
               ),
             ),
           ],
@@ -151,7 +151,7 @@ class StateAction extends StatelessWidget {
     super.key,
     required this.label,
     required this.onPressed,
-    this.icon = Icons.refresh_rounded,
+    this.icon = AppIcons.refreshCw,
   });
 
   final String label;
@@ -160,12 +160,9 @@ class StateAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => FilledButton.tonalIcon(
-    style: FilledButton.styleFrom(
-      foregroundColor: context.palette.accentDeep,
-      backgroundColor: context.palette.accentSoft,
-    ),
+    style: context.palette.tintedAction,
     onPressed: onPressed,
-    icon: Icon(icon, size: 19),
+    icon: MotionIcon.action(icon, size: 19),
     label: Text(label, textAlign: TextAlign.center),
   );
 }
@@ -189,11 +186,8 @@ class InlineNotice extends StatelessWidget {
           CircleAvatar(
             radius: 16,
             backgroundColor: info ? p.accentSoft : p.coralSoft,
-            child: Icon(
-              icon ??
-                  (info
-                      ? Icons.info_outline_rounded
-                      : Icons.error_outline_rounded),
+            child: MotionIcon(
+              icon ?? (info ? AppIcons.info : AppIcons.circleAlert),
               color: info ? p.accentDeep : p.coralInk,
               size: 19,
             ),

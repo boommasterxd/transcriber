@@ -1,11 +1,12 @@
 import 'transcript_note.dart';
 
-/// Lightweight history data without transcript, summary, or child collections.
+/// History keeps only a short excerpt, never entire child collections.
 final class NoteHistoryEntry with NoteDisplayMetadata {
   const NoteHistoryEntry({
     required this.metadata,
     required this.origins,
     required this.todoCount,
+    this.preview = '',
     this.titleIsAiGenerated,
   });
 
@@ -14,12 +15,29 @@ final class NoteHistoryEntry with NoteDisplayMetadata {
     origins: note.origins,
     todoCount: note.todos.length,
     titleIsAiGenerated: note.titleIsAiGenerated,
+    preview: transcriptPreview(
+      note.transcript
+          .take(previewSegments)
+          .map(
+            (line) => String.fromCharCodes(line.text.runes.take(previewLength)),
+          )
+          .join(' '),
+    ),
   );
 
   @override
   final NoteMetadata metadata;
   @override
   final NoteOrigins origins;
+  static const previewLength = 160;
+  static const previewSegments = 4;
+  static final _spaces = RegExp(r'\s+');
+
+  static String transcriptPreview(String text) => String.fromCharCodes(
+    text.replaceAll(_spaces, ' ').trim().runes.take(previewLength),
+  );
+
+  final String preview;
   final int todoCount;
   final bool? titleIsAiGenerated;
 }

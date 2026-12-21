@@ -16,6 +16,7 @@ import '../summarization/remote_summarization_service.dart';
 import '../summarization/summary_result.dart';
 import '../transcription/remote_transcription_service.dart';
 import '../transcription/text_cleanup.dart';
+import '../transcription/transcript_formatter.dart';
 import 'processing_profile.dart';
 import 'processing_request.dart';
 
@@ -50,18 +51,64 @@ final class ProcessingPipeline {
   final Uuid _uuid;
 
   Future<TranscriptNote> process(
-    ProcessingRequest request, {
+    ProcessingInput input, {
+    required Future<ProcessingRequest> Function() prepare,
     ProcessingCallbacks callbacks = const ProcessingCallbacks(),
   }) async {
     callbacks.throwIfCancelled();
+    // Validate ownership before probing the file. The local reader can run
+    // while settings and keys load, but an upload must wait for both checks.
+    late ProcessingRequest request;
+    Future<Duration?>? probe;
+    try {
+      await Future.wait<void>([
+        prepare().then((value) {
+          if (!identical(value.input, input)) {
+            throw StateError('Processing input changed during preparation.');
+          }
+          _validateRequest(value);
+          request = value;
+        }),
+        _cacheManager.validate(input.audio).then((_) {
+          callbacks.throwIfCancelled();
+          _cacheManager.markActive(input.audio);
+          probe = _duration(input)..ignore();
+        }),
+      ]);
+      callbacks.throwIfCancelled();
+      return await _run(request, probe!, callbacks);
+    } finally {
+      // Cancellation or a failed settings read can precede the local probe.
+      // Do not release its source while a native reader still owns it.
+      final duration = probe;
+      if (duration != null) {
+        await duration.then<void>((_) {}, onError: (Object _) {});
+        _cacheManager.markInactive(input.audio);
+      }
+    }
+  }
+
+  void _validateRequest(ProcessingRequest request) {
+    final live = request.input.live;
+    if (live != null &&
+        !request.input.needsAudioUpload &&
+        live.result == null) {
+      if (live.noSpeech) {
+        throw const EmptyTranscriptException('No speech detected.', live: true);
+      }
+      throw ProcessingHint(request.strings.recordingLiveRetry);
+    }
     _validateCredentials(request);
-    await _cacheManager.validate(request.input.audio);
-    callbacks.throwIfCancelled();
-    _cacheManager.markActive(request.input.audio);
+  }
+
+  Future<TranscriptNote> _run(
+    ProcessingRequest request,
+    Future<Duration?> duration,
+    ProcessingCallbacks callbacks,
+  ) async {
     final clients = RemoteClientScope(_clientBuilder);
     try {
-      final duration = _duration(request.input);
-      if (_requiresDuration(request)) {
+      if (request.input.needsAudioUpload && _requiresDuration(request)) {
         final value = await duration;
         callbacks.throwIfCancelled();
         _validateTranscriptionDuration(request, value);
@@ -73,7 +120,6 @@ final class ProcessingPipeline {
         clients: clients,
       );
     } finally {
-      _cacheManager.markInactive(request.input.audio);
       clients.close();
     }
   }
@@ -99,15 +145,16 @@ final class ProcessingPipeline {
     Duration? duration,
   ) {
     if (duration == null || duration <= Duration.zero) {
-      throw RemoteApiException(request.strings.geminiAudioDurationUnknown);
+      throw ProcessingHint(request.strings.geminiAudioDurationUnknown);
     }
     if (duration > const Duration(hours: 1)) {
-      throw RemoteApiException(request.strings.geminiAudioTooLong);
+      throw ProcessingHint(request.strings.geminiAudioTooLong);
     }
   }
 
   void _validateCredentials(ProcessingRequest request) {
-    if (request.credentials.asrApiKey.trim().isEmpty) {
+    if (request.input.needsAudioUpload &&
+        request.credentials.asrApiKey.trim().isEmpty) {
       throw MissingApiKeyException(request.strings.connectFirst);
     }
     if (request.settings.summarizeEnabled &&
@@ -122,21 +169,41 @@ final class ProcessingPipeline {
     required ProcessingCallbacks callbacks,
     required RemoteClientScope clients,
   }) async {
-    // Keep the working copy active until both readers have finished.
-    late TranscriptionResult transcription;
-    late int seconds;
+    // Only the native Gemini route needs the duration before cloud work.
+    // Keep the file active until the local reader also releases it.
+    var seconds = 0;
+    late TranscriptNote note;
     await Future.wait<void>([
-      _transcribe(request, clients, callbacks).then((value) {
-        transcription = value;
-      }),
       duration.then((value) {
         seconds = value?.inSeconds ?? 0;
       }),
+      _transcribe(request, clients, callbacks).then((transcription) async {
+        callbacks.throwIfCancelled();
+        final draft = _assembleTranscript(request, transcription, seconds);
+        note = request.settings.summarizeEnabled
+            ? await _withSummary(
+                request,
+                draft,
+                transcription.text,
+                callbacks,
+                clients,
+              )
+            : draft;
+      }),
     ]);
     callbacks.throwIfCancelled();
-    final draft = _assembleTranscript(request, transcription, seconds);
-    if (!request.settings.summarizeEnabled) return draft;
+    return note.durationSec == seconds
+        ? note
+        : note.copyWith(durationSec: seconds);
+  }
 
+  Future<TranscriptNote> _withSummary(
+    ProcessingRequest request,
+    TranscriptNote draft,
+    String transcript,
+    ProcessingCallbacks callbacks,
+    RemoteClientScope clients,
+  ) async {
     callbacks.onTranscript?.call(draft);
     callbacks.throwIfCancelled();
     callbacks.onStep?.call(ProcessingStep.summarizing);
@@ -144,31 +211,56 @@ final class ProcessingPipeline {
     try {
       final summary = await _summarize(
         request,
-        transcription.text,
+        transcript,
         draft.title,
         callbacks,
         clients,
       );
       callbacks.throwIfCancelled();
       return _complete(draft, summary);
-    } catch (error) {
+    } catch (_) {
       callbacks.throwIfCancelled();
-      return draft.copyWith(summaryError: _summaryError(error, request));
+      return draft.copyWith(summaryError: 'summary_failed');
     }
   }
 
-  String _summaryError(Object error, ProcessingRequest request) {
-    final message = error is ServiceException
-        ? error.message
-        : 'The summary could not be generated.';
-    return sanitizeRemoteErrorMessage(
-      message,
-      secrets: [
-        request.credentials.editorApiKey,
-        request.credentials.summaryApiKey,
-        request.credentials.asrApiKey,
-      ],
+  Future<TranscriptionResult> _recognize(
+    ProcessingRequest request,
+    RemoteClientScope clients,
+    SpeechPreferences speech,
+    RemoteCancellation? cancellation,
+  ) async {
+    final input = request.input;
+    final prefix = input.live?.result;
+    if (!input.needsAudioUpload) return prefix!;
+    final settings = request.settings;
+    final provider = settings.asrProvider;
+    final service = RemoteTranscriptionService(
+      clients.open(provider, request.credentials.asrApiKey),
+      settings.asrModelId(provider),
+      speech,
     );
+    try {
+      final result = await service.transcribe(
+        input.audioPath,
+        languageCode: settings.transcriptionLanguage.code,
+        cancellation: cancellation,
+        tail: input.live?.tail,
+      );
+      if (prefix == null) return result;
+      final rest = result.text.trim();
+      if (rest.isEmpty) return prefix;
+      final space = RegExp(r'^[.,!?;:]').hasMatch(rest) ? '' : ' ';
+      final text = '${prefix.text}$space$rest';
+      return TranscriptionResult(
+        text: text,
+        segments: [TranscriptLine(text: text)],
+      );
+    } on EmptyTranscriptException {
+      // Silence after the live boundary does not invalidate earlier speech.
+      if (prefix != null) return prefix;
+      rethrow;
+    }
   }
 
   Future<TranscriptionResult> _transcribe(
@@ -182,57 +274,39 @@ final class ProcessingPipeline {
     final cancellation = callbacks.cancellation;
     final settings = request.settings;
     final provider = settings.asrProvider;
-    final client = clients.open(provider, request.credentials.asrApiKey);
     final speech = request.speech.forProvider(provider);
     final editorKey = request.credentials.editorApiKey;
     final mode =
         speech.recordings == CleanupMode.advanced && editorKey.trim().isEmpty
-        ? CleanupMode.off
+        ? CleanupMode.automatic
         : speech.recordings;
-    final result =
-        await RemoteTranscriptionService(
-          client,
-          settings.asrModelId(provider),
-          speech.copyWith(recordings: mode),
-        ).transcribe(
-          request.input.audioPath,
-          languageCode: settings.transcriptionLanguage.code,
-          cancellation: cancellation,
-        );
-    cancellation?.throwIfCancelled();
-    if (mode == CleanupMode.off || result.text.trim().isEmpty) return result;
-    if (mode == CleanupMode.advanced) {
-      callbacks.onStep?.call(ProcessingStep.cleaning);
-    }
-    final cleaned = await _clean(
-      result.text,
-      speech,
+    final result = await _recognize(
+      request,
       clients,
-      editorKey,
+      speech.copyWith(cleanup: speech.cleanup.copyWith(recordings: mode)),
       cancellation,
     );
+    cancellation?.throwIfCancelled();
+    if (result.text.trim().isEmpty) {
+      throw const EmptyTranscriptException('No speech detected.');
+    }
+    var text = result.text;
+    if (mode == CleanupMode.advanced) {
+      callbacks.onStep?.call(ProcessingStep.cleaning);
+      final editor = speech.editor!;
+      text = await TextCleanup(
+        speech,
+        clients.open(editor.provider, editorKey),
+      ).refine(text, cancellation);
+    }
+    final cleaned = await TranscriptFormatter(speech.format)
+        .formatRecording(text);
+    cancellation?.throwIfCancelled();
     if (cleaned == result.text) return result;
     return TranscriptionResult(
       text: cleaned,
       segments: [TranscriptLine(text: cleaned)],
     );
-  }
-
-  Future<String> _clean(
-    String text,
-    SpeechPreferences speech,
-    RemoteClientScope clients,
-    String editorKey,
-    RemoteCancellation? cancellation,
-  ) {
-    if (speech.recordings == CleanupMode.automatic) {
-      return TextCleanup.cleanRecording(text);
-    }
-    final editor = speech.editor!;
-    return TextCleanup(
-      speech,
-      clients.open(editor.provider, editorKey),
-    ).refine(text, cancellation);
   }
 
   Future<SummaryResult> _summarize(
@@ -266,13 +340,8 @@ final class ProcessingPipeline {
 
   TranscriptNote _complete(TranscriptNote draft, SummaryResult summary) =>
       TranscriptNote(
-        metadata: NoteMetadata(
-          id: draft.id,
+        metadata: draft.metadata.copyWith(
           title: summary.title.isEmpty ? draft.title : summary.title,
-          speaker: draft.speaker,
-          source: draft.source,
-          durationSec: draft.durationSec,
-          createdAt: draft.createdAt,
         ),
         origins: draft.origins,
         content: NoteContent(
@@ -304,7 +373,7 @@ final class ProcessingPipeline {
       origins: NoteOrigins(
         asrIsLocal: false,
         summaryIsLocal: false,
-        asrName: profile.asr.name,
+        asrName: request.input.live?.model ?? profile.asr.name,
         asrSub: profile.asr.providerName,
         llmName: noSummary ? request.strings.summaryOff : profile.summary.name,
         llmSub: noSummary ? '' : profile.summary.providerName,

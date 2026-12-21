@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/toast.dart';
 import 'keyboard_setup_action.dart';
 
@@ -116,9 +117,7 @@ class _KeyboardMicrophoneStepState extends State<KeyboardMicrophoneStep>
                 title: permanentlyDenied
                     ? strings.micPermissionSettings
                     : strings.keyboardMicEnable,
-                icon: permanentlyDenied
-                    ? Icons.open_in_new_rounded
-                    : Icons.mic_none_rounded,
+                icon: permanentlyDenied ? AppIcons.externalLink : AppIcons.mic,
                 invoke: _requesting
                     ? null
                     : permanentlyDenied

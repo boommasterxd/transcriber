@@ -1,16 +1,21 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../core/fade_edges.dart';
 import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/platform.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../widgets/app_bottom_sheet.dart';
+import '../../../../core/theme/hover_icon.dart';
 import '../../../../data/models/processing_speed.dart';
 import '../../../../state/settings_controller.dart';
 import '../../../../state/speech_preferences_controller.dart';
+import '../../../widgets/app_bottom_sheet.dart';
+import '../../../widgets/dialog_heading.dart';
+import '../../../widgets/hover_group.dart';
 import '../../../widgets/motion_transition.dart';
 import '../../../widgets/segmented_control.dart';
+import '../../../widgets/preference_layout.dart';
 
 class ModelSpeedButton extends ConsumerWidget {
   const ModelSpeedButton({
@@ -45,7 +50,6 @@ class ModelSpeedButton extends ConsumerWidget {
       RemoteStage.cleanup => s.cleanupTitle,
     };
     final description = '$task, ${s.speedGroup}, ${labels[selected.index]}';
-    final palette = context.palette;
     final iconOnly = compact || MediaQuery.textScalerOf(context).scale(13) > 14;
     return Semantics(
       enabled: enabled,
@@ -53,32 +57,24 @@ class ModelSpeedButton extends ConsumerWidget {
       label: enabled ? description : '$description. $reason',
       child: Tooltip(
         message: enabled ? description : reason,
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        margin: const EdgeInsets.symmetric(horizontal: 14),
-        decoration: BoxDecoration(
-          color: palette.ink,
-          borderRadius: BorderRadius.circular(18),
-        ),
-        textStyle: TextStyle(
-          color: palette.bg,
-          fontSize: 13,
-          fontWeight: FontWeight.w500,
-        ),
         excludeFromSemantics: true,
         triggerMode: enabled
             ? TooltipTriggerMode.longPress
             : TooltipTriggerMode.tap,
-        child: InkWell(
-          key: ValueKey('speed-${stage.name}'),
-          borderRadius: BorderRadius.circular(24),
-          onTap: enabled ? () => _choose(context, ref, task, selected) : null,
-          child: _Badge(
-            text: iconOnly && selected == ProcessingSpeed.standard
-                ? s.speedStandardShort
-                : labels[selected.index],
-            compact: iconOnly,
-            selected: selected,
-            enabled: enabled,
+        child: HoverTarget(
+          enabled: enabled,
+          child: InkWell(
+            key: ValueKey('speed-${stage.name}'),
+            borderRadius: PreferenceLayout.radius,
+            onTap: enabled ? () => _choose(context, ref, task, selected) : null,
+            child: _Badge(
+              text: iconOnly && selected == ProcessingSpeed.standard
+                  ? s.speedStandardShort
+                  : labels[selected.index],
+              compact: iconOnly,
+              selected: selected,
+              enabled: enabled,
+            ),
           ),
         ),
       ),
@@ -135,24 +131,24 @@ class _Badge extends StatelessWidget {
     final p = context.palette;
     final active = selected != ProcessingSpeed.standard;
     final color = !enabled
-        ? p.muted.withValues(alpha: 0.65)
+        ? p.secondaryDisabled
         : active
         ? p.accentDeep
         : p.body;
     return ExcludeSemantics(
       child: SizedBox(
-        height: 48,
-        width: compact ? 48 : 102,
+        height: AppTheme.controlExtent,
+        width: compact ? AppTheme.controlExtent : 90,
         child: Center(
           child: AnimatedContainer(
-            duration: AppTheme.motion(context, 180),
+            duration: AppTheme.motion(context),
             curve: AppMotion.fade,
-            width: compact ? 42 : 100,
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 7),
-            decoration: BoxDecoration(
-              color: active && enabled ? p.accentSoft : p.chip,
-              borderRadius: BorderRadius.circular(24),
+            width: compact ? (isDesktop ? AppTheme.controlExtent : 42) : 88,
+            padding: EdgeInsets.symmetric(
+              horizontal: isDesktop && compact ? 3 : 6,
+              vertical: isDesktop ? 5 : 7,
             ),
+            decoration: p.optionBadge(active && enabled),
             child: MotionSwap(
               value: (selected, enabled),
               child: Row(
@@ -166,11 +162,7 @@ class _Badge extends StatelessWidget {
                         fit: BoxFit.scaleDown,
                         child: Text(
                           text,
-                          style: TextStyle(
-                            color: color,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                          ),
+                          style: AppButtons.compactLabel.copyWith(color: color),
                         ),
                       ),
                     ),
@@ -193,7 +185,7 @@ class _SpeedMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bolt = Icon(Icons.bolt_rounded, size: 17, color: color);
+    final bolt = MotionIcon(AppIcons.zap, size: 17, color: color);
     if (speed == ProcessingSpeed.fast) return bolt;
     return SizedBox(
       width: 26,
@@ -233,48 +225,42 @@ class _SpeedSheet extends StatelessWidget {
       strings.speedUltra,
     ];
     final theme = Theme.of(context).textTheme;
-    return AppBottomSheetFrame(
-      child: FadingScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Semantics(
-              header: true,
-              child: Text(
-                '${strings.speedGroup} · $task',
-                style: theme.titleLarge,
-              ),
-            ),
-            const SizedBox(height: 18),
-            AnimatedSegmentedControl(
-              selectedIndex: selected.index,
-              keepIcons: true,
-              options: [
-                for (final speed in ProcessingSpeed.values)
-                  SegmentOption(
-                    labels[speed.index],
-                    icon: speed == ProcessingSpeed.standard
-                        ? null
-                        : _SpeedMark(speed),
-                    key: ValueKey('speed-${stage.name}-${speed.name}'),
-                    enabled: _supports(speed),
-                    semanticLabel: _supports(speed)
-                        ? labels[speed.index]
-                        : '${labels[speed.index]}. ${strings.speedUnavailable}',
-                  ),
-              ],
-              onChanged: (index) =>
-                  Navigator.of(context).pop(ProcessingSpeed.values[index]),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              strings.speedCost,
-              style: theme.bodyMedium?.copyWith(color: context.palette.muted),
-              textAlign: TextAlign.center,
-            ),
-          ],
-        ),
+    return AppBottomSheetFrame.scrolling(
+      heading: DialogHeading.icon(
+        '${strings.speedGroup} · $task',
+        icon: AppIcons.zap,
+      ),
+      bottom: 24,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AnimatedSegmentedControl(
+            selectedIndex: selected.index,
+            keepIcons: true,
+            options: [
+              for (final speed in ProcessingSpeed.values)
+                SegmentOption(
+                  labels[speed.index],
+                  icon: speed == ProcessingSpeed.standard
+                      ? null
+                      : _SpeedMark(speed),
+                  key: ValueKey('speed-${stage.name}-${speed.name}'),
+                  enabled: _supports(speed),
+                  semanticLabel: _supports(speed)
+                      ? labels[speed.index]
+                      : '${labels[speed.index]}. ${strings.speedUnavailable}',
+                ),
+            ],
+            onChanged: (index) =>
+                Navigator.of(context).pop(ProcessingSpeed.values[index]),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            strings.speedCost,
+            style: theme.bodyMedium?.copyWith(color: context.palette.muted),
+            textAlign: TextAlign.center,
+          ),
+        ],
       ),
     );
   }

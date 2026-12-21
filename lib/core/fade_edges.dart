@@ -1,7 +1,36 @@
+import 'dart:ui' as ui;
+
 import 'package:material_ui/material_ui.dart';
 
 import 'theme/app_palette.dart';
 import 'theme/app_theme.dart';
+
+/// A scrolling column can occupy just part of a larger, tinted background.
+/// Sample in that background's coordinates, even inside a second or third pane.
+class FadeBackground extends InheritedWidget {
+  const FadeBackground({
+    super.key,
+    required this.colorAt,
+    required super.child,
+  });
+
+  final Color Function(Size, Offset)? colorAt;
+
+  static CustomPainter? _painter(BuildContext context, bool top) {
+    final surface = context
+        .getElementForInheritedWidgetOfExactType<FadeBackground>();
+    if (surface == null) return null;
+    final background =
+        context.dependOnInheritedElement(surface) as FadeBackground;
+    final sample = background.colorAt;
+    if (sample == null) return null;
+    return _BackgroundFade(surface, context, sample, top);
+  }
+
+  @override
+  bool updateShouldNotify(FadeBackground oldWidget) =>
+      colorAt != oldWidget.colorAt;
+}
 
 /// A content-sized viewport that preserves Flutter's primary scroll behavior.
 class FadingScrollView extends StatelessWidget {
@@ -11,6 +40,7 @@ class FadingScrollView extends StatelessWidget {
     this.padding,
     this.primary,
     this.color,
+    this.contentWidth,
   });
 
   final Widget child;
@@ -18,13 +48,28 @@ class FadingScrollView extends StatelessWidget {
   final bool? primary;
   final Color? color;
 
+  /// Limit the padded content while the viewport fills its parent horizontally.
+  /// Leave unset for intrinsic surfaces such as popovers and floating controls.
+  final double? contentWidth;
+
   @override
   Widget build(BuildContext context) => FadeEdges(
     color: color,
     child: SingleChildScrollView(
       primary: primary,
-      padding: padding,
-      child: child,
+      padding: contentWidth == null ? padding : null,
+      child: contentWidth == null
+          ? child
+          : Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: contentWidth!),
+                child: Padding(
+                  padding: padding ?? EdgeInsets.zero,
+                  child: child,
+                ),
+              ),
+            ),
     ),
   );
 }
@@ -97,7 +142,6 @@ class _FadeEdgesState extends State<FadeEdges> {
 
   @override
   Widget build(BuildContext context) {
-    final color = widget.color ?? context.palette.bg;
     return NotificationListener<Notification>(
       onNotification: _onScroll,
       child: ValueListenableBuilder(
@@ -112,13 +156,13 @@ class _FadeEdgesState extends State<FadeEdges> {
             _Fade(
               visible: edges.top,
               height: widget.topHeight.clamp(0, edges.limit),
-              color: color,
+              color: widget.color,
               top: true,
             ),
             _Fade(
               visible: edges.bottom,
               height: widget.bottomHeight.clamp(0, edges.limit),
-              color: color,
+              color: widget.color,
               top: false,
             ),
           ],
@@ -138,7 +182,7 @@ class _Fade extends StatelessWidget {
 
   final bool visible;
   final double height;
-  final Color color;
+  final Color? color;
   final bool top;
 
   @override
@@ -153,18 +197,81 @@ class _Fade extends StatelessWidget {
         child: AnimatedOpacity(
           curve: AppMotion.fade,
           opacity: visible ? 1 : 0,
-          duration: AppTheme.motion(context, 180),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: top ? Alignment.topCenter : Alignment.bottomCenter,
-                end: top ? Alignment.bottomCenter : Alignment.topCenter,
-                colors: [color, color.withValues(alpha: 0)],
-              ),
-            ),
-          ),
+          duration: AppTheme.motion(context),
+          child: _band(context),
         ),
       ),
     );
   }
+
+  Widget _band(BuildContext context) {
+    // Solid surfaces such as feature tips keep their own tint.
+    final painter = color == null
+        ? FadeBackground._painter(context, top)
+        : null;
+    if (painter != null) return CustomPaint(painter: painter);
+    final tint = color ?? context.palette.bg;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: top ? Alignment.topCenter : Alignment.bottomCenter,
+          end: top ? Alignment.bottomCenter : Alignment.topCenter,
+          colors: [tint, tint.withValues(alpha: 0)],
+        ),
+      ),
+    );
+  }
+}
+
+/// Interpolate the background along the clipped edge and fade to transparent.
+/// One narrow strip avoids an offscreen layer for the entire scrolling pane.
+class _BackgroundFade extends CustomPainter {
+  const _BackgroundFade(this.surface, this.edge, this.sample, this.top);
+
+  final BuildContext surface;
+  final BuildContext edge;
+  final Color Function(Size, Offset) sample;
+  final bool top;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    final page = surface.findRenderObject()! as RenderBox;
+    if (page.size.isEmpty) return;
+    final box = edge.findRenderObject()! as RenderBox;
+    final origin = box.localToGlobal(Offset.zero, ancestor: page);
+    if (!origin.isFinite) return;
+    final y = top ? 0.0 : size.height;
+    // Interpolate between samples 16 logical pixels apart, capped for wide windows.
+    final steps = (size.width / 16).ceil().clamp(2, 128);
+    final points = <Offset>[];
+    final colors = <Color>[];
+    for (var i = 0; i <= steps; i++) {
+      final x = size.width * i / steps;
+      final point = Offset(x, y);
+      final tint = sample(page.size, origin + point);
+      points.add(point);
+      points.add(Offset(x, size.height - y));
+      colors.add(tint);
+      colors.add(tint.withValues(alpha: 0));
+    }
+    final strip = ui.Vertices(
+      ui.VertexMode.triangleStrip,
+      points,
+      colors: colors,
+    );
+    try {
+      // Use the vertex colors as-is, without a second texture or shader.
+      canvas.drawVertices(strip, BlendMode.dst, Paint());
+    } finally {
+      strip.dispose();
+    }
+  }
+
+  @override
+  bool shouldRepaint(_BackgroundFade oldDelegate) =>
+      sample != oldDelegate.sample ||
+      surface != oldDelegate.surface ||
+      edge != oldDelegate.edge ||
+      top != oldDelegate.top;
 }

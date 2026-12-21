@@ -41,8 +41,46 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  warm-windows:
+    if: github.ref == 'refs/heads/main' && vars.ENABLE_WINDOWS_FLUTTER_SDK_CACHE == 'true'
+    runs-on: windows-2025
+    timeout-minutes: 20
+    outputs:
+      key: ${{ steps.lookup.outputs.cache-key }}
+      prefix: ${{ steps.lookup.outputs.cache-prefix }}
+      ready: ${{ steps.lookup.outputs.cache-hit == 'true' || steps.save.outputs.save-outcome == 'success' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/dependency-cache
+        id: lookup
+        with:
+          store: flutter-sdk-windows
+          mode: lookup
+      - uses: ./.github/actions/setup-flutter
+        if: steps.lookup.outputs.cache-hit != 'true'
+      - name: Populate Windows Flutter release artifacts
+        if: steps.lookup.outputs.cache-hit != 'true'
+        shell: pwsh
+        run: |
+          flutter precache --windows
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $bin = Split-Path -Parent (Get-Command flutter.bat -CommandType Application).Source
+          $engine = Join-Path $bin "cache/artifacts/engine/windows-x64-release/flutter_windows.dll"
+          if (!(Test-Path -LiteralPath $engine -PathType Leaf)) {
+            throw "Windows release engine is missing after Flutter precache."
+          }
+      - uses: ./.github/actions/dependency-cache
+        id: save
+        if: steps.lookup.outputs.cache-hit != 'true'
+        with:
+          store: flutter-sdk-windows
+          mode: save
+
   warm:
-    if: github.ref == 'refs/heads/main'
+    needs: warm-windows
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
     permissions:
       contents: read
       actions: read
@@ -133,6 +171,8 @@ jobs:
           GRADLE_PREFIX: ${{ steps.gradle-save.outputs.cache-prefix }}
           FLUTTER_KEY: ${{ steps.flutter-save.outputs.cache-key }}
           FLUTTER_PREFIX: ${{ steps.flutter-save.outputs.cache-prefix }}
+          WINDOWS_FLUTTER_KEY: ${{ needs.warm-windows.result == 'success' && needs.warm-windows.outputs.ready == 'true' && needs.warm-windows.outputs.key || '' }}
+          WINDOWS_FLUTTER_PREFIX: ${{ needs.warm-windows.outputs.prefix }}
           DETEKT_KEY: ${{ steps.detekt-save.outputs.cache-key }}
           DETEKT_PREFIX: ${{ steps.detekt-save.outputs.cache-prefix }}
           NDK_KEY: ${{ steps.ndk.outputs.cache-key }}
@@ -140,6 +180,7 @@ jobs:
         run: |
           node <<'NODE'
           const stores = { npm: 'NPM', pub: 'PUB', gradle: 'GRADLE', 'flutter-sdk': 'FLUTTER', ndk: 'NDK', detekt: 'DETEKT' };
+          if (process.env.WINDOWS_FLUTTER_KEY) stores['flutter-sdk-windows'] = 'WINDOWS_FLUTTER';
           const replacements = Object.entries(stores).map(([family, name]) => ({
             family, key: process.env[`${name}_KEY`], prefix: process.env[`${name}_PREFIX`],
           }));
@@ -173,6 +214,7 @@ jobs:
           const receipts = require(`${process.env.RUNNER_TEMP}/replacements.json`);
           replacements([], receipts, policy);
           const saved = receipts.filter(({ family }) =>
+            family !== 'flutter-sdk-windows' &&
             process.env[family === 'flutter-sdk' ? 'FLUTTER' : family.toUpperCase()] === 'success');
           if (!saved.length) process.exit(0);
           const api = createGhApi(policy.repository);

@@ -142,7 +142,9 @@ class ImeEventPublisher(
 
     private companion object {
         const val channelName = "app/keyboard/audio"
-        const val maxPendingChunks = 12
-        const val maxChunkBytes = 4_800
+
+        // Keep the 1.2 s / 57,600 byte ceiling at 24 kHz with 40 ms reads.
+        const val maxPendingChunks = 30
+        const val maxChunkBytes = 1_920
     }
 }

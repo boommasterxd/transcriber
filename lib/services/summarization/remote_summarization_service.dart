@@ -9,13 +9,15 @@ class RemoteSummarizationService implements SummarizationService {
     required this.client,
     this.speed = ProcessingSpeed.standard,
     required this.apiModelId,
-    required this.fallbackTitle,
+    this.fallbackTitle,
   });
 
   final SummaryProviderClient client;
   final ProcessingSpeed speed;
   final String apiModelId;
-  final String fallbackTitle;
+
+  /// Only new notes need a generated title. Existing titles stay local.
+  final String? fallbackTitle;
 
   @override
   Future<SummaryResult> summarize(
@@ -24,14 +26,20 @@ class RemoteSummarizationService implements SummarizationService {
     RemoteCancellation? cancellation,
   }) async {
     final raw = await client.summarize(
-      systemPrompt: SummaryPrompt.system(german),
+      systemPrompt: SummaryPrompt.system(
+        german,
+        includeTitle: fallbackTitle != null,
+      ),
       userPrompt: transcript,
       modelId: apiModelId,
       speed: speed,
       cancellation: cancellation,
     );
     cancellation?.throwIfCancelled();
-    final result = await SummaryPrompt.parse(raw, fallbackTitle: fallbackTitle);
+    final result = await SummaryPrompt.parse(
+      raw,
+      fallbackTitle: fallbackTitle ?? '',
+    );
     cancellation?.throwIfCancelled();
     return result;
   }

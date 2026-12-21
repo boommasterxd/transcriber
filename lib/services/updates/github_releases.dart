@@ -6,6 +6,8 @@ import 'package:http/http.dart' as http;
 
 import '../../data/models/app_release.dart';
 
+import 'installed_package.dart';
+
 enum UpdateFailure {
   network,
   rateLimit,
@@ -37,13 +39,13 @@ class GitHubReleases {
 
   Future<List<AppRelease>> list() async {
     final data = await _metadata().timeout(const Duration(seconds: 15));
-    return compute(_parseReleases, data);
+    return compute(_parseReleases, (data, await installedPackage()));
   }
 
   Future<Uint8List> _metadata() async {
     final request = http.Request('GET', _index)
       ..followRedirects = false
-      ..headers['User-Agent'] = 'Transcriber-Android';
+      ..headers['User-Agent'] = 'Transcriber';
     final response = await _client.send(request);
     if (response.statusCode != 200) {
       await response.stream.listen(null).cancel();
@@ -64,5 +66,5 @@ class GitHubReleases {
   }
 }
 
-List<AppRelease> _parseReleases(Uint8List bytes) =>
-    AppRelease.parse(jsonDecode(utf8.decode(bytes)));
+List<AppRelease> _parseReleases((Uint8List, ReleasePackage) input) =>
+    AppRelease.parse(jsonDecode(utf8.decode(input.$1)), package: input.$2);

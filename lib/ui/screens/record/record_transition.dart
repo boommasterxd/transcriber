@@ -1,8 +1,10 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_palette.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../widgets/motion_transition.dart';
+import '../../widgets/resizable_sidebar.dart';
 import 'widgets/record_sheet.dart';
 
 /// One reversible timeline for the reader, the held preview and its route.
@@ -29,18 +31,13 @@ class RecordOrigin {
   final ProxyAnimation? pane;
   bool get split => pane != null;
 
-  static const _buttonMs = 365;
-  static const _sheetMs = 470;
-
   Duration duration(BuildContext context) =>
-      AppTheme.motion(context, split ? 290 : _sheetMs);
+      AppTheme.motion(context, split ? AppMotion.page : AppMotion.sheet);
 
-  // Keep the original button timing while the mobile sheet settles above it.
+  // The controls settle just before the rest of the sheet.
   Animation<double> controlsProgress(Animation<double> progress) => split
       ? progress
-      : progress.drive(
-          CurveTween(curve: const Interval(0, _buttonMs / _sheetMs)),
-        );
+      : progress.drive(CurveTween(curve: const Interval(0, .82)));
 
   factory RecordOrigin.from(BuildContext button, BuildContext? dock) {
     final overlay = Overlay.of(button).context.findRenderObject();
@@ -52,14 +49,16 @@ class RecordOrigin {
     return RecordOrigin(
       bounds(dock ?? button),
       bounds(button),
-      button.getInheritedWidgetOfExactType<RecordPaneScope>()?.progress,
+      MediaQuery.widthOf(button) >= AppTheme.tabletMinWidth
+          ? button.getInheritedWidgetOfExactType<RecordPaneScope>()?.progress
+          : null,
     );
   }
 }
 
 /// Leave the actual library visible behind the modal route on tablets. Only
 /// the reader changes pages. Controls keep the library's safe-area anchor.
-class RecordTransition extends StatelessWidget {
+class RecordTransition extends ConsumerWidget {
   const RecordTransition({
     required this.animation,
     required this.origin,
@@ -76,7 +75,7 @@ class RecordTransition extends StatelessWidget {
   final Widget controls;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final size = MediaQuery.sizeOf(context);
     final safe = MediaQuery.paddingOf(context);
     final progress = MediaQuery.disableAnimationsOf(context)
@@ -91,7 +90,7 @@ class RecordTransition extends StatelessWidget {
         AppTheme.dockInset,
       ),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: AppTheme.dockWidth),
+        constraints: BoxConstraints(maxWidth: AppTheme.dockWidth),
         child: _DockTransition(
           origin.controlsProgress(progress),
           origin,
@@ -100,7 +99,11 @@ class RecordTransition extends StatelessWidget {
       ),
     );
     if (split) {
-      final width = AppTheme.libraryWidth(size.width - safe.horizontal);
+      final width = Sidebar.library.resolve(
+        context,
+        ref,
+        size.width - safe.horizontal,
+      );
       final enter = progress.drive(
         CurveTween(curve: const Interval(.1, 1, curve: AppMotion.fade)),
       );

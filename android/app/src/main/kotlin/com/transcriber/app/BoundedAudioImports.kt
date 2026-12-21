@@ -2,11 +2,9 @@ package com.transcriber.app
 
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
-import android.os.Process
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.SynchronousQueue
 import java.util.concurrent.ThreadPoolExecutor
@@ -21,22 +19,8 @@ internal object BoundedAudioImports {
 
     fun createControl() = ShareImportControl(cleanupWorker)
 
-    fun canRead(context: Context, uri: Uri): Boolean {
-        val authority = uri.authority?.substringAfter('@') ?: return false
-        return try {
-            val granted = context.checkUriPermission(
-                uri,
-                Process.myPid(),
-                Process.myUid(),
-                Intent.FLAG_GRANT_READ_URI_PERMISSION,
-            ) == PackageManager.PERMISSION_GRANTED
-            granted && context.packageManager.resolveContentProvider(authority, 0)?.packageName?.let {
-                it != context.packageName
-            } == true
-        } catch (_: SecurityException) {
-            false
-        }
-    }
+    fun canRead(context: Context, uri: Uri): Boolean =
+        hasDocumentGrant(context, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
 
     fun createCoordinator(control: ShareImportControl): ShareImportCoordinator {
         val main = Handler(Looper.getMainLooper())

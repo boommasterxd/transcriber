@@ -124,7 +124,7 @@ function fixture(closed = false) {
       producerWorkflows: [{ name: "Warm", path: ".github/workflows/warm.yml", job: "warm" }],
       families: { npm: "npm-v1-" },
       codeqlWorkflows: [{ name: "CodeQL", path: ".github/workflows/codeql.yml" }],
-      retiredPrefixes: /** @type {{prefix:string,replacement:string}[]} */ ([]),
+      retiredPrefixes: /** @type {{prefix:string,replacement:string,exact?:boolean}[]} */ ([]),
     },
     repository: "example/project",
     eventName: "push",
@@ -329,6 +329,13 @@ function registerRotationTests(test, assert, directory) {
       }
       assert.deepEqual(state.removed, []);
     }
+  });
+  test("exact retirement preserves keys with the same beginning", () => {
+    const { state, options } = fixture();
+    options.policy.retiredPrefixes = [{ prefix: "legacy-npm-old", exact: true, replacement: "npm" }];
+    state.caches = [cache(1, "legacy-npm-old"), state.caches[1], cache(3, "legacy-npm-older")];
+    runLifecycle(options);
+    assert.deepEqual(state.removed, [1]);
   });
   test("explicit retired namespaces need their declared functional replacement", () => {
     const { state, options } = fixture();

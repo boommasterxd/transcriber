@@ -2,46 +2,80 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/l10n/app_strings.dart';
-import '../../../../core/theme/app_palette.dart';
-import '../../../../data/catalog/dictation_mode.dart';
-import '../../../../data/catalog/model_name.dart';
-import '../../../../data/catalog/remote_catalog.dart';
-import '../../../../data/models/remote_provider.dart';
-import '../../../../state/dictation_display.dart';
+import '../../../../core/theme/app_icons.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../../services/dictation/dictation_platform.dart';
 import '../../../../state/connections_controller.dart';
 import '../../../../state/settings_controller.dart';
 import '../../../keyboard/keyboard_status_loader.dart';
 import '../../../widgets/content_loading.dart';
 import '../../../widgets/load_failure.dart';
-import '../../../widgets/model_label.dart';
 import '../../../widgets/state_message.dart';
 import '../../../widgets/motion_transition.dart';
-import '../../../widgets/provider_logo.dart';
-import '../../../widgets/surfaces.dart';
+import '../../../widgets/segmented_control.dart';
+import '../../../widgets/tab_slide.dart';
 import '../api_keys_screen.dart';
 import 'dictation_preview.dart';
 import 'keyboard_guide.dart';
 import 'keyboard_microphone_step.dart';
 import 'keyboard_setup_action.dart';
 import 'pill_setup.dart';
-import 'remote_stage.dart';
-import 'remote_stage_settings.dart';
+import 'settings_rows.dart';
 import 'settings_navigation_tile.dart';
 
-/// A shared transcription choice with independent Android setup paths.
-class KeyboardSection extends ConsumerWidget {
+enum _Input { keyboard, pill, both }
+
+/// Independent Android setup paths use the shared speech-to-text model.
+class KeyboardSection extends ConsumerStatefulWidget {
   const KeyboardSection({
     super.key,
     this.pill = false,
+    this.onboarding = false,
+    this.paneWidth,
     this.platform = const KeyboardSettingsPlatform(),
   });
 
   final bool pill;
+  final bool onboarding;
+  final double? paneWidth;
   final KeyboardSettingsPlatform platform;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<KeyboardSection> createState() => _KeyboardSectionState();
+}
+
+class _KeyboardSectionState extends ConsumerState<KeyboardSection> {
+  static const _setupChoice = ValueKey('android-dictation-choice');
+  _Input? _choice;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (widget.onboarding) {
+      _choice ??= PageStorage.maybeOf(
+        context,
+      )?.readState(context, identifier: _setupChoice) as _Input?;
+    }
+  }
+
+  void _selectInput(int index) {
+    setState(() => _choice = _Input.values[index]);
+    PageStorage.maybeOf(context)
+        ?.writeState(context, _choice, identifier: _setupChoice);
+  }
+
+  _Input _input(KeyboardStatus? status) {
+    if (!widget.onboarding) return widget.pill ? _Input.pill : _Input.keyboard;
+    if (status?.pill == null) return _Input.keyboard;
+    return _choice ??= status!.pill == true
+        ? status.enabled
+              ? _Input.both
+              : _Input.pill
+        : _Input.keyboard;
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final strings = ref.watch(stringsProvider);
     final provider = ref.watch(settingsControllerProvider).asrProvider;
     final connected =
@@ -49,44 +83,68 @@ class KeyboardSection extends ConsumerWidget {
     // Read both platform states in parallel. Mount the steps and their
     // footer together so the guide never travels down an unfinished form.
     Widget content(MicrophoneSetup? mic) => KeyboardStatusLoader(
-      platform: platform,
+      platform: widget.platform,
       builder: (context, status, actions) {
         final waiting = status == null || connected && mic == null;
+        final input = _input(status);
+        final pill = input == _Input.pill;
+        final showGuide = pill
+            ? !waiting && status.pill == true
+            : actions.failed || !waiting;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            DictationPreview(
-              pill: pill,
-              title: pill ? strings.pillMode : strings.keyboardMode,
+            if (widget.onboarding && status?.pill != null) ...[
+              AnimatedSegmentedControl(
+                options: [
+                  SegmentOption(strings.setupKeyboard),
+                  SegmentOption(strings.setupPill),
+                  SegmentOption(strings.setupBoth),
+                ],
+                selectedIndex: input.index,
+                onChanged: _selectInput,
+              ),
+              const SizedBox(height: 12),
+            ],
+            TabSlide(
+              paneWidth: widget.paneWidth,
+              index: widget.onboarding && status?.pill != null
+                  ? input.index
+                  : null,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _preview(strings, input),
+                  SizedBox(height: AppTheme.cardGap),
+                  if (actions.failed)
+                    LoadFailure(
+                      message: strings.setupReadFailed,
+                      icon: AppIcons.mic,
+                      strings: strings,
+                      retry: actions.refresh,
+                    )
+                  else if (waiting)
+                    ContentLoading(
+                      label: strings.loading,
+                      shape: LoadingShape.settings,
+                    )
+                  else if (pill && status.pill == null)
+                    StateMessage(
+                      icon: AppIcons.smartphone,
+                      title: strings.pillUnavailable,
+                    )
+                  else
+                    ..._instructions(strings, status, actions, mic, input),
+                  if (showGuide) ...[
+                    SizedBox(height: AppTheme.cardGap),
+                    KeyboardGuide(
+                      keyboard: !pill,
+                      pill: input != _Input.keyboard && status?.pill == true,
+                    ),
+                  ],
+                ],
+              ),
             ),
-            const SizedBox(height: 16),
-            if (!pill || status?.pill != null) ...[
-              _DefaultModel(pill: pill),
-              const SizedBox(height: 14),
-            ],
-            if (actions.failed)
-              LoadFailure(
-                message: strings.setupReadFailed,
-                icon: Icons.settings_voice_outlined,
-                strings: strings,
-                retry: actions.refresh,
-              )
-            else if (waiting)
-              ContentLoading(
-                label: strings.loading,
-                shape: LoadingShape.settings,
-              )
-            else if (pill && status.pill == null)
-              StateMessage(
-                icon: Icons.phone_android_rounded,
-                title: strings.pillUnavailable,
-              )
-            else
-              ..._instructions(context, strings, status, actions, mic),
-            if (!pill && (actions.failed || !waiting)) ...[
-              const SizedBox(height: 16),
-              const KeyboardGuide(),
-            ],
           ],
         );
       },
@@ -96,34 +154,46 @@ class KeyboardSection extends ConsumerWidget {
         : content(null);
   }
 
+  Widget _preview(AppStrings strings, _Input input) {
+    final title = switch (input) {
+      _Input.both => strings.setupBothHint,
+      _Input.pill =>
+        widget.onboarding ? strings.setupPillHint : strings.pillMode,
+      _Input.keyboard =>
+        widget.onboarding ? strings.setupKeyboardHint : strings.keyboardMode,
+    };
+    return MotionSize(
+      child: DictationPreview(
+        title: title,
+        pillDraft: input == _Input.keyboard ? null : strings.dictationResult,
+      ),
+    );
+  }
+
   List<Widget> _instructions(
-    BuildContext context,
     AppStrings strings,
     KeyboardStatus status,
     KeyboardStatusActions actions,
     MicrophoneSetup? mic,
+    _Input input,
   ) {
-    final activePill = pill && status.pill == true;
+    final activePill = input != _Input.keyboard && status.pill == true;
     return [
       if (mic == null)
         SettingsNavigationTile(
           title: strings.addKey,
-          icon: Icons.key_rounded,
+          icon: AppIcons.keyRound,
           page: const ApiKeysScreen(),
         ),
-      if (mic != null || activePill) _setup(strings, status, actions, mic),
-      MotionReveal(
-        child: activePill
-            ? Padding(
-                padding: const EdgeInsets.fromLTRB(4, 12, 4, 0),
-                child: Text(strings.pillGesture),
-              )
-            : null,
-      ),
+      if (mic != null || activePill)
+        _setup(strings, status, actions, mic, input),
       Padding(
-        padding: const EdgeInsets.fromLTRB(5, 14, 5, 0),
+        padding: EdgeInsets.symmetric(horizontal: AppTheme.cardInset)
+            .copyWith(top: AppTheme.rowGap),
         child: Text(
-          strings.keyboardPrivacy,
+          widget.onboarding
+              ? '${strings.keyboardPrivacy}\n${strings.setupOptional}'
+              : strings.keyboardPrivacy,
           style: Theme.of(context).textTheme.bodySmall?.copyWith(height: 1.4),
         ),
       ),
@@ -135,133 +205,28 @@ class KeyboardSection extends ConsumerWidget {
     KeyboardStatus status,
     KeyboardStatusActions actions,
     MicrophoneSetup? mic,
+    _Input input,
   ) {
-    Widget next(bool granted) => pill
-        ? PillSetup(
-            platform: platform,
-            strings: strings,
-            status: status,
-            microphone: granted,
-            refresh: actions.refresh,
-          )
-        : _KeyboardSteps(
+    final granted = mic?.granted ?? false;
+    return SettingsRows(
+      children: [
+        ?mic?.step,
+        if (input != _Input.pill)
+          _KeyboardSteps(
             status: status,
             strings: strings,
             actions: actions,
             microphone: granted,
-          );
-    return SurfaceCard(
-      clip: true,
-      child: Material(
-        type: MaterialType.transparency,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (mic != null) ...[
-              mic.step,
-              const Divider(height: 1, indent: 18, endIndent: 18),
-            ],
-            next(mic?.granted ?? false),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _DefaultModel extends ConsumerWidget {
-  const _DefaultModel({required this.pill});
-
-  final bool pill;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final strings = ref.watch(stringsProvider);
-    final settings = ref.watch(settingsControllerProvider);
-    final provider = settings.asrProvider;
-    final modelId = settings.asrModelId(provider);
-    final target = ref.watch(
-      dictationDisplayProvider((provider: provider, pill: pill)),
-    )(modelId);
-    final dictationId = target.id;
-    final connections = ref.watch(connectionsControllerProvider);
-    final providers = RemoteCatalog.asrProviders
-        .where((p) => connections[p] == true)
-        .toList();
-    final type = Theme.of(context).textTheme;
-    return Material(
-      type: MaterialType.transparency,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(18),
-        onTap: providers.isEmpty
-            ? null
-            : () => chooseRemoteModel(
-                RemoteStage.transcription,
-                context,
-                ref,
-                (provider: provider, modelId: modelId),
-                providers,
-                pill: pill,
-              ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-          child: Row(
-            children: [
-              MotionSwap(
-                value: provider,
-                child: ProviderLogo(provider: provider, size: 30),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(strings.dictationDefault, style: type.bodySmall),
-                    const SizedBox(height: 2),
-                    MotionSwap(
-                      value: (provider, dictationId),
-                      alignment: AlignmentDirectional.centerStart,
-                      child: ModelLabel(
-                        dictationId == modelId
-                            ? ref.watch(transcriptionNameProvider)
-                            : modelName(dictationId),
-                        style: type.titleMedium,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    _DeliveryLabel(strings, provider, target.mode, pill),
-                  ],
-                ),
-              ),
-              if (providers.isNotEmpty)
-                Icon(Icons.chevron_right_rounded, color: context.palette.muted),
-            ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _DeliveryLabel extends StatelessWidget {
-  const _DeliveryLabel(this.strings, this.provider, this.mode, this.pill);
-  final AppStrings strings;
-  final RemoteProviderId provider;
-  final DictationMode mode;
-  final bool pill;
-
-  @override
-  Widget build(BuildContext context) {
-    final name = RemoteCatalog.provider(provider).name;
-    final style = Theme.of(context).textTheme.bodySmall?.copyWith(height: 1.35);
-    final text = strings.dictationTransfer(mode, name, pill: pill);
-    return MotionSize(
-      alignment: AlignmentDirectional.topStart,
-      child: MotionSwap(
-        value: text,
-        alignment: AlignmentDirectional.topStart,
-        child: Text(text, style: style),
-      ),
+        if (input != _Input.keyboard)
+          PillSetup(
+            step: (number: input == _Input.both ? 4 : 2, ready: granted),
+            platform: widget.platform,
+            strings: strings,
+            status: status,
+            refresh: actions.refresh,
+          ),
+      ],
     );
   }
 }
@@ -283,7 +248,7 @@ class _KeyboardSteps extends StatelessWidget {
   Widget build(BuildContext context) {
     final enabled = status.enabled;
     final selected = status.selected;
-    return Column(
+    return SettingsRows.embedded(
       children: [
         KeyboardSetupAction(
           number: 2,
@@ -295,14 +260,13 @@ class _KeyboardSteps extends StatelessWidget {
               ? null
               : (
                   title: strings.keyboardSystem,
-                  icon: Icons.open_in_new_rounded,
+                  icon: AppIcons.externalLink,
                   invoke: actions.enable,
                   instructions: Text(
                     strings.keyboardEnableHelp(status.keyboardLabel),
                   ),
                 ),
         ),
-        const Divider(height: 1, indent: 18, endIndent: 18),
         KeyboardSetupAction(
           number: 3,
           label: selected
@@ -313,7 +277,7 @@ class _KeyboardSteps extends StatelessWidget {
               ? null
               : (
                   title: strings.keyboardPicker,
-                  icon: Icons.keyboard_alt_outlined,
+                  icon: AppIcons.keyboard,
                   invoke: actions.choose,
                   instructions: Text(
                     strings.keyboardChooseHelp(status.keyboardLabel),

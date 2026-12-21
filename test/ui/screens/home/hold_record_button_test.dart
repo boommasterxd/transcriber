@@ -24,6 +24,12 @@ import 'package:transcriber/ui/widgets/recording_slide.dart';
 import '../../../state/state_test_fakes.dart';
 import '../../../support/app_test_fakes.dart';
 
+const _platforms = TargetPlatformVariant(<TargetPlatform>{
+  TargetPlatform.android,
+  TargetPlatform.linux,
+  TargetPlatform.windows,
+});
+
 void main() {
   _registerCaptureModeTests();
   _registerHoldRecoveryTests();
@@ -36,7 +42,7 @@ void _registerCaptureModeTests() {
       (tester) async {
         final recorder = await _pumpRecorder(tester);
         final start = find.text('Aufnehmen');
-        final resume = find.text('Fortsetzen');
+        final resume = find.byTooltip('Fortsetzen');
         final scope = ProviderScope.containerOf(tester.element(start));
         RecordingState state() => scope.read(recordingControllerProvider);
         if (heldStart) {
@@ -49,6 +55,7 @@ void _registerCaptureModeTests() {
           await tester.pumpAndSettle();
         }
         expect(state().paused, isTrue);
+        expect(find.byTooltip('Verwerfen'), findsOneWidget);
         await _dragToPause(tester, resume);
         expect(state().paused, isTrue);
         await tester.tap(resume);
@@ -64,6 +71,7 @@ void _registerCaptureModeTests() {
         expect(state().path, isNull);
         expect(state().active, isFalse);
       },
+      variant: _platforms,
     );
   }
 
@@ -80,6 +88,7 @@ void _registerCaptureModeTests() {
       expect(screen, findsOneWidget);
       expect(find.text('Zum Transkribieren loslassen'), findsOneWidget);
       expect(find.text('Transkribieren'), findsNothing);
+      expect(find.byTooltip('Verwerfen'), findsNothing);
       expect(scope.read(recordingControllerProvider).active, isTrue);
       await gesture.moveBy(const Offset(-40, -80));
       await gesture.up();
@@ -88,6 +97,7 @@ void _registerCaptureModeTests() {
       expect(scope.read(recordingControllerProvider).active, isFalse);
       expect(scope.read(recordingControllerProvider).path, isNull);
     },
+    variant: _platforms,
   );
 
   testWidgets('a tapped recording waits for Transcribe', (tester) async {
@@ -95,10 +105,24 @@ void _registerCaptureModeTests() {
     final target = find.text('Aufnehmen');
     final scope = ProviderScope.containerOf(tester.element(target));
     await tester.tap(target);
+    await tester.idle();
+    expect(
+      recorder.startCalls,
+      1,
+      reason: 'Start before the first route frame',
+    );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
     expect(scope.read(recordingControllerProvider).active, isTrue);
     expect(_capturedRuns(scope), isEmpty);
+    await tester.tap(find.byTooltip('Verwerfen'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 450));
+    expect(find.text('Aufnahme verwerfen?'), findsOneWidget);
+    await tester.tap(find.text('Abbrechen'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 450));
+    expect(scope.read(recordingControllerProvider).active, isTrue);
     await tester.tap(find.text('Transkribieren'));
     await _expectTranscribed(tester, scope, recorder);
   });
@@ -153,7 +177,7 @@ void _registerHoldRecoveryTests() {
     final state = scope.read(recordingControllerProvider);
     expect(state.active, isFalse);
     expect(state.path, recorder.path);
-    expect(find.text('Fortsetzen'), findsNothing);
+    expect(find.byTooltip('Fortsetzen'), findsNothing);
     expect(_capturedRuns(scope), isEmpty);
     expect(recorder.stopCalls, 1);
     await tester.tap(find.text('Transkribieren'));
@@ -209,9 +233,14 @@ Future<_Recorder> _pumpRecorder(
     },
   );
   addTearDown(recorder.dispose);
+  final database = createTestDatabase();
+  addTearDown(database.close);
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
+        settingsRepositoryProvider.overrideWithValue(
+          FakeSettingsRepository(database),
+        ),
         processingControllerProvider.overrideWith(_Capture.new),
         audioRecorderProvider.overrideWithValue(recorder),
         audioCacheManagerProvider.overrideWithValue(cache),

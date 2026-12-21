@@ -35,6 +35,31 @@ void main() {
     }
   });
 
+  test('a successful test cannot mask a visible skip in its suite', () async {
+    for (final (declared, reported) in [(true, false), (false, true)]) {
+      final events = successfulEvents();
+      events.insertAll(
+        events.length - 1,
+        testEvents(2, declaredSkip: declared, skipped: reported),
+      );
+      await writeEvents(events);
+      await expectLater(validateReport(), throwsFormatException);
+    }
+  });
+
+  test(
+    'ignores hidden runner events alongside successful visible tests',
+    () async {
+      final events = successfulEvents();
+      events.insertAll(
+        events.length - 1,
+        testEvents(2, hidden: true, declaredSkip: true, skipped: true),
+      );
+      await writeEvents(events);
+      await validateReport();
+    },
+  );
+
   test('rejects a missing report or a failed or incomplete run', () async {
     await expectLater(validateReport(), throwsFormatException);
     for (final events in [
@@ -62,20 +87,29 @@ List<Map<String, Object?>> successfulEvents({
     'type': 'suite',
     'suite': {'id': 0, 'path': _suite},
   },
+  ...testEvents(1, hidden: hidden, declaredSkip: skipped, skipped: skipped),
+  {'type': 'done', 'success': true},
+];
+
+List<Map<String, Object?>> testEvents(
+  int id, {
+  required bool skipped,
+  required bool declaredSkip,
+  bool hidden = false,
+}) => [
   {
     'type': 'testStart',
     'test': {
-      'id': 1,
+      'id': id,
       'suiteID': 0,
-      'metadata': {'skip': skipped},
+      'metadata': {'skip': declaredSkip},
     },
   },
   {
     'type': 'testDone',
-    'testID': 1,
+    'testID': id,
     'result': 'success',
     'hidden': hidden,
     'skipped': skipped,
   },
-  {'type': 'done', 'success': true},
 ];

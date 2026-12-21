@@ -42,20 +42,31 @@ void main() {
       await tester.enterText(editor, query);
       await tester.pump(const Duration(milliseconds: 180));
       await tester.pumpAndSettle();
-      expect(find.text('Design meeting'), findsNothing);
+      expect(findTranscriptTitle('Design meeting'), findsNothing);
       expect(
-        find.text(layout == 'phone' ? 'Project review' : strings.noResults),
+        layout == 'phone'
+            ? findTranscriptTitle('Project review')
+            : find.text(strings.noResults),
         findsOneWidget,
       );
       expect(tester.widget<EditableText>(editor).focusNode, same(focus));
       expect(focus.hasFocus, isTrue);
+
+      if (layout == 'tablet') {
+        focus.unfocus();
+        await tester.pump();
+        await tester.tap(find.text(strings.clearFilter));
+        await tester.pumpAndSettle();
+        expect(focus.hasFocus, isTrue);
+        expect(tester.widget<EditableText>(editor).controller.text, isEmpty);
+      }
 
       await tester.enterText(editor, 'pending search');
       await tester.binding.handlePopRoute();
       await tester.pump(const Duration(milliseconds: 200));
       await tester.pumpAndSettle();
       expect(editor, findsNothing);
-      expect(find.text('Design meeting'), findsOneWidget);
+      expect(findTranscriptTitle('Design meeting'), findsOneWidget);
     });
   }
 }

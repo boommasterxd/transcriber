@@ -32,7 +32,7 @@ function fixture(context) {
   return { directory, output: path.join(directory, 'outputs') };
 }
 
-function identity(setup, store, mode) {
+function identity(setup, store, mode, runnerOS = 'Linux') {
   const result = childProcess.spawnSync(
     'bash',
     [
@@ -50,7 +50,7 @@ function identity(setup, store, mode) {
         BASH_ENV: '',
         STORE: store,
         MODE: mode,
-        RUNNER_OS: 'Linux',
+        RUNNER_OS: runnerOS,
         RUNNER_ARCH: 'X64',
         RUNNER_TOOL_CACHE: '/tool-cache',
         RUNNER_TEMP: '/runner-temp',
@@ -85,10 +85,21 @@ test('native dependency outputs preserve exact producer and consumer identities'
   }
 });
 
+test('Windows SDK lookup, restore and save share an isolated native identity', (context) => {
+  const setup = fixture(context);
+  const restore = identity(setup, 'flutter-sdk-windows', 'restore', 'Windows');
+  for (const mode of ['lookup', 'save']) {
+    assert.equal(identity(setup, 'flutter-sdk-windows', mode, 'Windows'), restore);
+  }
+  assert.match(restore, /^key=deps-v1-Windows-X64-flutter-flutter-digest-windows$/m);
+  assert.match(restore, /^\/tool-cache\/flutter\/3\.35\.0\/stable$/m);
+  assert.notEqual(restore, identity(setup, 'flutter-sdk', 'restore'));
+});
+
 test('warmup publishes native outputs without recomputing cache identities', (context) => {
   const setup = fixture(context);
   const env = { ...process.env, BASH_ENV: '', GITHUB_OUTPUT: setup.output, RUNNER_TEMP: setup.directory };
-  for (const store of ['NPM', 'PUB', 'GRADLE', 'FLUTTER', 'NDK', 'DETEKT']) {
+  for (const store of ['NPM', 'PUB', 'GRADLE', 'FLUTTER', 'WINDOWS_FLUTTER', 'NDK', 'DETEKT']) {
     env[`${store}_KEY`] = `native-${store}-key`;
     env[`${store}_PREFIX`] = `native-${store}-`;
   }
@@ -106,10 +117,11 @@ test('warmup publishes native outputs without recomputing cache identities', (co
   const replacements = JSON.parse(fs.readFileSync(path.join(setup.directory, 'replacements.json'), 'utf8'));
   assert.deepEqual(
     replacements.map(({ family }) => family),
-    ['npm', 'pub', 'gradle', 'flutter-sdk', 'ndk', 'detekt'],
+    ['npm', 'pub', 'gradle', 'flutter-sdk', 'ndk', 'detekt', 'flutter-sdk-windows'],
   );
+  const flutter = { 'flutter-sdk': 'FLUTTER', 'flutter-sdk-windows': 'WINDOWS_FLUTTER' };
   for (const { family, key, prefix } of replacements) {
-    const name = family === 'flutter-sdk' ? 'FLUTTER' : family.toUpperCase();
+    const name = flutter[family] ?? family.toUpperCase();
     assert.equal(key, env[`${name}_KEY`]);
     assert.equal(prefix, env[`${name}_PREFIX`]);
   }
@@ -122,7 +134,6 @@ test('only fresh main entries with a successful save schedule producer cleanup',
     key: 'deps-v1-Linux-X64-npm-node26-new',
     prefix: 'deps-v1-Linux-X64-npm-node26-',
   };
-  fs.writeFileSync(path.join(setup.directory, 'replacements.json'), JSON.stringify([receipt]));
   fs.writeFileSync(path.join(setup.directory, 'gh'), '#!/bin/sh\necho "$INVENTORY"\n', { mode: 0o755 });
   const entry = {
     id: 1,
@@ -134,13 +145,15 @@ test('only fresh main entries with a successful save schedule producer cleanup',
     last_accessed_at: '2026-11-16T10:00:00Z',
   };
   const script = runBlock('.github/workflows/dependency-cache.yml', 'Confirm newly saved stores');
-  function confirm(outcome, rows) {
+  function confirm(outcome, rows, store = receipt) {
+    fs.writeFileSync(path.join(setup.directory, 'replacements.json'), JSON.stringify([store]));
     const env = {
       PATH: `${setup.directory}:${process.env.PATH}`,
       GITHUB_OUTPUT: setup.output,
       RUNNER_TEMP: setup.directory,
       SAVE_START: '2026-11-16T09:59:00Z',
       NPM: outcome,
+      WINDOWS_FLUTTER: outcome,
       INVENTORY: JSON.stringify([{ actions_caches: rows }]),
     };
     childProcess.execFileSync('bash', ['-euo', 'pipefail', '-c', script], { cwd: root, env, timeout: 5000 });
@@ -161,6 +174,12 @@ test('only fresh main entries with a successful save schedule producer cleanup',
     assert.equal(confirm('success', rows), '');
   }
   assert.equal(confirm('success', [entry]), `json=${JSON.stringify([receipt])}`);
+  const windows = {
+    family: 'flutter-sdk-windows',
+    key: 'deps-v1-Windows-X64-flutter-pin-windows',
+    prefix: 'deps-v1-Windows-X64-flutter-pin-',
+  };
+  assert.equal(confirm('success', [{ ...entry, key: windows.key }], windows), '');
 });
 
 test('NDK identity exposes its exact replacement without installing SDK packages', (context) => {

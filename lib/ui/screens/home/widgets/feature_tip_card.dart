@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/edition.dart';
+import '../../../../core/platform.dart';
 import '../../../../data/models/feature_tips.dart';
 import '../../../../data/models/speech_preferences.dart';
 import '../../../../services/dictation/dictation_platform.dart';
@@ -9,7 +10,7 @@ import '../../../../state/feature_tips_controller.dart';
 import '../../../../state/settings_controller.dart';
 import '../../../../state/speech_preferences_controller.dart';
 import '../../../keyboard/keyboard_status_loader.dart';
-import '../../../route_motion.dart';
+import '../../../navigation_routes.dart';
 import '../../settings/model_settings_screen.dart';
 import '../../settings/settings_section_screen.dart';
 import '../../settings/speech_settings_screen.dart';
@@ -69,11 +70,7 @@ class _FeatureTipCardState extends ConsumerState<FeatureTipCard> {
         ...FeatureTip.values.take(first.index).where(available.contains),
       ];
       return Padding(
-        // The dock clearance includes a fade for scrolling transcript rows.
-        // A stationary card needs only the space above the dock itself.
-        padding: EdgeInsets.only(
-          bottom: (widget.bottom - 28).clamp(0, double.infinity),
-        ),
+        padding: EdgeInsets.only(bottom: widget.bottom),
         child: FeatureTipDeck(
           key: ValueKey(ordered.join(',')),
           strings: strings,
@@ -91,7 +88,7 @@ class _FeatureTipCardState extends ConsumerState<FeatureTipCard> {
     final needsKeyboardStatus =
         !tips.hidden.contains(FeatureTip.keyboard) ||
         (!standardEdition && !tips.hidden.contains(FeatureTip.pill));
-    if (!needsKeyboardStatus) return deck(null);
+    if (isDesktop || !needsKeyboardStatus) return deck(null);
     return KeyboardStatusLoader(
       platform: const KeyboardSettingsPlatform(),
       builder: (_, status, actions) => status == null && !actions.failed
@@ -152,6 +149,6 @@ class _FeatureTipCardState extends ConsumerState<FeatureTipCard> {
         category: SettingsCategory.keyboard,
       ),
     };
-    Navigator.of(context).push<void>(fadeSlideRoute(context, page));
+    openSettingsRoute(context, initialPage: page);
   }
 }

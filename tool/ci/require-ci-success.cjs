@@ -61,6 +61,7 @@ function jobPlan(outputs) {
     'dart-quality': flags.dart || (flags.build && !flags.native),
     'jvm-quality': flags.jvm && (!flags.native || flags.workflow),
     'kotlin-quality': flags.native,
+    desktop: flags.build,
     'dependency-audit': flags.dependency_audit,
   };
 }
@@ -95,6 +96,9 @@ function requireCiSuccess(needs, revisions, recompute) {
   if (plan['kotlin-quality'] && needs['kotlin-quality'].outputs?.native_tests !== 'success') {
     throw new Error('Android unit tests must succeed.');
   }
+  if (outputs.dart === 'true' && needs['dart-quality'].outputs?.dart_tests !== 'success') {
+    throw new Error('The Dart test plan step must succeed.');
+  }
   requireBuildAndEditionChecks(needs, outputs);
 }
 
@@ -111,6 +115,11 @@ function requireGitleaksTests(outputs, updaterOnly) {
 
 function requireBuildAndEditionChecks(needs, outputs) {
   if (outputs.build === 'true') {
+    for (const platform of ['linux', 'windows']) {
+      if (needs.desktop.outputs?.[platform] !== 'success') {
+        throw new Error(`Desktop package verification must succeed for ${platform}.`);
+      }
+    }
     const bundleJob = outputs.native === 'true' ? 'kotlin-quality' : 'dart-quality';
     if (needs[bundleJob].outputs?.bundle !== 'success') {
       throw new Error('Flutter bundle verification must succeed.');

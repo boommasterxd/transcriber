@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../state/dictation_display.dart';
 import '../../../../state/remote_models_provider.dart';
 import '../../../../services/remote/remote_api_client.dart';
@@ -14,7 +15,7 @@ class RemoteModelOptions extends ConsumerWidget {
   const RemoteModelOptions({
     required this.catalog,
     required this.query,
-    required this.selection,
+    required this.selectedId,
     required this.onSelect,
     required this.strings,
     super.key,
@@ -22,7 +23,7 @@ class RemoteModelOptions extends ConsumerWidget {
 
   final RemoteModelsQuery query;
   final AsyncValue<List<RemoteModelInfo>> catalog;
-  final ({String? id, bool pill}) selection;
+  final String? selectedId;
   final ValueChanged<String> onSelect;
   final AppStrings strings;
 
@@ -46,12 +47,7 @@ class RemoteModelOptions extends ConsumerWidget {
       return SliverToBoxAdapter(child: _recovery());
     }
     final resolve = query.forTranscription
-        ? ref.watch(
-            dictationDisplayProvider((
-              provider: query.provider,
-              pill: selection.pill,
-            )),
-          )
+        ? ref.watch(dictationDisplayProvider(query.provider))
         : null;
     final indices = {
       for (final (index, model) in models.indexed) model.id: index,
@@ -67,7 +63,7 @@ class RemoteModelOptions extends ConsumerWidget {
           timing: resolve == null
               ? null
               : strings.dictationTiming(resolve(model.id).mode),
-          selected: model.id == selection.id,
+          selected: model.id == selectedId,
           onActivate: () => onSelect(model.id),
         );
       },
@@ -79,7 +75,7 @@ class RemoteModelOptions extends ConsumerWidget {
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 216),
       child: StateMessage(
-        icon: failed ? Icons.cloud_off_rounded : Icons.search_off_rounded,
+        icon: failed ? AppIcons.cloudOff : AppIcons.searchX,
         title: failed ? strings.modelLoadFailed : strings.noModels,
         detail: failed ? strings.modelLoadHelp : null,
       ),

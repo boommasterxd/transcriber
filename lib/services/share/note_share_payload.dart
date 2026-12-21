@@ -3,7 +3,7 @@ import 'dart:convert';
 import '../../core/l10n/app_strings.dart';
 import '../../data/models/transcript_note.dart';
 
-/// Android shares Markdown as text. Direct clipboard actions use the unmodified
+/// Share Markdown as text. Direct clipboard actions use the unmodified
 /// transcript or selection and never pass through this formatter.
 String noteShareText(TranscriptNote note, AppStrings strings) {
   final sections = <String>[];
@@ -19,19 +19,19 @@ String noteShareText(TranscriptNote note, AppStrings strings) {
   }
 
   if (note.hasOverview) {
-    final generated = note.hasAiGeneratedSummary;
-    section(
-      generated ? strings.aiGeneratedSummary : strings.unknownSummaryOrigin,
-      _paragraphs([note.gist]),
-    );
-    section(
-      generated ? strings.aiGeneratedPoints : strings.shPoints,
-      _numberedPoints(note.points),
-    );
-    section(
-      generated ? strings.aiGeneratedActions : strings.shActions,
-      _tasks(note.todos),
-    );
+    final gist = _paragraphs([note.gist]);
+    final points = _numberedPoints(note.points);
+    final tasks = _tasks(note.todos);
+    final heading = note.hasAiGeneratedSummary
+        ? strings.aiGeneratedSummary
+        : strings.unknownSummaryOrigin;
+    if (gist.isEmpty && (points.isNotEmpty || tasks.isNotEmpty)) {
+      sections.add('**$heading**');
+    } else {
+      section(heading, gist);
+    }
+    section(strings.shPoints, points);
+    section(strings.shActions, tasks);
   }
   section(
     strings.shTranscript,

@@ -177,16 +177,16 @@ Future<void> _checkNoteExport(
     'subject': strings.voiceNote,
     'text': r'''**Team meeting** (AI title)
 
-**AI-generated summary**
+**AI summary**
 
 We meet on Wednesday.
 
-**AI-generated key points**
+**Key points**
 
 1. Room 2
 2. Start at ten
 
-**AI-generated tasks**
+**To-dos**
 
 - [x] Book the room
 - [ ] Bring drafts

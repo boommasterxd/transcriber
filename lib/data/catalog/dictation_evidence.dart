@@ -97,16 +97,18 @@ final class DictationEvidence {
         yield target;
         return;
       }
-      final smart =
-          target.smart &&
-          read(plan, target, DictationFeature.smartMode) != Support.unsupported;
       // Output timing is an observation, not permission to send new
       // options on the next connection to this model.
       final mode =
           read(plan, target, DictationFeature.lowDelay) == Support.unsupported
           ? DictationMode.turns
           : target.mode;
-      final effective = (id: target.id, mode: mode, smart: smart);
+      final effective = (id: target.id, mode: mode, smart: target.smart);
+      if (target.smart &&
+          read(plan, effective, DictationFeature.smartMode) ==
+              Support.unsupported) {
+        continue;
+      }
       if (read(plan, effective, DictationFeature.stream) !=
           Support.unsupported) {
         yield effective;

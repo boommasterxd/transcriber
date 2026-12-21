@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/l10n/app_strings.dart';
+import '../../../core/platform.dart';
 import '../../../core/toast.dart';
 import '../../../data/models/app_settings.dart';
 import '../../../data/models/audio_import_selection.dart';
@@ -22,7 +25,10 @@ typedef AudioImportStarter = Future<void> Function(
   ProcessingNavigationRequest request,
 );
 
-final _liveImports = <AudioCacheManager>{};
+final _liveImports = <AudioCacheManager, Completer<void>>{};
+
+Future<void>? pendingAudioImport(AudioCacheManager cache) =>
+    _liveImports[cache]?.future;
 
 Future<void> pickHomeAudio(BuildContext context, WidgetRef ref) =>
     startAudioImport(
@@ -42,7 +48,10 @@ Future<void> startAudioImport(
   bool Function()? recoveryIsCurrent,
 }) async {
   final isRecovery = recoveryIsCurrent != null;
-  if (!isRecovery && !_liveImports.add(cacheManager)) return;
+  if (!isRecovery) {
+    if (_liveImports.containsKey(cacheManager)) return;
+    _liveImports[cacheManager] = Completer<void>();
+  }
   try {
     final selection = await picker();
     if (selection == null) return;
@@ -69,7 +78,7 @@ Future<void> startAudioImport(
       messenger: ScaffoldMessenger.maybeOf(context),
     );
   } finally {
-    if (!isRecovery) _liveImports.remove(cacheManager);
+    if (!isRecovery) _liveImports.remove(cacheManager)?.complete();
   }
 }
 
@@ -88,9 +97,10 @@ Future<void> _processImport(
   var handedOff = false;
   try {
     if (!context.mounted || !canContinue()) return;
-    final imported = await cacheManager.registerShared(selection.path);
-    if (!context.mounted || !canContinue()) return;
-    final settings = await readSettings();
+    final (imported, settings) = await (
+      cacheManager.registerShared(selection.path, name: selection.fileName),
+      Future.sync(readSettings),
+    ).wait;
     if (!context.mounted || !canContinue()) return;
     SpeechPreferences? approvedSpeech;
     if (recoveryIsCurrent != null) {
@@ -109,16 +119,22 @@ Future<void> _processImport(
       );
       if (!resume || !context.mounted || !canContinue()) return;
     }
-    await starter(
+    final opened = starter(
       context,
       ProcessingNavigationRequest(
         audio: imported,
-        source: NoteSource.file,
+        source: selection.shared ? NoteSource.shared : NoteSource.file,
         settings: settings,
         approvedSpeech: approvedSpeech,
         fileName: selection.fileName,
       ),
     );
+    if (isDesktop && !selection.shared) {
+      // The desktop queue can receive more files while this note is open.
+      unawaited(opened);
+    } else {
+      await opened;
+    }
     handedOff = true;
   } finally {
     if (!handedOff) await discardPickedAudio(cacheManager, selection);

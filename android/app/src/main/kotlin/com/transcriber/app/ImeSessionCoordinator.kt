@@ -6,7 +6,6 @@ import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.widget.FrameLayout
 import io.flutter.FlutterInjector
-import io.flutter.embedding.android.FlutterSurfaceView
 import io.flutter.embedding.android.FlutterView
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.embedding.engine.dart.DartExecutor
@@ -16,14 +15,11 @@ class ImeSessionCoordinator(
     private val service: TranscriberInputMethodService,
 ) {
     private lateinit var engine: FlutterEngine
-    private lateinit var flutterView: FlutterView
+    private var flutterView: FlutterView? = null
     private lateinit var recorder: PcmAudioRecorder
     private lateinit var editor: ImeEditorContext
     private lateinit var events: ImeEventPublisher
     private lateinit var methodHandler: ImeMethodHandler
-
-    lateinit var inputView: View
-        private set
 
     fun create() {
         engine = FlutterEngine(service.applicationContext)
@@ -39,47 +35,50 @@ class ImeSessionCoordinator(
             service.requestLightNavigationBar,
         ).register()
         startDartEntrypoint()
-        flutterView = FlutterView(service, FlutterSurfaceView(service))
-        inputView = FixedHeightInputView(
+    }
+
+    fun createInputView(): View {
+        // Android can replace the input frame without destroying the service.
+        // Its old frame still owns the previous view. Only the engine is shared.
+        flutterView?.detachFromFlutterEngine()
+        val view = FlutterView(service)
+        flutterView = view
+        view.attachToFlutterEngine(engine)
+        return FixedHeightInputView(
             service,
             (keyboardHeightDp * service.resources.displayMetrics.density).toInt(),
         ).apply {
-            addView(
-                flutterView,
-                ViewGroup.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                ),
-            )
+            addView(view, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         }
-        flutterView.attachToFlutterEngine(engine)
     }
 
     fun windowShown() {
-        editor.setVisible(true)
+        editor.visible = true
         engine.lifecycleChannel.appIsResumed()
         events.emitEditorState(recorder)
     }
 
     fun windowHidden() {
-        editor.setVisible(false)
+        editor.visible = false
         methodHandler.stopCapture()
         editor.invalidate()
         events.emitEditorState(recorder)
         engine.lifecycleChannel.appIsInactive()
     }
 
-    fun startInput(attribute: EditorInfo?) {
+    fun startInput(attribute: EditorInfo?, restarting: Boolean) {
+        if (restarting && editor.refresh(attribute)) return
         methodHandler.stopCapture()
-        editor.setVisible(false)
+        editor.visible = false
         editor.start(attribute)
         events.emitEditorState(recorder)
     }
 
-    fun startInputView() {
+    fun startInputView(info: EditorInfo?, restarting: Boolean) {
+        if (restarting && editor.refresh(info)) return
         methodHandler.stopCapture()
         editor.start(service.currentInputEditorInfo)
-        editor.setVisible(true)
+        editor.visible = true
         events.emitEditorState(recorder)
     }
 
@@ -97,7 +96,8 @@ class ImeSessionCoordinator(
         methodHandler.dispose()
         editor.invalidate()
         engine.lifecycleChannel.appIsDetached()
-        flutterView.detachFromFlutterEngine()
+        flutterView?.detachFromFlutterEngine()
+        flutterView = null
         engine.closeKeyboardStorage()
     }
 

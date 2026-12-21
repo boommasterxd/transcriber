@@ -63,7 +63,7 @@ class LaunchMark extends StatelessWidget {
             math.min(94, MediaQuery.sizeOf(context).height * .32),
           ),
           child: TweenAnimationBuilder<double>(
-            duration: AppTheme.motion(context, 480),
+            duration: AppTheme.motion(context, AppMotion.brand),
             curve: const Interval(.24, 1, curve: AppMotion.enter),
             tween: Tween(begin: 0, end: 1),
             builder: (_, value, child) => Opacity(

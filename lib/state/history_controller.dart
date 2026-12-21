@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../data/database/history_search_schema.dart';
 import '../data/models/note_history.dart';
 import '../data/repositories/notes_repository.dart';
 import 'providers.dart';
@@ -19,10 +20,34 @@ final class HistoryFeed {
     this._page, [
     this.loadStatus = HistoryLoadStatus.idle,
     this.offset = 0,
+    this.previewId,
   ]);
 
   final HistoryPage _page;
   final HistoryLoadStatus loadStatus;
+  final String? previewId;
+
+  // Presentation only. Pagination and revision checks use the original page.
+  HistoryFeed withPreview(NoteHistoryEntry entry) {
+    if (offset != 0 ||
+        _page.filter.isNotEmpty ||
+        entries.any((row) => row.id == entry.id)) {
+      return this;
+    }
+    return HistoryFeed(
+      HistoryPage(
+        entries: [entry, ...entries],
+        hasNext: _page.hasNext,
+        hasPrevious: false,
+        filter: _page.filter,
+        revision: _page.revision,
+        totalCount: totalCount == null ? null : totalCount! + 1,
+      ),
+      loadStatus,
+      offset,
+      entry.id,
+    );
+  }
 
   List<NoteHistoryEntry> get entries => _page.entries;
   int? get totalCount => _page.totalCount;
@@ -74,7 +99,7 @@ class HistoryController extends AsyncNotifier<HistoryFeed> {
 
   HistoryFeed? feedForQuery(AsyncValue<HistoryFeed> value) {
     final feed = value.value;
-    return feed?._page.filter == _query.toLowerCase() ? feed : null;
+    return feed?._page.filter == normalizeTitleSearch(_query) ? feed : null;
   }
 
   @override
@@ -86,7 +111,7 @@ class HistoryController extends AsyncNotifier<HistoryFeed> {
   }
 
   void search(String query) {
-    final changed = query.toLowerCase() != _query.toLowerCase();
+    final changed = normalizeTitleSearch(query) != normalizeTitleSearch(_query);
     _query = query;
     if (changed) retry();
   }

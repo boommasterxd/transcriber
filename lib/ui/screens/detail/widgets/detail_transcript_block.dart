@@ -1,20 +1,28 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart' show precisionErrorTolerance;
 import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_palette.dart';
+import '../../../../core/theme/app_theme.dart';
+import '../../../../core/theme/hover_icon.dart';
 import '../../../../data/models/transcript_note.dart';
+import '../../../widgets/surfaces.dart';
 
 class TranscriptRows extends StatefulWidget {
   const TranscriptRows({
     super.key,
     required this.lines,
     this.heading,
+    this.keepPosition = false,
     this.onInteraction,
   });
 
   final List<TranscriptLine> lines;
   final String? heading;
+  final bool keepPosition;
   final VoidCallback? onInteraction;
 
   @override
@@ -35,48 +43,41 @@ class _TranscriptRowsState extends State<TranscriptRows> {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    return DecoratedSliver(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
-        color: p.surface.withValues(alpha: .82),
-      ),
-      sliver: SliverPadding(
-        padding: const EdgeInsets.fromLTRB(19, 16, 19, 5),
-        sliver: SliverMainAxisGroup(
-          slivers: [
-            SelectionContainer.disabled(
-              child: SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.format_quote_rounded,
-                        size: 26,
-                        color: p.accentDeep,
+    return SurfaceCard.sliver(
+      context,
+      slivers: [
+        SelectionContainer.disabled(
+          child: SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: AppTheme.rowGap),
+              child: Row(
+                children: [
+                  MotionIcon(AppIcons.quote, size: 19, color: p.accentDeep),
+                  const SizedBox(width: 8),
+                  if (widget.heading case final title?)
+                    Expanded(
+                      child: Semantics(
+                        header: true,
+                        child: Text(
+                          title,
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
                       ),
-                      const SizedBox(width: 8),
-                      if (widget.heading case final title?)
-                        Expanded(
-                          child: Semantics(
-                            header: true,
-                            child: Text(
-                              title,
-                              style: Theme.of(context).textTheme.titleMedium,
-                            ),
-                          ),
-                        )
-                      else
-                        Expanded(child: Divider(color: p.line)),
-                    ],
-                  ),
-                ),
+                    )
+                  else
+                    const Expanded(child: Divider()),
+                ],
               ),
             ),
-            _ReadingAnchor(child: _paragraphs(context)),
-          ],
+          ),
         ),
-      ),
+        _ReadingAnchor(
+          position: widget.keepPosition
+              ? Scrollable.maybeOf(context)?.position
+              : null,
+          child: _paragraphs(context),
+        ),
+      ],
     );
   }
 
@@ -100,12 +101,7 @@ class _TranscriptRowsState extends State<TranscriptRows> {
             segment.endsLine && segment.line < widget.lines.length - 1
             ? '\n'
             : '';
-        final paragraph = Padding(
-          padding: EdgeInsets.only(
-            bottom: index == _segments.length - 1 ? 16 : 0,
-          ),
-          child: Text('$text$separator', style: style),
-        );
+        final paragraph = Text('$text$separator', style: style);
         final interact = widget.onInteraction;
         if (interact == null) return paragraph;
         // Protect a long press even if the result arrives before selection starts.
@@ -119,14 +115,25 @@ class _TranscriptRowsState extends State<TranscriptRows> {
 /// summary control changes height. Correct the viewport during layout, before
 /// the frame is painted, without cancelling a drag or a fling.
 class _ReadingAnchor extends SingleChildRenderObjectWidget {
-  const _ReadingAnchor({required super.child});
+  const _ReadingAnchor({required this.position, required super.child});
+
+  final ScrollPosition? position;
 
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _AnchoredParagraphs();
+      _AnchoredParagraphs()..position = position;
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _AnchoredParagraphs renderObject,
+  ) {
+    renderObject.position = position;
+  }
 }
 
 class _AnchoredParagraphs extends RenderProxySliver {
+  ScrollPosition? position;
   double? _previousExtent;
   bool _reading = false;
 
@@ -135,8 +142,15 @@ class _AnchoredParagraphs extends RenderProxySliver {
     final extent = constraints.precedingScrollExtent;
     final delta = extent - (_previousExtent ?? extent);
     _previousExtent = extent;
-    if (_reading && delta.abs() > precisionErrorTolerance) {
-      geometry = SliverGeometry(scrollOffsetCorrection: delta);
+    // The title or player may still be visible while the first paragraph is
+    // being read. Its own sliver then sees zero, even halfway down the page.
+    final pixels = position?.pixels;
+    final correction = pixels == null
+        ? delta
+        : math.max(delta, -math.max(0.0, pixels));
+    if ((_reading || pixels != null) &&
+        correction.abs() > precisionErrorTolerance) {
+      geometry = SliverGeometry(scrollOffsetCorrection: correction);
       return;
     }
     _reading = constraints.scrollOffset > 0;

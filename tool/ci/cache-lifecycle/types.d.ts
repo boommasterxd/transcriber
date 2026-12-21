@@ -20,7 +20,7 @@ export interface Policy {
   producerInputs: string[];
   families: Record<string, string>;
   codeqlWorkflows: Workflow[];
-  retiredPrefixes: { prefix: string; replacement: string }[];
+  retiredPrefixes: { exact?: boolean; prefix: string; replacement: string }[];
 }
 export interface Replacement {
   family: string;

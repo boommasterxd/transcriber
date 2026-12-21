@@ -1,59 +1,55 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/platform.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_theme.dart';
 
-/// Keep large headings legible on narrow panes without constraining body text.
-class ScreenTitle extends StatelessWidget {
-  const ScreenTitle(this.title, {super.key, this.large = false});
-  final String title;
-  final bool large;
-
-  @override
-  Widget build(BuildContext context) {
-    final type = Theme.of(context).textTheme;
-    final preferred = large ? type.headlineLarge : type.headlineMedium;
-    final scaled = MediaQuery.textScalerOf(context).scale(large ? 34 : 28);
-    return Semantics(
-      header: true,
-      child: LayoutBuilder(
-        builder: (context, bounds) {
-          final style = bounds.maxWidth < scaled * 6.2
-              ? type.titleLarge
-              : preferred;
-          return Text(title, style: style);
-        },
-      ),
-    );
-  }
-}
-
-/// A quiet group for related controls, with no elevation over the canvas.
+/// One task, result or preview. Group related rows on the same surface.
 class SurfaceCard extends StatelessWidget {
   const SurfaceCard({
     super.key,
     required this.child,
     this.padding,
-    this.radius = AppTheme.radiusCard,
+    this.highlighted = false,
     this.clip = false,
   });
 
   final Widget child;
   final EdgeInsetsGeometry? padding;
-  final double radius;
+  final bool highlighted;
   final bool clip;
+
+  /// Decorate the entire group without eagerly building the rows.
+  static Widget sliver(
+    BuildContext context, {
+    required List<Widget> slivers,
+    EdgeInsetsGeometry? padding,
+  }) => DecoratedSliver(
+    decoration: decoration(context),
+    sliver: SliverPadding(
+      padding: padding ?? EdgeInsets.all(AppTheme.cardInset),
+      sliver: SliverMainAxisGroup(slivers: slivers),
+    ),
+  );
+
+  static BoxDecoration decoration(
+    BuildContext context, {
+    bool highlighted = false,
+  }) => context.palette.cardSurface(highlighted: highlighted);
 
   @override
   Widget build(BuildContext context) {
-    final palette = context.palette;
-    return Container(
-      padding: padding,
-      clipBehavior: clip ? Clip.antiAlias : Clip.none,
-      decoration: BoxDecoration(
-        color: palette.surface,
-        borderRadius: BorderRadius.circular(radius),
-      ),
+    // Keep borders out of layout, including at zero expansion height.
+    final style = decoration(context, highlighted: highlighted);
+    final content = Padding(
+      padding: padding ?? EdgeInsets.all(AppTheme.cardInset),
       child: child,
+    );
+    return DecoratedBox(
+      decoration: style,
+      child: clip
+          ? ClipRRect(borderRadius: style.borderRadius!, child: content)
+          : content,
     );
   }
 }
@@ -69,7 +65,11 @@ class SectionLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: padding ?? const EdgeInsets.fromLTRB(4, 24, 4, 10),
+      padding:
+          padding ??
+          (isDesktop
+              ? const EdgeInsets.fromLTRB(2, 16, 2, 8)
+              : const EdgeInsets.fromLTRB(4, 24, 4, 10)),
       child: Semantics(
         container: true,
         header: true,

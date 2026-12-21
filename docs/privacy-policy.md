@@ -2,7 +2,7 @@
 
 ## Datenschutz auf einen Blick
 
-Transcriber ist eine Android-App zum Aufnehmen, Importieren und Transkribieren von Audio. Die App speichert Ihre Notizen und Einstellungen auf Ihrem Gerät. Für die Transkription, die optionale Zusammenfassung und das Live-Diktat verbindet sie sich direkt mit dem von Ihnen gewählten KI-Anbieter. Dafür verwenden Sie Ihr eigenes Anbieterkonto. BoomApps erhält über den Betrieb der App keine Aufnahmen, Transkripte, API-Schlüssel oder Telemetriedaten.
+Mit Transcriber können Sie unter Android, Linux und Windows Audio aufnehmen, importieren und transkribieren. Die App speichert Ihre Notizen und Einstellungen auf Ihrem Gerät. Für die Transkription, die optionale Zusammenfassung und das Live-Diktat verbindet sie sich direkt mit dem von Ihnen gewählten KI-Anbieter. Dafür verwenden Sie Ihr eigenes Anbieterkonto. BoomApps erhält über den Betrieb der App keine Aufnahmen, Transkripte, API-Schlüssel oder Telemetriedaten.
 
 [Verantwortliche Stelle und Kontakt](#verantwortliche-stelle-und-kontakt) · [Ihre Rechte](#ihre-rechte)
 
@@ -18,25 +18,29 @@ Sie oder Ihre Organisation entscheiden, wofür Sie Inhalte auf dem Gerät verarb
 
 #### Arbeitskopien
 
-Wenn Sie aufnehmen, eine Audiodatei auswählen oder sie an die App teilen, speichert Transcriber das Audio vorübergehend auf Ihrem Gerät. Ihre Originaldateien in anderen Apps bleiben dort erhalten. Diese Arbeitskopien dienen der Verarbeitung und ermöglichen die Wiederholung eines fehlgeschlagenen Vorgangs. Nach 24 Stunden entfernt die App ungenutzte Arbeitskopien bei der nächsten Bereinigung.
+Transcriber speichert Audio vorübergehend auf Ihrem Gerät, wenn Sie eine Aufnahme machen, eine Audiodatei auswählen, mit Transcriber öffnen oder an die App weitergeben. Die Originaldatei bleibt am ursprünglichen Speicherort erhalten. Diese Arbeitskopien dienen der Verarbeitung und ermöglichen die Wiederholung eines fehlgeschlagenen Vorgangs. Nach 24 Stunden entfernt die App ungenutzte Arbeitskopien bei der nächsten Bereinigung.
 
 #### Gespeicherte Notizen
 
-Beim Speichern legt die App Transkript, Notiz und gegebenenfalls Zusammenfassung, Kernpunkte und Aufgaben lokal ab. Standardmäßig behält sie auch eine Audiokopie zum Abspielen. In den Datenschutzeinstellungen können Sie festlegen, dass die App bei künftigen Vorgängen die Audiokopie nach erfolgreicher Verarbeitung löscht. Schlägt eine Zusammenfassung fehl, speichert die App mit dem Transkript einen Fehlerhinweis. Dieser kann personenbezogene Angaben aus der Anbieterantwort enthalten.
+Beim Speichern legt die App Transkript, Notiz und gegebenenfalls Zusammenfassung, Kernpunkte und Aufgaben lokal ab. Standardmäßig behält sie auch eine Audiokopie zum Abspielen. In den Datenschutzeinstellungen können Sie festlegen, dass die App bei künftigen Vorgängen die Audiokopie nach erfolgreicher Verarbeitung löscht.
+
+Schlägt eine Zusammenfassung fehl, speichert die App mit dem Transkript einen lokalen Fehlercode. Ältere Notizen können noch einen Fehlerhinweis mit personenbezogenen Angaben aus der Anbieterantwort enthalten.
 
 Gespeicherte Notizen bleiben auf Ihrem Gerät, bis Sie sie löschen. Mit der Notiz löscht die App auch den zugehörigen Fehlerhinweis, falls vorhanden. Sobald die Löschung endgültig ist, entfernt die App eine nicht mehr verwendete Audiokopie. Misslingt die Entfernung, versucht es die App bei späteren Bereinigungen erneut.
 
-Auf dem Gerät können Einträge älterer Notizen als lokale Wiederherstellungsdaten liegen. Solche Wiederherstellungsdaten können Sie mit den App-Daten in Android löschen.
+Unter „Alle Daten löschen“ in den Einstellungen können Sie Transcriber auf diesem Gerät zurücksetzen. Dabei löscht die App ihre Notizen, Transkripte, Audiokopien, Einstellungen, Wörterbucheinträge und lokal gespeicherten API-Schlüssel sowie lokale Wiederherstellungsdaten älterer Notizen. Unter Android werden auch ältere Kopien geteilter Audiodateien entfernt, die noch im privaten App-Speicher liegen. Originaldateien außerhalb der App, exportierte Dateien, externe Sicherungen und bereits an Anbieter übermittelte Daten bleiben davon unberührt. Die Schlüssel bleiben beim jeweiligen Anbieter gültig.
 
 #### Sicherungen
 
 Die App schließt ihre Daten von neuen Android-Cloud-Sicherungen und Android-Geräteübertragungen aus. Vorhandene externe Kopien und ältere Systemsicherungen verwalten Sie beim jeweiligen Dienst oder in Android.
 
+Unter Linux und Windows können Ihre Systemsicherungen auch die App-Daten enthalten. Welche Kopien entstehen und wie lange sie gespeichert bleiben, hängt von Ihren Sicherungseinstellungen ab.
+
 ### Gerätezugriff und Bereitstellung
 
 Die App liest und speichert die Einstellungen, Zugangsdaten und Inhalte, die sie für die von Ihnen angeforderte Funktion benötigt. Soweit § 25 TDDDG auf diesen Endgerätezugriff anwendbar ist, beruht der technisch erforderliche Zugriff auf § 25 Abs. 2 Nr. 2 TDDDG.
 
-Für neue Aufnahmen und Live-Diktat benötigt die App die Android-Mikrofonberechtigung. Sie können diese in Android ändern und gespeicherte Notizen weiterhin ohne Mikrofonzugriff verwenden.
+Für neue Aufnahmen und Live-Diktat benötigt die App Zugriff auf das Mikrofon. Unter Android erteilen Sie dafür die Mikrofonberechtigung. Gespeicherte Notizen können Sie auch ohne Mikrofonzugriff verwenden.
 
 #### Bereitstellung der Daten
 
@@ -44,23 +48,49 @@ Ein eigener API-Schlüssel und die jeweilige Audioaufnahme oder der Transkriptte
 
 ### Zwischenablage und Teilen
 
-Beim Kopieren legt die App das Transkript oder den markierten Ausschnitt in der Android-Zwischenablage ab.
+Beim Kopieren legt die App das Transkript, den markierten Ausschnitt oder den von Ihnen zum Teilen ausgewählten Notiztext in der Zwischenablage des Geräts ab. Andere Programme mit Zugriff auf die Zwischenablage können diesen Text lesen und speichern.
 
 Beim Teilen einer Notiz erhält die von Ihnen gewählte Ziel-App den Titel, das Transkript und, soweit vorhanden, die Zusammenfassung, Kernpunkte und Aufgaben einschließlich ihres Erledigungsstands. Bekannte KI-Inhalte sind im Markdown-Text gekennzeichnet.
 
+Sie können den Notiztext auch als Datei speichern. Diese Kopie bleibt am gewählten Speicherort, wenn Sie die Notiz in Transcriber löschen.
+
 ### Diktieren
 
-Die Diktier-Tastatur und die Diktier-Pille verwenden das ausgewählte Modell oder eine passende Live-Variante desselben Anbieters. Wenn Sie ein Diktat starten, kann die App vor der Aufnahme die Live-Unterstützung beim Anbieter prüfen.
+Die Diktier-Tastatur und die Diktier-Pille verwenden das ausgewählte Modell oder eine passende Live-Variante desselben Anbieters. Beim Start eines Diktats kann das Mikrofon bereits aufnehmen, während die App die Verbindung zum gewählten KI-Anbieter aufbaut. Bis die App diese Verbindung geprüft hat, speichert sie den Anfang kurz im Arbeitsspeicher.
 
-Dabei sendet sie weder Audio noch persönliche Texte oder Wörterbucheinträge. Um wiederholte Prüfungen zu vermeiden, speichert die App technische Angaben zum Modell und seinen Funktionen auf dem Gerät. Bestätigte Funktionen merkt sich die App ohne feste Frist. Unbestätigte Modellangaben verwendet sie bis zu 24 Stunden, ausdrückliche Ablehnungen einer Funktion bis zu einer Stunde. Wenn Sie den API-Schlüssel wechseln oder entfernen, setzt die App diese Angaben für den jeweiligen Anbieter zurück.
+Bei der Prüfung, ob der Anbieter das Live-Diktat unterstützt, sendet die App kein Audio, keine persönlichen Texte und keine Wörterbucheinträge. Um wiederholte Prüfungen zu vermeiden, speichert sie technische Angaben zum Modell und seinen Funktionen auf dem Gerät. Vorläufige Angaben verwendet sie höchstens 24 Stunden, bestätigte Angaben ohne feste Frist. Wenn Sie den API-Schlüssel wechseln oder entfernen, setzt die App diese Angaben für den jeweiligen Anbieter zurück.
 
 Beim Live-Diktat überträgt die App das Mikrofonsignal während des Diktats an den gewählten Anbieter. Bei anderen Modellen hält die App das Audio vorübergehend im Arbeitsspeicher und sendet es erst am Ende der Aufnahme, auch beim Erreichen des Zeitlimits. Verwerfen Sie die Aufnahme vorher, wird in diesem Fall kein Audio gesendet. Die App legt für Diktate keine lokale Audiodatei an. Der erkannte Text erscheint im aktiven Textfeld.
 
 Wenn Sie ein Live-Diktat abbrechen, können bereits gesendete Audiodaten beim Anbieter verbleiben.
 
-Für die optionale Diktier-Pille aktivieren Sie den Bedienungshilfedienst von Transcriber in Android. Er prüft auf dem Gerät die Art des aktiven Eingabefelds und die Sichtbarkeit der Tastatur. Er liest keinen bestehenden Feldtext aus. Beim Live-Diktat fügt der Dienst bestätigte Textabschnitte bereits während des Diktats in das aktive Feld ein. Wenn Sie abbrechen, bleibt bereits eingefügter Text erhalten. Bei anderen Modellen fügt der Dienst den Text erst nach dem Ende der Aufnahme ein. Die App speichert die Position der Pille auf dem Gerät. Sie können den Dienst jederzeit in Android deaktivieren.
+Die weitere Verarbeitung des eingefügten Texts durch die empfangende App richtet sich nach deren Einstellungen und Datenschutzinformationen.
 
-Die weitere Verarbeitung durch die empfangende App richtet sich nach deren Einstellungen und Datenschutzinformationen.
+#### Diktier-Tastatur unter Android
+
+Die Diktier-Tastatur verwendet Angaben zur Cursorposition und zur Auswahl, um den erkannten Text einzufügen oder eine Auswahl auf Ihre Anforderung zu löschen. Dabei liest sie den Inhalt des Textfelds nicht aus.
+
+#### Diktier-Pille unter Android
+
+Für die optionale Diktier-Pille aktivieren Sie den Bedienungshilfedienst von Transcriber in Android. Er prüft auf dem Gerät die Art des aktiven Eingabefelds und die Sichtbarkeit der Tastatur. Er liest keinen bestehenden Feldtext aus. Beim Live-Diktat sehen Sie den Entwurf in der Pille. Der Dienst fügt den Text erst nach dem Ende der Aufnahme in das aktive Feld ein. Wenn Sie das Diktat vorher abbrechen, wird kein Text eingefügt. Die App speichert die Position der Pille auf dem Gerät. Sie können den Dienst jederzeit in Android deaktivieren.
+
+#### Diktieren unter Linux und Windows
+
+Transcriber speichert Ihre Diktier-Einstellungen auf dem Gerät. Bei einer neuen Einrichtung sind ein globales Diktierkürzel, der Start bei der Anmeldung und der Hintergrundbetrieb nach dem Schließen des Fensters voreingestellt. Die beim Betriebssystem angemeldeten Kürzel bleiben bis zum Beenden der App aktiv. Das Hauptkürzel, den Autostart und den Hintergrundbetrieb können Sie bei der Einrichtung und später in den Einstellungen ändern. Das Mikrofon startet erst, wenn Sie eine Aufnahme oder ein Diktat beginnen.
+
+Damit das Diktat im richtigen Feld ankommt, wertet Transcriber bei aktivierter Diktierfunktion lokale Fokusmeldungen des Betriebssystems aus. Die App prüft Merkmale des Eingabefelds, die Cursorposition und die Auswahl, ohne den vorhandenen Feldtext abzurufen. Beim Live-Diktat sehen Sie den Entwurf in der Pille. Das Diktat läuft weiter, wenn Sie das Fenster oder Textfeld wechseln. Beim Stoppen versucht die App, den Text im ursprünglichen Feld einzufügen. Dazu kann sie den Fokus im aktiven Fenster auf dieses Feld zurücksetzen. Ist das nicht sicher möglich, verwendet sie das beim Stoppen aktive geeignete Textfeld. Bei einem automatischen Stopp fügt die App den Text nur ein, wenn das ursprüngliche Feld und die Cursorposition weiterhin bestätigt sind.
+
+Fehlt ein geeignetes Ziel oder wechselt es vor dem Einfügen, hält Transcriber den fertigen Text bis zu fünf Minuten im Arbeitsspeicher bereit. Sie können ein Textfeld wählen und das Einfügen bestätigen oder den Text verwerfen. Transcriber speichert diesen Text nicht als Notiz. Wenn Sie die App beenden, verfällt der ausstehende Text.
+
+#### Zwischenablage beim Einfügen unter Linux und Windows
+
+Wenn direktes Einfügen nicht möglich ist, kann Transcriber die Zwischenablage verwenden. Diese Funktion ist voreingestellt und lässt sich unter „Diktieren“ ausschalten. Um den bisherigen Inhalt wiederherzustellen, kann die App Text, Formatierungen oder Bilder aus der Zwischenablage in den Arbeitsspeicher lesen. Sie legt das Diktat kurzzeitig in der Zwischenablage ab und versucht danach, den vorherigen Inhalt wiederherzustellen. Unter Linux kann dieser Inhalt im Arbeitsspeicher bleiben, bis Sie etwas anderes kopieren oder die App beenden. Die App sendet den vorherigen Inhalt nicht an den KI-Anbieter. Solange das Diktat in der Zwischenablage liegt, können andere Programme es lesen und speichern.
+
+#### Systemfreigabe für das Einfügen unter Wayland
+
+Unter Linux mit Wayland können Sie für das Einfügen in bestimmten Apps Tastatureingaben und Zugriff auf die Zwischenablage freigeben. Der Systemdialog kann dies als Fernsteuerung bezeichnen. Transcriber nutzt die Freigabe nur zum Einfügen und fordert keinen Bildschirm- oder Mauszugriff an. Während der Freigabe meldet das System Änderungen der Zwischenablageformate. Wenn die Sitzung endet, verwirft Transcriber die zwischengespeicherten Inhalte. Unter KDE kann die App die wiederhergestellte Kopie darüber hinaus im Arbeitsspeicher bereithalten, bis Sie etwas anderes kopieren oder die App beenden.
+
+Unterstützt Ihr System die Wiederverwendung der Freigabe, speichert die App den Berechtigungsnachweis im lokalen Schlüsselspeicher und kann ihn nach einem Neustart erneut verwenden. Die Einrichtungssitzung endet dann sofort. Zum Einfügen öffnet die App später eine neue Sitzung. Ohne gespeicherten Nachweis hält die App die Sitzung höchstens zwei Minuten für einen Einfügevorgang offen. Die Sitzung endet nach dem Einfügen und dem Wiederherstellungsversuch, beim Beenden der App oder wenn Sie die Sitzung unter „Diktieren“ beenden. Wenn Sie die Funktion ausschalten oder alle App-Daten löschen, wird der lokale Berechtigungsnachweis entfernt. Sie können die Systemfreigabe in den Systemeinstellungen widerrufen, sofern Ihr System dies unterstützt.
 
 ## KI-Anbieter
 
@@ -76,11 +106,21 @@ Sind automatische Zusammenfassungen ausgeschaltet, sendet die App den Text und d
 
 Die App speichert Ihr persönliches Wörterbuch auf dem Gerät. Wenn das gewählte Modell es unterstützt, übermittelt sie die Einträge bei der Transkription an Ihren Transkriptionsanbieter.
 
+Beim Import liest die App die Wörter aus der von Ihnen gewählten Datei. Nach Ihrer Bestätigung übernimmt sie die neuen Einträge in das lokale Wörterbuch. Beim Export speichert sie die Einträge als Datei am gewählten Ort. Die Importdatei und exportierte Kopien bleiben auch dann erhalten, wenn Sie Einträge in Transcriber oder alle App-Daten löschen.
+
 Bei der erweiterten Textbereinigung erhält der von Ihnen für die Bereinigung ausgewählte Anbieter den erkannten Text und die Wörterbucheinträge. Sie können dafür einen anderen Anbieter als für die Transkription oder Zusammenfassung wählen. Beim Live-Diktat kann dies abschnittsweise geschehen. Für die Textbereinigung können zusätzliche Kosten entstehen.
+
+Wenn Sie „Strukturiert“ oder „Markdown“ wählen, formatiert Transcriber den Text auf Ihrem Gerät. Unterstützt das Modell entsprechende Vorgaben, erhält der Anbieter der Transkription oder der KI-Korrektur zusätzlich einen Formatierungshinweis in der ohnehin gesendeten Anfrage.
 
 ### Beginn der Verarbeitung
 
-Wenn Sie in der App aufnehmen, startet die Verarbeitung, sobald Sie auf ‚Transkribieren‘ tippen oder nach dem Gedrückthalten zum Aufnehmen oder Fortsetzen loslassen. Wenn Sie zum Pausensymbol ziehen, wird die Aufnahme nur unterbrochen. Wenn Sie eine Audiodatei auswählen, mit Transcriber öffnen oder an Transcriber teilen, startet die Verarbeitung automatisch. Die gewählten Empfänger sehen Sie in der Modellauswahl. Wird eine unterbrochene Dateiauswahl wiederhergestellt, startet die Verarbeitung erst nach Ihrer Bestätigung.
+Bei einer neuen Einrichtung startet die Live-Transkription automatisch, wenn das gewählte Modell sie unterstützt. Bei einem Update bleiben frühere Einschränkungen für die Live-Transkription erhalten. Bei aktiver Live-Transkription sendet Transcriber das Audio ab Aufnahmebeginn an Ihren Transkriptionsanbieter. Die App kann dafür eine Live-Variante des gewählten Modells verwenden. Wenn Sie abbrechen, können bereits gesendete Daten beim Anbieter verbleiben.
+
+Die App zeichnet das Audio weiterhin lokal auf. Die Live-Verbindung dauert höchstens acht Minuten. Läuft die Aufnahme danach weiter, sendet Transcriber nach dem Stopp nur den noch nicht übertragenen Teil als Datei. Scheitert die Live-Transkription, sendet die App die gesamte Aufnahme nur, wenn Sie einen neuen Versuch starten. Dabei können weitere Kosten entstehen.
+
+Ohne Live-Transkription sendet die App das Audio erst, wenn Sie auf „Transkribieren“ tippen oder nach dem Gedrückthalten zum Aufnehmen oder Fortsetzen loslassen. Wenn Sie zum Pausensymbol ziehen, wird die Aufnahme nur unterbrochen.
+
+Wenn Sie eine Audiodatei auswählen, mit Transcriber öffnen oder an Transcriber teilen, startet die Verarbeitung automatisch. Die gewählten Empfänger sehen Sie in der Modellauswahl. Wird eine unterbrochene Dateiauswahl wiederhergestellt, startet die Verarbeitung erst nach Ihrer Bestätigung.
 
 ### API-Schlüssel und Verbindung
 
@@ -94,21 +134,23 @@ Für API-Kunden mit Sitz im Europäischen Wirtschaftsraum oder in der Schweiz is
 
 OpenAI verwendet API-Daten standardmäßig nicht zum Training seiner Modelle. Abweichungen sind möglich, wenn Sie die Freigabe im Anbieterkonto aktivieren.
 
-OpenAI beschreibt bei der gewöhnlichen Dateitranskription keine Speicherung in Missbrauchsprotokollen. Beim Live-Diktat und bei Anfragen an die Chat- und Responses-Schnittstellen kann OpenAI Missbrauchsprotokolle standardmäßig bis zu 30 Tage speichern. Bei bestimmten Audiomodellen übermittelt die App auch Audiodateien zur Transkription über die Chat-Schnittstelle. Für diese Anfragen gilt ebenfalls die genannte Protokollierung. Für Zusammenfassungen und die erweiterte Textbereinigung nutzt die App die Chat- oder die Responses-Schnittstelle. Kontoeinstellungen, gesetzliche Anforderungen und konkrete Schutzfälle können diese Aufbewahrung beeinflussen.
+Bei gewöhnlicher Dateitranskription führt OpenAI laut seinen API-Datenkontrollen keine Missbrauchsprotokolle. Bei Live-Transkription und Live-Diktat, bei bestimmten Dateitranskriptionsmodellen sowie bei Zusammenfassungen und erweiterter Textbereinigung können solche Protokolle standardmäßig bis zu 30 Tage gespeichert werden. Kontoeinstellungen, gesetzliche Anforderungen und konkrete Schutzfälle können diese Aufbewahrung beeinflussen.
 
 Die App verwendet die reguläre API-Adresse. Damit ist eine Verarbeitung außerhalb des Europäischen Wirtschaftsraums, insbesondere in den USA, möglich. Die [OpenAI-Datenschutzinformationen](https://openai.com/policies/eu-privacy-policy/) und die [OpenAI-API-Datenkontrollen](https://developers.openai.com/api/docs/guides/your-data) erläutern Kontodaten, Verarbeitung und Speicherregeln. Die im API-Vertrag vorgesehenen internationalen Garantien ergeben sich unter anderem aus den dort eingebundenen Standardvertragsklauseln.
 
-Bei Chat- und Responses-Anfragen deaktiviert die App die zusätzliche Speicherung der Antworten bei OpenAI. Die Regeln für Missbrauchsprotokolle gelten weiterhin.
+Bei Zusammenfassungen, erweiterter Textbereinigung und Dateitranskription mit Audiomodellen, die ihre Antworten sonst zusätzlich speichern können, deaktiviert die App diese zusätzliche Speicherung bei OpenAI. Die Regeln für Missbrauchsprotokolle gelten weiterhin.
 
 Je nach Modell und Kontoeinstellungen kann OpenAI aus dem Anfang Ihrer Eingabe berechnete Zwischenzustände [bis zu 24 Stunden zwischenspeichern](https://developers.openai.com/api/docs/guides/prompt-caching#data-retention), um wiederkehrende Anfragen schneller zu bearbeiten.
 
 ### Google Gemini
 
-Welches Google-Unternehmen Ihr Vertragspartner ist, hängt von der Rechnungsadresse Ihres Cloud-Projekts ab. In Deutschland ist es nach den regulären Bedingungen Google Cloud EMEA Limited, 70 Sir John Rogerson’s Quay, Dublin 2, Irland. Im Europäischen Wirtschaftsraum, in der Schweiz und im Vereinigten Königreich setzt Google ein Projekt mit aktiver Abrechnung voraus.
+Welches Google-Unternehmen Ihr Vertragspartner ist, hängt von der Rechnungsadresse Ihres Cloud-Projekts ab. In Deutschland ist es nach den regulären Bedingungen Google Cloud EMEA Limited, 70 Sir John Rogerson’s Quay, Dublin 2, Irland.
 
 Konto-, Abrechnungs- und Nutzungsdaten verarbeitet Google gesondert nach seiner [Datenschutzerklärung](https://policies.google.com/privacy?hl=de).
 
 Nach den [Gemini-API-Bedingungen](https://ai.google.dev/gemini-api/terms) verarbeitet Google Inhalte kostenpflichtiger Dienste nach seinen [Auftragsverarbeitungsbedingungen](https://business.safety.google/processorterms/) und nutzt diese Inhalte nicht zur Produktverbesserung.
+
+Für Nutzer im Europäischen Wirtschaftsraum, in der Schweiz und im Vereinigten Königreich gelten Googles Regeln zur Datennutzung bei kostenpflichtigen Diensten auch für kostenlose Kontingente. Für API-Clients, die Nutzern in diesen Regionen angeboten werden, verlangt Google eine aktive Abrechnung.
 
 #### Missbrauchsprüfung bei Google
 
@@ -124,13 +166,21 @@ Die App deaktiviert die zusätzliche Protokollierung für jede einzelne Anfrage 
 
 Wenn Sie solche Datensätze über Ihr Projekt mit Google teilen, kann Google die Inhalte zur Produktverbesserung und zum Modelltraining verwenden. Google untersagt die Weitergabe personenbezogener, sensibler oder vertraulicher Daten und von Daten aus Anwendungen, die für Nutzer im Europäischen Wirtschaftsraum, in der Schweiz oder im Vereinigten Königreich verfügbar sind.
 
-#### Gemini ohne Abrechnung
+#### Datennutzung bei unbezahlten Gemini-Diensten
+
+Die Regeln für unbezahlte Dienste gelten auch für rabattierte Modelle im freiwilligen [Contributor Tier](https://aistudio.google.com/docs/logs-policy#contributor-tier). Google untersagt diesen Tarif, wenn der API-Client Nutzern im Europäischen Wirtschaftsraum, in der Schweiz oder im Vereinigten Königreich zur Verfügung steht.
 
 Nutzen Sie Gemini außerhalb des Europäischen Wirtschaftsraums, der Schweiz und des Vereinigten Königreichs über einen nicht kostenpflichtigen Dienst, verwendet Google die übermittelten Inhalte und Antworten zur Bereitstellung, Verbesserung und Entwicklung seiner Produkte und Dienste. Dabei können menschliche Prüfer Inhalte und Antworten lesen, kennzeichnen und verarbeiten. Google untersagt es, bei diesen Diensten sensible, vertrauliche oder personenbezogene Informationen zu übermitteln.
 
+Die Hilfe zum Gemini-API-Schlüssel in Transcriber erläutert diese Datennutzung und die Einschränkungen für übermittelte Inhalte.
+
 ## Anfragen per E-Mail
 
-Wenn Sie uns schreiben, verarbeiten wir Ihre E-Mail-Adresse, den Inhalt Ihrer Nachricht und die Angaben, die Sie uns freiwillig mitteilen. Wir verwenden diese Daten, um Ihre Anfrage zu beantworten, Fehler einzugrenzen und Hinweise zur Sicherheit zu bearbeiten. Unser berechtigtes Interesse an dieser Bearbeitung ist die Rechtsgrundlage nach Art. 6 Abs. 1 Buchst. f DSGVO. Die Bereitstellung ist freiwillig. Für eine Antwort benötigen wir eine erreichbare Kontaktadresse. Senden Sie uns für Supportanfragen bitte keine API-Schlüssel, vertraulichen Aufnahmen oder vollständigen Transkripte.
+Wenn Sie uns schreiben, verarbeiten wir Ihre E-Mail-Adresse, den Inhalt Ihrer Nachricht und die Angaben, die Sie uns freiwillig mitteilen. Wir verwenden diese Daten, um Ihre Anfrage zu beantworten, Fehler einzugrenzen und Hinweise zur Sicherheit zu bearbeiten. Unser berechtigtes Interesse an dieser Bearbeitung ist die Rechtsgrundlage nach Art. 6 Abs. 1 Buchst. f DSGVO.
+
+Die Bereitstellung ist freiwillig. Für eine Antwort benötigen wir eine erreichbare Kontaktadresse.
+
+Senden Sie uns für Supportanfragen bitte keine API-Schlüssel, vertraulichen Aufnahmen oder vollständigen Transkripte.
 
 E-Mails werden gelöscht, sobald die Bearbeitung abgeschlossen ist und wir sie für diesen Zweck nicht mehr benötigen. Soweit gesetzliche Aufbewahrungspflichten bestehen, erfolgt die weitere Speicherung nach Art. 6 Abs. 1 Buchst. c DSGVO bis zum Ende der jeweils einschlägigen Frist.
 
@@ -154,15 +204,15 @@ Die App überträgt Verbindungsdaten bei der Nutzung der Cloud-Funktionen direkt
 
 ### Updates über GitHub
 
-Transcriber fragt standardmäßig beim Start der Haupt-App bei GitHub nach neuen Versionen und den zugehörigen Änderungen. Bei aktivierter automatischer Prüfung kann die App auch beim Öffnen der Seite „Updates“ nach neuen Versionen suchen. Vor der ersten automatischen Prüfung können Sie diese in der Einrichtung ausschalten. Sie können die automatische Prüfung unter „Einstellungen → Updates“ ausschalten und jederzeit manuell prüfen. GitHub erhält dabei technische Verbindungsdaten wie Ihre IP-Adresse und den Zeitpunkt der Anfrage. Der Versionsvergleich erfolgt auf Ihrem Gerät. Aufnahmen, Transkripte und API-Schlüssel werden dabei nicht übertragen. Rechtsgrundlage ist unser berechtigtes Interesse, Sie über verfügbare Aktualisierungen und Sicherheitskorrekturen zu informieren (Art. 6 Abs. 1 Buchst. f DSGVO).
+Bei einer neuen Einrichtung ist die automatische Prüfung auf neue Versionen und Änderungen voreingestellt. Transcriber kann beim Start der App und beim Öffnen der Seite „Updates“ bei GitHub nachfragen. Unter Linux und Windows kann die Prüfung auch beim Start im Hintergrund erfolgen. Sie können die automatische Prüfung bei der Einrichtung oder unter „Einstellungen → Updates“ ausschalten und jederzeit manuell prüfen. GitHub erhält dabei technische Verbindungsdaten wie Ihre IP-Adresse und den Zeitpunkt der Anfrage. Aufnahmen, Transkripte und API-Schlüssel werden dabei nicht übertragen. Rechtsgrundlage ist unser berechtigtes Interesse, Sie über verfügbare Aktualisierungen und Sicherheitskorrekturen zu informieren (Art. 6 Abs. 1 Buchst. f DSGVO).
 
-Erst auf Ihre Anforderung lädt die App die Installationsdatei von GitHub in den lokalen Zwischenspeicher. Die Installation bestätigen Sie in Android. Beim angeforderten Download dient die Übermittlung der Verbindungsdaten der Bereitstellung des Updates. Sie beruht auf unserem berechtigten Interesse, Ihnen die ausgewählte Aktualisierung sicher bereitzustellen (Art. 6 Abs. 1 Buchst. f DSGVO).
+Erst auf Ihre Anforderung lädt Transcriber unter Android, Linux und Windows ein Update von GitHub in den lokalen Zwischenspeicher. GitHub erhält dabei technische Verbindungsdaten, um das Update bereitzustellen. Rechtsgrundlage ist unser berechtigtes Interesse, Ihnen die ausgewählte Aktualisierung sicher bereitzustellen (Art. 6 Abs. 1 Buchst. f DSGVO). Unter Linux und Windows versucht Transcriber beim Start, frühere Update-Dateien aus seinem Zwischenspeicher zu entfernen.
 
 Bei der Versionsprüfung und beim Download verarbeitet GitHub (GitHub B.V. oder GitHub, Inc.) die Verbindungsdaten in eigener Verantwortung. Die von GitHub veröffentlichten [Aufbewahrungskriterien](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement#security-and-retention) gelten auch dafür. GitHub verarbeitet Daten unter anderem in den USA und nennt für [internationale Übermittlungen](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement#international-data-transfers) je nach Fall das [EU-US Data Privacy Framework](https://www.dataprivacyframework.gov/participant/6174) oder die EU-Standardvertragsklauseln.
 
 ### Öffentliche Seiten auf GitHub
 
-Beim Aufruf des öffentlichen Repositorys, beim Download oder beim Öffnen dieser Erklärung auf GitHub verarbeitet GitHub als Plattformanbieter technische Daten wie IP-Adresse, Zeitpunkt und abgerufene Seiten. GitHub verwendet solche Daten unter anderem, um die Plattform bereitzustellen, zuverlässig zu betreiben, abzusichern und Missbrauch zu erkennen. Nach den [GitHub-Datenschutzinformationen zur Aufbewahrung](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement#security-and-retention) richtet sich die Speicherdauer nach dem Zweck und den gesetzlichen Pflichten. GitHub bewahrt Daten auch auf, soweit dies zur Erfüllung vertraglicher Pflichten, zur Beilegung von Streitigkeiten oder zur Durchsetzung von Vereinbarungen erforderlich ist.
+Beim Aufruf des öffentlichen Repositorys, beim Download oder beim Öffnen dieser Erklärung auf GitHub verarbeitet GitHub als Plattformanbieter technische Daten wie IP-Adresse, Zeitpunkt und abgerufene Seiten. GitHub verwendet solche Daten unter anderem, um die Plattform bereitzustellen, zuverlässig zu betreiben, abzusichern und Missbrauch zu erkennen. Die [GitHub-Datenschutzerklärung](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) beschreibt diese Verarbeitung. Die [Speicherdauer](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement#security-and-retention) richtet sich nach dem Zweck und den gesetzlichen Pflichten. GitHub bewahrt Daten auch auf, soweit dies zur Erfüllung vertraglicher Pflichten, zur Beilegung von Streitigkeiten oder zur Durchsetzung von Vereinbarungen erforderlich ist.
 
 ## Öffentliche Fehlerberichte
 
@@ -172,13 +222,13 @@ GitHub verarbeitet Plattformdaten in eigener Verantwortung. Die [Angaben zu GitH
 
 ## Sicherheit der Übertragung
 
-Die Verbindungen zu den API-Anbietern sind beim Transport mit TLS verschlüsselt. Die App schützt API-Schlüssel im sicheren Speicher des Geräts. Für gespeicherte Notizen ist der Zugriffsschutz Ihres Android-Geräts maßgeblich.
+Die Verbindungen zu den API-Anbietern sind beim Transport mit TLS verschlüsselt. Die App schützt API-Schlüssel im sicheren Speicher des Geräts. Für gespeicherte Notizen ist der Zugriffsschutz Ihres Geräts maßgeblich.
 
 ## Ihre Rechte
 
 Sie haben im Rahmen der geltenden gesetzlichen Bestimmungen das Recht auf Auskunft über die personenbezogenen Daten, die wir zu Ihrer Person verarbeiten, sowie auf Berichtigung, Löschung und Einschränkung der Verarbeitung. Unter den Voraussetzungen des Art. 20 DSGVO haben Sie das Recht auf Datenübertragbarkeit. Soweit eine Verarbeitung auf einer Einwilligung beruht, können Sie diese jederzeit mit Wirkung für die Zukunft widerrufen.
 
-Für Daten, die auf Ihrem Gerät liegen, stehen Ihnen die Funktionen der App und von Android zur Verfügung. Betreffen Ihre Fragen Daten bei einem API-Anbieter, wenden Sie sich an die verantwortliche Stelle für Ihr Anbieterkonto. Für unsere Verarbeitung erreichen Sie uns über [unsere Kontaktadresse](mailto:yannickschaefer@boomapps.de).
+Für Daten, die auf Ihrem Gerät liegen, stehen Ihnen die Funktionen der App und Ihres Betriebssystems zur Verfügung. Betreffen Ihre Fragen Daten bei einem API-Anbieter, wenden Sie sich an die verantwortliche Stelle für Ihr Anbieterkonto. Für unsere Verarbeitung erreichen Sie uns über [unsere Kontaktadresse](mailto:yannickschaefer@boomapps.de).
 
 ### Widerspruchsrecht nach Art. 21 DSGVO
 

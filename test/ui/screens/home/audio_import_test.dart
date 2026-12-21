@@ -30,6 +30,7 @@ void _registerSelectedFileTest() {
     final request = fixture.started.single;
     expect(request.settings, same(fixture.settings));
     expect(request.fileName, 'meeting.m4a');
+    expect(request.audio.displayName, 'meeting.m4a');
     expect(request.audio.path, fixture.source.path);
     expect(await tester.runAsync(fixture.source.readAsBytes), [1, 2, 3]);
   });

@@ -116,7 +116,7 @@ void _ultrafastRequests() {
     );
     final prefs = SpeechPreferences(
       editor: _sol,
-      recordings: CleanupMode.advanced,
+      cleanup: const CleanupModes(recordings: CleanupMode.advanced),
       speeds: _base.select(
         RemoteStage.cleanup,
         _sol,

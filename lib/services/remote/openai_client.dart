@@ -6,6 +6,7 @@ import '../../data/models/processing_speed.dart'
 import '../../data/models/remote_provider.dart';
 import '../../data/models/transcript_note.dart';
 import '../../data/models/transcription_result.dart';
+import '../audio/lossless_wave.dart';
 import '../service_exceptions.dart';
 import 'inline_audio_request.dart';
 import 'mime_utils.dart';
@@ -119,12 +120,11 @@ class OpenAiClient
     String? languageCode,
     RemoteCancellation? cancellation,
   }) async {
-    final length = await file.validate(
-      maxBytes: remoteAudioLimit(RemoteProviderId.openai, modelId),
-      cancellation: cancellation,
-    );
-
     if (ProviderModelCapabilities.usesOpenAiAudioChat(modelId)) {
+      final length = await file.validate(
+        maxBytes: maxInlineAudioBytes,
+        cancellation: cancellation,
+      );
       return _transcribeWithAudioChat(
         file,
         length: length,
@@ -134,17 +134,60 @@ class OpenAiClient
       );
     }
     if (!ProviderModelCapabilities.usesOpenAiTranscriptionEndpoint(modelId)) {
-      throw const RemoteApiException(
-        'The selected OpenAI model does not support audio transcription.',
-      );
+      throw const RemoteApiException.unsupportedModel();
+    }
+    // Larger WAV imports may fit the endpoint once encoded. Never send an
+    // oversized original if conversion is unavailable or not small enough.
+    final length = await file.validate(cancellation: cancellation);
+    final upload = await file.prepareLossless(
+      length,
+      FlacTarget.multipart,
+      cancellation,
+    );
+    if (_closed) throw StateError('The OpenAI client is closed.');
+    if (upload.length > maxOpenAiTranscriptionBytes) {
+      throw const RemoteApiException.audioTooLarge();
     }
     return _transcribeWithAudioEndpoint(
-      file,
-      length: length,
+      upload.audio,
+      length: upload.length,
       modelId: modelId,
       languageCode: languageCode,
       cancellation: cancellation,
     );
+  }
+
+  void _addTranscriptionHints(
+    http.MultipartRequest request,
+    String model,
+    AudioUpload file,
+    String? language,
+  ) {
+    final words = file.speech.words;
+    final hints = TranscriptionHints(language);
+    final languages = hints.languages;
+    final multiple = TranscriptionHints.supportsKeywords(model);
+    if (languages.isNotEmpty) {
+      request.fields[multiple ? 'languages[]' : 'language'] = languages.first;
+      // Multipart fields are a map. Additional values need repeated parts.
+      if (multiple) {
+        for (final code in languages.skip(1)) {
+          request.files.add(http.MultipartFile.fromString('languages[]', code));
+        }
+      }
+    }
+    if (multiple) {
+      for (final word in words) {
+        request.files.add(http.MultipartFile.fromString('keywords[]', word));
+      }
+    }
+    final prompt = hints.openAiPrompt(
+      model,
+      words,
+      cleanup: file.cleanup,
+      format: file.recognitionFormat,
+    );
+    if (prompt != null) request.fields['prompt'] = prompt;
   }
 
   Future<TranscriptionResult> _transcribeWithAudioEndpoint(
@@ -166,19 +209,7 @@ class OpenAiClient
     if (RegExp(r'(?:^|[._-])diarize(?:$|[._-])').hasMatch(modelId)) {
       request.fields['chunking_strategy'] = 'auto';
     }
-    if (languageCode != null &&
-        languageCode.isNotEmpty &&
-        languageCode != 'auto') {
-      request.fields[modelId == 'gpt-transcribe' ? 'languages[]' : 'language'] =
-          languageCode;
-    }
-    if (modelId == 'gpt-transcribe') {
-      for (final word in file.speech.words) {
-        request.files.add(http.MultipartFile.fromString('keywords[]', word));
-      }
-    } else if (spellingPrompt(modelId, file.speech.words) case final prompt?) {
-      request.fields['prompt'] = prompt;
-    }
+    _addTranscriptionHints(request, modelId, file, languageCode);
     cancellation?.throwIfCancelled();
     final extension = p.extension(file.path).toLowerCase();
     final contentType = extension == '.opus'
@@ -215,7 +246,10 @@ class OpenAiClient
       response.bodyBytes,
       'OpenAI transcription response',
     );
-    final text = (json['text'] as String? ?? '').trim();
+    final text = json['text'];
+    if (text is! String) {
+      throw const RemoteApiException('Missing transcription.');
+    }
     return _transcriptionResult(text);
   }
 
@@ -230,6 +264,7 @@ class OpenAiClient
     if (format == null) {
       throw const RemoteApiException(
         'This OpenAI multimodal model requires WAV or MP3 audio.',
+        issue: RemoteIssue.wavOrMp3Required,
       );
     }
     cancellation?.throwIfCancelled();
@@ -263,14 +298,24 @@ class OpenAiClient
       remoteTranscribeTimeout,
       cancellation: cancellation,
     );
-    return _transcriptionResult(_messageText(json));
+    if (json case {
+      'choices': [{'message': {'content': final String text}}, ...],
+    }) {
+      return _transcriptionResult(text);
+    }
+    throw const RemoteApiException('Missing transcription.');
   }
 
   TranscriptionResult _transcriptionResult(String rawText) {
     final text = rawText.trim();
+    if (text.isEmpty) {
+      throw const EmptyTranscriptException(
+        'OpenAI returned an empty transcription.',
+      );
+    }
     return TranscriptionResult(
       text: text,
-      segments: text.isEmpty ? const [] : [TranscriptLine(text: text)],
+      segments: [TranscriptLine(text: text)],
     );
   }
 

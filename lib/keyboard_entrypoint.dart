@@ -34,7 +34,7 @@ Future<void> runKeyboardEntrypoint({bool pill = false}) async {
       pill: pill,
       controller: DictationController(
         settingsRepository: repository,
-        appendConfirmed: pill,
+        pill: pill,
         platform: MethodChannelDictationPlatform(),
       ),
       storage: (load: repository.load, close: close),

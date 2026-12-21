@@ -1,5 +1,8 @@
+import 'dart:io';
+
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
+import 'package:path_provider/path_provider.dart';
 
 import 'database_error_boundary.dart';
 import 'history_search_schema.dart';
@@ -22,6 +25,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   static const sqliteBusyTimeoutMs = 2000;
+  static final _desktop = Platform.isLinux || Platform.isWindows;
 
   AppDatabase.sanitized(DatabaseConnection connection)
     : super(connection.interceptWith(DatabaseErrorBoundary()));
@@ -31,7 +35,13 @@ class AppDatabase extends _$AppDatabase {
         driftDatabase(
           name: 'transcriber',
           native: DriftNativeOptions(
-            shareAcrossIsolates: true,
+            databaseDirectory: _desktop ? getApplicationSupportDirectory : null,
+            tempDirectoryPath: _desktop
+                ? () async => (await getApplicationCacheDirectory()).path
+                : null,
+            // Desktop has one client. Let close() wait for the worker to
+            // finalize its statements before Flutter shuts down the engine.
+            shareAcrossIsolates: !_desktop,
             setup: (database) =>
                 database.execute('PRAGMA busy_timeout = $sqliteBusyTimeoutMs'),
           ),
@@ -39,7 +49,7 @@ class AppDatabase extends _$AppDatabase {
       );
 
   @override
-  int get schemaVersion => 9;
+  int get schemaVersion => 10;
 
   // Detect both local and external writes without opening a manual transaction
   // on the shared isolate. Retry once under Drift's lock on contention.
@@ -87,7 +97,8 @@ class AppDatabase extends _$AppDatabase {
     } else {
       await _upgradeSchema(migrator, from);
     }
-    await createShortTitleIndex(this);
+    if (from >= 4) await _populateTitleSearch(embeddedNullOnly: true);
+    if (from < 9) await createShortTitleIndex(this);
     await customStatement('PRAGMA user_version = $schemaVersion');
   }
 
@@ -137,12 +148,16 @@ class AppDatabase extends _$AppDatabase {
   }
 
   /// Backfills only titles in bounded batches, preserving Dart Unicode casing.
-  Future<void> _populateTitleSearch() async {
+  Future<void> _populateTitleSearch({bool embeddedNullOnly = false}) async {
     String? cursor;
     while (true) {
+      final conditions = [
+        if (embeddedNullOnly) 'instr(title_search, char(0)) > 0',
+        if (cursor != null) 'id > ?',
+      ];
       final rows = await customSelect(
         'SELECT id, title FROM notes '
-        '${cursor == null ? '' : 'WHERE id > ? '}'
+        '${conditions.isEmpty ? '' : 'WHERE ${conditions.join(' AND ')} '}'
         'ORDER BY id LIMIT 128',
         variables: [if (cursor != null) Variable(cursor)],
       ).get();
@@ -150,7 +165,10 @@ class AppDatabase extends _$AppDatabase {
       for (final row in rows) {
         await customStatement(
           'UPDATE notes SET title_search = ? WHERE id = ?',
-          [row.read<String>('title').toLowerCase(), row.read<String>('id')],
+          [
+            normalizeTitleSearch(row.read<String>('title')),
+            row.read<String>('id'),
+          ],
         );
       }
       cursor = rows.last.read<String>('id');

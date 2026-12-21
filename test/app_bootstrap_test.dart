@@ -52,7 +52,7 @@ void main() {
     expect(artwork, findsNothing);
   });
 
-  testWidgets('failed startup can retry with animations disabled', (
+  testWidgets('a keyring failure explains how to retry with motion off', (
     tester,
   ) async {
     final dispatcher = tester.platformDispatcher;
@@ -71,8 +71,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(artwork, findsOneWidget);
 
-    first.completeError(StateError('Startup failed'));
+    // Settings and provider credentials load in parallel at startup.
+    final keys = Future<void>.error(PlatformException(code: 'Libsecret error'));
+    final settings = Future.value(AppSettings.initial());
+    first.complete((settings, keys).wait.then((_) => _readyData()));
     await tester.pumpAndSettle();
+    expect(find.text(AppStrings.of(AppLanguage.en).desktopKeyring), findsOne);
     await tester.tap(find.text('Retry'));
     await tester.pumpAndSettle();
     expect(artwork, findsOneWidget);

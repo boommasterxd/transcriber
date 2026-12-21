@@ -1,79 +1,25 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:just_audio/just_audio.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/platform.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/theme/hover_icon.dart';
 import '../../../../core/utils/formatting.dart';
+import '../../../../services/audio/detail_audio_playback.dart';
+import '../../../../services/audio/playback_levels.dart';
 import '../../../widgets/glass.dart';
 import '../../../widgets/motion.dart';
+import '../../../widgets/motion_icons.dart';
 import '../../../widgets/motion_transition.dart';
 import '../../../widgets/state_message.dart';
 import '../../../widgets/waveforms.dart';
 
-typedef DetailAudioPlayerFactory = DetailAudioPlayerPort Function();
-
-abstract interface class DetailAudioPlayerPort {
-  Stream<Duration> get positionStream;
-
-  Stream<DetailPlaybackState> get playbackStateStream;
-
-  Future<Duration?> load(String path);
-
-  Future<void> play();
-
-  Future<void> pause();
-
-  Future<void> seek(Duration position);
-
-  Future<void> dispose();
-}
-
-class DetailPlaybackState {
-  const DetailPlaybackState({required this.playing, required this.completed});
-
-  final bool playing;
-  final bool completed;
-}
-
-DetailAudioPlayerPort createDefaultDetailAudioPlayer() =>
-    _JustAudioPlayerPort(AudioPlayer());
-
-class _JustAudioPlayerPort implements DetailAudioPlayerPort {
-  _JustAudioPlayerPort(this._player);
-
-  final AudioPlayer _player;
-
-  @override
-  Stream<Duration> get positionStream => _player.positionStream;
-
-  @override
-  Stream<DetailPlaybackState> get playbackStateStream =>
-      _player.playerStateStream.map(
-        (state) => DetailPlaybackState(
-          playing: state.playing,
-          completed: state.processingState == ProcessingState.completed,
-        ),
-      );
-
-  @override
-  Future<Duration?> load(String path) => _player.setFilePath(path);
-
-  @override
-  Future<void> play() => _player.play();
-
-  @override
-  Future<void> pause() => _player.pause();
-
-  @override
-  Future<void> seek(Duration position) => _player.seek(position);
-
-  @override
-  Future<void> dispose() => _player.dispose();
-}
+export '../../../../services/audio/detail_audio_playback.dart';
 
 /// Audio player with a seekable waveform and recovery for inaccessible audio.
 class DetailAudioPlayer extends StatefulWidget {
@@ -95,12 +41,17 @@ class DetailAudioPlayer extends StatefulWidget {
 
 class _DetailAudioPlayerState extends State<DetailAudioPlayer> {
   DetailAudioPlayerPort? _player;
+  PlaybackLevels? _levels;
   Future<DetailAudioPlayerPort?>? _initialization;
   StreamSubscription<Duration>? _positionSubscription;
   StreamSubscription<DetailPlaybackState>? _playbackSubscription;
   Future<void>? _completionOperation;
   Future<void>? _seekOperation;
-  double? _pendingSeek;
+  final _playhead = ValueNotifier<({Duration position, double? seek})>((
+    position: Duration.zero,
+    seek: null,
+  ));
+  double? get _pendingSeek => _playhead.value.seek;
   int _sourceGeneration = 0;
   bool? _sourceAvailable;
   bool _preparingPlayback = false;
@@ -133,9 +84,9 @@ class _DetailAudioPlayerState extends State<DetailAudioPlayer> {
     _sourceAvailable = null;
     _preparingPlayback = false;
     _seekOperation = null;
-    _pendingSeek = null;
     _playing = false;
     _position = Duration.zero;
+    _publishPosition();
     _total = Duration.zero;
     _bucket = -1;
     unawaited(_checkSource());
@@ -166,13 +117,16 @@ class _DetailAudioPlayerState extends State<DetailAudioPlayer> {
       final player = _player = widget.playerFactory();
       final duration = await player.load(path);
       if (!_isCurrent(generation)) return null;
+      setState(() {
+        _total = duration ?? Duration.zero;
+        _levels = PlaybackLevels(path, _effectiveTotal);
+      });
       _positionSubscription = player.positionStream.listen((position) {
         if (identical(_player, player)) _handlePosition(position);
       });
       _playbackSubscription = player.playbackStateStream.listen(
         (state) => _handlePlaybackState(player, state),
       );
-      setState(() => _total = duration ?? Duration.zero);
       return player;
     } catch (_) {
       if (_isCurrent(generation)) {
@@ -185,14 +139,20 @@ class _DetailAudioPlayerState extends State<DetailAudioPlayer> {
 
   void _handlePosition(Duration position) {
     if (!mounted) return;
+    _levels?.position = position;
     // Skip stream ticks that change neither the time label nor the track.
     final bucket = _bucketFor(position);
     final secondsChanged = position.inSeconds != _position.inSeconds;
     _position = position;
     if (secondsChanged || bucket != _bucket) {
       _bucket = bucket;
-      setState(() {});
+      if (_pendingSeek == null) _publishPosition();
     }
+  }
+
+  // Keep the glass, animated icon and play target out of position updates.
+  void _publishPosition({double? seek}) {
+    _playhead.value = (position: _position, seek: seek);
   }
 
   void _handlePlaybackState(
@@ -204,8 +164,11 @@ class _DetailAudioPlayerState extends State<DetailAudioPlayer> {
       _playing = state.playing && !state.completed;
       if (state.completed) {
         _position = Duration.zero;
+        _levels?.position = Duration.zero;
         _bucket = 0;
       }
+      // Include the last sub-pixel tick when playback pauses or resumes.
+      _publishPosition(seek: _pendingSeek);
     });
     if (state.completed) {
       _completionOperation ??= _resetCompletedPlayback(player).whenComplete(() {
@@ -236,11 +199,14 @@ class _DetailAudioPlayerState extends State<DetailAudioPlayer> {
   void dispose() {
     _sourceGeneration++;
     _releasePlayer();
+    _playhead.dispose();
     super.dispose();
   }
 
   void _releasePlayer() {
     final player = _player;
+    _levels?.dispose();
+    _levels = null;
     _player = null;
     _initialization = null;
     _completionOperation = null;
@@ -297,7 +263,7 @@ class _DetailAudioPlayerState extends State<DetailAudioPlayer> {
   void _seek(double fraction) {
     if (_sourceAvailable != true) return;
     // Follow the finger while the platform is still applying the previous seek.
-    setState(() => _pendingSeek = fraction.clamp(0.0, 1.0));
+    _publishPosition(seek: fraction.clamp(0.0, 1.0));
     _seekOperation ??= _applySeeks(_sourceGeneration);
   }
 
@@ -311,7 +277,7 @@ class _DetailAudioPlayerState extends State<DetailAudioPlayer> {
         final target = _effectiveTotal * fraction;
         try {
           await player.seek(target);
-          if (_isCurrent(generation)) _position = target;
+          if (_isCurrent(generation)) _handlePosition(target);
         } catch (_) {
           // A later input can still be applied if this seek was interrupted.
         }
@@ -320,7 +286,7 @@ class _DetailAudioPlayerState extends State<DetailAudioPlayer> {
     } finally {
       if (_isCurrent(generation)) {
         _seekOperation = null;
-        setState(() => _pendingSeek = null);
+        _publishPosition();
       }
     }
   }
@@ -329,27 +295,16 @@ class _DetailAudioPlayerState extends State<DetailAudioPlayer> {
     return IconButton.filled(
       onPressed: _sourceAvailable == true ? _toggle : null,
       tooltip: _playing ? strings.audioPause : strings.audioPlay,
-      style:
-          IconButton.styleFrom(
-            tapTargetSize: MaterialTapTargetSize.padded,
-            backgroundColor: palette.action,
-            foregroundColor: palette.onAction,
-          ).copyWith(
-            side: WidgetStateProperty.resolveWith(
-              (states) => states.contains(WidgetState.focused)
-                  ? BorderSide(color: palette.onAction, width: 2)
-                  : null,
-            ),
-          ),
+      style: palette.playbackAction,
       icon: MotionSwap(
-        value: (_preparingPlayback, _playing),
+        value: _preparingPlayback,
         child: _preparingPlayback
             ? BusyDots(
-                color: palette.onAction,
+                color: palette.onControlFill,
                 width: 22,
                 label: strings.loading,
               )
-            : Icon(_playing ? Icons.pause_rounded : Icons.play_arrow_rounded),
+            : PlaybackSymbol(play: !_playing),
       ),
     );
   }
@@ -362,73 +317,111 @@ class _DetailAudioPlayerState extends State<DetailAudioPlayer> {
           ? AppLanguage.de
           : AppLanguage.en,
     );
+    final missing = _sourceAvailable == false;
+    return MotionSize(
+      alignment: Alignment.center,
+      child: MotionPane(
+        value: missing,
+        child: missing
+            ? _unavailable(strings)
+            : _PlayerSurface(
+                child: Row(
+                  children: [
+                    _playButton(palette, strings),
+                    const SizedBox(width: 14),
+                    Expanded(child: _timeline(strings)),
+                  ],
+                ),
+              ),
+      ),
+    );
+  }
+
+  Widget _unavailable(AppStrings strings) => Padding(
+    padding: EdgeInsets.symmetric(
+      horizontal: AppTheme.cardInset,
+      vertical: isDesktop ? 0 : 4,
+    ),
+    child: Row(
+      children: [
+        Expanded(child: InlineNotice(strings.audioUnavailable, info: true)),
+        IconButton(
+          tooltip: strings.retry,
+          icon: const MotionIcon(AppIcons.refreshCw),
+          onPressed: () {
+            setState(() => _sourceAvailable = null);
+            unawaited(_checkSource());
+          },
+        ),
+      ],
+    ),
+  );
+
+  Widget _timeline(AppStrings strings) {
     final total = _effectiveTotal;
-    final progress =
-        _pendingSeek ??
-        (total == Duration.zero
-            ? 0.0
-            : (_position.inMicroseconds / total.inMicroseconds).clamp(
-                0.0,
-                1.0,
-              ));
     String positionLabel(double fraction) => formatDuration(
       (fraction * total.inMicroseconds / Duration.microsecondsPerSecond)
           .round(),
     );
     final totalLabel = positionLabel(1);
+    final semantics = (
+      label: strings.audioPosition,
+      format: (double fraction) =>
+          strings.audioPositionValue(positionLabel(fraction), totalLabel),
+    );
+    final canSeek = _sourceAvailable == true && total > Duration.zero;
+    return ValueListenableBuilder(
+      valueListenable: _playhead,
+      builder: (_, head, _) {
+        final progress =
+            head.seek ??
+            (total == Duration.zero
+                ? 0.0
+                : (head.position.inMicroseconds / total.inMicroseconds).clamp(
+                    0.0,
+                    1.0,
+                  ));
+        return _Timeline(
+          position: positionLabel(progress),
+          total: totalLabel,
+          track: PlayerWave(
+            progress: progress,
+            levels: _levels,
+            playing: _playing && head.seek == null,
+            semantics: semantics,
+            onSeek: canSeek ? _seek : null,
+          ),
+        );
+      },
+    );
+  }
+}
 
-    return GlassSurface(
-      radius: 35,
-      padding: const EdgeInsets.fromLTRB(10, 10, 18, 10),
-      child: MotionSize(
-        alignment: Alignment.center,
-        child: MotionPane(
-          value: _sourceAvailable == false,
-          child: _sourceAvailable == false
-              ? Row(
-                  children: [
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: InlineNotice(strings.audioUnavailable, info: true),
-                    ),
-                    IconButton(
-                      tooltip: strings.retry,
-                      icon: const Icon(Icons.refresh_rounded),
-                      onPressed: () {
-                        setState(() => _sourceAvailable = null);
-                        unawaited(_checkSource());
-                      },
-                    ),
-                  ],
-                )
-              : Row(
-                  children: [
-                    _playButton(palette, strings),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: _Timeline(
-                        position: positionLabel(progress),
-                        total: totalLabel,
-                        track: PlayerWave(
-                          progress: progress,
-                          playing: _playing && _pendingSeek == null,
-                          label: strings.audioPosition,
-                          semanticFormatterCallback: (fraction) =>
-                              strings.audioPositionValue(
-                                positionLabel(fraction),
-                                totalLabel,
-                              ),
-                          onSeek:
-                              _sourceAvailable == true && total > Duration.zero
-                              ? _seek
-                              : null,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+class _PlayerSurface extends StatelessWidget {
+  const _PlayerSurface({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!isDesktop) {
+      return GlassSurface(
+        radius: 35,
+        padding: const EdgeInsets.fromLTRB(4, 4, 16, 4),
+        child: child,
+      );
+    }
+    // Inset only the visible surface. Playback and seeking retain 48px targets.
+    const inset = (kMinInteractiveDimension - AppTheme.desktopPillHeight) / 2;
+    return Stack(
+      children: [
+        const Positioned.fill(
+          left: inset,
+          top: inset,
+          bottom: inset,
+          child: GlassSurface(child: SizedBox.expand()),
         ),
-      ),
+        Padding(padding: const EdgeInsets.only(right: 16), child: child),
+      ],
     );
   }
 }

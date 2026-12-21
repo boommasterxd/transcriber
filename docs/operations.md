@@ -1,6 +1,6 @@
 # Operations
 
-For everyday use, see [Using Transcriber](using-transcriber.md). For a new installation, start with the [Android download and setup guide](../README.md#get-started).
+For everyday use, see [Using Transcriber](using-transcriber.md). For a new installation, start with the [download and setup guide](../README.md#get-started). For Windows and Linux, follow the [desktop build and installation guide](desktop.md).
 
 ## Interrupted Android Audio Selection
 
@@ -9,6 +9,8 @@ When Android recreates the app while the system document picker is open, the nor
 For device verification, open the system picker with synthetic audio and simulate OS process recreation while the picker remains in the foreground. Then select the file and verify that the recreated app offers exactly one confirmation. Verify that cancellation sends no provider request and confirmation processes once. Repeat with microphone permission revoked to verify the picker and recovery remain usable. Use OS process recreation because a force-stop can suppress result delivery.
 
 ## Prerequisites
+
+For Android use the following prerequisites. Desktop hosts use [the same SDK and their native build tools](desktop.md#development).
 
 - Flutter from `.fvmrc` and `jq` for the local SDK launcher
 - Android SDK and a supported Java runtime
@@ -44,23 +46,26 @@ bash tool/sdk/run.sh flutter run
 
 1. On **Connect a provider**, expand OpenAI or Google Gemini. The question mark in the key field opens instructions for that provider. See [provider setup](provider-setup.md) for billing and permissions. Tap **Connect** to validate the key with a model-list request. After a successful connection, tap **Next**.
 2. On **Choose models**, select a **Speech to text** model. Select a **Summary** model or disable summaries. Tap **Next**.
-3. On **Language & style**, select the app language, audio language and appearance. Tap **Done**. Recording asks for microphone access separately. Importing and sharing work without it.
+3. Optionally set up dictation. On Android, choose the keyboard or, when available, the floating microphone. On desktop, check the dictation shortcut. Choose **Next** to continue.
+4. On **Customize Transcriber**, check the language, appearance and startup options. Choose **Done**. Recording requires microphone access. Importing and sharing work without it.
 
 Later, use **Settings → Model selection** to change models and **Settings → Providers & API keys** to manage connections. Tap a model or focus it and press Enter or Space to save it. Dismissing the picker without selecting a model preserves the current choice. Use **Refresh models**, F5 or the TalkBack refresh action to reload the list.
 
-Appearance, language and privacy are on the settings overview on phones and under **General** on tablets. The overview footer shows the installed app version and build number.
+Open **Settings → General** to check appearance, language, privacy and feature tips. The settings overview footer shows the installed app version and build number.
 
 Select an icon under **Accent color & app icon** to change the app accent and the Android launcher icon together. The launcher controls the icon outline, refresh timing and optional system tint.
 
 On a test installation, change the color after opening the app from the launcher. Settings must stay open. Check that the selected icon reopens the existing task, survives a cold start and leaves one target for audio sharing. If `flutter run` tries to start the disabled blue alias on a development install, open the active icon and select blue before relaunching with Flutter.
 
-For dictation, open **Settings > Dictation keyboard**. Check the default model, then follow **Allow microphone**, **Open keyboard list** and **Choose keyboard**. Test **Settings > Dictation pill** separately and confirm that **Open Accessibility** appears only after granting microphone access. Android owns the input-method picker. The same page displays the current status and offers a collapsible dictation guide.
+For Android dictation, check **Settings > Model selection > Speech to text**. Open **Settings > Dictation keyboard** and follow **Allow microphone**, **Open keyboard list** and **Choose keyboard**. Test **Settings > Dictation pill** separately and confirm that **Open Accessibility** appears only after granting microphone access. Android owns the input-method picker. The same page displays the current status and offers a collapsible dictation guide.
 
 Check the audio and transcript recipients under **Model selection**. Selecting a file, opening it with Transcriber or sharing it from another app starts processing automatically. Verify that each stage shows its provider and model. Save the finished share result to keep it. With another unsaved result, use Android Back, tap outside the sheet or drag down from the start of the list. Verify that the sheet closes without a prompt and no note is saved. If saving fails, tap **Save** again to retry without resending the audio.
 
 ## Validation
 
-Run the static and build checks in [code quality](code-quality.md). Run the affected critical tests and exercise each changed app flow on a supported Android device or emulator with `flutter run`. For a complete Dart run after locked dependency resolution:
+Before the first desktop run, use a separate disposable OS user on Windows. On Linux, use an isolated `HOME` and isolated XDG data, config, cache and state directories. Use synthetic data; see [desktop validation](desktop.md#validation).
+
+Run the applicable static and build checks in [code quality](code-quality.md) and the affected critical tests. Exercise each changed flow on its target platform. Use `flutter run` on a supported Android device or emulator for Android changes. For Linux and Windows follow the [desktop validation steps](desktop.md#validation). For a complete Dart run after locked dependency resolution:
 
 ```bash
 bash tool/sdk/run.sh dart format --output=none --set-exit-if-changed lib test tool
@@ -90,14 +95,14 @@ For only the manifest-listed pure Kotlin tests, Flutter and an Android SDK are u
 JAVA_HOME=/path/to/jdk17 android/gradlew -p tool/ci/jvm test --no-daemon
 ```
 
-Run instrumented Android tests on an isolated device or emulator with API 29 or later and `arm64-v8a` support. Deny the test installation microphone access and leave another system keyboard selected before starting. The keyboard fixture temporarily selects Transcriber, exercises composing, committing and discarding synthetic text in an external editor, and restores the previous keyboard. It also checks the microphone-denied and protected-editor states. It needs no API keys or provider access.
+Run instrumented Android tests on an isolated device or emulator with API 29 or later and `arm64-v8a` support. Deny the test installation microphone access and leave another system keyboard selected before starting. If Android detects a physical keyboard, allow the on-screen keyboard as well. The keyboard fixture temporarily selects Transcriber, exercises composing, committing and discarding synthetic text in an external editor, and restores the previous keyboard. It also checks the microphone-denied and protected-editor states. It needs no API keys or provider access.
 
 ```bash
 JAVA_HOME=/path/to/jdk17 android/gradlew -p android \
   :app:connectedDebugAndroidTest
 ```
 
-The [local device runner](../tool/ci/run_android_device_tests.sh) creates a disposable, offline API 35 emulator and runs instrumentation. It then runs the separate picker recovery fixture against the debug APK. That fixture clears its test package data before and after the scenario and requires the designated disposable emulator. For an attached test device, follow the [manual picker recovery procedure](#interrupted-android-audio-selection) separately from the Gradle instrumentation command.
+The [local device runner](../tool/ci/run_android_device_tests.sh) creates a disposable, offline API 35 emulator. On this emulator only, it enables the on-screen keyboard and disables window and activity transitions so taps reach the correct fields. It runs instrumentation and then the separate picker recovery fixture against the debug APK. That fixture clears its test package data before and after the scenario and requires the designated disposable emulator. For an attached test device, follow the [manual picker recovery procedure](#interrupted-android-audio-selection) separately from the Gradle instrumentation command.
 
 ## Android Gradle Migration
 
@@ -113,7 +118,7 @@ Use the existing local native validation commands above. Adopt AGP 10 after the 
 
 ## Floating dictation verification
 
-On an isolated Android 13+ device with a synthetic editor and an offline provider fixture, enable both dictation options. Open a normal field with Gboard or Samsung Keyboard. Check tap and hold, pause, resume, discard, final insertion, movement over the keyboard and position restoration. Check reduced motion and both themes. Switch to the Transcriber keyboard and verify the floating controls disappear. Switch fields or hide the keyboard during capture and confirm no late text reaches another field. Disable the accessibility service and confirm the keyboard remains available.
+On an isolated Android 13+ device with a synthetic editor and an offline provider fixture, enable both dictation options. Open a regular text field with the device’s usual keyboard. Check tap and hold, pause, resume, discard, final insertion, movement over the keyboard and position restoration. Check reduced motion and both themes. Switch to the Transcriber keyboard and verify the floating controls disappear. Switch fields or hide the keyboard during capture and confirm no late text reaches another field. Disable the accessibility service and confirm the keyboard remains available.
 
 Check that unavailable or enabled features are never suggested. Swipe through the tips in both directions and check the same navigation with the arrows. Check that one or two thin edges appear above the front card. Drag the front card partway across the stack and release it. It should settle back over the next card without opening settings. Confirm that the capture dock stays in place, each card opens its own settings and the Standard edition omits the pill. Hide one tip permanently and verify that the others remain available. Check the single remaining card and the individual and global switches independently.
 
@@ -121,13 +126,17 @@ Check that unavailable or enabled features are never suggested. Swipe through th
 
 Use non-production speech without personal information. Verify the complete matrix on at least one current Samsung device and one current Pixel device:
 
-- enable, select, and switch back from the Transcriber input method through Android;
+- enable and select Transcriber. Tap **Previous keyboard** and verify that Android returns to the previous keyboard or opens its keyboard picker if that keyboard is unavailable;
+- rotate the device with the keyboard open, then hide and reopen the keyboard in the same field. Verify that dictation still works, existing text is preserved and switching keyboards works without restarting the host app;
 - render and operate the 312 dp Flutter keyboard with touch and TalkBack, confirming it never enters fullscreen extract mode;
-- use Samsung Keyboard and Gboard as the previous keyboard;
-- dictate in WhatsApp, a browser text field, and a multiline editor;
+- repeat the previous-keyboard check with each device’s default keyboard and a keyboard from another vendor;
+- dictate in a messaging app, a browser text field and a multiline editor,
 - verify partial and finalized segments remain one composing transcript without duplication until stop commits it once;
+- tap inside the draft and in earlier text while speaking. Check that the draft keeps updating in place, then stop and start again in the same field. If the editor removes the composing range, verify that a late result cannot overwrite text and that a new take works at a free cursor without switching keyboards;
 - discard after multiple finalized segments and confirm the editor clears the confirmed composing region while pre-existing text remains. Check editors that delay or omit composition updates for unexplained changes to surrounding text;
-- tap backspace to delete one code point, delete a selected range, and hold it to verify accelerated repeat deletion stops immediately on release;
+- tap backspace to delete one code point, delete a selected range, and hold it to verify accelerated repeat deletion stops on release or when the pointer leaves the key;
+- switch fields or hide and reopen the IME while holding backspace or touching the microphone. Releasing the old press must neither delete text nor start a recording. Check that a fresh tap works in the new field. Repeat the microphone check on the Android pill;
+- return the final text immediately and double-tap Stop on the keyboard and pill. Verify a single insertion and no second microphone session. A later tap must start a fresh recording;
 - pause and resume dictation within one minute, confirming the timer and waveform freeze, no paused audio is sent, and the existing live session continues;
 - let a session reach its time limit or remain paused for one minute, and verify that capture stops and available text is committed to the same editor;
 - for a live model, block network access before starting and confirm the keyboard leaves the connecting state with a timeout message within the bounded connection deadline;
@@ -139,8 +148,8 @@ Use non-production speech without personal information. Verify the complete matr
 - confirm password fields, PIN fields, and other sensitive editors cannot start dictation;
 - inspect light and dark themes, large system text, landscape constraints, visible focus, and TalkBack labels.
 
-Use isolated provider fixtures for `gpt-transcribe` and `gemini-transcribe-1`, including denied microphone permission, missing or invalid keys, provider rejection, network timeout, explicit cancel, and normal stop.
-Switch from `gemini-3.5-transcribe` to `gemini-transcribe-1`. Verify that both surfaces switch to **Gemini Transcribe Live 1** on the next session. Confirm microphone frames stream only after setup. In Auto mode, revise an earlier word and verify that the keyboard replaces the draft without duplicating text. Disconnect and reconnect, then check that the next revision preserves previously confirmed text. With `gpt-transcribe`, verify that the live client confirms a phrase during a pause and continues with the next phrase. Files must keep the original file model. The keyboard commits once on stop. The pill inserts each confirmed phrase once while recording and keeps inserted phrases on cancel.
+Use isolated provider fixtures for both providers’ [default speech models](../lib/data/catalog/remote_catalog.dart), including denied microphone permission, missing or invalid keys, provider rejection, network timeout, explicit cancel, and normal stop.
+Switch between two file models with distinct [streaming routes](../lib/data/catalog/dictation_mode.dart). Verify that the keyboard and pill both select the new route on the next session. Confirm microphone frames stream only after setup. In Auto mode, revise an earlier word and verify that the keyboard replaces the draft without duplicating text. Disconnect and reconnect, then check that the next revision preserves previously confirmed text. With a live model that finalizes individual phrases, verify that the live client confirms a phrase during a pause and continues with the next phrase. Files must keep the original file model. The keyboard commits once on stop. The pill shows revisions without touching the field. Check that stopping inserts only the latest text once, including at a moved caret in the same safe field. Discarding or switching fields must insert nothing.
 
 Use synthetic model listings and socket fixtures to check a new snapshot, a same-version alias, ambiguous siblings and explicit refusals. Verify that a neutral setup carries no vocabulary or audio. A successful handshake alone must leave partials, corrections and finals unknown. Check a delayed response after credential or editor rotation and confirm that authentication, rate limits and connection failures never select a cheaper or later upload.
 
@@ -175,7 +184,9 @@ Use non-production audio without personal information. Test all selected combina
 
 Also test summary disabled, key replacement failure, provider throttling, network timeout, malformed provider responses, cancellation, and retry.
 
-With a mock provider, paste a list of synthetic names under **Cleanup & dictionary**. Check case-insensitive duplicates, the 200-entry limit and persistence after restarting. Exercise recordings, sharing, keyboard and pill with cleanup off and on. Verify that only **AI editing** sends an extra text request for cleanup, that live previews never trigger one and that a change of editor requires a new confirmation. Reject a cleanup request and check that the original text survives.
+With a mock provider, paste a list of synthetic names under **Cleanup & dictionary**. Check case-insensitive duplicates, the 200-entry limit and persistence after restarting. Import a list from the empty state and from the menu. Check that cancelling the picker or preview leaves the list unchanged. Round-trip TXT and CSV with accented characters, commas and quotation marks. Verify that invalid or oversized files cannot partially update the dictionary and that no provider request occurs during file transfer.
+
+Exercise live recordings, files, sharing, keyboard and both pills. On speech endpoints with both modes, check that the app uses SMART for Auto and AI editing and VERBATIM for Off. Follow a SMART final with a replacement and a clear. Check that only the latest snapshot survives, including an empty one. Return deliberate fillers and check that local processing preserves them. Verify that only **AI editing** sends an extra text request for cleanup, that live previews never trigger one and that a change of editor requires a new confirmation. Reject a cleanup request and check that the original text survives.
 
 Force a summary failure after successful transcription and verify that the regular screen saves a transcript-only note with a visible warning and immediately readable transcript. In the share popup, verify both explicit save and discard. Reopen a saved note and confirm that the warning and sanitized diagnostic remain, summary sections are hidden, and the full transcript is readable. Check phone and tablet layouts, keyboard operation, and TalkBack. With long transcript text and task lists, verify scrolling and full-text copy. For retained audio, verify play, pause and seeking with touch, keyboard and TalkBack. Transcription failures must still show the processing error screen without creating a note.
 
@@ -191,14 +202,14 @@ Force a summary failure after successful transcription and verify that the regul
 - The keyboard does not appear in the picker: open **Settings > Dictation keyboard > Open keyboard list** first.
 - Live setup is rejected: follow the keyboard's specific authentication, quota, model-access, configuration, or timeout message. Gemini language hints must use supported BCP-47 values such as `de-DE` and `en-US`; OpenAI live transcription may require billing or model access beyond basic key validation.
 - Live setup cannot connect on a proxy-only network: the keyboard uses a direct TLS connection to its provider. Try a network that permits that connection.
-- Live text stops updating: stop the session and retry on a stable network. Switching fields or hiding the keyboard intentionally terminates the current session.
+- Live text stops updating: stop the session and retry on a stable network. On Android, switching fields or hiding the keyboard ends the session. On Linux and Windows, see [desktop dictation](desktop.md#dictation) if the pill waits for a destination.
 - Startup or migration fails: retry from the startup error screen. Preserve the original data if the error persists. The share startup screen also offers a way to close the overlay.
 
 ## Release
 
 ### Signing prerequisites
 
-The [Release workflow](../.github/workflows/release.yml) builds Standard and Full in parallel, signs both in `release-signing`, and publishes them in `release`. Configure both GitHub environments to accept only the `main` branch. Keep repository write access exclusive to the owner so GitHub restricts manual workflow dispatch and direct release creation to that account. With this access policy, configure both environments without required reviewers so signing and publication proceed automatically. Store the established Android signing key only in the `release-signing` environment using these secrets.
+The [Release workflow](../.github/workflows/release.yml) builds Standard and Full in parallel, signs both in `release-signing`, and publishes them with the desktop assets in `release`. Desktop builds run with read-only repository permissions and require no Windows signing secret. Configure both GitHub environments to accept only the `main` branch. Keep repository write access exclusive to the owner so GitHub restricts manual workflow dispatch and direct release creation to that account. With this access policy, configure both environments without required reviewers so signing and publication proceed automatically. Store the established Android signing key only in the `release-signing` environment using these secrets.
 
 | Secret | Value |
 |---|---|
@@ -219,7 +230,13 @@ Publication jobs are serialized by the normalized version without interrupting a
 
 ### Artifacts and verification
 
-The matrix produces `android-unsigned-standard` and `android-unsigned-full`. Standard sets `--dart-define=STANDARD_EDITION=true` to remove the pill service from the merged manifest and hide its controls. Full sets it to false. The signing job checks both manifests and signs each APK with the established key. The publisher requires exactly the [two APKs](../README.md#choose-your-apk) and both matching checksum files in `android-signed`. The GitHub CLI then creates a draft with generated release notes, uploads all four files, and publishes GitHub Release `v<version>`. This order also supports [immutable releases](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases). An already published version is rejected. The workflow attempts to delete the intermediate Actions artifacts after publication. Any remaining artifacts expire after three days.
+The matrix produces `android-unsigned-standard` and `android-unsigned-full`. Standard sets `--dart-define=STANDARD_EDITION=true` to remove the pill service from the merged manifest and hide its controls. Full sets it to false. The signing job checks both manifests and signs each APK with the established key. The publisher requires exactly the [two APKs](../README.md#choose-your-apk) and both matching checksum files in `android-signed`.
+
+The [desktop workflow](../.github/workflows/desktop.yml) builds Linux and Windows packages in parallel after the Android matrix validates the source and version. The `desktop-linux` artifact contains a DEB, RPM, AppImage, its `.zsync` and `.blocks` metadata and `SHA256SUMS-linux`. The `desktop-windows` artifact contains a per-user EXE installer and `SHA256SUMS-windows`. Only the Android APKs have the project's release signature. Each platform must report a successful verification. The publisher rechecks the exact [desktop file sets](../tool/package/desktop_assets.sh) and the APK files separately. See [desktop filenames and verification](desktop.md#installation).
+
+To rehearse only the desktop builds, use **Actions → Desktop packages → Run workflow** on the desired branch. This entry point uses the version in `pubspec.yaml` and the run number. Leave **Keep installers and checksums for three days** selected to download both artifacts from the run. It does not sign Android builds, create tags or publish a release.
+
+The GitHub CLI then creates a draft with generated release notes, uploads all ten files, and publishes GitHub Release `v<version>`. This order also supports [immutable releases](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases). An already published version is rejected. The workflow attempts to delete the intermediate Actions artifacts after publication. Any remaining artifacts expire after three days.
 
 Download your APK and its checksum file (`SHA256SUMS-standard` for Standard or `SHA256SUMS` for Full) from the same release into one directory. From that directory, verify the download before installing:
 

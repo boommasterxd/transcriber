@@ -1,21 +1,25 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/l10n/app_strings.dart';
-import '../../../../core/theme/app_palette.dart';
+import '../../../../core/theme/app_icons.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../../core/toast.dart';
-import '../../../../data/catalog/remote_catalog.dart';
 import '../../../../data/models/speech_preferences.dart';
 import '../../../../state/settings_controller.dart';
 import '../../../../state/speech_preferences_controller.dart';
+import '../../../widgets/app_search_bar.dart';
 import '../../../widgets/state_message.dart';
-import '../../../widgets/motion_list.dart';
 import '../../../widgets/motion_transition.dart';
-import '../../../widgets/provider_logo.dart';
-import '../../home/widgets/home_search_bar.dart';
+import 'dictionary_actions.dart';
+import 'dictionary_motion.dart';
+import 'dictionary_term.dart';
 import 'word_editor.dart';
 
-/// Only rows in the viewport need editors or gesture handlers.
+enum _Tool { browse, add, search }
+
+/// Terms flow at their natural width. Only the active edit needs a controller.
 class DictionarySettings extends ConsumerStatefulWidget {
   const DictionarySettings({super.key, required this.words});
   final List<String> words;
@@ -27,7 +31,26 @@ class DictionarySettings extends ConsumerStatefulWidget {
 class _DictionarySettingsState extends ConsumerState<DictionarySettings> {
   String _query = '';
   String? _editing;
-  bool _searching = false;
+  final _tool = ValueNotifier(_Tool.browse);
+
+  @override
+  void didUpdateWidget(DictionarySettings oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _widths.removeWhere((word, _) => !widget.words.contains(word));
+    if ((_tool.value == _Tool.add &&
+            widget.words.length >= SpeechPreferences.maxWords) ||
+        (_tool.value == _Tool.search && widget.words.isEmpty)) {
+      _tool.value = _Tool.browse;
+      _query = '';
+    }
+    if (_editing != null && !widget.words.contains(_editing)) _editing = null;
+  }
+
+  @override
+  void dispose() {
+    _tool.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -39,222 +62,195 @@ class _DictionarySettingsState extends ConsumerState<DictionarySettings> {
         : words.where((word) => word.toLowerCase().contains(filter)).toList();
     return SliverMainAxisGroup(
       slivers: [
-        SliverToBoxAdapter(child: MotionSize(child: _header(s))),
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: AppTheme.rowGap),
+            child: ValueListenableBuilder(
+              valueListenable: _tool,
+              builder: (_, tool, _) => MotionSwap.resizing(
+                value: tool,
+                crossFade: true,
+                child: FocusScope(child: _header(s, tool)),
+              ),
+            ),
+          ),
+        ),
         SliverToBoxAdapter(
           child: MotionReveal(
-            child: matches.isEmpty
+            child: filter.isNotEmpty && matches.isEmpty
                 ? Padding(
-                    padding: EdgeInsets.only(top: _searching ? 6 : 28),
-                    child: !_searching
-                        ? StateMessage(
-                            icon: Icons.menu_book_rounded,
-                            title: s.wordEmpty,
-                          )
-                        : StateMessage(
-                            icon: Icons.search_off_rounded,
-                            title: s.noResults,
-                            action: StateAction(
-                              label: s.clearFilter,
-                              icon: Icons.backspace_outlined,
-                              onPressed: _toggleSearch,
-                            ),
-                          ),
+                    padding: const EdgeInsets.only(top: 6),
+                    child: StateMessage(
+                      icon: AppIcons.searchX,
+                      title: s.noResults,
+                      action: StateAction(
+                        label: s.clearFilter,
+                        icon: AppIcons.delete,
+                        onPressed: () => _searchFor(''),
+                      ),
+                    ),
                   )
                 : null,
           ),
         ),
-        MotionList<String>(
-          items: matches,
-          identify: (word) => word,
-          builder: (i) => _WordRow(
-            key: ValueKey(matches[i]),
-            word: matches[i],
-            first: i == 0,
-            last: i == matches.length - 1,
-            editing: _editing == matches[i],
-            onEdit: (word) => setState(() => _editing = word),
-          ),
+        DictionaryMotion(
+          words: matches,
+          filter: filter,
+          term: _term,
+          layout: _terms,
         ),
       ],
     );
   }
 
-  void _toggleSearch() {
+  final _widths = <String, double>{};
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _widths.clear();
+  }
+
+  Widget _terms(List<String> matches, TermBuilder term) {
+    final style = Theme.of(context).textTheme.labelLarge;
+    final scaler = MediaQuery.textScalerOf(context);
+    final direction = Directionality.of(context);
+    final locale = Localizations.maybeLocaleOf(context);
+    final widths = [
+      for (final word in matches)
+        _widths.putIfAbsent(word, () {
+          final painter = TextPainter(
+            text: TextSpan(text: word, style: style),
+            textDirection: direction,
+            textScaler: scaler,
+            locale: locale,
+          );
+          try {
+            painter.layout();
+            return painter.width + 15 + AppTheme.fieldActionExtent;
+          } finally {
+            painter.dispose();
+          }
+        }),
+    ];
+    double? previous;
+    late Widget list;
+    return SliverLayoutBuilder(
+      builder: (_, constraints) {
+        final width = constraints.crossAxisExtent;
+        if (width != previous) {
+          previous = width;
+          list = _rows(matches, widths, width, term);
+        }
+        return list;
+      },
+    );
+  }
+
+  Widget _rows(
+    List<String> words,
+    List<double> widths,
+    double width,
+    TermBuilder term,
+  ) {
+    final rows = <List<String>>[];
+    final indices = <Key, int>{};
+    var remaining = 0.0;
+    for (var i = 0; i < words.length; i++) {
+      final word = words[i];
+      final extent = word == _editing ? width : widths[i];
+      if (rows.isEmpty || remaining < extent) {
+        indices[ValueKey(word)] = rows.length;
+        rows.add([]);
+        remaining = width;
+      }
+      rows.last.add(word);
+      remaining -= extent + 8;
+    }
+    return SliverList.builder(
+      itemCount: rows.length,
+      findChildIndexCallback: (key) => indices[key],
+      itemBuilder: (_, i) => Padding(
+        key: ValueKey(rows[i].first),
+        padding: EdgeInsets.only(bottom: i == rows.length - 1 ? 0 : 8),
+        child: Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: rows[i].map(term).toList(),
+        ),
+      ),
+    );
+  }
+
+  Widget _term(String word) => _editing == word
+      ? WordEditor(
+          key: ValueKey(word),
+          previous: word,
+          onDone: () => setState(() => _editing = null),
+        )
+      : _Term(
+          key: ValueKey(word),
+          word: word,
+          onEdit: () {
+            if (_tool.value == _Tool.add) _closeTool();
+            setState(() => _editing = word);
+          },
+        );
+
+  void _closeTool() => _showTool(_Tool.browse);
+
+  void _searchFor(String query) {
+    // The outgoing search field can still deliver a debounced edit.
+    if (_tool.value != _Tool.search) return;
+    setState(() => _query = query);
+  }
+
+  void _showTool(_Tool tool) {
     FocusScope.of(context).unfocus();
-    setState(() {
-      _searching = !_searching;
-      _query = '';
-      _editing = null;
-    });
+    _tool.value = tool;
+    if (_query.isNotEmpty || _editing != null) {
+      setState(() {
+        _query = '';
+        _editing = null;
+      });
+    }
   }
 
-  Widget _header(AppStrings s) {
-    final p = context.palette;
-    final t = Theme.of(context).textTheme;
-    final count = widget.words.length;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Visibility(
-          visible: !_searching,
-          maintainState: true,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (count < SpeechPreferences.maxWords)
-                const WordEditor()
-              else
-                Text(s.wordFull),
-              const _ProviderNotice(),
-              if (count > 0) const SizedBox(height: 14),
-            ],
-          ),
-        ),
-        if (count > 0 || _searching) ...[
-          Row(
-            children: [
-              const SizedBox(width: 5),
-              Expanded(
-                child: MotionPane(
-                  value: _searching,
-                  child: _searching
-                      ? HomeSearchBar(
-                          hint: s.wordSearch,
-                          query: _query,
-                          autofocus: true,
-                          onChanged: (q) => setState(() => _query = q),
-                        )
-                      : Text.rich(
-                          TextSpan(
-                            text: s.wordsSaved,
-                            children: [
-                              WidgetSpan(
-                                alignment: PlaceholderAlignment.baseline,
-                                baseline: TextBaseline.alphabetic,
-                                child: Padding(
-                                  padding: const EdgeInsets.only(left: 9),
-                                  child: Text(
-                                    '$count / ${SpeechPreferences.maxWords}',
-                                    style: t.labelMedium?.copyWith(
-                                      color: p.muted,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          style: t.titleMedium,
-                        ),
-                ),
-              ),
-              IconButton(
-                tooltip: _searching ? s.cancel : s.wordSearch,
-                icon: MotionSwap(
-                  value: _searching,
-                  child: Icon(
-                    _searching ? Icons.close_rounded : Icons.search_rounded,
-                  ),
-                ),
-                onPressed: _toggleSearch,
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-        ],
-      ],
-    );
+  Widget _header(AppStrings s, _Tool tool) {
+    if (tool == _Tool.browse) {
+      return DictionaryActions(
+        words: widget.words,
+        onAdd: () => _showTool(_Tool.add),
+        onSearch: () => _showTool(_Tool.search),
+      );
+    }
+    return tool == _Tool.search ? _search(s) : WordEditor(onDone: _closeTool);
   }
+
+  Widget _search(AppStrings s) => CallbackShortcuts(
+    bindings: {const SingleActivator(LogicalKeyboardKey.escape): _closeTool},
+    child: AppSearchBar(
+      hint: s.wordSearch,
+      query: _query,
+      onChanged: _searchFor,
+      onToggle: _closeTool,
+    ),
+  );
 }
 
-class _ProviderNotice extends ConsumerWidget {
-  const _ProviderNotice();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final s = ref.watch(stringsProvider);
-    final settings = ref.watch(settingsControllerProvider);
-    final provider = settings.asrProvider;
-    final name = RemoteCatalog.provider(provider).name;
-    final model = settings.asrModelId(provider);
-    final notice = model.contains('diarize')
-        ? s.wordUnsupported
-        : model == 'whisper-1'
-        ? s.wordLimited
-        : s.wordNotice(name);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(6, 12, 4, 0),
-      child: Row(
-        children: [
-          ProviderLogo(provider: provider, size: 16),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              notice,
-              style: Theme.of(context).textTheme.bodySmall
-                  ?.copyWith(color: context.palette.muted),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _WordRow extends ConsumerWidget {
-  const _WordRow({
-    required super.key,
-    required this.word,
-    required this.first,
-    required this.last,
-    required this.editing,
-    required this.onEdit,
-  });
+class _Term extends ConsumerWidget {
+  const _Term({required super.key, required this.word, required this.onEdit});
   final String word;
-  final bool first;
-  final bool last;
-  final bool editing;
-  final ValueChanged<String?> onEdit;
+  final VoidCallback onEdit;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(stringsProvider);
-    const corner = Radius.circular(22);
-    return Material(
-      color: context.palette.surface,
-      clipBehavior: Clip.antiAlias,
-      borderRadius: BorderRadius.vertical(
-        top: first ? corner : Radius.zero,
-        bottom: last ? corner : Radius.zero,
-      ),
-      child: Column(
-        children: [
-          if (!first) const Divider(height: 1, indent: 18, endIndent: 18),
-          MotionSize(
-            child: MotionPane(
-              value: editing,
-              child: editing
-                  ? WordEditor(previous: word, onDone: () => onEdit(null))
-                  : ListTile(
-                      contentPadding: const EdgeInsetsDirectional.only(
-                        start: 18,
-                        end: 6,
-                      ),
-                      title: Text(word),
-                      onTap: () => onEdit(word),
-                      trailing: IconButton(
-                        tooltip: '${s.wordRemove} · $word',
-                        onPressed: () => _remove(context, ref, s),
-                        color: context.palette.muted,
-                        icon: const Icon(
-                          Icons.remove_circle_outline_rounded,
-                          size: 21,
-                        ),
-                      ),
-                    ),
-            ),
-          ),
-        ],
-      ),
+    return DictionaryTerm(
+      word: word,
+      s: s,
+      onEdit: onEdit,
+      onRemove: () => _remove(context, ref, s),
     );
   }
 

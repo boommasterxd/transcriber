@@ -1,8 +1,11 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/theme/app_palette.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../state/library_selection.dart';
+import '../../../state/note_detail_provider.dart';
 import '../../widgets/motion_transition.dart';
+import '../../widgets/resizable_sidebar.dart';
 import '../detail/transcript_detail_screen.dart';
 import '../home/home_screen.dart';
 import '../record/record_transition.dart';
@@ -24,44 +27,48 @@ class TabletHomeScreen extends StatelessWidget {
   );
 }
 
-class _SplitLibrary extends StatefulWidget {
+class _SplitLibrary extends ConsumerWidget {
   const _SplitLibrary({required this.typing});
 
   final bool typing;
 
   @override
-  State<_SplitLibrary> createState() => _SplitLibraryState();
-}
-
-class _SplitLibraryState extends State<_SplitLibrary> {
-  ({String id, String title})? _selection;
-  String? get _selectedId => _selection?.id;
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final selection = ref.watch(librarySelectionProvider);
+    final selectedId = selection?.id;
     final recording = context
         .dependOnInheritedWidgetOfExactType<RecordPaneScope>()!
         .progress;
     // The IME changes height on each frame. Only the divider and the pane
     // bounds participate in that layout, not the list or the reader contents.
-    final library = TranscriptLibrary(
-      keyboardVisible: widget.typing,
-      selectedId: _selectedId,
-      onSelect: (id, title) {
-        if (_selectedId != id) {
-          setState(() => _selection = (id: id, title: title));
+    final split = MediaQuery.widthOf(context) >= AppTheme.tabletMinWidth;
+    if (split && selectedId != null) {
+      ref.listen(noteDetailProvider(selectedId), (_, detail) {
+        if (detail.asData?.value == null &&
+            !detail.isLoading &&
+            !detail.hasError) {
+          ref
+              .read(librarySelectionProvider.notifier)
+              .clearIfSelected(selectedId);
         }
-      },
+      });
+    }
+    final library = TranscriptLibrary(
+      keyboardVisible: typing,
+      selectedId: split ? selectedId : null,
+      onSelect: split
+          ? ref.read(librarySelectionProvider.notifier).select
+          : null,
     );
     final reader = MotionPane(
-      value: _selectedId,
+      value: selectedId,
       gateInput: true,
-      child: _selectedId == null
+      child: selectedId == null
           ? const TabletEmptyPane()
           : TranscriptDetailScreen(
-              key: ValueKey(_selectedId),
-              noteId: _selectedId!,
-              initialTitle: _selection?.title,
+              key: ValueKey(selectedId),
+              noteId: selectedId,
+              initialTitle: selection?.title,
               emptyPane: const TabletEmptyPane(),
             ),
     );
@@ -76,38 +83,13 @@ class _SplitLibraryState extends State<_SplitLibrary> {
     );
     return AppScaffold(
       body: SafeArea(
-        child: LayoutBuilder(
-          builder: (_, constraints) => Row(
-            children: [
-              SizedBox(
-                width: AppTheme.libraryWidth(constraints.maxWidth),
-                child: RepaintBoundary(child: library),
-              ),
-              VerticalDivider(
-                width: 1,
-                thickness: 1,
-                color: context.palette.line,
-              ),
-              Expanded(
-                child: Align(
-                  alignment: Alignment.topCenter,
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxWidth: _selectedId == null
-                          ? AppTheme.readingWidth
-                          : AppTheme.readingWidth * 2,
-                    ),
-                    child: MotionInteractionGate(
-                      opacity: readerOpacity,
-                      child: FadeTransition(
-                        opacity: readerOpacity,
-                        child: reader,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
+        child: ResizableSidebar(
+          kind: Sidebar.library,
+          split: split,
+          sidebar: RepaintBoundary(child: library),
+          content: MotionInteractionGate(
+            opacity: readerOpacity,
+            child: FadeTransition(opacity: readerOpacity, child: reader),
           ),
         ),
       ),

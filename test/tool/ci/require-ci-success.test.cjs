@@ -7,7 +7,14 @@ const path = require('node:path');
 const test = require('node:test');
 const { requireCiSuccess: validateCiSuccess } = require('../../../tool/ci/require-ci-success.cjs');
 
-const jobs = ['workflow-lint', 'dart-quality', 'jvm-quality', 'kotlin-quality', 'dependency-audit'];
+const jobs = [
+  'workflow-lint',
+  'dart-quality',
+  'jvm-quality',
+  'kotlin-quality',
+  'desktop',
+  'dependency-audit',
+];
 const flags = [
   'workflow',
   'dart',
@@ -27,7 +34,8 @@ function requireCiSuccess(needs, expectedRevisions) {
 function prerequisites(docsOnly = 'false') {
   const result = docsOnly === 'true' ? 'skipped' : 'success';
   const stepOutputs = {
-    'dart-quality': { bundle: result, edition_updates: result },
+    desktop: { linux: result, windows: result },
+    'dart-quality': { bundle: result, dart_tests: result, edition_updates: result },
     'kotlin-quality': { bundle: result, native_tests: result },
     'workflow-lint': { gitleaks_updater_tests: 'skipped', gitleaks_integration: result },
   };
@@ -58,7 +66,9 @@ function scopedPrerequisites(selected, required) {
   needs.changes.outputs.dependency_audit = 'true';
   needs['dependency-audit'].result = 'success';
   needs['kotlin-quality'].outputs.native_tests = selected.includes('native') ? 'success' : 'skipped';
+  needs['dart-quality'].outputs.dart_tests = selected.includes('dart') ? 'success' : 'skipped';
   if (selected.includes('build')) {
+    needs.desktop.outputs = { linux: 'success', windows: 'success' };
     const bundleJob = selected.includes('native') ? 'kotlin-quality' : 'dart-quality';
     needs[bundleJob].outputs.bundle = 'success';
   }
@@ -104,16 +114,19 @@ test('scoped plans require only their exact jobs, and every other job must be sk
       ['workflow', 'jvm', 'native'],
       ['workflow-lint', 'jvm-quality', 'kotlin-quality'],
     ],
-    [['build'], ['dart-quality']],
-    [['build', 'jvm', 'native'], ['kotlin-quality']],
+    [['build'], ['dart-quality', 'desktop']],
+    [
+      ['build', 'jvm', 'native'],
+      ['kotlin-quality', 'desktop'],
+    ],
     [
       ['dart', 'build', 'jvm', 'native', 'editions'],
-      ['dart-quality', 'kotlin-quality'],
+      ['dart-quality', 'kotlin-quality', 'desktop'],
     ],
     [['dependency_audit'], ['dependency-audit']],
     [
       ['workflow', 'dart', 'build'],
-      ['workflow-lint', 'dart-quality'],
+      ['workflow-lint', 'dart-quality', 'desktop'],
     ],
   ];
   for (const [selected, required] of cases) {
@@ -145,6 +158,8 @@ test('scoped plans require only their exact jobs, and every other job must be sk
 
 test('selected builds and edition checks need successful steps even when their jobs succeeded', () => {
   for (const [job, step, error] of [
+    ['desktop', 'linux', /package verification must succeed for linux/],
+    ['desktop', 'windows', /package verification must succeed for windows/],
     ['kotlin-quality', 'bundle', /bundle verification must succeed/],
     ['dart-quality', 'edition_updates', /update-selection edition checks must succeed/],
   ]) {
@@ -173,6 +188,15 @@ test('selected Android unit tests need an actual successful step result', () => 
   const stale = prerequisites();
   stale.changes.outputs.device = 'true';
   assert.throws(() => requireCiSuccess(stale, revisions), /complete boolean plan/);
+});
+
+test('a Dart plan needs a successful test step even when the job succeeded', () => {
+  const needs = scopedPrerequisites(['dart'], ['dart-quality']);
+  assert.doesNotThrow(() => requireCiSuccess(needs, revisions));
+  for (const result of ['failure', 'skipped', 'cancelled', '', undefined]) {
+    needs['dart-quality'].outputs.dart_tests = result;
+    assert.throws(() => requireCiSuccess(needs, revisions), /Dart test plan step must succeed/);
+  }
 });
 
 test('a non-documentation plan cannot intentionally skip fresh dependency advisories', () => {

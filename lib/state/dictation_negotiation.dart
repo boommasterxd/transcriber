@@ -13,11 +13,7 @@ extension _DictationNegotiation on DictationController {
       final plan = evidence.plan(
         provider,
         id,
-        LiveDictationModelCatalog.profile(
-          settings,
-          preferences,
-          pill: _appendConfirmed,
-        ),
+        LiveDictationModelCatalog.profile(settings, preferences, pill: _pill),
       );
       _showTarget(provider, evidence.display(plan));
     } catch (_) {
@@ -47,7 +43,7 @@ extension _DictationNegotiation on DictationController {
     );
   }
 
-  /// This is the only fallback boundary. Nothing has started recording yet.
+  /// This is the only fallback boundary. No audio has been sent yet.
   /// A reconnect always reuses the already negotiated configuration.
   Future<void> _negotiate(
     LiveTranscriptionConfig request,
@@ -172,13 +168,13 @@ extension _DictationNegotiation on DictationController {
         await _disconnectClient();
         if (!attempt.current()) return false;
         await _storeResult(attempt, target, feature, Support.unsupported);
-        if (feature == DictationFeature.stream) return false;
+        // Changing timing is safe. A SMART refusal must never silently
+        // change the requested transcription style to VERBATIM.
+        if (feature != DictationFeature.lowDelay) return false;
         target = (
           id: target.id,
-          mode: feature == DictationFeature.lowDelay
-              ? DictationMode.turns
-              : target.mode,
-          smart: feature == DictationFeature.smartMode ? false : target.smart,
+          mode: DictationMode.turns,
+          smart: target.smart,
         );
       }
     }
@@ -194,7 +190,7 @@ extension _DictationNegotiation on DictationController {
     final seen = <DictationFeature>{};
     void record(DictationFeature feature) {
       if (!attempt.current() || !seen.add(feature)) return;
-      if (feature == DictationFeature.continuous && !_appendConfirmed) {
+      if (feature == DictationFeature.continuous) {
         _showTarget(request.provider, (
           id: target.id,
           mode: DictationMode.live,

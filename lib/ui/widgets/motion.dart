@@ -1,8 +1,12 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/theme/app_icons.dart';
 import '../../core/theme/app_palette.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/theme/hover_icon.dart';
 
 /// Runs only while visible. Painters can listen directly without rebuilding UI.
 class MotionLoop extends StatefulWidget {
@@ -65,24 +69,31 @@ class _MotionLoopState extends State<MotionLoop>
 
 /// The adjacent label or the optional [label] announces the operation once.
 class BusyDots extends StatelessWidget {
-  const BusyDots({super.key, this.label, this.color, this.width = 26});
+  const BusyDots({
+    super.key,
+    this.label,
+    this.color,
+    this.width = 26,
+    this.animation,
+  });
 
   final String? label;
   final Color? color;
   final double width;
+  final Animation<double>? animation;
 
   @override
   Widget build(BuildContext context) {
     final ink = color ?? context.palette.action;
+    Widget dots(Animation<double> time) => CustomPaint(
+      size: Size(width, width * .72),
+      painter: _DotsPainter(time, ink),
+    );
     final indicator = MediaQuery.disableAnimationsOf(context)
-        ? Icon(Icons.hourglass_top_rounded, color: ink, size: width * .8)
-        : MotionLoop(
-            period: const Duration(milliseconds: 1150),
-            builder: (time) => CustomPaint(
-              size: Size(width, width * .72),
-              painter: _DotsPainter(time, ink),
-            ),
-          );
+        ? MotionIcon(AppIcons.hourglass, color: ink, size: width * .8)
+        : animation == null
+        ? MotionLoop(period: AppMotion.indicators, builder: dots)
+        : dots(animation!);
     return Semantics(
       liveRegion: label != null,
       label: label,
@@ -117,4 +128,56 @@ class _DotsPainter extends CustomPainter {
   @override
   bool shouldRepaint(_DotsPainter oldDelegate) =>
       oldDelegate.color != color || oldDelegate.time != time;
+}
+
+/// Delay only transient feedback. Keep the underlying action and cancellation
+/// available immediately, and never restart the clock on a parent rebuild.
+class StartupFeedback extends StatefulWidget {
+  const StartupFeedback({
+    super.key,
+    required this.pending,
+    required this.builder,
+  });
+
+  final bool pending;
+  final Widget Function(bool visible) builder;
+
+  @override
+  State<StartupFeedback> createState() => _StartupFeedbackState();
+}
+
+class _StartupFeedbackState extends State<StartupFeedback> {
+  Timer? _timer;
+  bool _visible = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(StartupFeedback oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.pending != oldWidget.pending) _sync();
+  }
+
+  void _sync() {
+    _timer?.cancel();
+    _visible = false;
+    if (widget.pending) {
+      _timer = Timer(const Duration(milliseconds: 500), () {
+        setState(() => _visible = true);
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(_visible);
 }

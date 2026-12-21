@@ -1,6 +1,6 @@
 import 'dart:async';
 
-/// Cancellation shared by the sequential provider requests of one run.
+/// Cancellation shared by the provider requests of one run.
 final class RemoteCancellation {
   final _listeners = <void Function()>{};
   bool _cancelled = false;

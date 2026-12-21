@@ -40,7 +40,7 @@ test('APK build, signing and publication jobs require the owner on dispatch and 
     }
     if (file === 'release.yml') {
       assert.match(buildJob, /^ {4}if: &owner_dispatch >-$/m);
-      for (const job of ['sign', 'release']) {
+      for (const job of ['desktop', 'sign', 'release']) {
         const [jobSource] = workflow.split(`\n  ${job}:\n`)[1].split(/^ {2}\S/m);
         assert.match(jobSource, /^ {4}if: \*owner_dispatch$/m, job);
       }
@@ -244,4 +244,53 @@ test('publisher accepts both editions with their own verified checksums', (conte
 
   fs.writeFileSync(path.join(artifact, 'unexpected.apk'), contents);
   assert.notEqual(verify().status, 0, 'reject extra APKs');
+});
+
+test('the Windows package gate requires registered native tests to succeed', () => {
+  const workflow = fs.readFileSync(path.join(__dirname, '../../../.github/workflows/desktop.yml'), 'utf8');
+  assert.match(
+    workflow,
+    /ctest --test-dir \$build -C Release --output-on-failure --no-tests=error\n\s+if \(\$LASTEXITCODE\) \{ exit \$LASTEXITCODE \}/,
+  );
+});
+
+test('publication binds desktop checksums to every required artifact and version', (context) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'transcriber-desktop-'));
+  context.after(() => fs.rmSync(root, { force: true, recursive: true }));
+  for (const [platform, expected] of [
+    [
+      'linux',
+      [
+        'linux-x86_64.deb',
+        'linux-x86_64.rpm',
+        'linux-x86_64.AppImage',
+        'linux-x86_64.AppImage.zsync',
+        'linux-x86_64.AppImage.blocks',
+      ],
+    ],
+    ['windows', ['windows-x64.exe']],
+  ]) {
+    const dir = path.join(root, platform);
+    fs.mkdirSync(dir);
+    const run = (...args) => runScript('desktop_assets.sh', ['2.0.0-rc.1', platform, dir, ...args]);
+    const files = expected.map((suffix) => path.join(dir, `transcriber-2.0.0-rc.1-${suffix}`));
+    for (const file of files) {
+      assert.notEqual(run('create').status, 0);
+      fs.writeFileSync(file, path.basename(file));
+    }
+    const created = run('create');
+    assert.equal(created.status, 0, created.stderr);
+    assert.equal(run().status, 0);
+    assert.notEqual(runScript('desktop_assets.sh', ['2.0.0', platform, dir]).status, 0);
+    for (const file of files) {
+      fs.appendFileSync(file, 'changed');
+      assert.notEqual(run().status, 0);
+      fs.unlinkSync(file);
+      assert.notEqual(run().status, 0);
+      fs.writeFileSync(file, path.basename(file));
+    }
+    assert.equal(run().status, 0);
+    fs.writeFileSync(path.join(dir, '.unexpected'), 'extra');
+    assert.notEqual(run().status, 0);
+  }
 });

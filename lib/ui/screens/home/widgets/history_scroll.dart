@@ -4,9 +4,11 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/fade_edges.dart';
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../state/history_controller.dart';
+import '../../../widgets/hover_group.dart';
 import '../../../widgets/load_failure.dart';
 import '../../../widgets/motion.dart';
 import '../../../widgets/motion_transition.dart';
+import '../../../widgets/selection_track.dart';
 import 'library_loading.dart';
 
 class HistoryScroll extends ConsumerStatefulWidget {
@@ -15,12 +17,14 @@ class HistoryScroll extends ConsumerStatefulWidget {
     required this.slivers,
     required this.strings,
     required this.emptyView,
+    required this.selection,
     this.trailingSpace = 0,
   });
 
   final List<Widget> slivers;
   final AppStrings strings;
   final Widget? emptyView;
+  final ({String? id, bool preview}) selection;
   final double trailingSpace;
 
   @override
@@ -101,10 +105,17 @@ class _HistoryScrollState extends ConsumerState<HistoryScroll> {
             }
             return false;
           },
-          child: CustomScrollView(
-            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            controller: controller,
-            slivers: [...widget.slivers, ..._status(value, feed, history)],
+          child: HoverGroup(
+            child: SelectionTrack(
+              value: widget.selection.id,
+              onCards: true,
+              child: CustomScrollView(
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                controller: controller,
+                slivers: [...widget.slivers, ..._status(value, feed, history)],
+              ),
+            ),
           ),
         );
       },
@@ -133,7 +144,8 @@ class _HistoryScrollState extends ConsumerState<HistoryScroll> {
     final strings = widget.strings;
     final emptyView = widget.emptyView;
     final empty = feed == null || feed.entries.isEmpty;
-    if (value.isLoading || feed?.loadStatus == HistoryLoadStatus.loadingMore) {
+    if ((value.isLoading && !widget.selection.preview) ||
+        feed?.loadStatus == HistoryLoadStatus.loadingMore) {
       if (empty) {
         yield _fill(LibraryLoading(label: strings.historyLoading));
         return;

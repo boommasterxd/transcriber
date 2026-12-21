@@ -4,6 +4,9 @@ inputs:
   prepare-android:
     description: Prepare Gradle and the pinned NDK alongside Flutter on the Android CI runner.
     default: 'false'
+  windows-sdk-cache:
+    description: Restore the exact Windows Flutter SDK cache before installing Flutter.
+    default: 'false'
 outputs:
   flutter-sdk-hit:
     description: Native exact flutter-sdk restore result.
@@ -22,9 +25,15 @@ runs:
         printf 'version=%s\n' "$version" >> "$GITHUB_OUTPUT"
     - uses: ./.github/actions/dependency-cache
       id: flutter-sdk
+      if: runner.os != 'Windows'
       with:
         store: flutter-sdk
         mode: ${{ inputs.prepare-android == 'true' && 'identity' || 'restore' }}
+    - uses: ./.github/actions/dependency-cache
+      id: windows-flutter-sdk
+      if: runner.os == 'Windows' && inputs.windows-sdk-cache == 'true'
+      with:
+        store: flutter-sdk-windows
     - uses: ./.github/actions/dependency-cache
       if: inputs.prepare-android == 'true'
       id: gradle
@@ -50,9 +59,11 @@ runs:
         NDK_PATHS: ${{ steps.ndk.outputs.cache-path }}
     - uses: ./.github/actions/dependency-cache
       id: pub
+      if: runner.os != 'Windows'
       with:
         store: pub
     - name: Discard an incomplete SDK restore
+      if: runner.os != 'Windows'
       shell: bash
       env:
         VERSION: ${{ steps.version.outputs.version }}
@@ -62,6 +73,45 @@ runs:
           echo 'Incomplete Flutter SDK restore; installing a fresh SDK.'
           rm -rf -- "$sdk"
         fi
+    - name: Discard an incomplete Windows SDK restore
+      if: runner.os == 'Windows' && inputs.windows-sdk-cache == 'true'
+      shell: pwsh
+      env:
+        VERSION: ${{ steps.version.outputs.version }}
+        EXACT_HIT: ${{ steps.windows-flutter-sdk.outputs.cache-hit }}
+      run: |
+        $sdk = Join-Path $env:RUNNER_TOOL_CACHE "flutter/$env:VERSION/stable"
+        if (!(Test-Path -LiteralPath $sdk)) { return }
+        $required = @(
+          "flutter/bin/flutter.bat"
+          "flutter/bin/cache/dart-sdk/bin/dart.exe"
+          "flutter/bin/cache/artifacts/engine/windows-x64-release/flutter_windows.dll"
+        )
+        $missing = $required.Where({
+          !(Test-Path -LiteralPath (Join-Path $sdk $_) -PathType Leaf)
+        })
+        if ($env:EXACT_HIT -ne "true" -or $missing.Count -gt 0) {
+          Write-Host "Incomplete Windows Flutter SDK restore; installing a fresh SDK."
+          Remove-Item -LiteralPath $sdk -Recurse -Force
+        }
+    - name: Provide the Flutter ZIP extractor on Windows
+      if: runner.os == 'Windows'
+      shell: bash
+      run: |
+        if command -v unzip >/dev/null; then exit 0; fi
+        command -v 7z.exe
+        # The pinned setup action calls unzip ARCHIVE -d DEST after verifying SHA-256.
+        tools=$(mktemp -d "$RUNNER_TEMP/flutter-zip.XXXXXXXX")
+        cat > "$tools/unzip" <<'SCRIPT'
+        #!/usr/bin/env bash
+        set -eu
+        [[ $# == 3 && $2 == -d ]] || exit 2
+        archive=$(cygpath -aw "$1")
+        target=$(cygpath -aw "$3")
+        MSYS2_ARG_CONV_EXCL='*' exec 7z.exe x -y "-o$target" "$archive"
+        SCRIPT
+        chmod +x "$tools/unzip"
+        cygpath -aw "$tools" >> "$GITHUB_PATH"
     - name: Install Flutter
       uses: flutter-actions/setup-flutter@0e3ac53a5126c46be01612423cf26b5d59018adc # v5.0
       with:

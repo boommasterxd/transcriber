@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Transcriber
+GenericName=Audio Transcription
+GenericName[de]=Audiotranskription
+Comment=Record, transcribe and summarize voice notes
+Comment[de]=Sprachnotizen aufnehmen, transkribieren und zusammenfassen
+Exec=transcriber %f
+Icon=com.transcriber.app
+Terminal=false
+StartupNotify=true
+StartupWMClass=com.transcriber.app
+Categories=AudioVideo;Audio;Recorder;
+MimeType=audio/flac;audio/mpeg;audio/mp4;audio/ogg;audio/opus;audio/wav;audio/webm;audio/x-flac;audio/x-m4a;audio/x-wav;

@@ -1,53 +1,60 @@
-# Provider Key Setup
+# Connect OpenAI or Google Gemini
 
-Transcriber uses personal provider credentials. A ChatGPT or Gemini consumer subscription is not the same as API access, and provider billing is independent.
+An **API key** is a private code that lets Transcriber use your provider account. One key is enough. The provider may charge for each request. Keep your key out of messages, screenshots and bug reports.
 
-On first launch, expand a provider on **Connect a provider**. Later, open **Settings → Providers & API keys**. One key per provider covers all the tasks you assign to it. Connect both providers only if you want to use both.
+[Get an OpenAI key](#openai) · [Get a Google Gemini key](#google-gemini) · [Check what gets sent](#data-transfer)
+
+## Connect a provider
+
+1. On **Connect a provider**, select the provider that issued your key. Already set up? Go to **Settings → Providers & API keys**.
+2. Paste the key into **API key** and choose **Connect**. The **?** button opens instructions for that provider.
+3. Choose **Next** or open **Settings → Model selection**. Under **Speech to text**, select who receives your audio. Leave **Summary** on if you want an overview and to-dos. You can choose a different provider for summaries.
+
+<p align="center">
+  <img src="assets/connect.png" width="36%" alt="Connect a provider with the empty API key field and its help button">
+  <img src="assets/models.png" width="36%" alt="Model selection with separate provider choices for Speech to text and Summary">
+</p>
 
 ## OpenAI
 
-Transcriber makes direct API requests from the Android app with your personal OpenAI key. OpenAI recommends keeping keys on a backend because a compromised client can expose the key and allow charges or account access under your credentials. If you choose to connect OpenAI, use a dedicated project key with the narrowest available permissions and set spending controls before connecting it. See [OpenAI's API key safety guidance](https://help.openai.com/en/articles/5112595-best-practices-for-api-key-safety).
+1. Check [API billing](https://help.openai.com/en/articles/8156019). App subscriptions and API usage are billed separately.
+2. Open [API keys](https://platform.openai.com/api-keys). Create a separate key for Transcriber. Allow model listing and audio transcription, plus text generation if you use summaries or AI editing.
+3. [Copy the key](https://help.openai.com/en/articles/4936850-where-do-i-find-my-openai-api-key) when it appears and [connect it in Transcriber](#connect-a-provider). You may only see the full key once.
 
-1. Sign in to the [OpenAI Platform](https://platform.openai.com/).
-2. Review API billing and set an appropriate project budget or usage limit.
-3. Open [API keys](https://platform.openai.com/api-keys).
-4. Create a secret project key with the minimum permissions available for model listing, transcription, and summary requests.
-5. Copy the secret immediately. OpenAI may not display it again.
-6. In Transcriber, expand **OpenAI**, paste the key and tap **Connect**.
-7. Tap **Next** during setup, or open **Settings → Model selection** later. [Choose which tasks use this provider](using-transcriber.md#choose-what-gets-sent).
-
-OpenAI API usage and ChatGPT subscriptions are billed separately. Never send the key through chat, email, screenshots, logs, or issue reports.
-
-See the [OpenAI API quickstart](https://developers.openai.com/api/docs/quickstart) and [`gpt-transcribe` documentation](https://developers.openai.com/api/docs/models/gpt-transcribe).
+Transcriber connects directly from your device and stores the key in secure device storage. A compromised device could still expose it. Review [OpenAI’s key safety guidance](https://help.openai.com/en/articles/5112595-best-practices-for-api-key-safety) before saving a key.
 
 ## Google Gemini
 
-Google limits Gemini API use to people aged 18 or older and to professional or business purposes. For API clients offered in the EEA, Switzerland or the United Kingdom, Google requires Paid Services. For Gemini API usage, connect a Google Cloud project with active Cloud Billing. See the [Gemini API terms](https://aistudio.google.com/docs/terms).
+Check the [Gemini API terms](https://ai.google.dev/gemini-api/terms) first. Google limits use to adults aged 18 or older for professional or business purposes. It requires paid services for API clients offered in the European Economic Area, Switzerland or the United Kingdom.
 
-1. Open [Google AI Studio API keys](https://aistudio.google.com/app/apikey).
-2. Select or create the Google Cloud project that should own usage and billing.
-3. Create a Gemini API key. AI Studio creates an authorization key restricted to the Gemini API by default.
-4. Review project quotas and billing, then copy the key.
-5. In Transcriber, expand **Google Gemini**, paste the key and tap **Connect**.
-6. Tap **Next** during setup, or open **Settings → Model selection** later. [Choose which tasks use this provider](using-transcriber.md#choose-what-gets-sent).
+1. Open [Google AI Studio](https://aistudio.google.com/app/apikey). Select or create a project. Check its billing and usage limits.
+2. Create a key for Transcriber and restrict it to the Gemini API. Google rejects unrestricted standard keys. [Google’s key setup guide](https://ai.google.dev/gemini-api/docs/api-key) explains how to update an older key.
+3. Copy the key and [connect it in Transcriber](#connect-a-provider).
 
-Gemini API rejects unrestricted standard keys. For a standard key used only with Gemini, find the key in AI Studio and choose **Add restrictions**, then **Restrict to Gemini API only**. If other services use the same key, create a separate authorization key for Transcriber. Use **Replace** in Transcriber and confirm the new key works. See [Google's key restriction instructions](https://aistudio.google.com/docs/api-key#secure-unrestricted-keys).
+For unpaid services, Google may use submissions to improve products and have people review them. Keep sensitive and confidential information out of those services.
 
-Official references: [Gemini API keys](https://ai.google.dev/gemini-api/docs/api-key), [Gemini libraries](https://ai.google.dev/gemini-api/docs/libraries), and [Gemini transcription](https://ai.google.dev/gemini-api/docs/transcribe).
+## Data transfer
+
+| When you use… | Your chosen provider receives… |
+| --- | --- |
+| Recording or dictation | Audio and supported dictionary hints. Live audio goes to the provider as you record. Otherwise it is sent when you finish. |
+| Import, Open with or Share | The audio and supported hints as soon as the file opens. A recovered Android selection waits for confirmation. |
+| [AI editing](using-transcriber.md#choose-how-to-clean-up-speech) | Text and dictionary entries, even if summaries are off. Auto and Off skip this extra request. |
+| Summary | The transcript, automatically when enabled or when you request a summary. Dictation creates no summary. |
+
+Cancelling cannot recall data already sent. Charges and retention depend on your account. AI editing may use several requests. [Higher speeds](using-transcriber.md#choose-a-processing-speed) can cost more. Read the [privacy policy](privacy-policy-en.md) before sending private audio.
+
+## If connection fails
+
+| Problem | What to try |
+| --- | --- |
+| Key rejected | Check the provider, copy the full key again and review its permissions. |
+| Model missing | Choose **Refresh models** in the picker. Check your project’s access. |
+| Test passes but transcription fails | Check your connection, billing, usage limits and [file size](using-transcriber.md#import-an-audio-file). |
+| Secure storage unavailable on Linux | Unlock the desktop keyring and choose **Retry**. |
 
 ## Rotate or revoke a key
 
-Under **Settings → Providers & API keys**, use **Test** to recheck a key or **Replace** to validate a new one before overwriting it. **Disconnect** removes the locally stored key. To invalidate it for API requests, revoke it in the provider's key console. If you think someone has obtained your key, revoke it immediately and review your provider usage. For regular rotation, connect and test a replacement before revoking the previous key.
+Under **Settings → Providers & API keys**, open your provider. **Test** checks the saved key. While editing, use **Replace** to verify and save the new key. If that fails, the saved key stays in use. **Disconnect** removes it from this device only.
 
-## Data Transfer
-
-Open **Settings → Model selection** to check which provider handles each step. Each request uses the key for the provider on that row.
-
-| Task | What the provider receives | When |
-| --- | --- | --- |
-| Speech to text | Audio and, on supported models, dictionary hints | When you tap **Transcribe**, select a file, open audio or share it to Transcriber. A recovered file selection requires confirmation. |
-| Keyboard or pill | Audio and supported dictionary hints, using the speech-to-text provider | Live as you speak or after recording ends, as shown in [dictation settings](using-transcriber.md#dictate-into-another-app). |
-| AI editing | Recognized text and dictionary entries | Before summarization or insertion, potentially in several requests during live dictation. |
-| Summary | Transcript text | Automatically when enabled for a recording or file, or when you request a summary for a note. Dictation never generates a summary. |
-
-Choosing **AI editing** for either input group enables the [cleanup model picker](using-transcriber.md#choose-how-to-clean-up-speech). You can use another connected provider even if summaries are off. Provider retention and charges depend on your account. Check [processing speed](using-transcriber.md#choose-a-processing-speed) before choosing a paid option.
+If a key may have leaked, revoke it on the provider’s site immediately. Review usage and create a replacement.

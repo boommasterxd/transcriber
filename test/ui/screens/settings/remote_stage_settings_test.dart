@@ -119,8 +119,10 @@ Future<void> _confirmCleanupProvider(
   );
   await repo.saveSpeechPreferences(
     SpeechPreferences(
-      recordings: dictation ? CleanupMode.off : CleanupMode.advanced,
-      dictation: dictation ? CleanupMode.advanced : CleanupMode.automatic,
+      cleanup: CleanupModes(
+        recordings: dictation ? CleanupMode.off : CleanupMode.advanced,
+        dictation: dictation ? CleanupMode.advanced : CleanupMode.automatic,
+      ),
       editor: _initial,
     ),
   );

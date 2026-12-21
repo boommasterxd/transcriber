@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -6,6 +8,7 @@ import 'package:transcriber/data/models/processing_speed.dart';
 import 'package:transcriber/data/models/remote_provider.dart';
 import 'package:transcriber/data/models/speech_preferences.dart';
 import 'package:transcriber/data/repositories/settings_repository.dart';
+import 'package:transcriber/services/share/dictionary_file.dart';
 import 'package:transcriber/state/connections_controller.dart';
 import 'package:transcriber/state/providers.dart';
 import 'package:transcriber/state/speech_preferences_controller.dart';
@@ -39,12 +42,17 @@ void main() {
   });
 
   test(
+    'editing the format preserves earlier live restrictions across providers',
+    () => _checkLiveOptOut(repo, scope, defaults),
+  );
+
+  test(
     'persists 200 unique spellings and rejects invalid imports atomically',
     () => _checkDictionaryEdits(repo, writer),
   );
 
   test(
-    'AI editing offers the summary default until a model is chosen',
+    'AI editing keeps its own defaults until a model is chosen',
     () => _checkEditorDefaults(defaults),
   );
 
@@ -55,7 +63,7 @@ void main() {
       const editor = (provider: RemoteProviderId.openai, modelId: 'gpt-6-luna');
       final revision = connections.catalogRevision(editor.provider);
 
-      expect(defaults.recordings, CleanupMode.off);
+      expect(defaults.recordings, CleanupMode.automatic);
       expect(defaults.dictation, CleanupMode.automatic);
       expect(await writer.setEditor(editor, revision), isFalse);
       expect(await writer.select(CleanupMode.advanced), isFalse);
@@ -86,6 +94,7 @@ void main() {
         ProcessingSpeed.fast,
       );
       expect(await writer.select(CleanupMode.off), isTrue);
+      expect((await repo.speechPreferences()).recordings, CleanupMode.off);
       expect(await writer.setEditor(editor, revision), isFalse);
       expect(
         await writer.setSpeed(
@@ -105,11 +114,13 @@ void main() {
 }
 
 void _checkEditorDefaults(SpeechPreferences defaults) {
-  final settings = AppSettings.initial();
   for (final provider in RemoteProviderId.values) {
     expect(defaults.selection(provider), (
       provider: provider,
-      modelId: settings.summaryModelId(provider),
+      modelId: switch (provider) {
+        RemoteProviderId.google => 'gemini-4-hydrogen',
+        RemoteProviderId.openai => 'gpt-6-luna',
+      },
     ));
   }
   const saved = (
@@ -123,6 +134,10 @@ void _checkEditorDefaults(SpeechPreferences defaults) {
 }
 
 void _checkLegacyApproval() {
+  expect(
+    SpeechPreferences.decode('{"words":[],"format":"other"}').format,
+    TranscriptFormat.standard,
+  );
   final legacy = SpeechPreferences.decode(
     '{"words":[],"recordings":"advanced","recordingEditor":"gpt-5.6-luna"}',
   );
@@ -137,6 +152,7 @@ void _checkLegacyApproval() {
   final dictation = SpeechPreferences.decode(
     '{"words":[],"dictation":"advanced","dictationEditor":"gemini-3.8-flash"}',
   );
+  expect(dictation.recordings, CleanupMode.automatic);
   expect(
     dictation.forProvider(RemoteProviderId.google).dictation,
     CleanupMode.advanced,
@@ -151,17 +167,80 @@ Future<void> _checkDictionaryEdits(
   SettingsRepository repo,
   SpeechPreferencesController writer,
 ) async {
-  final batch = List.generate(199, (index) => 'Name $index');
+  final batch = [
+    'Berlin, Mitte',
+    'A;B',
+    'Say "hi"',
+    ...List.generate(196, (i) => 'Name $i'),
+  ];
   expect(await writer.changeWord(next: 'Good\n<invalid>'), isFalse);
   expect(await writer.changeWord(next: batch.join('\r\n')), isTrue);
-  expect(await writer.changeWord(next: 'Lübeck\nlübeck\nName 1'), isTrue);
+  final current = await repo.speechPreferences();
+  for (final (source, error) in [
+    ('Lübeck,<invalid>', DictionaryFileError.invalidTerm),
+    ('Lübeck,"unfinished', DictionaryFileError.unreadable),
+    ('Lübeck,London', DictionaryFileError.full),
+  ]) {
+    expect(
+      () => DictionaryFile.preview(utf8.encode(source), current),
+      throwsA(error),
+    );
+  }
+  final preview = DictionaryFile.preview(
+    utf8.encode('\ufeffLübeck;lübeck\r\nName 1\t"Berlin, Mitte"'),
+    current,
+  );
+  expect(preview.duplicates, 3);
+  expect(preview.added, ['Lübeck']);
+  expect(await writer.changeWord(next: preview.added.join('\n')), isTrue);
   expect(await writer.changeWord(next: 'Overflow'), isFalse);
   expect(await writer.changeWord(previous: 'Lübeck', next: 'Name 1'), isFalse);
   final saved = await repo.speechPreferences();
   expect(saved.words, ['Lübeck', ...batch]);
+  for (final csv in [false, true]) {
+    final copy = DictionaryFile.encode(saved.words, csv: csv);
+    final restored = DictionaryFile.preview(
+      utf8.encode(copy),
+      const SpeechPreferences(),
+    );
+    expect(restored.added, saved.words);
+  }
   expect(
     await writer.changeWord(previous: 'Lübeck', next: 'Schleswig'),
     isTrue,
   );
   expect((await repo.speechPreferences()).words.first, 'Schleswig');
+}
+
+Future<void> _checkLiveOptOut(
+  SettingsRepository repo,
+  ProviderContainer scope,
+  SpeechPreferences defaults,
+) async {
+  final settings = AppSettings.initial();
+  final provider = settings.asrProvider;
+  final selected = (provider: provider, modelId: settings.asrModelId(provider));
+  final withoutSetup = await repo.speechPreferences();
+  expect(withoutSetup.recordings, CleanupMode.automatic);
+  expect(withoutSetup.streamsRecording(selected), isFalse);
+  expect(defaults.streamsRecording(selected), isTrue);
+  expect(defaults.format, TranscriptFormat.standard);
+  await repo.saveSpeechPreferences(withoutSetup);
+  scope.invalidate(speechPreferencesProvider);
+  await scope.read(speechPreferencesProvider.future);
+  final writer = scope.read(speechPreferencesProvider.notifier);
+  final change = writer.setFormat(TranscriptFormat.structured);
+  expect(await writer.finishSetup(), isTrue);
+  expect(await change, isTrue);
+  final stored = await repo.setupSpeechPreferences();
+  expect(stored.format, TranscriptFormat.structured);
+  for (final item in RemoteProviderId.values) {
+    expect(
+      stored.streamsRecording((
+        provider: item,
+        modelId: settings.asrModelId(item),
+      )),
+      isFalse,
+    );
+  }
 }

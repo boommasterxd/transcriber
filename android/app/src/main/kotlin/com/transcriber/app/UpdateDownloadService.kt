@@ -56,7 +56,7 @@ class UpdateDownloadService : Service() {
         .setContentText(if (job.percent == 0) null else getString(R.string.update_progress, job.percent))
         .setCategory(Notification.CATEGORY_PROGRESS)
         .setShowWhen(false)
-        .setSmallIcon(android.R.drawable.stat_sys_download)
+        .setSmallIcon(R.drawable.ic_download)
         .setOnlyAlertOnce(true)
         .setOngoing(true)
         .setProgress(FULL_PROGRESS, job.percent, job.percent == 0)

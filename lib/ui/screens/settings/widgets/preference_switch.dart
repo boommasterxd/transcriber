@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../widgets/app_switch.dart';
 import '../../../widgets/motion.dart';
 import '../../../widgets/reserved_space.dart';
+import '../../../widgets/preference_layout.dart';
 
 /// Keep the same line breaks while a local preference is being read.
 class PreferenceSwitch extends StatelessWidget {
@@ -24,14 +25,10 @@ class PreferenceSwitch extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final selected = value;
-    final contentPadding = subtitle == null
-        ? null
-        : const EdgeInsets.symmetric(horizontal: 18, vertical: 6);
     if (selected == null) {
       return ListTile(
         title: title,
-        subtitle: subtitle,
-        contentPadding: contentPadding,
+        subtitle: PreferenceLayout.caption(subtitle),
         trailing: ReservedSpace(
           sample: const AppSwitch(value: false, onChanged: null, inTile: true),
           child: BusyDots(label: loadingLabel),
@@ -41,7 +38,6 @@ class PreferenceSwitch extends StatelessWidget {
     return AppSwitchTile(
       title: title,
       subtitle: subtitle,
-      contentPadding: contentPadding,
       value: selected,
       onChanged: onChanged,
     );

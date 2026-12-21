@@ -175,6 +175,12 @@ function affectsEditionChecks(path) {
 }
 
 function appChecksForPath(path) {
+  if (path.startsWith('test/desktop/') || path.startsWith('tool/desktop/')) {
+    return ['dart', 'build'];
+  }
+  if (isDesktopNativePath(path)) {
+    return ['dart', 'build'];
+  }
   // Native entrypoints, channel payloads, and picker and dictation journeys require Android.
   if (
     /^lib\/ui\/(?:keyboard|screens\/share)\/.+\.dart$/.test(path) ||
@@ -210,6 +216,16 @@ function appChecksForPath(path) {
     return ['dart', 'build'];
   }
   return CHECKS;
+}
+
+function isDesktopNativePath(path) {
+  return (
+    /^(?:(?:linux|windows)\/runner|desktop|test\/(?:linux|windows))\/[\w.-]+\.(?:cc|cpp|h)$/.test(path) ||
+    /^(?:(?:linux|windows)(?:\/runner)?|test\/windows)\/CMakeLists\.txt$/.test(path) ||
+    /^windows\/runner\/(?:Runner\.rc|runner\.exe\.manifest|resources\/[\w.-]+\.ico)$/.test(path) ||
+    path === 'linux/com.transcriber.app.desktop' ||
+    path === 'test/linux/editor_session.sh'
+  );
 }
 
 function nativeChecksForPath(path) {
@@ -320,19 +336,23 @@ function detectDocsOnly(...arguments_) {
 }
 
 function createChangePlan(event, baseSha, headSha, cwd = process.cwd()) {
-  const mergeSha = childProcess
-    .execFileSync('git', ['rev-parse', 'HEAD'], {
+  const [mergeSha, parents = ''] = childProcess
+    .execFileSync('git', ['show', '-s', '--no-show-signature', '--format=%H%n%P', 'HEAD'], {
       cwd,
       encoding: 'utf8',
       timeout: 5000,
       maxBuffer: 1024,
       stdio: ['ignore', 'pipe', 'pipe'],
     })
-    .trim();
+    .trim()
+    .split('\n');
   const base = event === 'workflow_dispatch' ? mergeSha : baseSha;
   const head = event === 'workflow_dispatch' ? mergeSha : headSha;
   if (![base, head, mergeSha].every(isCommitSha)) {
     throw new Error('The CI plan requires valid base, head and checkout revisions.');
+  }
+  if (event === 'pull_request' && parents !== `${base} ${head}`) {
+    throw new Error('The pull request checkout must be the merge of the event base and head in that order.');
   }
   return {
     ...detectChangeScope(event, base, head, cwd),

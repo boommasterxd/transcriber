@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/theme/app_theme.dart';
+import '../state/recording_controller.dart';
 import 'navigation_routes.dart';
 import 'processing_navigation.dart';
 import 'route_motion.dart';
@@ -35,7 +36,15 @@ class AppNavigator {
     BuildContext context,
     RecordOrigin origin, {
     RecordHandoff? fromHold,
-  }) => Navigator.of(context).push(_RecordRoute(context, origin, fromHold));
+    RecordingController? capture,
+  }) {
+    final launch = capture == null ? null : RecordingLaunch(capture);
+    final route = _RecordRoute(context, origin, fromHold, launch);
+    final popped = Navigator.of(context).push(route);
+    if (launch == null || !route.isCurrent) return popped;
+    launch.begin();
+    return popped.whenComplete(launch.cancelIfUnclaimed);
+  }
 
   static Future<void> openDetail(
     BuildContext context,
@@ -45,6 +54,7 @@ class AppNavigator {
     fadeSlideRoute(
       context,
       TranscriptDetailScreen(noteId: noteId, initialTitle: title),
+      readerPane: true,
     ),
   );
 
@@ -64,19 +74,24 @@ class AppNavigator {
 /// A quick release continues from the preview's current frame. The route
 /// still owns a full reverse animation when the recording is dismissed.
 class _RecordRoute extends PageRouteBuilder<void> {
-  _RecordRoute(BuildContext context, this.origin, this.hold)
-    : super(
+  _RecordRoute(
+    BuildContext context,
+    this.origin,
+    this.hold,
+    RecordingLaunch? launch,
+  ) : super(
         opaque: !origin.split,
         transitionDuration: origin.duration(context),
         reverseTransitionDuration: AppTheme.motion(
           context,
-          origin.split ? 265 : 315,
+          origin.split ? AppMotion.pageExit : AppMotion.sheetExit,
         ),
         pageBuilder: (_, animation, _) => RecordScreen(
           key: hold?.key,
           origin: origin,
           animation: animation,
           slide: hold?.release,
+          launch: launch,
         ),
       );
 

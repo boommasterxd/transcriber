@@ -1,14 +1,18 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/theme/hover_icon.dart';
 import '../../../../core/toast.dart';
 import '../../../../services/dictation/dictation_platform.dart';
 import '../../../widgets/app_switch.dart';
 import '../../../widgets/motion_transition.dart';
 import '../../../widgets/state_message.dart';
+import '../../../widgets/preference_layout.dart';
 import 'keyboard_setup_action.dart';
+import 'settings_rows.dart';
 
 /// Accessibility is a separate, explicit grant exclusive to the floating pill.
 class PillSetup extends StatefulWidget {
@@ -17,14 +21,14 @@ class PillSetup extends StatefulWidget {
     required this.platform,
     required this.strings,
     required this.status,
-    required this.microphone,
+    required this.step,
     required this.refresh,
   });
 
   final AppStrings strings;
   final KeyboardSettingsPlatform platform;
   final KeyboardStatus status;
-  final bool microphone;
+  final ({int number, bool ready}) step;
   final VoidCallback refresh;
 
   @override
@@ -86,11 +90,10 @@ class _PillSetupState extends State<PillSetup> {
   Widget build(BuildContext context) {
     final strings = widget.strings;
     final enabled = widget.status.pill == true;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    return SettingsRows.embedded(
       children: [
         KeyboardSetupAction(
-          number: 2,
+          number: widget.step.number,
           done: enabled,
           label: enabled ? strings.pillEnable : strings.pillService,
           trailing: enabled
@@ -102,30 +105,30 @@ class _PillSetupState extends State<PillSetup> {
                   ),
                 )
               : null,
-          action: enabled || !widget.microphone
+          action: enabled || !widget.step.ready
               ? null
               : (
                   title: strings.pillServiceOpen,
-                  icon: Icons.open_in_new_rounded,
+                  icon: AppIcons.externalLink,
                   invoke: _pending ? null : () => _toggle(true),
                   instructions: _instructions(context, strings),
                 ),
         ),
         if (enabled) _positions(strings),
-        if (!enabled && widget.microphone) _help(context, strings),
+        if (!enabled && widget.step.ready) _help(context, strings),
       ],
     );
   }
 
   Widget _positions(AppStrings strings) {
     final presets = [
-      (strings.pillLeft, Icons.align_horizontal_left_rounded),
-      (strings.pillMiddle, Icons.align_horizontal_center_rounded),
-      (strings.pillRight, Icons.align_horizontal_right_rounded),
-      (strings.pillReset, Icons.restart_alt_rounded),
+      (strings.pillLeft, AppIcons.alignHorizontalJustifyStart),
+      (strings.pillMiddle, AppIcons.alignHorizontalJustifyCenter),
+      (strings.pillRight, AppIcons.alignHorizontalJustifyEnd),
+      (strings.pillReset, AppIcons.rotateCcw),
     ];
     return Padding(
-      padding: const EdgeInsets.fromLTRB(18, 0, 12, 6),
+      padding: PreferenceLayout.actionPadding.copyWith(top: 8, bottom: 8),
       child: Wrap(
         alignment: WrapAlignment.spaceBetween,
         crossAxisAlignment: WrapCrossAlignment.center,
@@ -136,7 +139,7 @@ class _PillSetupState extends State<PillSetup> {
               for (final (i, preset) in presets.indexed)
                 IconButton(
                   tooltip: preset.$1,
-                  icon: Icon(preset.$2, size: 21),
+                  icon: MotionIcon(preset.$2, size: 21),
                   onPressed: () => _position(i),
                 ),
             ],
@@ -155,7 +158,7 @@ class _PillSetupState extends State<PillSetup> {
     }
     if (!mounted) return;
     showAppToast(
-      saved ? widget.strings.pillMoved : widget.strings.permissionChangeFailed,
+      saved ? widget.strings.pillMoved : widget.strings.pillMoveFailed,
       isError: !saved,
       messenger: ScaffoldMessenger.of(context),
     );
@@ -176,31 +179,30 @@ class _PillSetupState extends State<PillSetup> {
       const SizedBox(height: 12),
       _direction(
         context,
-        Icons.accessibility_new_rounded,
+        AppIcons.accessibility,
         strings.pillLocation(widget.status.pillLabel),
       ),
       const SizedBox(height: 10),
-      _direction(context, Icons.toggle_on_outlined, strings.pillConfirm),
+      _direction(context, AppIcons.toggleRight, strings.pillConfirm),
     ],
   );
 
   Widget _direction(BuildContext context, IconData icon, String text) => Row(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Icon(icon, size: 20, color: context.palette.accentDeep),
+      MotionIcon(icon, size: 20, color: context.palette.accentDeep),
       const SizedBox(width: 10),
       Expanded(child: Text(text)),
     ],
   );
 
   Widget _help(BuildContext context, AppStrings strings) => ExpansionTile(
+    trailing: const PreferenceChevron(),
     expansionAnimationStyle: AppTheme.expansionMotion(context),
     title: Text(
       strings.pillBlocked,
       style: Theme.of(context).textTheme.titleSmall,
     ),
-    shape: const Border(),
-    collapsedShape: const Border(),
     childrenPadding: const EdgeInsets.fromLTRB(18, 0, 18, 6),
     children: [
       Text(
