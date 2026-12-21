@@ -24,21 +24,18 @@ env:
   RELEASE_VERSION: ${{ inputs.version }}
 
 jobs:
-  android:
-    name: Build unsigned Android APK (${{ matrix.edition }})
-    strategy:
-      matrix:
-        edition: [standard, full]
+  prepare:
+    name: Verify release source and version
     # GitHub keeps the original actor on reruns, so also check who requested the rerun.
     if: &owner_dispatch >-
       github.repository == 'boommasterxd/transcriber' &&
       github.actor_id == '62777283' &&
       github.triggering_actor == 'boommasterxd'
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 5
     outputs:
       version: ${{ steps.ver.outputs.version }}
-      commit: ${{ steps.ver.outputs.commit }}
+      build-number: ${{ steps.ver.outputs.build-number }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -53,13 +50,30 @@ jobs:
       - name: Resolve version
         id: ver
         run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           version=$(bash tool/package/version.sh)
           build_number=$(bash tool/package/android_release_version_code.sh "$GITHUB_RUN_NUMBER")
           {
             echo "version=$version"
             echo "build-number=$build_number"
-            echo "commit=$(git rev-parse HEAD)"
           } >> "$GITHUB_OUTPUT"
+
+  android:
+    name: Build unsigned Android APK (${{ matrix.edition }})
+    needs: prepare
+    if: *owner_dispatch
+    strategy:
+      matrix:
+        edition: [standard, full]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      BUILD_VERSION: ${{ needs.prepare.outputs.version }}
+      BUILD_NUMBER: ${{ needs.prepare.outputs.build-number }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Java
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -72,9 +86,6 @@ jobs:
         uses: ./.github/actions/setup-flutter
 
       - name: Stamp version into pubspec
-        env:
-          BUILD_VERSION: ${{ steps.ver.outputs.version }}
-          BUILD_NUMBER: ${{ steps.ver.outputs.build-number }}
         run: bash tool/package/stamp_version.sh "$BUILD_VERSION" "$BUILD_NUMBER"
 
       - name: Restore shared Gradle dependencies
@@ -86,9 +97,6 @@ jobs:
         uses: ./.github/actions/setup-android-ndk
 
       - name: Build
-        env:
-          BUILD_VERSION: ${{ steps.ver.outputs.version }}
-          BUILD_NUMBER: ${{ steps.ver.outputs.build-number }}
         run: |
           flutter pub get --enforce-lockfile
           bash tool/ci/retry-gradle-download.sh flutter build apk --release --dart-define=STANDARD_EDITION=${{ matrix.edition == 'standard' }} \
@@ -104,15 +112,15 @@ jobs:
           retention-days: 3
 
   desktop:
-    needs: android
+    needs: prepare
     if: *owner_dispatch
     uses: ./.github/workflows/desktop.yml
     with:
-      version: ${{ needs.android.outputs.version }}
+      version: ${{ needs.prepare.outputs.version }}
 
   sign:
     name: Sign Android APK
-    needs: android
+    needs: [prepare, android]
     if: *owner_dispatch
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -120,7 +128,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.android.outputs.commit }}
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -135,7 +142,7 @@ jobs:
           check-latest: true
       - name: Sign and verify APK
         env:
-          BUILD_VERSION: ${{ needs.android.outputs.version }}
+          BUILD_VERSION: ${{ needs.prepare.outputs.version }}
           RELEASE_SIGNER_SHA256: b7577635cc8d1a994551ab4849dfaf155a0e02ab81caf731adbc51996bced005
           RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
           RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
@@ -161,10 +168,10 @@ jobs:
 
   release:
     name: Publish GitHub Release
-    needs: [android, sign, desktop]
+    needs: [prepare, android, sign, desktop]
     if: *owner_dispatch
     concurrency:
-      group: release-${{ needs.android.outputs.version }}
+      group: release-${{ needs.prepare.outputs.version }}
       cancel-in-progress: false
     runs-on: ubuntu-slim
     timeout-minutes: 10
@@ -175,7 +182,6 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.android.outputs.commit }}
           persist-credentials: false
 
       - name: Download signed release artifact
@@ -186,7 +192,7 @@ jobs:
 
       - name: Verify exact release assets
         env:
-          BUILD_VERSION: ${{ needs.android.outputs.version }}
+          BUILD_VERSION: ${{ needs.prepare.outputs.version }}
         run: bash tool/package/verify_release_assets.sh "$BUILD_VERSION" dist
 
       - name: Download desktop packages
@@ -197,7 +203,7 @@ jobs:
 
       - name: Verify the exact desktop release sets
         env:
-          BUILD_VERSION: ${{ needs.android.outputs.version }}
+          BUILD_VERSION: ${{ needs.prepare.outputs.version }}
           LINUX_RESULT: ${{ needs.desktop.outputs.linux }}
           WINDOWS_RESULT: ${{ needs.desktop.outputs.windows }}
         run: |
@@ -209,8 +215,8 @@ jobs:
       - name: Verify release tag and workflow files
         id: tag
         env:
-          BUILD_VERSION: ${{ needs.android.outputs.version }}
-          BUILT_COMMIT: ${{ needs.android.outputs.commit }}
+          BUILD_VERSION: ${{ needs.prepare.outputs.version }}
+          BUILT_COMMIT: ${{ github.sha }}
         run: |
           tag=$(bash tool/package/verify_release_tag.sh "$BUILD_VERSION" "$BUILT_COMMIT")
           echo "name=$tag" >> "$GITHUB_OUTPUT"
@@ -219,8 +225,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.tag.outputs.name }}
-          BUILT_COMMIT: ${{ needs.android.outputs.commit }}
-          BUILD_VERSION: ${{ needs.android.outputs.version }}
+          BUILT_COMMIT: ${{ github.sha }}
+          BUILD_VERSION: ${{ needs.prepare.outputs.version }}
         run: |
           # With assets, gh creates a draft and publishes only after all uploads.
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TAG" \

@@ -217,7 +217,7 @@ Force a summary failure after successful transcription and verify that the regul
 
 ### Signing prerequisites
 
-The [Release workflow](../.github/workflows/release.yml) builds Standard and Full in parallel, signs both in `release-signing`, and publishes them with the desktop assets in `release`. Desktop builds run with read-only repository permissions and require no Windows signing secret. Configure both GitHub environments to accept only the `main` branch. Keep repository write access exclusive to the owner so GitHub restricts manual workflow dispatch and direct release creation to that account. With this access policy, configure both environments without required reviewers so signing and publication proceed automatically. Store the established Android signing key only in the `release-signing` environment using these secrets.
+The [Release workflow](../.github/workflows/release.yml) checks the source and version once, then schedules Android Standard, Android Full, Linux and Windows in parallel. Signing in `release-signing` waits for both Android builds. Publication in `release` requires both signed APKs and both desktop packages. Desktop builds run with read-only repository permissions and require no Windows signing secret. Configure both GitHub environments to accept only the `main` branch. Keep repository write access exclusive to the owner so GitHub restricts manual workflow dispatch and direct release creation to that account. With this access policy, configure both environments without required reviewers so signing and publication proceed automatically. Store the established Android signing key only in the `release-signing` environment using these secrets.
 
 | Secret | Value |
 |---|---|
