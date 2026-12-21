@@ -13,8 +13,9 @@ const scripts = path.resolve(__dirname, '../../../tool/package');
 test('APK build, signing and publication jobs require the owner on dispatch and reruns', () => {
   for (const file of ['release.yml', 'build-apk.yml']) {
     const workflow = fs.readFileSync(path.join(__dirname, '../../../.github/workflows', file), 'utf8');
-    const [buildJob] = workflow.split('\n  android:\n')[1].split(/^ {2}\S/m);
-    const condition = buildJob.match(/^ {4}if: (?:&owner_dispatch )?>-\n(?<condition>(?: {6}.+\n)+)/m)?.groups
+    const entry = file === 'release.yml' ? 'prepare' : 'android';
+    const [entryJob] = workflow.split(`\n  ${entry}:\n`)[1].split(/^ {2}\S/m);
+    const condition = entryJob.match(/^ {4}if: (?:&owner_dispatch )?>-\n(?<condition>(?: {6}.+\n)+)/m)?.groups
       .condition;
     assert.equal(
       condition?.trim().split(/\n\s+/).join(' '),
@@ -27,9 +28,9 @@ test('APK build, signing and publication jobs require the owner on dispatch and 
     );
     if (file === 'build-apk.yml') {
       const [, signer] = workflow.split('\n  sign:\n');
-      assert.doesNotMatch(buildJob, /secrets\.|release-signing/);
+      assert.doesNotMatch(entryJob, /secrets\.|release-signing/);
       assert.ok(
-        buildJob.includes("inputs.sign_47677ed && '47677edcd7f40f547da7a8f75d5a2ddafd29a38c' || github.sha"),
+        entryJob.includes("inputs.sign_47677ed && '47677edcd7f40f547da7a8f75d5a2ddafd29a38c' || github.sha"),
       );
       assert.ok(signer.includes(condition));
       assert.match(
@@ -39,8 +40,8 @@ test('APK build, signing and publication jobs require the owner on dispatch and 
       assert.match(signer, /^ {4}environment: release-signing$/m);
     }
     if (file === 'release.yml') {
-      assert.match(buildJob, /^ {4}if: &owner_dispatch >-$/m);
-      for (const job of ['desktop', 'sign', 'release']) {
+      assert.match(entryJob, /^ {4}if: &owner_dispatch >-$/m);
+      for (const job of ['android', 'desktop', 'sign', 'release']) {
         const [jobSource] = workflow.split(`\n  ${job}:\n`)[1].split(/^ {2}\S/m);
         assert.match(jobSource, /^ {4}if: \*owner_dispatch$/m, job);
       }
