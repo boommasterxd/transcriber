@@ -107,11 +107,9 @@ TrayIcon::Action TrayIcon::Menu(POINT position) const {
 
 TrayIcon::Action TrayIcon::Message(UINT message, WPARAM wparam, LPARAM lparam) {
   if (taskbar_created_ && message == taskbar_created_ && !open_.empty()) {
-    // Explorer has restarted. Never strand a hidden app without its icon.
+    // Explorer can restart during resume. Only restore the icon.
     Remove();
     Install();
-    if (!installed_ && !IsWindowVisible(window_))
-      ShowWindow(window_, SW_SHOWMINNOACTIVE);
     return Action::kHandled;
   }
   if (message != kNotify || !installed_) return Action::kIgnore;
