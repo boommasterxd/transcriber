@@ -3,6 +3,16 @@ part of 'dictation_controller.dart';
 enum _SessionEnd { committed, failed, discarded }
 
 extension _DictationSession on DictationController {
+  bool _ownsSession(String sessionId, int generation) =>
+      generation == _sessionGeneration &&
+      _sessionCleanup == null &&
+      _state.isActive &&
+      _isCurrent(sessionId);
+
+  bool _canChangePause(String sessionId, int generation) =>
+      _ownsSession(sessionId, generation) &&
+      _state.phase != DictationPhase.stopping;
+
   void _queueEditorTransition(KeyboardEditorState editor) {
     if (_disposed) return;
     final previous = _reportedEditor ?? _editor;
@@ -284,6 +294,10 @@ extension _DictationSession on DictationController {
     final sessionId = reason == _SessionEnd.committed
         ? null
         : _editor?.sessionId;
+    // Drop any held pill draft as soon as the take is invalidated.
+    if (_pill && reason == _SessionEnd.discarded && _state.isLive) {
+      _setState(_state);
+    }
     unawaited(_cleanupSession(sessionId, completed, draft, reason));
     return completed.future;
   }

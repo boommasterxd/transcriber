@@ -353,10 +353,13 @@ Future<AppBootstrapData> loadAppBootstrap({
       defaultLanguage: defaultLanguage,
     );
     final resolvedCacheManager = cacheManager ?? AudioCacheManager();
-    await repairLegacyRecordings(
-      resolvedDatabase,
-      resolvedCacheManager.ownsLegacyRecording,
-    );
+    // A repair completed before a delayed import could miss its recordings.
+    if (migrator != null) {
+      await repairLegacyRecordings(
+        resolvedDatabase,
+        resolvedCacheManager.ownsLegacyRecording,
+      );
+    }
     if (Platform.isAndroid && recoverPendingAudioDeletes) {
       await repairLegacySharedAudio(resolvedDatabase, resolvedCacheManager);
     }

@@ -3,6 +3,7 @@ import 'package:drift/drift.dart';
 import '../repositories/notes_repository.dart';
 import 'app_database.dart';
 import 'legacy_notes_decoder.dart';
+import 'legacy_audio_repair.dart';
 
 /// Durable batches stay invisible to readers until the import marker commits.
 final class LegacyImportStage {
@@ -88,8 +89,13 @@ final class LegacyImportStage {
     if (await _progress(notes) != notes.count) {
       throw StateError('Incomplete legacy snapshot');
     }
-    for (final table in _tables.reversed) {
-      await db.customStatement('DELETE FROM $table');
+    if (notes.count > 0) {
+      await _excludeConflicts(notes);
+      // A desktop launch with unreadable preferences can already have
+      // completed the ownership repair before the delayed import.
+      await (db.delete(
+        db.migrationStateTable,
+      )..where((row) => row.key.equals(legacyRecordingMarker))).go();
     }
     for (final table in _tables) {
       await db.customStatement(
@@ -98,5 +104,37 @@ final class LegacyImportStage {
       await db.customStatement('DROP TABLE legacy_stage_$table');
     }
     await db.customStatement('DROP TABLE legacy_progress');
+  }
+
+  // Decide conflicts inside the publication transaction, including rows
+  // staged before an interrupted launch. Never attach old children to a
+  // current parent, even when their positions are still unoccupied.
+  Future<void> _excludeConflicts(LegacyNotes notes) async {
+    var cursor = 0;
+    while (true) {
+      final rows = await db
+          .customSelect(
+            'SELECT rowid, id FROM legacy_stage_notes WHERE rowid > ? '
+            'AND id IN (SELECT id FROM notes) ORDER BY rowid LIMIT 128',
+            variables: [Variable(cursor)],
+          )
+          .get();
+      if (rows.isEmpty) break;
+      for (final row in rows) {
+        final id = row.read<String>('id');
+        await db.customStatement(
+          'INSERT INTO note_import_recovery (source, payload) VALUES (?, ?)',
+          ['conflict:$id', notes.original(id)],
+        );
+      }
+      cursor = rows.last.read<int>('rowid');
+    }
+    if (cursor == 0) return;
+    for (final table in _tables) {
+      final key = table == 'notes' ? 'id' : 'note_id';
+      await db.customStatement(
+        'DELETE FROM legacy_stage_$table WHERE $key IN (SELECT id FROM notes)',
+      );
+    }
   }
 }

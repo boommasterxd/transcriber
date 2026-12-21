@@ -142,7 +142,7 @@ function checksForPath(path) {
   if (path === 'tool/quality/check_kotlin_quality.sh') {
     return ['workflow', 'native'];
   }
-  if (/^tool\/package\/.*\.sh$/.test(path)) {
+  if (path === 'test/linux/editor_session.sh' || /^tool\/package\/.*\.sh$/.test(path)) {
     return ['workflow', 'dart', 'build'];
   }
   return appChecksForPath(path);
@@ -223,8 +223,7 @@ function isDesktopNativePath(path) {
     /^(?:(?:linux|windows)\/runner|desktop|test\/(?:linux|windows))\/[\w.-]+\.(?:cc|cpp|h)$/.test(path) ||
     /^(?:(?:linux|windows)(?:\/runner)?|test\/windows)\/CMakeLists\.txt$/.test(path) ||
     /^windows\/runner\/(?:Runner\.rc|runner\.exe\.manifest|resources\/[\w.-]+\.ico)$/.test(path) ||
-    path === 'linux/com.transcriber.app.desktop' ||
-    path === 'test/linux/editor_session.sh'
+    path === 'linux/com.transcriber.app.desktop'
   );
 }
 

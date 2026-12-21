@@ -49,12 +49,13 @@ class _PillSurfaceState extends State<PillSurface> {
   AppStrings get strings => widget.strings;
 
   late DictationState _displayed;
+  int? _liveTake;
+  int _draftGapEpoch = 0;
 
   @override
   void initState() {
     super.initState();
-    _displayed = controller.state;
-    controller.addListener(_sync);
+    _observeController();
   }
 
   @override
@@ -62,24 +63,42 @@ class _PillSurfaceState extends State<PillSurface> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.controller == controller) return;
     oldWidget.controller.removeListener(_sync);
-    _displayed = controller.state;
-    controller.addListener(_sync);
+    oldWidget.controller.editorChanges.removeListener(_sync);
+    _observeController();
   }
 
   @override
   void dispose() {
     controller.removeListener(_sync);
+    controller.editorChanges.removeListener(_sync);
     super.dispose();
+  }
+
+  void _observeController() {
+    _displayed = controller.state;
+    _liveTake = controller.livePillTake;
+    _draftGapEpoch++;
+    controller.addListener(_sync);
+    controller.editorChanges.addListener(_sync);
   }
 
   void _sync() {
     final next = controller.state;
+    final liveTake = controller.livePillTake;
+    final gapChanged = _liveTake != liveTake;
+    if (gapChanged) {
+      // Even if notifications are batched into one frame, a draft cannot
+      // bridge an intervening status or editor change.
+      _liveTake = liveTake;
+      _draftGapEpoch++;
+    }
     if (_displayed.selection != next.selection ||
         _displayed.editor != next.editor ||
         _displayed.phase != next.phase ||
         _displayed.preview != next.preview ||
         _displayed.elapsed.inSeconds != next.elapsed.inSeconds ||
-        _displayed.errorCode != next.errorCode) {
+        _displayed.errorCode != next.errorCode ||
+        gapChanged) {
       setState(() => _displayed = next);
     }
   }
@@ -115,7 +134,11 @@ class _PillSurfaceState extends State<PillSurface> {
                 unawaited(controller.cancel());
               }
             },
-            copy: (labels: labels, draft: state.isActive ? state.preview : ''),
+            copy: (
+              labels: labels,
+              draftGap: _liveTake == null ? null : _draftGapEpoch,
+              draft: state.isActive ? state.preview : '',
+            ),
             builder: (expansion, contentHeight) => MotionSwitcher(
               switcher: AnimatedSwitcher(
                 duration: AppMotion.feedback,

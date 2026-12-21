@@ -238,6 +238,10 @@ extension DesktopLabels on AppStrings {
       ? 'Wenn du das Diktat einfügst, geht die bisherige Kopie verloren.'
       : 'Pasting this dictation will erase your current copy.';
   String get desktopReplaceOnce => isDe ? 'Einmal ersetzen' : 'Replace once';
+  String get desktopReplaceTimeRemaining =>
+      isDe ? 'Verbleibende Zeit' : 'Time remaining';
+  String get desktopReplaceExtend =>
+      isDe ? '20 Sekunden mehr' : '20 more seconds';
   String get desktopRichClipboard => isDe
       ? 'Zwischenablage kann nicht gesichert werden.'
       : 'Cannot preserve this clipboard format.';

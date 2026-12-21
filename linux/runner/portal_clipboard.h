@@ -18,7 +18,8 @@ class Clipboard : public std::enable_shared_from_this<Clipboard> {
  public:
   using Check = std::function<bool()>;
   using Reply = std::function<void(InsertResult)>;
-  using Prompt = std::function<bool(bool)>;
+  // Zero seconds closes the replacement prompt.
+  using Prompt = std::function<bool(int seconds, bool can_extend)>;
   Clipboard(GDBusConnection* bus, std::string session,
             std::weak_ptr<Keyboard> keyboard, std::shared_ptr<WaylandCopy> copy,
             Prompt prompt);
@@ -33,8 +34,10 @@ class Clipboard : public std::enable_shared_from_this<Clipboard> {
   void Changed(GVariant* options);
   void Transfer(const char* type, guint serial);
   void Paste(const char* text, gint64 since, Check check, Reply reply);
+  void Revoke();
   bool Asking() const { return asking_; }
   void Decide(bool replace);
+  void Extend();
 
  private:
   void TargetsFound(GdkAtom* targets, int count);
@@ -42,6 +45,7 @@ class Clipboard : public std::enable_shared_from_this<Clipboard> {
   void Prepare(size_t index = 0);
   void InspectKde();
   void Ask();
+  bool UpdateQuestion();
   void Dismiss();
   void VerifyOffer();
   void LostSelection();
@@ -68,6 +72,8 @@ class Clipboard : public std::enable_shared_from_this<Clipboard> {
   bool owned_ = false;
   bool sending_ = false;
   guint timer_ = 0;
+  gint64 question_deadline_ = 0;
+  int extensions_ = 0;
   gint64 handoff_until_ = 0;
   guint writers_ = 0;
   guint64 generation_ = 0;

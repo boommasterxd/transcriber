@@ -83,6 +83,9 @@ jobs:
     name: Windows x64
     runs-on: windows-2025
     timeout-minutes: 40
+    env:
+      # Flutter invokes cmake --build without a job count. The standard runner has four CPUs.
+      CMAKE_BUILD_PARALLEL_LEVEL: '4'
     outputs:
       verified: ${{ steps.verify.outcome }}
     steps:
@@ -98,18 +101,19 @@ jobs:
           version=$(bash tool/package/version.sh)
           bash tool/package/stamp_version.sh "$version" "$GITHUB_RUN_NUMBER"
           echo "BUILD_VERSION=$version" >> "$GITHUB_ENV"
+      - name: Resolve locked Windows dependencies
+        shell: pwsh
+        run: flutter pub get --enforce-lockfile
       - name: Build Windows release
         shell: pwsh
-        run: |
-          flutter pub get --enforce-lockfile
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          flutter build windows --no-pub --release
-      - name: Package, install, launch and uninstall the EXE
+        run: flutter build windows --no-pub --release
+      - name: Package the Windows installer
         shell: pwsh
-        run: |
-          ./tool/package/windows/package.ps1 -Version $env:BUILD_VERSION -Destination dist
-          ./tool/package/windows/verify.ps1 -Installer "dist/transcriber-$env:BUILD_VERSION-windows-x64.exe"
-      - name: Verify native editor safety and audio previews on Windows
+        run: ./tool/package/windows/package.ps1 -Version $env:BUILD_VERSION -Destination dist
+      - name: Verify Windows installation, launches and uninstall
+        shell: pwsh
+        run: ./tool/package/windows/verify.ps1 -Installer "dist/transcriber-$env:BUILD_VERSION-windows-x64.exe"
+      - name: Verify Windows native editor safety
         shell: pwsh
         run: |
           $build = Join-Path $env:RUNNER_TEMP 'transcriber-editor-test'
@@ -118,10 +122,12 @@ jobs:
           cmake --build $build --config Release
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           ctest --test-dir $build -C Release --output-on-failure --no-tests=error
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          flutter build windows --debug --no-pub --target test/desktop/audio_handoff_app.dart
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          dart tool/desktop/check_audio_handoff.dart build/windows/x64/runner/Debug/transcriber.exe
+      - name: Build Windows audio preview fixture
+        shell: pwsh
+        run: flutter build windows --debug --no-pub --target test/desktop/audio_handoff_app.dart
+      - name: Verify cold and second-launch audio previews on Windows
+        shell: pwsh
+        run: dart tool/desktop/check_audio_handoff.dart build/windows/x64/runner/Debug/transcriber.exe
       - name: Verify the exact Windows release set
         id: verify
         shell: bash

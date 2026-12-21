@@ -25,6 +25,7 @@ class WaylandPaste : public std::enable_shared_from_this<WaylandPaste> {
   void CancelPending();
   bool Asking() const { return clipboard_ && clipboard_->Asking(); }
   void Decide(bool replace);
+  void Extend();
   bool Active() const { return clipboard_ && !Opening(); }
   const char* Unavailable() const;
   void Inspect(GtkWindow* parent);

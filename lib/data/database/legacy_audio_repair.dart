@@ -4,16 +4,17 @@ import '../models/audio_ownership.dart';
 import '../models/transcript_note.dart';
 import 'app_database.dart';
 
+const legacyRecordingMarker = 'legacy_recording_ownership_v1';
+
 /// The old preference import had no ownership flag. Also repair databases that
 /// already imported those notes. File inspection never holds SQLite's writer.
 Future<void> repairLegacyRecordings(
   AppDatabase database,
   Future<bool> Function(String) ownsRecording,
 ) async {
-  const marker = 'legacy_recording_ownership_v1';
   final done = await (database.select(
     database.migrationStateTable,
-  )..where((row) => row.key.equals(marker))).getSingleOrNull();
+  )..where((row) => row.key.equals(legacyRecordingMarker))).getSingleOrNull();
   if (done != null) return;
   final notes = database.notesTable;
   Expression<bool> candidates() =>
@@ -50,7 +51,7 @@ Future<void> repairLegacyRecordings(
       .into(database.migrationStateTable)
       .insert(
         MigrationStateTableCompanion.insert(
-          key: marker,
+          key: legacyRecordingMarker,
           completedAt: DateTime.now().millisecondsSinceEpoch,
         ),
         mode: InsertMode.insertOrIgnore,

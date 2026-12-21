@@ -41,6 +41,11 @@ void WaylandPaste::Decide(bool replace) {
   if (board) board->Decide(replace);
 }
 
+void WaylandPaste::Extend() {
+  auto board = clipboard_;
+  if (board) board->Extend();
+}
+
 void WaylandPaste::CancelPending() {
   if (pending_) return Close();
   if (Asking()) Decide(false);
@@ -424,7 +429,7 @@ void WaylandPaste::Close() {
   if (idle_) g_source_remove(idle_);
   idle_ = 0;
   ++serial_;
-  clipboard_.reset();
+  if (auto board = std::exchange(clipboard_, {})) board->Revoke();
   keyboard_.reset();
   Settle(false);
   if (notify) lost_();

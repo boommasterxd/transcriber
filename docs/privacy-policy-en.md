@@ -58,7 +58,7 @@ You can also save the note text as a file. This copy stays in the location you c
 
 The dictation keyboard and dictation pill use the selected model or a matching live variant from the same provider. When you start dictation, the microphone may begin recording while the app connects to the selected AI provider. The app briefly holds the start of the recording in memory while it verifies the connection.
 
-When the app checks whether the provider supports live dictation, it sends no audio, personal text or dictionary entries. To avoid repeated checks, the app stores technical information about the model and its capabilities on your device. It uses provisional information for up to 24 hours and keeps confirmed information without a fixed expiry date. When you change or remove the API key, the app resets this information for that provider.
+When checking live dictation support, the app sends no audio, personal text or dictionary entries. It stores supported model features on your device to avoid repeated checks. It uses unconfirmed results for up to 24 hours and confirmed results without a fixed expiry date. Changing or removing the API key clears these details for that provider.
 
 For live dictation, the app streams microphone audio to the selected provider during dictation. For other models, the app temporarily holds the audio in memory and sends it only when recording ends, including when the time limit is reached. If you discard the recording beforehand, no audio is sent in this case. The app does not create a local audio file for dictation. The recognized text appears in the active text field.
 
@@ -78,7 +78,13 @@ To use the optional dictation pill, enable Transcriber’s accessibility service
 
 Transcriber stores your dictation preferences on your device. New setups default to a global dictation shortcut, starting at login and running in the background when you close the window. Shortcuts registered with the operating system stay active until you quit the app. You can change the main shortcut, startup and background settings during setup and later in Settings. The microphone only turns on when you start a recording or dictate.
 
-To deliver dictation to the correct field, Transcriber uses local focus notifications from the operating system while dictation is enabled. The app checks field properties, cursor position and selection without requesting the existing field text. During live dictation, you see the draft in the pill. Dictation continues when you switch windows or text fields. When you stop, the app tries to insert the text in the original field. It may return focus to that field within the active window. If it cannot do so safely, it uses the eligible text field that was active when you stopped. If dictation stops automatically, the app inserts the text only if it can still confirm the original field and cursor position.
+To deliver dictation to the correct field, Transcriber uses local focus notifications from the operating system while dictation is enabled. The app checks field properties, cursor position and selection without requesting the existing field text.
+
+On GNOME, you can enable field detection across all apps in your user account. This accessibility setting affects other apps and stays on after you quit Transcriber. You can turn it off using GNOME’s “toolkit-accessibility” setting. To avoid a permanent change, you can instead start a supported app with accessibility enabled for one session.
+
+During live dictation, you see the draft in the pill. Dictation continues when you switch windows or text fields.
+
+When you stop, the app tries to insert the text in the original field. It may return focus to that field within the active window. If it cannot do so safely, it uses the eligible text field that was active when you stopped. If dictation stops automatically, the app inserts the text only if it can still confirm the original field and cursor position.
 
 If there is no suitable field or the target changes before insertion, Transcriber keeps the final text in memory for up to five minutes. You can select a text field and confirm insertion or discard the text. Transcriber does not save this text as a note. Quitting the app discards any pending text.
 
@@ -86,11 +92,15 @@ If there is no suitable field or the target changes before insertion, Transcribe
 
 If direct insertion is unavailable, Transcriber can use the clipboard. This feature is on by default and can be turned off under “Dictation”. To restore the previous clipboard contents, the app may read text, formatting or images from the clipboard into memory. It temporarily places the dictation on the clipboard and then tries to restore the previous contents. On Linux, these contents may stay in memory until you copy something else or quit the app. The app does not send the previous contents to the AI provider. Other apps can read and store the dictation while it is on the clipboard.
 
+On KDE Plasma with Wayland, Transcriber may ask to replace the clipboard contents once. If you agree, you may lose the previous contents. Cancelling preserves them.
+
 #### System permission for pasting on Wayland
 
 On Linux with Wayland, you can grant keyboard input and clipboard access to paste into certain apps. The system dialog may call this remote control. Transcriber uses this permission only for pasting and requests no screen or mouse access. While permission is active, the system reports changes to the available clipboard formats. When the session ends, Transcriber discards the cached contents. On KDE, the app may keep the restored copy in memory beyond the end of the session until you copy something else or quit the app.
 
-If your system supports reusing the permission, the app stores a permission token in the local keyring and can use it again after a restart. The setup session then closes immediately. The app opens a new session when you paste later. Without a saved token, the app keeps the session open for up to two minutes while waiting for one paste. The session ends after the paste and the attempt to restore the clipboard, when you quit the app or when you end the session under “Dictation”. Turning off this feature or deleting all app data removes the local permission token. You can revoke the permission in system settings if your system supports this.
+If your system supports it, Transcriber stores a permission token in the local keyring and can reuse it after a restart. When the app saves a token, it ends access immediately after setup. It opens a new session to paste later. Without a saved token, the app waits up to two minutes for one paste. Access ends after pasting and attempting to restore the clipboard, when you quit the app or when you end the session under “Dictation”.
+
+Turning off the feature or deleting all app data removes the local token. You can also revoke permission in system settings if your system supports this.
 
 ## AI providers
 
@@ -114,17 +124,21 @@ If you choose “Structured” or “Markdown”, Transcriber formats the text o
 
 ### When processing starts
 
-In a new setup, live transcription starts automatically if the selected model supports it. Updates preserve any earlier restrictions on live transcription. When it is on, Transcriber sends audio to your transcription provider as soon as you start recording. The app may use a live variant of the selected model. If you cancel, data already sent may remain with the provider.
+Live transcription is on by default for supported models in new setups. When enabled, Transcriber sends audio to your transcription provider as soon as recording starts. The app may use a live variant of the selected model. If you cancel, data already sent may remain with the provider.
 
 The app continues to record audio locally. The live connection lasts up to eight minutes. If you keep recording, Transcriber sends only the remaining audio as a file after you stop. If live transcription fails, the app sends the entire recording only if you choose to retry. This may incur additional charges.
 
-Without live transcription, the app sends your audio only when you tap “Transcribe” or release after holding the record or resume button. Sliding to the pause icon only pauses the recording.
+Without live transcription, the app sends audio only when you choose “Transcribe” or release the button after holding it to record or resume recording. Pausing sends no audio.
 
 When you select an audio file, open it with Transcriber or share it to Transcriber, processing starts automatically. You can see the selected recipients in Model selection. If an interrupted file selection is recovered, processing starts only after you confirm.
 
 ### API keys and connections
 
-When you connect a provider, the app sends the newly entered API key to that provider for verification. It saves the key in secure device storage only after successful verification. The app uses the stored key to authenticate with the provider when you test the connection again, retrieve the model list or submit processing requests. The provider also receives technical information about the connection, such as your IP address and the time of the request. When you disconnect a provider, the app removes the key from this device. To invalidate the key with the provider, revoke it there as well.
+When you connect a provider, the app sends the newly entered API key to that provider for verification. It saves the key in secure device storage only after successful verification.
+
+The app uses the stored key to authenticate with the provider when you test the connection again, retrieve the model list or submit processing requests. The provider also receives technical information about the connection, such as your IP address and the time of the request.
+
+When you disconnect a provider, the app removes the key from this device. To invalidate the key with the provider, revoke it there as well.
 
 Your agreement with your provider determines the roles and conditions for its processing. If you process other people's data for work, check what is required before recording or sending it. You may only record or share another person's privately spoken words if you have the necessary authority.
 
@@ -144,13 +158,15 @@ Depending on the model and account settings, OpenAI may cache intermediate state
 
 ### Google Gemini
 
-Your Google contracting entity depends on the billing address of your cloud project. Under the standard terms for Germany, it is Google Cloud EMEA Limited, 70 Sir John Rogerson’s Quay, Dublin 2, Ireland.
+For paid Gemini API services, your Google contracting entity depends on the billing address of your cloud project. Under the standard terms for Germany, it is Google Cloud EMEA Limited, 70 Sir John Rogerson’s Quay, Dublin 2, Ireland. For unpaid services, the [general API terms](https://developers.google.com/terms) name Google LLC in the United States unless additional terms specify otherwise.
 
 Google processes account, billing and usage data separately under its [privacy policy](https://policies.google.com/privacy?hl=en).
 
 Under the [Gemini API terms](https://ai.google.dev/gemini-api/terms), Google processes content from paid services under its [Data Processing Addendum](https://business.safety.google/processorterms/) and does not use that content to improve its products.
 
 For users in the European Economic Area, Switzerland and the United Kingdom, Google's paid-service data use rules also apply to unpaid quota. Google requires active billing for API clients offered to users in those regions.
+
+For paid services, Google may also process audio, uploaded files, text and responses outside the European Economic Area wherever Google or its subprocessors operate facilities. Depending on the recipient, a European Commission adequacy decision may apply, for example to transfers to [Google LLC](https://www.dataprivacyframework.gov/s/participant-search/participant-detail?hl=en&id=a2zt000000001L5AAI&status=Active) covered by its EU-US Data Privacy Framework certification. Where no such transfer mechanism applies, Google’s data processing terms provide for EU standard contractual clauses for these transfers. See [Section 10 and Appendix 3A](https://business.safety.google/processorterms/) for details and links to the safeguards.
 
 #### Google abuse monitoring
 
@@ -164,11 +180,13 @@ Google says its [Gemini file service](https://aistudio.google.com/docs/files#del
 
 The app disables additional logging for each individual request for audio file transcription, summarization and advanced text cleanup. This does not change your Google Cloud project settings. Google’s [abuse monitoring](https://aistudio.google.com/docs/usage-policies#how-we-handle-data) is unaffected. Under [Google's project logging policy](https://aistudio.google.com/docs/logs-policy), entries stored in your project are marked for deletion after a maximum of 55 days, depending on the setting. Entries saved in datasets have no fixed retention period.
 
-If you share such datasets with Google through your project, Google may use their content to improve its products and train its models. Google prohibits sharing personal, sensitive or confidential data, as well as data from apps available to users in the European Economic Area, Switzerland or the United Kingdom.
+If you share such datasets with Google through your project, Google may use their content to improve its products and train its models. Human reviewers may read, annotate and process the shared inputs and responses. Google prohibits sharing personal, sensitive or confidential data, as well as data from apps available to users in the European Economic Area, Switzerland or the United Kingdom.
+
+The [unpaid service terms](https://aistudio.google.com/docs/terms#data-use-unpaid) apply to datasets you voluntarily share with Google. These terms do not guarantee processing only in the European Economic Area.
 
 #### Unpaid Gemini services
 
-The unpaid service rules also apply to discounted models in the optional [Contributor Tier](https://aistudio.google.com/docs/logs-policy#contributor-tier). Google prohibits this tier for API clients available to users in the European Economic Area, Switzerland or the United Kingdom.
+If you enrol your project in the [Contributor Tier](https://aistudio.google.com/docs/logs-policy#contributor-tier), the unpaid service rules apply only to participating models in that project. Google prohibits this option for apps available in the European Economic Area, Switzerland or the United Kingdom.
 
 If you use Gemini outside the European Economic Area, Switzerland and the United Kingdom through an unpaid service, Google uses the content you submit and the responses to provide, improve and develop its products and services. Human reviewers may read, annotate and process the content and responses. Google prohibits submitting sensitive, confidential or personal information to these services.
 
@@ -218,7 +236,7 @@ When you visit the public repository, download the app or open this policy on Gi
 
 If you post a public bug report on GitHub, its contents and your account name may be publicly visible. BoomApps uses the information you voluntarily submit to investigate and resolve issues and handle follow-up questions. The legal basis is our legitimate interest in handling bug reports under Article 6(1)(f) GDPR. Public reports can remain in the project history for as long as they are needed to understand how issues were resolved. For confidential inquiries, use [our email address](mailto:yannickschaefer@boomapps.de).
 
-GitHub processes platform data as an independent controller. The [information about GitHub’s international data transfers](#technical-logs-and-downloads) also applies to public issue reports.
+GitHub processes platform data as an independent controller. The [information about GitHub’s international data transfers](#updates-via-github) also applies to public issue reports.
 
 ## Security in transit
 

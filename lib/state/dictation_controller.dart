@@ -119,6 +119,20 @@ final class DictationController extends ChangeNotifier {
   Listenable get editorChanges => _editorChanges;
   bool get canStart => _startEditor != null;
 
+  int? get livePillTake {
+    final sessionId = _editor?.sessionId;
+    if (!_pill ||
+        !_state.isLive ||
+        !_state.mode.streamsAudio ||
+        _state.errorCode == 'audio_gap' ||
+        sessionId == null) {
+      return null;
+    }
+    return _ownsSession(sessionId, _sessionGeneration)
+        ? _sessionGeneration
+        : null;
+  }
+
   KeyboardEditorState? get _startEditor {
     final editor = _editor;
     if (editor == null || _state.isActive || _sessionCleanup != null) {
@@ -425,16 +439,6 @@ final class DictationController extends ChangeNotifier {
       editor?.sessionId == sessionId &&
       editor?.visible == true &&
       editor?.supported == true;
-
-  bool _ownsSession(String sessionId, int generation) =>
-      generation == _sessionGeneration &&
-      _sessionCleanup == null &&
-      _state.isActive &&
-      _isCurrent(sessionId);
-
-  bool _canChangePause(String sessionId, int generation) =>
-      _ownsSession(sessionId, generation) &&
-      _state.phase != DictationPhase.stopping;
 
   void _setState(DictationState next) {
     if (_disposed) return;
