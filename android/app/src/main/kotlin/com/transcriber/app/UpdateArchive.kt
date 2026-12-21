@@ -41,7 +41,7 @@ internal data class UpdateArchive(val version: String, val digest: String, val b
         require(archive.versionName == version && isUpgrade(current, archive))
     }
 
-    // Hash the bytes again while staging. Only the exact verified file may be committed.
+    // Recheck the digest while copying to shared storage.
     fun verifyStream(file: File, output: OutputStream? = null) {
         val sha = MessageDigest.getInstance("SHA-256")
         var count = 0L

@@ -46,7 +46,7 @@ class UpdatePreference extends AsyncNotifier<bool> {
 }
 
 /// One operation for the main engine. Returning from Android never triggers a
-/// new download or commits an installation without a user action.
+/// new download or exports a file without a user action.
 class UpdateController extends Notifier<UpdateView> {
   UpdateController({
     AndroidUpdates? platform,
@@ -129,13 +129,13 @@ class UpdateController extends Notifier<UpdateView> {
   }
 
   /// Only entering Updates can refresh the listing. Resuming the activity
-  /// must only resync the local installer and any running transfer.
+  /// must only resync any running transfer.
   Future<void> onOpen() async {
     if (state.busy ||
         state.downloaded ||
         state.stage == UpdateStage.paused ||
         _fresh) {
-      return refreshAccess();
+      return refreshTransfer();
     }
     final before = state;
     final enabled = await _automatic();
@@ -143,7 +143,7 @@ class UpdateController extends Notifier<UpdateView> {
     if (enabled && ref.read(updatePreferenceProvider).asData?.value == true) {
       await check();
     } else {
-      await refreshAccess();
+      await refreshTransfer();
     }
   }
 
@@ -191,7 +191,7 @@ class UpdateController extends Notifier<UpdateView> {
         return;
       }
       await _platform.download(before.latest);
-      if (ref.mounted) await refreshAccess();
+      if (ref.mounted) await refreshTransfer();
     } on Object catch (error) {
       if (ref.mounted) {
         state = before.move(
@@ -271,7 +271,7 @@ class UpdateController extends Notifier<UpdateView> {
       state = listing._withTransfer(transfer, installed);
       if (state.stage == UpdateStage.verifying) {
         _verified = transfer?.release.digest;
-        await _prepare(UpdateAction.verify);
+        await _verify();
       }
     } on Object catch (error) {
       if (!ref.mounted || !identical(before, state)) return;
@@ -283,28 +283,12 @@ class UpdateController extends Notifier<UpdateView> {
     }
   }
 
-  Future<void> openSourceSettings() async {
-    if (state.stage != UpdateStage.permission) return;
-    try {
-      await _platform.openSourceSettings();
-    } on Object {
-      if (ref.mounted) {
-        state = state.move(
-          UpdateStage.permission,
-          error: UpdateFailure.blocked,
-        );
-      }
-    }
-  }
-
-  Future<void> refreshAccess() async {
+  Future<void> refreshTransfer() async {
     if (isDesktop) return;
     if (_reading || _cancelling) return;
     _reading = true;
     try {
-      if (state.downloaded) {
-        await _prepare(UpdateAction.access);
-      } else if (state.stage == UpdateStage.idle ||
+      if (state.stage == UpdateStage.idle ||
           state.stage == UpdateStage.paused ||
           state.stage == UpdateStage.downloading) {
         await _restore(state);
@@ -314,33 +298,72 @@ class UpdateController extends Notifier<UpdateView> {
     }
   }
 
-  Future<void> install() async {
-    if (state.stage == UpdateStage.ready) await _prepare(UpdateAction.install);
+  Future<void> _verify() async {
+    final before = state;
+    try {
+      final destination = await _platform.prepare(
+        before.latest,
+        _verified!,
+        UpdateAction.verify,
+      );
+      if (!ref.mounted || !identical(before, state)) return;
+      state = before.move(switch (destination) {
+        'downloads' => UpdateStage.ready,
+        'picker' => UpdateStage.chooseLocation,
+        _ => throw UpdateFailure.invalid,
+      });
+    } on Object catch (error) {
+      if (ref.mounted && identical(before, state)) {
+        state = before.move(UpdateStage.listed, error: _failure(error));
+      }
+    }
   }
 
-  Future<void> _prepare(UpdateAction action) async {
+  Future<void> saveApk() async {
+    final before = state;
     final hash = _verified;
-    if (hash == null) return;
-    final install = action == UpdateAction.install;
-    state = state.move(
-      install ? UpdateStage.installing : UpdateStage.verifying,
-    );
+    if (isDesktop || hash == null || !before.downloaded) return;
+    final picker =
+        before.stage == UpdateStage.chooseLocation ||
+        before.stage == UpdateStage.exported;
+    state = before.move(UpdateStage.saving);
     try {
-      final granted = await _platform.prepare(state.latest, hash, action);
-      if (ref.mounted) {
-        state = state.move(
-          granted ? UpdateStage.ready : UpdateStage.permission,
-        );
-      }
+      final name = await _platform.prepare(
+        before.latest,
+        hash,
+        UpdateAction.save,
+      );
+      if (!ref.mounted) return;
+      state = name == null
+          ? before
+          : before.move(
+              picker ? UpdateStage.exported : UpdateStage.saved,
+              name: name,
+            );
     } on Object catch (error) {
       if (!ref.mounted) return;
-      final reason = error is UpdateFailure ? error : UpdateFailure.install;
-      final stage = switch (reason) {
-        UpdateFailure.invalid => UpdateStage.listed,
-        UpdateFailure.blocked => UpdateStage.permission,
-        _ => install ? UpdateStage.ready : UpdateStage.listed,
-      };
-      state = state.move(stage, error: reason);
+      final invalid = error == UpdateFailure.invalid;
+      state = before.move(
+        invalid ? UpdateStage.listed : before.stage,
+        name: before.filename,
+        error: invalid ? UpdateFailure.invalid : UpdateFailure.storage,
+      );
+    }
+  }
+
+  Future<void> openDownloads() async {
+    final before = state;
+    if (before.stage != UpdateStage.saved) return;
+    try {
+      await _platform.openDownloads();
+    } on Object {
+      if (ref.mounted && identical(state, before)) {
+        state = before.move(
+          before.stage,
+          name: before.filename,
+          error: UpdateFailure.downloads,
+        );
+      }
     }
   }
 

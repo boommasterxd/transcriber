@@ -145,7 +145,7 @@ Only a foreground user action starts the private download service. Each attempt 
 
 Standard uses `SHA256SUMS-standard` and Full uses `SHA256SUMS`. Each file’s single entry must name the exact APK and match GitHub’s SHA-256 digest when supplied. Neither GitHub value establishes publisher identity. Android must find exactly one current signing certificate on each package matching the release workflow’s pinned fingerprint. The updater checks that the floating service declaration matches the installed edition. The APK must match the installed application ID and advertised version, and increase both the version and Android build number. Signing key rotation requires explicit review and a separate migration plan.
 
-Before installation, Transcriber verifies the APK again and hashes the bytes staged into the Android installer session. Its mutable callback is scoped to the matching session and an explicit, non-exported receiver. Only the foreground main activity presents the system prompt. The app does not request general storage access, accept external APK paths or bypass installation restrictions.
+Before export, Transcriber verifies the cached APK again and hashes the bytes while copying. On Android 10 or later the Downloads entry stays pending until the copy passes verification. On Android 8 and 9 the user selects a document and a failed write may leave a partial file. Exported files remain outside cache cleanup. Transcriber requests neither installation permission nor general storage access. Users open the saved file themselves. Android controls installation and any permission prompt for the file manager.
 
 ## Residual Risks
 

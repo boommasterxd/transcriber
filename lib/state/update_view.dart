@@ -7,7 +7,10 @@ enum UpdateStage {
   downloading,
   paused,
   verifying,
-  permission,
+  chooseLocation,
+  saving,
+  saved,
+  exported,
   ready,
   installing,
 }
@@ -20,11 +23,13 @@ class UpdateView {
     this.available = false,
     this.progress = (percent: 0, release: null),
     this.failure,
-  }) : history = history ?? releases,
+  }) : filename = null,
+       history = history ?? releases,
        previous = null;
 
   UpdateView._checking(UpdateView current)
-    : stage = UpdateStage.checking,
+    : filename = null,
+      stage = UpdateStage.checking,
       previous = current.releases.isEmpty && current.failure == null
           ? null
           : current,
@@ -45,34 +50,48 @@ class UpdateView {
   int get percent => progress.percent;
   AppRelease? get transferring => progress.release;
   final UpdateFailure? failure;
+  final String? filename;
 
   /// Presentation only. Operations must use the live stage and release data.
   final UpdateView? previous;
-  bool get refreshing => previous != null;
-  UpdateView get displayed => previous ?? this;
+  bool get refreshing => stage == UpdateStage.checking && previous != null;
+  UpdateView get displayed => refreshing ? previous! : this;
 
   AppRelease get latest => releases.first;
 
   bool get downloaded =>
-      stage == UpdateStage.ready || stage == UpdateStage.permission;
+      stage == UpdateStage.ready ||
+      stage == UpdateStage.chooseLocation ||
+      stage == UpdateStage.saved ||
+      stage == UpdateStage.exported;
 
   bool get busy => switch (stage) {
     UpdateStage.checking ||
     UpdateStage.downloading ||
+    UpdateStage.saving ||
     UpdateStage.verifying ||
     UpdateStage.installing => true,
     _ => false,
   };
 
-  UpdateView move(UpdateStage next, {int progress = 0, UpdateFailure? error}) =>
-      UpdateView(
-        stage: next,
-        releases: releases,
-        history: history,
-        available: available,
-        progress: (percent: progress, release: null),
-        failure: error,
-      );
+  UpdateView._move(
+    UpdateView current,
+    this.stage,
+    int percent,
+    this.failure,
+    this.filename,
+  ) : releases = current.releases,
+      history = current.history,
+      available = current.available,
+      progress = (percent: percent, release: null),
+      previous = stage == UpdateStage.saving ? current : null;
+
+  UpdateView move(
+    UpdateStage next, {
+    int progress = 0,
+    UpdateFailure? error,
+    String? name,
+  }) => UpdateView._move(this, next, progress, error, name);
 
   /// An in-flight older release can still be cancelled. A newer GitHub
   /// listing takes precedence before presenting any file for installation.
