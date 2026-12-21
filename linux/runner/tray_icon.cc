@@ -87,8 +87,8 @@ void TrayIcon::Watch(GDBusProxy* proxy) {
 
 void TrayIcon::Register() {
   ++generation_;
-  if (registered_) Host(false);
   registered_ = false;
+  hosted_ = false;
   g_autofree char* owner = g_dbus_proxy_get_name_owner(watcher_);
   if (!owner) {
     if (announce_) Background();
@@ -119,11 +119,8 @@ void TrayIcon::Register() {
 }
 
 void TrayIcon::Host(bool present) {
-  if (present) Withdraw();
-  // Disabling an indicator extension must not strand a hidden application.
-  if (!present && Available() && !gtk_widget_get_visible(GTK_WIDGET(window_))) {
-    gtk_window_iconify(window_);
-    gtk_widget_show(GTK_WIDGET(window_));
-  }
+  // Locking the session can temporarily remove the panel. Mapping even an
+  // iconified window here can bring it to the foreground on unlock.
   hosted_ = present;
+  if (Available()) Withdraw();
 }

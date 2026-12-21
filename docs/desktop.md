@@ -146,7 +146,9 @@ Open **Settings → Dictation → Startup and background**. **Start in the backg
 
 ## Background mode
 
-**Keep running on close** keeps shortcuts available when you close the window. Reopen Transcriber from the tray or launch it again. If there is no tray, look in the app switcher. To exit completely, press **Ctrl+Q** in the app or choose **Quit Transcriber**.
+**Keep running on close** keeps shortcuts available when you close the window. A window closed to the tray stays hidden even if the tray disappears. Reopen Transcriber from the tray or launch it again. If you close during a recording or while the tray is unavailable, the window minimizes to the app switcher.
+
+**Start in the background at login** keeps the window hidden until you open it. To exit completely, press **Ctrl+Q** in the app or choose **Quit Transcriber**.
 
 ## Updates and removal
 
@@ -259,7 +261,7 @@ With the main window hidden, trigger dictation before an editor is available. On
 
 Install the AppImage with an external AppImage manager in a disposable profile. Check the applications menu, **Open with** and the running window before and after registration. Upgrade a profile with two launchers for the same file and verify that one icon remains and the portal can register the app. Check a separate version, a disabled launcher and a manually edited entry. Verify that disabling registration leaves the external launcher and login choice unchanged.
 
-Move, resize, maximize and restore the window in both layout modes. Check the outline around all four corners on dark and light backgrounds. It should disappear when maximized and return on restore. Check that long titles and dialogs leave the controls usable. Exercise the tray menu with a saved note open, also after a panel restart. Disable the tray host while minimized and recover through the app switcher. Check the quit confirmation during a note recording and verify that cancelling keeps it usable. After quitting, verify that the pill disappears and another process can register the same shortcut.
+Move, resize, maximize and restore the window in both layout modes. Check the outline around all four corners on dark and light backgrounds. It should disappear when maximized and return on restore. Check that long titles and dialogs leave the controls usable. Exercise the tray menu with a saved note open, also after a panel restart. Close to the tray, lock and unlock, suspend and resume, then restart the tray host. Verify that the window stays hidden throughout and that the tray and launcher can each reopen it. Repeat with a login launch, including a duplicate login command. Check the quit confirmation during a note recording and verify that cancelling keeps it usable. After quitting, verify that the pill disappears and another process can register the same shortcut.
 
 On Windows, scroll down in Settings, minimize and restore the window. Repeat with **Keep running on close**, then reopen the app. Check that the scroll position and selected section stay in place. A subsequent resize must still update the layout.
 

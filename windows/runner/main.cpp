@@ -9,6 +9,7 @@
 
 #include "flutter_window.h"
 #include "instance.h"
+#include "shell_preferences.h"
 #include "utils.h"
 
 namespace {
@@ -58,7 +59,8 @@ int APIENTRY wWinMain(HINSTANCE, HINSTANCE, wchar_t*, int) {
   auto paths = GetCommandLineArguments();
   if (!instance.primary() && !paths.empty() && paths.front() == "--install-wizard")
     return EXIT_FAILURE;
-  if (!instance.primary() && paths.size() == 1 && paths.front() == "--autostart")
+  if (paths.size() == 1 && paths.front() == "--autostart" &&
+      (!instance.primary() || LoginStart(nullptr) != "on"))
     return EXIT_SUCCESS;
   if (!instance.primary())
     return instance.Forward(paths) ? EXIT_SUCCESS : EXIT_FAILURE;

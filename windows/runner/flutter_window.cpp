@@ -50,8 +50,6 @@ bool FlutterWindow::OnCreate() {
 
   flutter_controller_->engine()->SetNextFrameCallback([this]() {
     if (!desktop_ || !desktop_->LoginLaunch()) Show();
-    else if (!GetPropW(GetHandle(), L"Transcriber.Ready"))
-      ShowWindow(GetHandle(), SW_SHOWMINNOACTIVE);
   });
 
   // Flutter can complete the first frame before the "show window" callback is

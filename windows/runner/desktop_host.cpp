@@ -34,7 +34,7 @@ DesktopHost::DesktopHost(HWND window, flutter::BinaryMessenger* messenger,
       tray_(window) {
   if (files_.size() == 1 && files_.front() == "--autostart") {
     files_.clear();
-    login_launch_ = LoginStart(nullptr) == "on";
+    login_launch_ = true;
   }
   channel_.SetMethodCallHandler(
       [this](const auto& call, auto result) { Call(call, std::move(result)); });
@@ -172,13 +172,6 @@ void DesktopHost::Configure(const Map& args) {
   automatic_ = Flag(args, "automatic");
   editor_.Observe(automatic_, visible_);
   tray_.Configure(background_ || login_launch_, Wide(Text(args, "open")), Wide(Text(args, "quit")));
-  if (login_launch_) {
-    if (Flag(args, "setup")) {
-      Restore();
-    } else {
-      ShowWindow(window_, tray_.Available() ? SW_HIDE : SW_SHOWMINNOACTIVE);
-    }
-  }
   overlay_.Configure(args);
 }
 

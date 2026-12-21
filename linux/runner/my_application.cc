@@ -58,9 +58,8 @@ static void on_window_map(GtkWidget*, FlView* view) {
 
 static void first_frame(MyApplication* self, FlView*) {
   if (!self->window) return;
-  // Mutter and KWin may activate a new Wayland toplevel even when GTK
-  // requested an iconic start. Map it only on an explicit activation.
-  if (self->login && GDK_IS_WAYLAND_DISPLAY(gdk_display_get_default())) return;
+  // A window manager may activate even an initially iconified window.
+  if (self->login) return;
   gtk_widget_show(GTK_WIDGET(self->window));
 }
 
@@ -80,10 +79,6 @@ static void my_application_activate(GApplication* application) {
   PcmInput::PrepareFactories();
   register_pill_fonts();
   self->window = GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(self)));
-  if (self->login && !GDK_IS_WAYLAND_DISPLAY(gdk_display_get_default())) {
-    gtk_window_set_focus_on_map(self->window, FALSE);
-    gtk_window_iconify(self->window);
-  }
   auto* widget = GTK_WIDGET(self->window);
   gtk_widget_set_name(widget, "transcriber-main");
   auto* screen = gtk_widget_get_screen(widget);
