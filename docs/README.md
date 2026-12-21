@@ -1,15 +1,15 @@
 # Transcriber guides
 
-[Download](https://github.com/boommasterxd/transcriber/releases/latest) · [Pick the right installer](../README.md#choose-your-download) · [Connect a provider](provider-setup.md) · [Make your first note](../README.md#get-started)
+[Download](https://github.com/boommasterxd/transcriber/releases/latest) · [Pick the right installer](../README.md#choose-your-download) · [Connect a provider](provider-setup.md) · [Get started](../README.md#get-started)
 
 ## What would you like to do?
 
 | Task | Instructions |
 | --- | --- |
+| Dictate into apps and websites | [Desktop dictation pill](desktop.md#dictation) · [Android keyboard](using-transcriber.md#use-the-transcriber-keyboard) · [Floating microphone](using-transcriber.md#keep-your-current-keyboard) |
+| Improve the wording | [AI editing and cleanup](using-transcriber.md#choose-how-to-clean-up-speech) · [Text formatting](using-transcriber.md#format-transcripts-and-dictation) · [Names and spelling](using-transcriber.md#add-names-and-technical-terms) · [Language](using-transcriber.md#change-the-look-and-language) |
 | Turn audio into text | [Record a note](using-transcriber.md#record-a-note) · [Import a file](using-transcriber.md#import-an-audio-file) · [Read a voice message](using-transcriber.md#read-a-shared-voice-message) |
 | Work with a note | [Search and replay](using-transcriber.md#read-replay-and-share) · [Summary and to-dos](using-transcriber.md#summaries-and-tasks) · [Share or export](using-transcriber.md#copy-share-and-export) |
-| Dictate into a text field | [Android keyboard](using-transcriber.md#use-the-transcriber-keyboard) · [Floating microphone](using-transcriber.md#keep-your-current-keyboard) · [Desktop shortcut](desktop.md#dictation) |
-| Improve the wording | [Names and spelling](using-transcriber.md#add-names-and-technical-terms) · [Filler words](using-transcriber.md#choose-how-to-clean-up-speech) · [List formatting](using-transcriber.md#format-transcripts-and-dictation) · [Language](using-transcriber.md#change-the-look-and-language) |
 | Control data and costs | [What gets sent](provider-setup.md#data-transfer) · [Processing speed](using-transcriber.md#choose-a-processing-speed) · [Audio storage](using-transcriber.md#keep-or-remove-audio) · [Erase local data](using-transcriber.md#reset-transcriber) |
 | Manage the app | [Start at login](desktop.md#start-at-login) · [Quit the app](desktop.md#background-mode) · [Install updates](using-transcriber.md#update-transcriber) |
 
