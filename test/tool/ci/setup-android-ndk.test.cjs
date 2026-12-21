@@ -7,7 +7,7 @@ const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
 
-const [obsolete, required] = ['28.0.13004108', '28.2.13676358'];
+const [obsolete, required] = ['28.0.13004108', '30.0.16248370'];
 const script = path.resolve(__dirname, '../../../tool/ci/setup_android_ndk.sh');
 
 function fixture(context) {

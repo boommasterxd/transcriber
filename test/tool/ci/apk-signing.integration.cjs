@@ -50,7 +50,7 @@ function createUnsignedApk(root, buildTools, androidJar, full = false) {
     `
     <manifest xmlns:android="http://schemas.android.com/apk/res/android"
         package="com.transcriber.app" android:versionCode="1001" android:versionName="2.0.0">
-      <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36" />
+      <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="37" />
       <application>
         ${full ? '<service android:name="com.transcriber.app.DictationPillService" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE" />' : ''}
       </application>
@@ -84,7 +84,7 @@ test('release packaging requires the established signer and an unsigned Android 
   const buildTools = process.env.ANDROID_BUILD_TOOLS;
   const sdk = process.env.ANDROID_HOME;
   assert.ok(buildTools && sdk, 'set ANDROID_HOME and ANDROID_BUILD_TOOLS to the Android SDK');
-  const androidJar = path.join(sdk, 'platforms/android-36/android.jar');
+  const androidJar = path.join(sdk, 'platforms/android-37.2/android.jar');
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'transcriber-sign-'));
   context.after(() => fs.rmSync(root, { recursive: true, force: true }));
 

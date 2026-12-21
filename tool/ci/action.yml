@@ -5,18 +5,47 @@ inputs:
     description: Run scope, gate or timing.
     required: true
 outputs:
-  docs_only: { description: Documentation-only change }
-  workflow: { description: Workflow checks required }
-  dart: { description: Dart checks required }
-  jvm: { description: JVM checks required }
-  native: { description: Android checks required }
-  build: { description: Bundle required }
-  editions: { description: Edition checks required }
-  dependency_audit: { description: Dependency audit required }
-  gitleaks_updater_only: { description: Only the Gitleaks updater test changed }
-  base_sha: { description: Base revision }
-  head_sha: { description: Head revision }
-  merge_sha: { description: Checkout revision }
+  docs_only:
+    description: Documentation-only change
+    value: ${{ steps.plan.outputs.docs_only }}
+  workflow:
+    description: Workflow checks required
+    value: ${{ steps.plan.outputs.workflow }}
+  dart:
+    description: Dart checks required
+    value: ${{ steps.plan.outputs.dart }}
+  jvm:
+    description: JVM checks required
+    value: ${{ steps.plan.outputs.jvm }}
+  native:
+    description: Android checks required
+    value: ${{ steps.plan.outputs.native }}
+  build:
+    description: Bundle required
+    value: ${{ steps.plan.outputs.build }}
+  editions:
+    description: Edition checks required
+    value: ${{ steps.plan.outputs.editions }}
+  dependency_audit:
+    description: Dependency audit required
+    value: ${{ steps.plan.outputs.dependency_audit }}
+  gitleaks_updater_only:
+    description: Only the Gitleaks updater test changed
+    value: ${{ steps.plan.outputs.gitleaks_updater_only }}
+  base_sha:
+    description: Base revision
+    value: ${{ steps.plan.outputs.base_sha }}
+  head_sha:
+    description: Head revision
+    value: ${{ steps.plan.outputs.head_sha }}
+  merge_sha:
+    description: Checkout revision
+    value: ${{ steps.plan.outputs.merge_sha }}
 runs:
-  using: node24
-  main: action.cjs
+  using: composite
+  steps:
+    - id: plan
+      shell: bash
+      env:
+        INPUT_OPERATION: ${{ inputs.operation }}
+      run: node "$GITHUB_ACTION_PATH/action.cjs"

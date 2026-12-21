@@ -98,7 +98,7 @@ test('cleanup alone can delete caches and read private pull-request state', () =
     assert.ok(cleanup.includes('ref: ${{ github.sha }}'));
     if (file === 'cache-lifecycle.yml') {
       assert.match(cleanup, /git\/ref\/heads\/main[\s\S]*"\$head" == "\$GITHUB_SHA"/);
-      assert.equal(cleanup.split("if: steps.revision.outputs.current == 'true'").length, 3);
+      assert.equal(cleanup.split("if: steps.revision.outputs.current == 'true'").length, 4);
     } else {
       assert.ok(source.includes('replacements: ${{ steps.confirm.outputs.json }}'));
       assert.ok(cleanup.includes("needs.warm.result == 'success' && needs.warm.outputs.replacements != ''"));
@@ -107,7 +107,14 @@ test('cleanup alone can delete caches and read private pull-request state', () =
     assert.ok(cleanup.includes('persist-credentials: false'));
     assert.ok(cleanup.includes('uses: ./tool/ci/cache-lifecycle'));
     assert.ok(cleanup.includes('CACHE_POLICY: tool/ci/cache-lifecycle/policy.json'));
-    assert.doesNotMatch(cleanup, /actions\/setup-node/);
+    const setup = cleanup.split('uses: actions/setup-node@');
+    assert.equal(setup.length, 2);
+    assert.match(setup[1], /^[a-f0-9]{40} # v[\d.]+\n/);
+    assert.match(
+      setup[1].split('      - name:')[0],
+      /node-version: "26\.x"\n +check-latest: true\n +package-manager-cache: false/,
+    );
+    assert.ok(setup[1].includes('uses: ./tool/ci/cache-lifecycle'));
     const [permissions] = cleanup.split('    permissions:\n')[1].split('    steps:');
     const entries = [...permissions.matchAll(/^ {6}(?<name>[a-z-]+): (?<access>read|write)$/gm)].map(
       (match) => [match.groups.name, match.groups.access],

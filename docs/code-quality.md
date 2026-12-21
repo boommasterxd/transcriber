@@ -37,7 +37,7 @@ Nested configurations cannot override the central checks. The command rejects na
 
 The sole generated Dart source exception is `lib/data/database/app_database.g.dart`. The checked-in adapter lets builds run without generation and remains compiled through `app_database.dart`. Analyzer and Dart duplication exclusions name its exact path. The quality gate requires that file to be regular and to carry the generated header and the `app_database.dart` part declaration before omitting it from direct metrics. Maintained database declarations, queries, repositories, and migrations remain fully subject to the gates.
 
-The pinned Flutter SDK requires `test_api` 0.7.14, compatible with the `test` 1.32.0 package used by the pure Dart tests. The project resolves Analyzer 14.8.0 and Build Runner 2.17.2. Test 1.33.0 requires `test_api` 0.7.15 and cannot be adopted with the current SDK pin. Compiler-tool upgrades must preserve the repository-owned AST consumers, code generation, and quality checks without dependency overrides.
+The pinned Flutter SDK requires `test_api` 0.7.14. The project resolves Analyzer 14.8.0 and Build Runner 2.17.2. Compiler-tool upgrades must preserve the repository-owned AST consumers, code generation, and quality checks without dependency overrides.
 
 ## Local Commands
 
@@ -98,8 +98,7 @@ Check maintained Kotlin with the pinned, checksum-verified Detekt CLI and format
 ```bash
 bash tool/quality/check_kotlin_quality.sh
 node tool/ci/check-native-file-length.cjs
-JAVA_HOME=/path/to/jdk17 android/gradlew -p android \
-  -Porg.gradle.java.installations.paths=/path/to/jdk21 \
+JAVA_HOME=/path/to/jdk25 android/gradlew -p android \
   :app:verifyAuditedAndroidDependencies :app:testDebugUnitTest \
   :app:compileDebugAndroidTestKotlin
 ```
@@ -109,10 +108,10 @@ Follow the [local device prerequisites and commands](operations.md#validation) f
 Run the manifest-listed pure Kotlin tests without Flutter or an Android SDK:
 
 ```bash
-JAVA_HOME=/path/to/jdk17 android/gradlew -p tool/ci/jvm test --no-daemon
+JAVA_HOME=/path/to/jdk25 android/gradlew -p tool/ci/jvm test --no-daemon
 ```
 
-The independent build uses the existing Gradle wrapper, JDK 17, Kotlin 2.5.0, and JUnit 4.13.2, with committed dependency locks and SHA-256 verification metadata. Its sources reference the maintained files under `android/app/src/`. Refresh these locks and verification metadata deliberately when updating dependencies, and review the changed artifact hashes. The regular Android command above still runs every JVM test; it needs no exclusion property. Both builds share a JUnit-report guard requiring actual execution in every configured test class, including Android's complete maintained unit-test inventory.
+The independent build uses the existing Gradle wrapper, JDK 25, Kotlin 2.5.0, and JUnit 4.13.2, with committed dependency locks and SHA-256 verification metadata. Its sources reference the maintained files under `android/app/src/`. Refresh these locks and verification metadata deliberately when updating dependencies, and review the changed artifact hashes. The regular Android command above still runs every JVM test; it needs no exclusion property. Both builds share a JUnit-report guard requiring actual execution in every configured test class, including Android's complete maintained unit-test inventory.
 
 ### Temporary security constraints
 
@@ -122,7 +121,7 @@ Android uses Guava 33.8.0-android in the application graph and 33.8.0-jre in the
 
 ### Native test dependencies
 
-Android unit tests use Robolectric 4.18.1 and Mockito 5.25.0 at explicit platform boundaries. Gradle resolves and locks the API 35 and API 37 sandboxes separately for offline use. The sensitive clipboard test exercises both SDKs. Robolectric requires Java 21 for API 37, so Android unit-test workers use a Java 21 toolchain. Gradle and the separate pure Kotlin job use Java 17, as does the application bytecode target. The OSV workflow scans the Android graphs alongside Pub and the standalone JVM graph. Robolectric and Mockito are MIT-licensed. See the [Robolectric compatibility table](https://robolectric.org/compatibility_table/).
+Android unit tests use Robolectric 4.18.1 and Mockito 5.25.0 at explicit platform boundaries. Gradle resolves and locks the API 35 and API 37 sandboxes separately for offline use. The sensitive clipboard test exercises both SDKs. Gradle, the Robolectric workers and the standalone Kotlin job use JDK 25. Application Java and Kotlin bytecode also target Java 25. The OSV workflow scans the Android graphs alongside Pub and the standalone JVM graph. Robolectric and Mockito are MIT-licensed. See the [Robolectric compatibility table](https://robolectric.org/compatibility_table/).
 
 The Android test runtime declares `kotlin-stdlib-common` at the toolchain version to match its locked graph. After refreshing the locks, verify the ordinary test command with locked resolution.
 
@@ -187,7 +186,7 @@ checks. The blocking npm production audit and the OSV npm scan exclude dev-only 
 
 Repository secret scanning and push protection are enabled, independently of required Gitleaks. Fork workflow approval is configured as `all_external_contributors`.
 
-`.github/workflows/codeql.yml` defines one advanced configuration for Actions, JavaScript and manually compiled Kotlin, using the pinned Flutter SDK and JDK 17. A Slim job classifies the complete PR or push diff before scheduling the analysis matrix. Only a proven docs-only change skips the matrix. Bundled privacy policies, uncertain diffs and scheduled analyses retain the matrix. Kotlin compilation disables build-cache and up-to-date reuse so the extractor sees maintained sources. CodeQL runs independently of the required application `CI` check.
+`.github/workflows/codeql.yml` defines one advanced configuration for Actions, JavaScript and manually compiled Kotlin, using the pinned Flutter SDK and JDK 25. A Slim job classifies the complete PR or push diff before scheduling the analysis matrix. Only a proven docs-only change skips the matrix. Bundled privacy policies, uncertain diffs and scheduled analyses retain the matrix. Kotlin compilation disables build-cache and up-to-date reuse so the extractor sees maintained sources. CodeQL runs independently of the required application `CI` check.
 
 The Kotlin CodeQL job restores the shared Gradle dependency store through the same native
 interface as CI and releases; overlapping CodeQL dependency caching is disabled. Fresh
@@ -233,7 +232,7 @@ node --test test/tool/ci/*.test.cjs test/tool/ci/cache-lifecycle/*.test.cjs
 Run the focused JVM execution, Gradle warmup, and Kotlin quality fixtures for changes to those controls:
 
 ```bash
-JAVA_HOME=/path/to/jdk17 node --test \
+JAVA_HOME=/path/to/jdk25 node --test \
   test/tool/ci/jvm-test-failure.integration.cjs \
   test/tool/ci/gradle-cache.integration.cjs \
   test/tool/ci/kotlin-quality.integration.cjs

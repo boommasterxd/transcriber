@@ -51,7 +51,7 @@ install_ndk() {
   return "$status"
 }
 
-version=28.2.13676358
+version=30.0.16248370
 if ndk_installed "$version"; then
   printf 'NDK %s already installed and validated.\n' "$version"
   exit 0

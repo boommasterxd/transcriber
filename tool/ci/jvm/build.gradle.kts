@@ -23,7 +23,7 @@ for (path in testPaths) {
 }
 
 kotlin {
-    jvmToolchain(17)
+    jvmToolchain(25)
     sourceSets {
         main {
             kotlin.setSrcDirs(listOf(repositoryRoot.dir("android/app/src/main/kotlin")))

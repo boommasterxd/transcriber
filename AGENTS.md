@@ -6,9 +6,13 @@ Transcriber is a Flutter application for Android, Linux and Windows. It records,
 
 The application toolchain is defined by `.fvmrc`, `pubspec.yaml`, Android Gradle and the desktop CMake projects. Do not introduce another application platform, state-management system, persistence layer, or provider abstraction unless a current requirement justifies it.
 
-Repository-owned Node.js tooling must use the newest officially released Node.js LTS line. The current reviewed baseline is Node.js 26.x. In each reviewed LTS upgrade, keep the tooling package's `engines.node`, CI `node-version` selectors, and Node tooling documentation aligned with the newest released LTS line. `check-latest: true` keeps a selector current within its configured major; it does not satisfy the policy after a newer LTS major is released, and must not be treated as a permanent exemption. Node.js is only for repository tooling.
+## Version policy
 
-The dependency-free local CI and cache lifecycle actions use GitHub’s built-in Node 24 JavaScript action runtime without installing a toolchain. Validate their entry points on Node 24 and 26. Local CLI use, repository checks and all project tooling selectors remain on Node 26.x.
+Use the latest patch of the newest officially released and supported LTS line whenever the tool offers LTS. Otherwise use the newest stable release. Exclude alpha, beta, RC, preview and other prerelease builds. Verify official release channels and compatibility before updating. Apply this policy to dependencies, development tools, SDKs, runners, actions and scanners. Preserve checksums and immutable pins. Refresh locks through the owning package manager and prefer upstream dependency updates over overrides. Allow exceptions only for concrete technical constraints. Record the affected version, desired target, blocker and condition for removal in [configuration](docs/configuration.md). Recheck each exception on every upgrade.
+
+Node.js is only for repository tooling. Keep `.nvmrc`, `engines.node`, CI selectors and documentation aligned with the latest LTS line (currently 26.x). `check-latest: true` tracks patches within the selected major only.
+
+Run local CI, cache lifecycle and dependency restore logic on the same latest Node.js LTS as repository tooling. Set up that runtime before calling local actions. Only the restore launcher uses GitHub's built-in JavaScript action runtime to receive cache credentials. Remove the launcher when the runner supports the selected LTS directly. Keep APK Java and Kotlin bytecode targets aligned with the supported JDK LTS.
 
 ## Platform parity
 

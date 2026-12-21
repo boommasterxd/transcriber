@@ -36,7 +36,7 @@ jobs:
       github.repository == 'boommasterxd/transcriber' &&
       github.actor_id == '62777283' &&
       github.triggering_actor == 'boommasterxd'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
       - name: Require one signed candidate on protected main
@@ -55,7 +55,8 @@ jobs:
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: "25"
+          check-latest: true
 
       - name: Set up Flutter
         uses: ./.github/actions/setup-flutter
@@ -89,7 +90,7 @@ jobs:
       - name: Verify preview package and signature
         if: env.CANDIDATE_VERSION == ''
         run: |
-          export ANDROID_BUILD_TOOLS="$ANDROID_HOME/build-tools/36.0.0"
+          export ANDROID_BUILD_TOOLS="$ANDROID_HOME/build-tools/37.0.0"
           bash tool/package/verify_apk_identity.sh \
             build/app/outputs/flutter-apk/app-release.apk com.transcriber.app.preview
           bash tool/package/verify_apk_edition.sh build/app/outputs/flutter-apk/app-release.apk "${{ matrix.edition }}"
@@ -120,7 +121,7 @@ jobs:
       github.repository == 'boommasterxd/transcriber' &&
       github.actor_id == '62777283' &&
       github.triggering_actor == 'boommasterxd'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: release-signing
     env:
@@ -139,10 +140,16 @@ jobs:
         run: |
           for edition in $EDITIONS; do
             apk="unsigned/android-unsigned-$edition/app-release.apk"
-            info=$("$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk")
+            info=$("$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging "$apk")
             [[ "$info" == "package: name='com.transcriber.app' versionCode='$CANDIDATE_BUILD' versionName='$CANDIDATE_VERSION' "* ]]
           done
 
+      - name: Set up Java for APK signing checks
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+          check-latest: true
       - name: Sign and verify APK
         env:
           RELEASE_SIGNER_SHA256: b7577635cc8d1a994551ab4849dfaf155a0e02ab81caf731adbc51996bced005
@@ -151,7 +158,7 @@ jobs:
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
           RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
         run: |
-          export ANDROID_BUILD_TOOLS="$ANDROID_HOME/build-tools/36.0.0"
+          export ANDROID_BUILD_TOOLS="$ANDROID_HOME/build-tools/37.0.0"
           mkdir signed
           for edition in $EDITIONS; do
             bash tool/package/sign_release_apk.sh \

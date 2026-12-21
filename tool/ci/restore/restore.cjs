@@ -62,6 +62,9 @@ async function prepareNdk(directory, entry) {
 }
 
 async function main() {
+  if (process.versions.node.split('.')[0] !== '26') {
+    throw new Error('Android restore requires Node.js 26 LTS');
+  }
   const directory = mkdtempSync(join(tmpdir(), 'android-stores-'));
   try {
     const file = join(directory, 'restore.mjs');

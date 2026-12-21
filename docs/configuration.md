@@ -8,7 +8,21 @@ The UI uses Flutter's official `material_ui` and `cupertino_ui` packages. Import
 
 The CI duplication check currently uses Node.js 26.x (`node-version: "26.x"` and `check-latest: true`), the current reviewed LTS baseline. Align these settings with the newest officially released LTS line in each reviewed LTS upgrade. Node.js runs repository tools. App builds use Flutter, Dart, Android Gradle or desktop CMake.
 
+### Compatibility constraints
+
+Use the [repository version policy](../AGENTS.md#version-policy). Check `flutter pub outdated` after every SDK or plugin upgrade. Flutter 3.50.3 pins `material_color_utilities` 0.13.0 and `flutter_test` pins `test_api` 0.7.14. Their next available versions are 0.13.1 and 0.7.16. The file selector platform interface and Windows implementation, `share_plus` and its platform interface require `cross_file` 0.3.x. Keep 0.3.5+5 until all four accept 0.4.1.
+
+Use the latest Node 26.x LTS patch for repository tooling and local action logic. GitHub's [JavaScript action runtime](https://docs.github.com/en/actions/reference/workflows-and-actions/metadata-syntax#runs-for-javascript-actions) currently tops out at Node 24. Only the cache restore launcher needs that interface to receive the runner's cache credentials. It starts the verified Node 26 restore process. Remove this launcher once GitHub supports Node 26 natively. Linux release, beta and CodeQL jobs use `ubuntu-latest` (Ubuntu 26.04 LTS). Recheck the runner image and package requirements on each LTS transition.
+
 ### Android Gradle Compatibility
+
+Use a full JDK 25 LTS (including `javac`), Platform Tools 37.0.3, Command-line Tools 24.0, Build Tools 37.0.0 and NDK r30 LTS (30.0.16248370). Install SDK platforms 35, 36, 37.0 and 37.2 side by side for the plugins, signing fixture and app. The root build sets the NDK and Build Tools for every Android module after plugin configuration. Compile application Java and Kotlin classes to Java 25 bytecode before Android dexing.
+
+Compile against SDK 37.2, target API 37 and retain the API 26 device floor. Use the Android 17 emulator for instrumentation and picker recovery. Review [target behavior changes](https://developer.android.com/about/versions/17/behavior-changes-17) for keyboard accessibility, activity launches and provider connections. The remote providers do not require local network access.
+
+Android Kotlin 2.5.0 requires a newer extractor. [CodeQL 2.27.7](https://github.com/github/codeql/blob/codeql-cli/v2.27.7/docs/codeql/reusables/supported-versions-compilers.rst) rejects compilers from 2.4.30 onward. Keep Android on 2.4.21 until the hosted extractor supports 2.5.0. Upgrade the compiler and runtime together, run `android/gradlew -p android :app:verifyAuditedAndroidDependencies --write-locks`, review the diff and repeat verification without lock writes. The separate JVM test build already uses Kotlin 2.5.0.
+
+Refresh Android transitive dependencies through their owners. In particular, `shared_preferences_android` brings DataStore and Okio, `just_audio` selects Media3 and Robolectric supplies test cryptography providers. The app does not directly consume their newer APIs. Keep the locked graphs aligned with the upstream declarations and repeat the dependency audit on each refresh.
 
 Flutter 3.50.3 and AGP 9.5.3 support built-in Kotlin, which the application enables explicitly with `android.builtInKotlin=true`. The settings buildscript classpath provides Kotlin 2.4.21 before AGP loads. Compiler options remain in the top-level `kotlin.compilerOptions` block. See the official [Flutter migration guide](https://docs.flutter.dev/release/breaking-changes/migrate-to-built-in-kotlin/for-app-developers) and [Android migration guide](https://developer.android.com/build/migrate-to-built-in-kotlin).
 

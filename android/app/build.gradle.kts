@@ -26,10 +26,9 @@ if (hasReleaseSigning) {
 
 android {
     namespace = "com.transcriber.app"
-    compileSdk = 37
-    // Pinned so the whole build uses one NDK (see android/build.gradle.kts) and
-    // CI can pre-install exactly this version reliably.
-    ndkVersion = "28.2.13676358"
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
 
     buildFeatures { buildConfig = true }
     if (standardEdition) {
@@ -44,8 +43,8 @@ android {
     }
 
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
+        sourceCompatibility = JavaVersion.VERSION_25
+        targetCompatibility = JavaVersion.VERSION_25
     }
 
     defaultConfig {
@@ -54,7 +53,7 @@ android {
         manifestPlaceholders["transcriberLabel"] = "Transcriber"
         // minSdk 26 for adaptive icons and the supported Android plugins.
         minSdk = 26
-        targetSdk = 36
+        targetSdk = 37
         versionCode = flutter.versionCode
         versionName = flutter.versionName
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -162,7 +161,7 @@ val prepareRobolectricSdks = tasks.register<Sync>("prepareRobolectricSdks") {
     into(sandboxDirectory)
 }
 val robolectricJava = javaToolchains.launcherFor {
-    languageVersion.set(JavaLanguageVersion.of(21))
+    languageVersion.set(JavaLanguageVersion.of(25))
 }
 tasks.withType<Test>().configureEach {
     dependsOn(prepareRobolectricSdks)
@@ -178,7 +177,7 @@ tasks.withType<Test>().configureEach {
 // See https://docs.flutter.dev/release/breaking-changes/migrate-to-built-in-kotlin
 kotlin {
     compilerOptions {
-        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_25
     }
 }
 

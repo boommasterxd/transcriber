@@ -1,5 +1,7 @@
 name: Reconcile Actions caches
-description: Run the trusted cache lifecycle without installing a project runtime
+description: Run the trusted cache lifecycle on the configured Node.js LTS.
 runs:
-  using: node24
-  main: run.cjs
+  using: composite
+  steps:
+    - shell: bash
+      run: node "$GITHUB_ACTION_PATH/run.cjs"
