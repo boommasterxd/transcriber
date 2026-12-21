@@ -122,6 +122,7 @@ jobs:
           cmake --build $build --config Release
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           ctest --test-dir $build -C Release --output-on-failure --no-tests=error
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Build Windows audio preview fixture
         shell: pwsh
         run: flutter build windows --debug --no-pub --target test/desktop/audio_handoff_app.dart
