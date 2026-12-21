@@ -55,25 +55,21 @@ void main() {
   );
 
   test(
-    'granting access refreshes permission and never installs on resume',
+    'only explicit actions export verified bytes and open Downloads',
     () async {
       final flow = _Flow();
       final update = flow.controller;
       await update.check();
       await update.download();
-      expect(flow.stage, UpdateStage.permission);
-      await update.install();
-      await update.openSourceSettings();
-      await update.refreshAccess();
       expect(flow.stage, UpdateStage.ready);
-      expect(flow.calls, ['list', 'download', 'verify', 'settings', 'access']);
-      await update.install();
-      expect(flow.calls.last, 'install');
-      expect(flow.stage, UpdateStage.ready);
-      expect(
-        flow.container.read(updateProvider).failure,
-        UpdateFailure.cancelled,
-      );
+      await update.refreshTransfer();
+      expect(flow.calls, ['list', 'download', 'verify']);
+      await Future.wait([update.saveApk(), update.saveApk()]);
+      expect(flow.stage, UpdateStage.saved);
+      expect(flow.container.read(updateProvider).filename, 'Transcriber.apk');
+      await update.refreshTransfer();
+      await update.openDownloads();
+      expect(flow.calls, ['list', 'download', 'verify', 'save', 'downloads']);
     },
   );
   _openingTests();
@@ -169,14 +165,14 @@ void _transferTests() {
       expect(pending.displayed.latest, same(release));
       expect(pending.stage, UpdateStage.checking);
       expect(pending.available, isFalse);
-      await Future.wait([update.download(), update.install(), refresh]);
+      await Future.wait([update.download(), update.saveApk(), refresh]);
       expect(flow.calls, ['list', 'list']);
       expect(flow.container.read(updateProvider).refreshing, isFalse);
     },
   );
 
   test(
-    'an active replaced asset can be cancelled but never installed',
+    'an active replaced asset can be cancelled but never exported',
     () async {
       final old = _release('1.2.0', 'b');
       final flow = _Flow()
@@ -185,14 +181,14 @@ void _transferTests() {
       expect(flow.container.read(updateProvider).transferring, old);
       await flow.controller.download();
       flow.saved = UpdateTransfer(old, TransferPhase.complete, 100);
-      await flow.controller.refreshAccess();
-      await flow.controller.install();
+      await flow.controller.refreshTransfer();
+      await flow.controller.saveApk();
       expect(flow.stage, UpdateStage.listed);
       expect(flow.calls, ['list']);
     },
   );
 
-  test('a background transfer rejoins without a second request or automatic install', () async {
+  test('a background transfer rejoins without a second request or automatic export', () async {
     final flow = _Flow()..saved = _transfer(TransferPhase.downloading);
     await flow.controller.check();
     expect(flow.stage, UpdateStage.downloading);
@@ -200,17 +196,17 @@ void _transferTests() {
     await flow.controller.download();
     expect(flow.calls, ['list']);
     flow.saved = _transfer(TransferPhase.complete);
-    await flow.controller.refreshAccess();
+    await flow.controller.refreshTransfer();
     await flow.controller.download();
-    expect(flow.stage, UpdateStage.permission);
+    expect(flow.stage, UpdateStage.ready);
     expect(flow.calls, ['list', 'verify']);
   });
 
-  test('restores a complete cached APK offline and checks it before presenting install', () async {
+  test('restores a complete cached APK offline and checks it before offering export', () async {
     final flow = _Flow(offline: true)
       ..saved = _transfer(TransferPhase.complete);
     await flow.controller.check();
-    expect(flow.stage, UpdateStage.permission);
+    expect(flow.stage, UpdateStage.ready);
     expect(flow.container.read(updateProvider).latest.notes, 'Details');
     expect(flow.calls, ['list', 'verify']);
   });
@@ -222,7 +218,7 @@ void _transferTests() {
       await flow.container.read(updatePreferenceProvider.future);
       await flow.container.read(updatePreferenceProvider.notifier).save(false);
       expect(await flow.controller.onLaunch(), isNull);
-      await flow.controller.refreshAccess();
+      await flow.controller.refreshTransfer();
       expect(flow.stage, UpdateStage.paused);
       expect(flow.calls, isEmpty);
       await flow.controller.download();
@@ -239,12 +235,12 @@ void _transferTests() {
     expect(flow.saved, isNull);
   });
 
-  test('a replaced or older APK is never offered for install', () async {
+  test('a replaced or older APK is never offered for export', () async {
     for (final release in [_release('1.2.0', 'b'), _release('1.0.0', 'a')]) {
       final flow = _Flow()
         ..saved = UpdateTransfer(release, TransferPhase.complete, 100);
       await flow.controller.check();
-      await flow.controller.install();
+      await flow.controller.saveApk();
       expect(flow.stage, UpdateStage.listed);
       expect(flow.calls, ['list']);
     }
@@ -303,7 +299,7 @@ class _Flow extends AndroidUpdates {
   @override
   Future<bool> startupAllowed() async => main;
   @override
-  Future<void> openSourceSettings() async => calls.add('settings');
+  Future<void> openDownloads() async => calls.add('downloads');
   UpdateTransfer? saved;
 
   @override
@@ -322,14 +318,13 @@ class _Flow extends AndroidUpdates {
   }
 
   @override
-  Future<bool> prepare(
+  Future<String?> prepare(
     AppRelease release,
     String hash,
     UpdateAction action,
   ) async {
     calls.add(action.name);
-    if (action == UpdateAction.install) throw UpdateFailure.cancelled;
-    return calls.contains('settings');
+    return action == UpdateAction.save ? 'Transcriber.apk' : 'downloads';
   }
 }
 

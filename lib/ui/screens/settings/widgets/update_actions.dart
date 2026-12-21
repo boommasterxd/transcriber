@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -13,8 +15,10 @@ import '../../../../state/settings_controller.dart';
 import '../../../../state/update_controller.dart';
 import '../../../desktop/desktop_routes.dart';
 import '../../../widgets/buttons.dart';
+import '../../../widgets/hover_menu.dart';
 import '../../../widgets/motion.dart';
 import '../../../widgets/motion_transition.dart';
+import '../../../widgets/reserved_space.dart';
 import '../../../widgets/state_message.dart';
 import 'release_notes.dart';
 
@@ -83,23 +87,15 @@ class UpdateActions extends ConsumerWidget {
         ),
         UpdateStage.listed => const _ReleaseAction(),
         UpdateStage.downloading ||
-        UpdateStage.paused => _DownloadProgress(state),
-        UpdateStage.verifying => PillButton.status(
-          label: s.updateVerifying,
-          onTap: null,
-        ),
-        UpdateStage.permission => _Guide(
-          permission: true,
-          onTap: controller.openSourceSettings,
-        ),
-        UpdateStage.ready => _Guide(
-          permission: false,
-          onTap: isDesktop
-              ? () => desktopRoutes.installUpdate?.call()
-              : controller.install,
-        ),
+        UpdateStage.paused ||
+        UpdateStage.verifying => _DownloadProgress(state),
+        UpdateStage.saving ||
+        UpdateStage.chooseLocation ||
+        UpdateStage.saved ||
+        UpdateStage.exported ||
+        UpdateStage.ready => _Guide(state, s, controller),
         UpdateStage.installing => PillButton.status(
-          label: isDesktop ? s.desktopUpdating : s.updateConfirm,
+          label: s.desktopUpdating,
           onTap: null,
         ),
       };
@@ -109,9 +105,9 @@ class UpdateActions extends ConsumerWidget {
     UpdateFailure.rateLimit => s.updateLimited,
     UpdateFailure.invalid => s.updateInvalid,
     UpdateFailure.storage => s.updateStorage,
-    UpdateFailure.blocked => s.updateBlocked,
+    UpdateFailure.downloads => s.updateDownloadsError,
     UpdateFailure.cancelled => s.updateCancelled,
-    UpdateFailure.install => isDesktop ? s.desktopUpdateError : s.updateFailed,
+    UpdateFailure.install => s.desktopUpdateError,
     UpdateFailure.downloadBlocked => s.updateDownloadBlocked,
   };
 }
@@ -207,31 +203,79 @@ class _ReleaseAction extends ConsumerWidget {
   }
 }
 
-class _DownloadProgress extends ConsumerWidget {
+class _DownloadProgress extends ConsumerStatefulWidget {
   const _DownloadProgress(this.state);
   final UpdateView state;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_DownloadProgress> createState() => _DownloadProgressState();
+}
+
+class _DownloadProgressState extends ConsumerState<_DownloadProgress> {
+  Timer? _timer;
+  bool _showCheck = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _syncCheck();
+  }
+
+  @override
+  void didUpdateWidget(_DownloadProgress oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.state.stage != oldWidget.state.stage) _syncCheck();
+  }
+
+  void _syncCheck() {
+    _timer?.cancel();
+    _showCheck = false;
+    if (widget.state.stage == UpdateStage.verifying) {
+      // Only delay the indicator. A verified APK is actionable immediately.
+      _timer = Timer(const Duration(milliseconds: 350), () {
+        setState(() => _showCheck = true);
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final s = ref.watch(stringsProvider);
-    final percent = state.percent;
+    final state = widget.state;
+    final verifying = state.stage == UpdateStage.verifying;
+    final percent = verifying ? 100 : state.percent;
     final paused = state.stage == UpdateStage.paused;
     final label = paused ? s.updatePaused : s.updateDownloading;
+    final style = Theme.of(context).textTheme.titleMedium;
+    final progress = Text('$label · $percent %', style: style);
+    final cancel = TextButton(
+      onPressed: verifying ? null : ref.read(updateProvider.notifier).cancel,
+      child: Text(s.cancel),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(
           children: [
             Expanded(
-              child: Text(
-                '$label · $percent %',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
+              child: isDesktop
+                  ? progress
+                  : ReservedSpace(
+                      alignment: AlignmentDirectional.centerStart,
+                      sample: Text('$label · 100 %', style: style),
+                      child: progress,
+                    ),
             ),
-            TextButton(
-              onPressed: ref.read(updateProvider.notifier).cancel,
-              child: Text(s.cancel),
-            ),
+            if (_showCheck)
+              ReservedSpace(sample: cancel, child: const BusyDots(width: 22))
+            else
+              cancel,
           ],
         ),
         TweenAnimationBuilder<double>(
@@ -255,61 +299,138 @@ class _DownloadProgress extends ConsumerWidget {
                   onTap: ref.read(updateProvider.notifier).download,
                   icon: AppIcons.download,
                 )
-              : Text(
-                  isDesktop ? s.desktopKeepOpen : s.updateBackground,
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
+              : _hint(context, s),
         ),
       ],
     );
   }
+
+  Widget _hint(BuildContext context, AppStrings s) {
+    final style = Theme.of(context).textTheme.bodySmall;
+    final hint = Text(
+      isDesktop ? s.desktopKeepOpen : s.updateBackground,
+      style: style,
+    );
+    if (!_showCheck) return hint;
+    return ReservedSpace(
+      alignment: AlignmentDirectional.centerStart,
+      sample: hint,
+      child: Semantics(
+        liveRegion: true,
+        child: Text(s.updateVerifying, style: style),
+      ),
+    );
+  }
 }
 
-class _Guide extends ConsumerWidget {
-  const _Guide({required this.permission, required this.onTap});
-  final bool permission;
-  final VoidCallback onTap;
+class _Guide extends StatelessWidget {
+  const _Guide(this.state, this.s, this.controller);
+  final UpdateView state;
+  final AppStrings s;
+  final UpdateController controller;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final s = ref.watch(stringsProvider);
+  Widget build(BuildContext context) {
     final type = Theme.of(context).textTheme;
-    final p = context.palette;
+    final saving = state.stage == UpdateStage.saving;
+    final guide = state.previous ?? state;
+    final saved = guide.stage == UpdateStage.saved;
+    final exported = guide.stage == UpdateStage.exported;
+    final (title, label) = isDesktop
+        ? (s.updateReady, s.updateInstall)
+        : switch (guide.stage) {
+            UpdateStage.saved => (s.updateInDownloads, s.updateOpenDownloads),
+            UpdateStage.exported => (s.updateExported, s.updateSaveAgain),
+            UpdateStage.chooseLocation => (s.updateVerified, s.updateChoose),
+            _ => (s.updateVerified, s.updateSave),
+          };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            MotionIcon(
-              permission ? AppIcons.shieldCheck : AppIcons.badgeCheck,
-              size: 20,
-              color: permission ? p.action : p.mintInk,
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                permission ? s.updateSource : s.updateReady,
-                style: type.titleMedium,
+        Semantics(
+          liveRegion: true,
+          child: Row(
+            children: [
+              MotionIcon(
+                AppIcons.badgeCheck,
+                size: 20,
+                color: context.palette.mintInk,
               ),
-            ),
-          ],
+              const SizedBox(width: 8),
+              Expanded(child: Text(title, style: type.titleMedium)),
+            ],
+          ),
         ),
         const SizedBox(height: 7),
+        if (guide.filename case final name?) Text(name, style: type.bodyMedium),
         Text(
-          permission
-              ? s.updateSourceHint
-              : isDesktop
+          isDesktop
               ? s.desktopUpdateInfo
+              : saved || exported
+              ? s.updateManual
               : s.updateRestart,
           style: type.bodyMedium,
         ),
         const SizedBox(height: 16),
-        PillButton(
-          label: permission ? s.updateSourceOpen : s.updateInstall,
-          onTap: onTap,
-          icon: permission ? AppIcons.settings : AppIcons.monitorDown,
-        ),
+        if (saved)
+          Row(
+            children: [
+              Expanded(child: _button(label, saved, saving)),
+              const SizedBox(width: 8),
+              _saveMenu(context, saving),
+            ],
+          )
+        else if (exported)
+          TextButton(
+            onPressed: saving ? null : controller.saveApk,
+            child: Text(saving ? s.updateSaving : label),
+          )
+        else
+          _button(label, saved, saving),
       ],
+    );
+  }
+
+  Widget _saveMenu(BuildContext context, bool saving) =>
+      PopupMenuButton<String>(
+        enabled: !saving,
+        icon: const MotionIcon(AppIcons.ellipsis),
+        iconColor: Theme.of(context).colorScheme.onSurfaceVariant,
+        position: PopupMenuPosition.under,
+        popUpAnimationStyle: AppTheme.overlayMotion(context),
+        requestFocus: true,
+        onSelected: (_) => controller.saveApk(),
+        itemBuilder: (_) => [
+          menuAction(
+            'save',
+            AppIcons.save,
+            s.updateSaveAgain,
+            context.palette.ink,
+          ),
+        ],
+      );
+
+  Widget _button(String label, bool saved, bool saving) {
+    final button = PillButton(
+      label: label,
+      onTap: isDesktop
+          ? () => desktopRoutes.installUpdate?.call()
+          : saved
+          ? controller.openDownloads
+          : controller.saveApk,
+      icon: isDesktop
+          ? AppIcons.monitorDown
+          : saved
+          ? AppIcons.folder
+          : AppIcons.save,
+    );
+    if (!saving) return button;
+    return ReservedSpace(
+      sample: ExcludeFocus(child: button),
+      child: SizedBox(
+        width: double.infinity,
+        child: PillButton.status(label: s.updateSaving, onTap: null),
+      ),
     );
   }
 }

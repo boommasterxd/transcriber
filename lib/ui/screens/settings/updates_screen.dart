@@ -60,7 +60,7 @@ class _UpdatesScreenState extends ConsumerState<UpdatesScreen>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _track(ref.read(updateProvider).stage);
-      unawaited(ref.read(updateProvider.notifier).refreshAccess());
+      unawaited(ref.read(updateProvider.notifier).refreshTransfer());
     } else {
       _progress?.cancel();
     }
@@ -74,7 +74,7 @@ class _UpdatesScreenState extends ConsumerState<UpdatesScreen>
       return;
     }
     _progress = Timer.periodic(const Duration(milliseconds: 600), (_) {
-      unawaited(ref.read(updateProvider.notifier).refreshAccess());
+      unawaited(ref.read(updateProvider.notifier).refreshTransfer());
     });
   }
 

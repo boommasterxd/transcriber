@@ -168,7 +168,9 @@ Open **Settings → Updates**. Use **Check GitHub** or the refresh button. Finis
 
 ### Android updates
 
-Choose **Download**. If interrupted, choose **Resume download**. After verification, choose **Install now** and confirm **Update** in Android. This keeps your edition and your notes.
+Choose **Download**. If interrupted, choose **Resume download**. After verification, choose **Save to Downloads**, then **Open Downloads**. Android opens the folder in a compatible files app or asks you to choose one. If the folder cannot be opened, Transcriber tries the system downloads view. On Android 8 and 9, choose **Choose location** and open that folder in your files app.
+
+Open the APK with the name shown in Transcriber and confirm **Update** in Android. Android may ask whether your files app can install apps. Keep Transcriber installed to preserve your notes. If you need another copy, choose **Save again** from the three-dot menu beside **Open Downloads**. You can delete the saved APK after updating.
 
 ## Reset Transcriber
 

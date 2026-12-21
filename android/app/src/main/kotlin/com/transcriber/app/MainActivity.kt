@@ -57,6 +57,7 @@ class MainActivity : FlutterActivity() {
 
     @Suppress("DEPRECATION") // FlutterActivity uses the platform result callback, not ComponentActivity.
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (updateChannel?.handleSave(requestCode, resultCode, data) == true) return
         if (textDocuments?.handle(requestCode, resultCode, data) == true) return
         if (!audioDocumentPicker.onActivityResult(requestCode, resultCode, data)) {
             super.onActivityResult(requestCode, resultCode, data)

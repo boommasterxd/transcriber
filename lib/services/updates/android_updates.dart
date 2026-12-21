@@ -48,7 +48,7 @@ class AndroidUpdates {
   Future<bool> supported() async =>
       await _channel.invokeMethod<bool>('supported') ?? false;
 
-  Future<void> openSourceSettings() => _channel.invokeMethod<void>('source');
+  Future<void> openDownloads() => _channel.invokeMethod<void>('downloads');
 
   Future<void> download(AppRelease release) async {
     try {
@@ -77,31 +77,23 @@ class AndroidUpdates {
     }
   }
 
-  Future<bool> prepare(
+  Future<String?> prepare(
     AppRelease release,
     String hash,
     UpdateAction action,
   ) async {
     try {
-      final result = await _channel.invokeMethod<String>(action.name, {
+      return await _channel.invokeMethod<String>(action.name, {
         'version': release.version,
         'hash': hash,
         'bytes': release.bytes,
       });
-      return switch (result) {
-        'permission' => false,
-        'ready' || 'installed' => true,
-        _ => throw UpdateFailure.install,
-      };
     } on PlatformException catch (error) {
-      throw switch (error.code) {
-        'blocked' => UpdateFailure.blocked,
-        'invalid' => UpdateFailure.invalid,
-        'cancelled' => UpdateFailure.cancelled,
-        _ => UpdateFailure.install,
-      };
+      throw error.code == 'invalid'
+          ? UpdateFailure.invalid
+          : UpdateFailure.storage;
     }
   }
 }
 
-enum UpdateAction { verify, access, install }
+enum UpdateAction { verify, save }

@@ -126,7 +126,7 @@ New setups enable `updates.check_on_launch` in private preferences. An existing 
 
 The app requests up to 30 releases from [the public GitHub API](https://api.github.com/repos/boommasterxd/transcriber/releases?per_page=30) and lists every stable version in that response, newest version first. Scrolling builds rows as needed without another network request. **All releases** opens the full history on GitHub. The in-app release notes come from the GitHub release body. The sheet displays up to 8,192 UTF-16 code units and 100 entries. The app can restore a local download even when automatic checks are off.
 
-Tags must be numeric `vMAJOR.MINOR.PATCH` releases. Drafts and prereleases are ignored. Each release needs Standard (`transcriber-<version>-standard-android.apk`, `SHA256SUMS-standard`) and Full (`transcriber-<version>-android.apk`, `SHA256SUMS`). The updater selects only its own pair. Debug builds and preview packages cannot install an official update. See [update verification](security.md#update-verification).
+Tags must be numeric `vMAJOR.MINOR.PATCH` releases. Drafts and prereleases are ignored. Each release needs Standard (`transcriber-<version>-standard-android.apk`, `SHA256SUMS-standard`) and Full (`transcriber-<version>-android.apk`, `SHA256SUMS`). The updater selects only its own pair. Debug builds and preview packages cannot export an official update. See [update verification](security.md#update-verification).
 
 ## Audio Formats and Limits
 

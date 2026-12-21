@@ -13,7 +13,7 @@ enum UpdateFailure {
   rateLimit,
   invalid,
   storage,
-  blocked,
+  downloads,
   install,
   cancelled,
   downloadBlocked,

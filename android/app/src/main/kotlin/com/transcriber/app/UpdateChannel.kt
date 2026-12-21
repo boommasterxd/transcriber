@@ -1,12 +1,13 @@
 package com.transcriber.app
 
 import android.app.Activity
+import android.app.DownloadManager
+import android.content.ActivityNotFoundException
 import android.content.Intent
-import android.content.pm.PackageInstaller
 import android.net.Uri
 import android.os.Build
-import android.os.UserManager
-import android.provider.Settings
+import android.os.Environment
+import android.provider.DocumentsContract
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
@@ -20,14 +21,12 @@ internal class UpdateChannel(
 ) {
     private val channel = MethodChannel(messenger, "app/updates")
     private val worker = Executors.newSingleThreadExecutor()
-    private val installer = UpdateInstaller(activity.applicationContext)
-    private var session = -1
+    private var selection: UpdateArchive? = null
     private var pending: MethodChannel.Result? = null
     private var detached = false
 
     init {
         channel.setMethodCallHandler(::handle)
-        worker.execute { runCatching { installer.prune() } }
         UpdateDownloadService.prune(activity.applicationContext)
     }
 
@@ -37,12 +36,12 @@ internal class UpdateChannel(
             "supported" -> worker.execute {
                 result.success(runCatching { UpdateArchive.supported(activity) }.getOrDefault(false))
             }
-            "source" -> openSettings(result)
+            "downloads" -> openDownloads(result)
             "download" -> download(call, result)
             "transfer", "cancel" -> UpdateDownloadService.status(activity.applicationContext, call.method == "cancel") {
                 it.fold(result::success) { result.error("storage", null, null) }
             }
-            "verify", "access", "install" -> prepare(call, result)
+            "verify", "save" -> prepare(call, result)
             else -> result.notImplemented()
         }
     }
@@ -66,113 +65,113 @@ internal class UpdateChannel(
         }
     }
 
-    private fun openSettings(result: MethodChannel.Result) {
+    private fun openDownloads(result: MethodChannel.Result) {
         try {
-            check(activity.hasWindowFocus() && !blocked())
-            val uri = Uri.parse("package:${activity.packageName}")
-            activity.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, uri))
+            check(activity.hasWindowFocus() && !detached)
+            showDownloadFolder()
             result.success(null)
         } catch (_: RuntimeException) {
-            result.error("blocked", null, null)
+            result.error("downloads", null, null)
         }
     }
 
-    private fun blocked(): Boolean {
-        val users = activity.getSystemService(UserManager::class.java)
-        return users.hasUserRestriction(UserManager.DISALLOW_INSTALL_UNKNOWN_SOURCES) ||
-            (
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
-                    users.hasUserRestriction(UserManager.DISALLOW_INSTALL_UNKNOWN_SOURCES_GLOBALLY)
-                )
+    private fun showDownloadFolder() {
+        // Ask the user's directory handler without granting access to other downloads.
+        val folder = DocumentsContract.buildDocumentUri(
+            "com.android.externalstorage.documents",
+            "primary:${Environment.DIRECTORY_DOWNLOADS}",
+        )
+        val view = Intent(Intent.ACTION_VIEW).setDataAndType(folder, DocumentsContract.Document.MIME_TYPE_DIR)
+        val fallback = Intent(DownloadManager.ACTION_VIEW_DOWNLOADS)
+        try {
+            activity.startActivity(view)
+        } catch (_: ActivityNotFoundException) {
+            activity.startActivity(fallback)
+        } catch (_: SecurityException) {
+            activity.startActivity(fallback)
+        }
     }
 
     private fun prepare(call: MethodCall, result: MethodChannel.Result) {
-        if (pending != null) {
-            result.error("install", null, null)
+        val save = call.method == "save"
+        val missingFocus = save && !activity.hasWindowFocus()
+        if (pending != null || detached || missingFocus) {
+            result.error("storage", null, null)
             return
         }
         pending = result
+        try {
+            val archive = UpdateArchive(
+                requireNotNull(call.argument("version")),
+                requireNotNull(call.argument("hash")),
+                requireNotNull(call.argument<Number>("bytes")).toLong(),
+            )
+            if (save && Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+                selection = archive
+                activity.startActivityForResult(UpdateExport.picker(archive), saveCode)
+            } else {
+                process(archive, save)
+            }
+        } catch (_: IllegalArgumentException) {
+            finish(error = "invalid")
+        } catch (_: RuntimeException) {
+            finish(error = "storage")
+        }
+    }
+
+    fun handleSave(code: Int, status: Int, data: Intent?): Boolean {
+        if (code != saveCode) return false
+        val archive = selection
+        selection = null
+        val uri = data?.data
+        when {
+            archive == null -> Unit
+            status == Activity.RESULT_CANCELED -> finish()
+            status == Activity.RESULT_OK && uri?.scheme == "content" -> process(archive, true, uri)
+            else -> finish(error = "storage")
+        }
+        return true
+    }
+
+    private fun process(archive: UpdateArchive, save: Boolean, uri: Uri? = null) {
+        val context = activity.applicationContext
         worker.execute {
             var failure = "invalid"
             try {
-                val archive = UpdateArchive(
-                    requireNotNull(call.argument("version")),
-                    requireNotNull(call.argument("hash")),
-                    requireNotNull(call.argument<Int>("bytes")).toLong(),
-                )
-                // Refreshing source permission for an already verified APK never stages it.
-                val file = if (call.method == "access") {
-                    UpdateCache(activity.cacheDir).apk(archive.digest).also {
-                        require(it.isFile && it.length() == archive.bytes)
-                    }
-                } else {
-                    archive.verify(activity)
+                val file = archive.verify(context)
+                failure = "storage"
+                val value = when {
+                    save -> UpdateExport(context.contentResolver, archive, file).save(uri)
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q -> "downloads"
+                    else -> "picker"
                 }
-                failure = "blocked"
-                check(!blocked())
-                val granted = activity.packageManager.canRequestPackageInstalls()
-                if (call.method != "install" || !granted) {
-                    activity.runOnUiThread { finish(if (granted) "ready" else "permission") }
-                } else {
-                    failure = "install"
-                    val id = installer.stage(archive, file)
-                    activity.runOnUiThread { submit(id) }
-                }
-            } catch (_: Exception) {
-                val code = failure
-                activity.runOnUiThread { finish(error = code) }
+                activity.runOnUiThread { finish(value) }
+            } catch (_: java.io.IOException) {
+                activity.runOnUiThread { finish(error = failure) }
+            } catch (_: android.content.pm.PackageManager.NameNotFoundException) {
+                activity.runOnUiThread { finish(error = failure) }
+            } catch (_: RuntimeException) {
+                activity.runOnUiThread { finish(error = failure) }
             }
         }
     }
 
-    private fun submit(id: Int) {
-        session = id
-        if (detached || !activity.hasWindowFocus()) {
-            finish(error = "cancelled")
-            return
-        }
-        try {
-            val callback = UpdateResultReceiver.sender(activity, id, ::onStatus)
-            installer.commit(id, callback)
-        } catch (_: Exception) {
-            finish(error = "install")
-        }
-    }
-
-    private fun onStatus(status: Int, confirmation: Intent?) {
-        when (status) {
-            PackageInstaller.STATUS_PENDING_USER_ACTION -> confirm(confirmation)
-            PackageInstaller.STATUS_SUCCESS -> finish("installed")
-            PackageInstaller.STATUS_FAILURE_BLOCKED -> finish(error = "blocked")
-            PackageInstaller.STATUS_FAILURE_ABORTED -> finish(error = "cancelled")
-            else -> finish(error = "install")
-        }
-    }
-
-    private fun confirm(confirmation: Intent?) {
-        try {
-            check(activity.hasWindowFocus() && !detached)
-            activity.startActivity(requireNotNull(confirmation))
-        } catch (_: RuntimeException) {
-            finish(error = "install")
-        }
-    }
-
-    private fun finish(status: String? = null, error: String? = null) {
-        val active = session
-        session = -1
-        UpdateResultReceiver.release(active)
-        if (error != null && active >= 0) installer.abandon(active)
-        if (!detached) {
-            if (error != null) pending?.error(error, null, null) else pending?.success(status)
-        }
+    private fun finish(value: String? = null, error: String? = null) {
+        selection = null
+        val result = pending ?: return
         pending = null
+        if (error == null) result.success(value) else result.error(error, null, null)
     }
 
     fun dispose() {
         detached = true
-        finish(error = "cancelled")
+        pending = null
+        selection = null
         channel.setMethodCallHandler(null)
         worker.shutdown()
+    }
+
+    private companion object {
+        const val saveCode = 0x4703
     }
 }
