@@ -89,7 +89,7 @@ gboolean DrawGlyph(GtkWidget* image, cairo_t* cr, gpointer data) {
   const auto hover = static_cast<float>(motion.hover.Amount());
   if (icon == Glyph::kPlayback) {
     const auto zoom = .10 * (1. - play) * hover;
-    cairo_translate(cr, 2 * play * hover - 12 * zoom, -12 * zoom);
+    cairo_translate(cr, 2.0 * play * hover - 12 * zoom, -12 * zoom);
     cairo_scale(cr, 1 + zoom, 1 + zoom);
   }
   pill_icons::Draw(path, icon, play, hover);

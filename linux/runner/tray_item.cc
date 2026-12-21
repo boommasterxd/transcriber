@@ -34,7 +34,8 @@ GVariant* Pixels(GdkPixbuf* icon, int size) {
   const int stride = gdk_pixbuf_get_rowstride(scaled);
   const auto* pixels = gdk_pixbuf_read_pixels(scaled);
   std::vector<guint8> argb;
-  argb.reserve(size * size * 4);
+  const auto side = static_cast<gsize>(size);
+  argb.reserve(side * side * 4);
   for (int y = 0; y < size; ++y) {
     for (int x = 0; x < size; ++x) {
       const auto* source = pixels + y * stride + x * channels;
