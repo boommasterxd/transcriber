@@ -6,10 +6,10 @@ import 'transcript_title.dart';
 /// Titles share the navigation row. Full text remains available to screen
 /// readers and on long press even on a narrow phone with large system type.
 class NavigationTitle extends StatelessWidget {
-  const NavigationTitle(this.title, {super.key, this.singleLine = false});
+  const NavigationTitle(this.title, {super.key, this.middleEllipsis = false});
 
   final String title;
-  final bool singleLine;
+  final bool middleEllipsis;
   static const lineHeight = 1.14;
 
   static double fontSize(double width) {
@@ -31,10 +31,10 @@ class NavigationTitle extends StatelessWidget {
             letterSpacing: -0.5,
             fontWeight: FontWeight.w700,
           );
-          if (singleLine) return TranscriptTitle(title, style: style);
+          if (middleEllipsis) return TranscriptTitle(title, style: style);
           return Text(
             title,
-            maxLines: 2,
+            maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: style,
           );

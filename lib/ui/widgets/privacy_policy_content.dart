@@ -53,7 +53,14 @@ class PolicyTitle extends StatelessWidget {
         final type = fits(style)
             ? style
             : Theme.of(context).textTheme.titleLarge!;
-        if (fits(type)) return Text(title, style: type);
+        if (fits(type)) {
+          return Text(
+            title,
+            style: type,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          );
+        }
       }
       final compact = strings.isDe && !fits(style);
       final short = title == null
