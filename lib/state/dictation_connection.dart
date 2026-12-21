@@ -42,22 +42,8 @@ extension _DictationConnection on DictationController {
     switch (event) {
       case LiveTranscriptionReady():
         break;
-      case LiveTranscriptionPartial(:final text, :final following):
-        if (_state.phase == DictationPhase.connecting) return;
-        final preview = _pill || _platform is PreviewOnlyPlatform;
-        if (!preview && following.isNotEmpty && text == _partial) return;
-        if (!_fitsSessionTranscript(_finalized, text)) {
-          unawaited(_abortWithError('provider_rejected'));
-          return;
-        }
-        _partial = text;
-        _presentTranscript(
-          sessionId,
-          generation,
-          text,
-          partial: true,
-          following: preview ? following : '',
-        );
+      case LiveTranscriptionPartial():
+        _presentDraft(sessionId, generation, event);
       case LiveTranscriptionFinal(:final text):
         if (_state.phase == DictationPhase.connecting) return;
         final previous = prefix ?? _finalized;
@@ -86,6 +72,31 @@ extension _DictationConnection on DictationController {
     }
   }
 
+  bool get _previewOnly => _pill || _platform is PreviewOnlyPlatform;
+
+  void _presentDraft(
+    String sessionId,
+    int generation,
+    LiveTranscriptionPartial event,
+  ) {
+    if (_state.phase == DictationPhase.connecting) return;
+    if (!_previewOnly && event.following.isNotEmpty && event.text == _partial) {
+      return;
+    }
+    if (!_fitsSessionTranscript(_finalized, event.text)) {
+      unawaited(_abortWithError('provider_rejected'));
+      return;
+    }
+    _partial = event.text;
+    _presentTranscript(
+      sessionId,
+      generation,
+      event.text,
+      partial: true,
+      following: _previewOnly ? event.following : '',
+    );
+  }
+
   // Preserve one extra code unit so pillPreview can discard a cut grapheme.
   String _previewTail(String prefix, String draft) {
     const window = pillPreviewLimit + 1;
@@ -103,7 +114,7 @@ extension _DictationConnection on DictationController {
     required bool partial,
     String following = '',
   }) {
-    final previewOnly = _pill || _platform is PreviewOnlyPlatform;
+    final previewOnly = _previewOnly;
     final draft = following.isEmpty
         ? _partial
         : _previewTail(_partial, following);
