@@ -111,7 +111,7 @@ class SettingsPage extends StatelessWidget {
             ),
             sliver: SliverList.list(children: children),
           ),
-          if (list != null) _listBody(edge),
+          if (list != null) _listBody(context, edge),
           if (footer != null)
             SliverFillRemaining(
               hasScrollBody: false,
@@ -125,7 +125,7 @@ class SettingsPage extends StatelessWidget {
     ),
   );
 
-  Widget _listBody(double edge) {
+  Widget _listBody(BuildContext context, double edge) {
     final body = SliverPadding(
       padding: EdgeInsets.fromLTRB(edge, 0, edge, 32),
       sliver: list,
@@ -133,9 +133,23 @@ class SettingsPage extends StatelessWidget {
     return listTab == null
         ? body
         : SliverClipRect(
+            clipper: _TabClip(MediaQuery.heightOf(context)),
             sliver: TabSlide.sliver(index: listTab, child: body),
           );
   }
+}
+
+/// Clip sideways tab transitions, letting the scroll view clip rows that
+/// are still moving up from below the list's new bottom edge.
+class _TabClip extends CustomClipper<Rect> {
+  const _TabClip(this.height);
+  final double height;
+
+  @override
+  Rect getClip(Size size) => Rect.fromLTWH(0, 0, size.width, height);
+
+  @override
+  bool shouldReclip(_TabClip oldClipper) => height != oldClipper.height;
 }
 
 /// Let links in the active pane use the same presentation as the sidebar.

@@ -36,6 +36,8 @@ class RecordHeader extends StatelessWidget {
           child: WindowCaption(
             child: Text(
               strings.recTitle,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: Theme.of(context).textTheme.titleLarge,
             ),
           ),

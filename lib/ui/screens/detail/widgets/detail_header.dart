@@ -62,7 +62,7 @@ class DetailHeader extends StatelessWidget {
         final heading = MotionSwap(
           value: title,
           alignment: AlignmentDirectional.centerStart,
-          child: NavigationTitle(title, singleLine: true),
+          child: NavigationTitle(title, middleEllipsis: true),
         );
         final toolbar = SizedBox(
           height: isDesktop ? size : null,
