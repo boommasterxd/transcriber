@@ -5,32 +5,49 @@
 <h1 align="center">Transcriber</h1>
 
 <p align="center">
-  <strong>Turn recordings and voice messages into notes, or dictate straight into another app.</strong>
+  <strong>Dictate directly into apps and websites on Windows, Linux and Android.</strong>
 </p>
 
 <p align="center">
   <a href="https://github.com/boommasterxd/transcriber/releases/latest"><strong>Download</strong></a> ·
   <a href="#choose-your-download">Install</a> ·
-  <a href="#get-started">First note</a> ·
+  <a href="#get-started">Get started</a> ·
   <a href="docs/README.md">Guides</a>
 </p>
 
-Read the transcript, skim the summary and tick off to-dos on **Android, Windows or Linux**. Notes stay on your device. You can use one provider for speech and another for summaries.
+Reply to a chat, draft an email or fill out a form by voice. Put the cursor in a supported text field and speak. Transcriber inserts the text right there, with optional **AI editing** and **formatting**.
 
-You need internet access and your own [OpenAI or Google Gemini API key](docs/provider-setup.md). Your provider may charge for use.
+## Windows and Linux · Desktop dictation pill
 
-![Desktop view with a library on the left, a photo walk summary and to-dos in the middle, and the original transcript on the right](docs/assets/desktop.png)
+Press **Ctrl+Shift+D** to start. The floating pill lets you pause, discard or finish without leaving your app. Press the shortcut again to insert the text. [Set up desktop dictation](docs/desktop.md#dictation)
+
+<p align="center">
+  <img src="docs/assets/desktop-pill.png" width="480" alt="Desktop dictation pill preview with a waveform, timer, discard, pause and stop controls">
+</p>
+
+## Android · Dictation keyboard
+
+Switch to the [Transcriber keyboard](docs/using-transcriber.md#use-the-transcriber-keyboard) in either edition. Hold the microphone while you speak and release to insert. Prefer your usual keyboard? Full adds a [floating microphone](docs/using-transcriber.md#keep-your-current-keyboard) on Android 13 and later.
+
+<p align="center">
+  <img src="docs/assets/keyboard.png" width="360" alt="Android dictation keyboard during recording with a waveform, Stop button and shortcut back to the previous keyboard">
+</p>
 
 ## What you can do
 
 | You want to… | How it works |
 | --- | --- |
+| [Correct yourself as you speak](docs/using-transcriber.md#choose-how-to-clean-up-speech) | Say “Let’s meet on Tuesday, no, Wednesday.” **Auto** can keep just “Let’s meet on Wednesday.” Choose **AI editing** for a second pass. |
+| [Dictate a list](docs/using-transcriber.md#format-transcripts-and-dictation) | **Structured** can organize speech into paragraphs and lists. Choose **Markdown** to insert headings and bullets with their markup. |
+| [Spell names consistently](docs/using-transcriber.md#add-names-and-technical-terms) | Add names and technical terms to your dictionary as spelling hints. |
 | [Read a voice message](docs/using-transcriber.md#read-a-shared-voice-message) | Share audio with Transcriber. Read it once or save it for later. |
 | [Remember what you agreed on](docs/using-transcriber.md#summaries-and-tasks) | Record a conversation or import a file. Check off tasks and replay the parts you want to verify. |
-| [Write a message by voice](docs/using-transcriber.md#dictate-into-another-app) | Dictate into a text field with the Android keyboard, a floating microphone or a [desktop shortcut](docs/desktop.md#dictation). |
-| [Control the wording](docs/using-transcriber.md#choose-how-to-clean-up-speech) | Choose how closely to follow your speech for notes and dictation separately. Add names and technical terms to your dictionary. |
+
+![Desktop library with a photo walk summary, to-dos and the original transcript side by side](docs/assets/desktop.png)
 
 ## Choose your download
+
+You need internet access and your own [OpenAI or Google Gemini API key](docs/provider-setup.md). Your provider receives audio and may charge for use. Optional AI editing sends text and dictionary entries in a separate request. [Check what gets sent](#where-your-audio-goes)
 
 Open the [latest release](https://github.com/boommasterxd/transcriber/releases/latest) and expand **Assets**. Choose the file for your device.
 
@@ -57,8 +74,10 @@ Already installed? [Update in place](docs/using-transcriber.md#update-transcribe
 ## Get started
 
 1. On **Connect a provider**, choose OpenAI or Google Gemini. Paste [your API key](docs/provider-setup.md) and choose **Connect**. One key is enough.
-2. Choose **Next**. Under **Speech to text**, check who receives your audio. Leave **Summary** on for key points and to-dos. You can skip dictation setup. Choose **Done** on **Customize Transcriber**.
-3. Choose **Record**, allow microphone access and speak. Choose **Transcribe**. Your note opens and appears in **Transcripts**.
+2. Choose **Next** and check **Speech to text**. Follow the [desktop](docs/desktop.md#dictation) or [Android](docs/using-transcriber.md#android-dictation) setup steps. Choose **Done** on **Customize Transcriber**.
+3. Open a blank message and dictate a sentence. To change how it reads, open **Settings → Cleanup & dictionary → Text cleanup**. You can choose different cleanup modes for dictation and recordings.
+
+**For a saved note**, choose **Record**, allow microphone access and speak. Choose **Transcribe**. Your note opens and appears in **Transcripts**.
 
 <p align="center">
   <img src="docs/assets/record.png" width="29%" alt="Android recording with a timer, waveform, pause and Transcribe controls">

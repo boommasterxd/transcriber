@@ -73,7 +73,15 @@ Opening a file starts processing immediately. Live recording can send audio from
 
 1. Click where you want the text. Clear any selection.
 2. Press **Ctrl+Shift+D** to start, speak, then press it again. Or hold the shortcut while you speak and release to finish.
-3. Check the result in the receiving app. To discard a take, use the trash button on the floating control, called the **pill**.
+3. Check the result in the receiving app.
+
+The floating **dictation pill** shows the recording time and waveform. Use pause to take a break, the blue stop button to insert the text or the trash button to discard it.
+
+<p align="center">
+  <img src="assets/desktop-pill.png" width="480" alt="Desktop pill preview during dictation with discard on the left and pause and stop on the right">
+</p>
+
+For emails or lists, [choose a text format](using-transcriber.md#format-transcripts-and-dictation) and optionally enable [AI editing](using-transcriber.md#choose-how-to-clean-up-speech) for dictation.
 
 You can also start before choosing a field. Click in one before you stop. If a countdown appears, select the destination and choose the checkmark or press the shortcut again. **Waiting text expires after five minutes.** Quitting the app discards it.
 

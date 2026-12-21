@@ -85,6 +85,10 @@ Use the Transcriber keyboard in either [Android edition](../README.md#choose-you
 3. Tap a text field in another app. Tap **Start dictation**, speak and tap **Stop**. You can also hold the button and release to finish.
 4. Check the text. Tap **Previous keyboard** to switch back.
 
+<p align="center">
+  <img src="assets/keyboard.png" width="360" alt="Transcriber keyboard while dictating with Previous keyboard at the top left and Stop between discard and pause">
+</p>
+
 ### Keep your current keyboard
 
 1. Open **Settings → Dictation pill** in Full. Allow microphone access.
