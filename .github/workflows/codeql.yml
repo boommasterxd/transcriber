@@ -49,6 +49,13 @@ jobs:
       cancel-in-progress: true
     runs-on: ${{ matrix.runner || 'ubuntu-latest' }}
     timeout-minutes: 45
+    # Each matrix leg publishes only its own marker after analysis succeeds.
+    outputs:
+      actions: ${{ steps.complete.outputs.actions }}
+      javascript: ${{ steps.complete.outputs.javascript-typescript }}
+      kotlin: ${{ steps.complete.outputs.java-kotlin }}
+      linux: ${{ steps.complete.outputs.linux }}
+      windows: ${{ steps.complete.outputs.windows }}
     permissions:
       contents: read
       security-events: write
@@ -131,3 +138,40 @@ jobs:
         uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           category: "/language:${{ matrix.language }}${{ matrix.platform && format('/platform:{0}', matrix.platform) || '' }}"
+      - id: complete
+        shell: bash
+        env:
+          LEG: ${{ matrix.platform || matrix.language }}
+        run: echo "$LEG=passed" >> "$GITHUB_OUTPUT"
+
+  gate:
+    name: CodeQL gate
+    if: always()
+    needs: [changes, analyze]
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Require all applicable CodeQL analyses
+        env:
+          SCOPE: ${{ needs.changes.result }}
+          DOCS_ONLY: ${{ needs.changes.outputs.docs_only }}
+          ANALYSIS: ${{ needs.analyze.result }}
+          ACTIONS_RESULT: ${{ needs.analyze.outputs.actions }}
+          JS_RESULT: ${{ needs.analyze.outputs.javascript }}
+          JVM_RESULT: ${{ needs.analyze.outputs.kotlin }}
+          LINUX_RESULT: ${{ needs.analyze.outputs.linux }}
+          WINDOWS_RESULT: ${{ needs.analyze.outputs.windows }}
+        shell: bash
+        run: |
+          case "$GITHUB_EVENT_NAME:$SCOPE:$DOCS_ONLY:$ANALYSIS" in
+            pull_request:success:true:skipped|push:success:true:skipped) exit 0 ;;
+            pull_request:success:false:success|push:success:false:success|schedule:skipped::success) ;;
+            *) echo "::error::Unexpected CodeQL scope or analysis result ($SCOPE, $DOCS_ONLY, $ANALYSIS)"; exit 1 ;;
+          esac
+          for result in ACTIONS_RESULT JS_RESULT JVM_RESULT LINUX_RESULT WINDOWS_RESULT; do
+            if [[ "${!result}" != passed ]]; then
+              echo "::error::Missing CodeQL completion marker for $result"
+              exit 1
+            fi
+          done

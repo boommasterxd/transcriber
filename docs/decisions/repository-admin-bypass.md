@@ -6,5 +6,5 @@ role and wants to retain the ability to override the rules deliberately.
 
 The bypass allows the owner to proceed even when required checks are pending,
 failing, or missing. Regular changes follow the protected pull request and squash
-merge process with `CI`, `gitleaks`, and `Validate PR Title` passing on the current
+merge process with `CI`, `CodeQL gate`, `gitleaks`, and `Validate PR Title` passing on the current
 revision.
