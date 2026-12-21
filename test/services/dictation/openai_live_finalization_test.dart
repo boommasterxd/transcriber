@@ -113,10 +113,12 @@ Future<void> _liveCorrections() async {
   _appendAudio();
   await _draft('second', 'Morgen');
   final drafts = harness.events.whereType<LiveTranscriptionPartial>();
-  expect(drafts.single.text, 'Wir fahren nach Lüb');
+  expect(drafts.last.text, 'Wir fahren nach Lüb');
+  expect(drafts.last.following, 'Morgen');
   await _completed('first', 'Wir fahren nach Lübeck.');
   expect(_finals(), ['Wir fahren nach Lübeck.']);
   expect(drafts.last.text, 'Morgen');
+  expect(drafts.last.following, isEmpty);
   await _draft('second', ' früh');
   expect(drafts.last.text, 'Morgen früh');
   final finish = harness.client.finish();
@@ -176,6 +178,10 @@ void _registerLateTurnTests() {
     await _committed('one');
     await _committed('two');
     await _completed('two', 'Duplicate.');
+    expect(
+      harness.events.whereType<LiveTranscriptionPartial>().last.following,
+      'Second.',
+    );
     expect(_finals(), isEmpty);
     expect(done, isFalse);
     await _completed('one', 'First.');

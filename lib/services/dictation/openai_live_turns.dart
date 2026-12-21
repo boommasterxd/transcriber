@@ -12,6 +12,29 @@ final class _ManualTurn {
 }
 
 extension _LiveTurns on OpenAiLiveTranscriptionClient {
+  void _emitDraft(String id, String? first) {
+    if (first == null) {
+      // Until the acknowledgement identifies the first turn, keep its
+      // existing draft instead of replacing it with a different item.
+      if (_awaitingAck != null && id != _partials.keys.first) return;
+      emit(LiveTranscriptionPartial(_partials[id]!.toString()));
+      return;
+    }
+    // At most one following buffer can be recording or awaiting its final.
+    // Never guess an order between multiple unknown item IDs.
+    final next = _commits.length == 2 ? _commits.last : null;
+    final candidates = _partials.keys.where((key) => key != first);
+    final following =
+        next?.id ?? (candidates.length == 1 ? candidates.first : null);
+    if (id != first && id != following) return;
+    emit(
+      LiveTranscriptionPartial(
+        _partials[first]?.toString() ?? '',
+        following: next?.text ?? _partials[following]?.toString() ?? '',
+      ),
+    );
+  }
+
   _ManualTurn? get _awaitingAck {
     final last = _commits.lastOrNull;
     return last?.id == null ? last : null;
@@ -52,7 +75,11 @@ extension _LiveTurns on OpenAiLiveTranscriptionClient {
     // At stop, the server can process the tail as soon as the preceding
     // buffer has been sealed. Both results share the same waiting caller.
     if (_stopping && _audioPending) unawaited(_commit());
-    if (early?.id == id) _receiveTranscript(id, early!.text);
+    if (early?.id == id) {
+      _receiveTranscript(id, early!.text);
+    } else if (pending == _commits.first && _partials.length > 1) {
+      _emitDraft(id, id);
+    }
   }
 
   void _emptyCommit(Object? eventId) {
@@ -78,7 +105,10 @@ extension _LiveTurns on OpenAiLiveTranscriptionClient {
     if (turn.text != null) return;
     turn.deadline.cancel();
     turn.text = text;
-    if (turn != _commits.first) return;
+    if (turn != _commits.first) {
+      _emitDraft(id, _commits.first.id!);
+      return;
+    }
     // Append-only editors cannot repair an out-of-order insertion.
     while (_commits.isNotEmpty && _commits.first.text != null) {
       final ready = _commits.removeAt(0);

@@ -42,14 +42,8 @@ extension _DictationConnection on DictationController {
     switch (event) {
       case LiveTranscriptionReady():
         break;
-      case LiveTranscriptionPartial(:final text):
-        if (_state.phase == DictationPhase.connecting) return;
-        if (!_fitsSessionTranscript(_finalized, text)) {
-          unawaited(_abortWithError('provider_rejected'));
-          return;
-        }
-        _partial = text;
-        _presentTranscript(sessionId, generation, text, partial: true);
+      case LiveTranscriptionPartial():
+        _presentDraft(sessionId, generation, event);
       case LiveTranscriptionFinal(:final text):
         if (_state.phase == DictationPhase.connecting) return;
         final previous = prefix ?? _finalized;
@@ -78,17 +72,39 @@ extension _DictationConnection on DictationController {
     }
   }
 
-  // Preserve one extra code unit so pillPreview can discard a cut grapheme.
-  String _previewTail() {
-    const window = pillPreviewLimit + 1;
-    if (_partial.length >= window) {
-      return _partial.substring(_partial.length - window);
+  bool get _previewOnly => _pill || _platform is PreviewOnlyPlatform;
+
+  void _presentDraft(
+    String sessionId,
+    int generation,
+    LiveTranscriptionPartial event,
+  ) {
+    if (_state.phase == DictationPhase.connecting) return;
+    if (!_previewOnly && event.following.isNotEmpty && event.text == _partial) {
+      return;
     }
-    final start = _finalized.length + _partial.length - window;
-    return _joinTranscript(
-      start > 0 ? _finalized.substring(start) : _finalized,
-      _partial,
+    if (!_fitsSessionTranscript(_finalized, event.text)) {
+      unawaited(_abortWithError('provider_rejected'));
+      return;
+    }
+    _partial = event.text;
+    _presentTranscript(
+      sessionId,
+      generation,
+      event.text,
+      partial: true,
+      following: _previewOnly ? event.following : '',
     );
+  }
+
+  // Preserve one extra code unit so pillPreview can discard a cut grapheme.
+  String _previewTail(String prefix, String draft) {
+    const window = pillPreviewLimit + 1;
+    if (draft.length >= window) {
+      return draft.substring(draft.length - window);
+    }
+    final start = prefix.length + draft.length - window;
+    return _joinTranscript(start > 0 ? prefix.substring(start) : prefix, draft);
   }
 
   void _presentTranscript(
@@ -96,10 +112,16 @@ extension _DictationConnection on DictationController {
     int generation,
     String segment, {
     required bool partial,
+    String following = '',
   }) {
-    final previewOnly = _pill || _platform is PreviewOnlyPlatform;
-    final text = previewOnly ? _previewTail() : _sessionTranscript;
-    final draftLength = _partial.length.clamp(0, text.length);
+    final previewOnly = _previewOnly;
+    final draft = following.isEmpty
+        ? _partial
+        : _previewTail(_partial, following);
+    final text = previewOnly
+        ? _previewTail(_finalized, draft)
+        : _sessionTranscript;
+    final draftLength = draft.length.clamp(0, text.length);
     _setState(
       _state.copyWith(
         phase: _streamingPhase(partial),
@@ -117,10 +139,11 @@ extension _DictationConnection on DictationController {
         _config?.mode.streamsAudio != true) {
       return;
     }
-    // Stop commits the latest snapshot once both the provider and recorder
-    // have finished. Don't send another preview or append to a revoked field.
+    // Local previews can follow late revisions without touching the editor.
     // An empty SMART correction must still clear our composing range.
-    if (_state.phase == DictationPhase.stopping && text.isNotEmpty) {
+    if (!previewOnly &&
+        _state.phase == DictationPhase.stopping &&
+        text.isNotEmpty) {
       _pendingEdit = null;
       return;
     }

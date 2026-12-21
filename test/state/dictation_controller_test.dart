@@ -69,6 +69,7 @@ void main() {
     await database.close();
   });
 
+  _registerDesktopPreviewTest();
   group('keyboard', () {
     setUp(() => _initializeController(pill: false));
     _registerStartupAndEditingTests();
