@@ -270,8 +270,7 @@ final class DesktopDictation extends ChangeNotifier {
       _noticeTimer = Timer(switch (value) {
         'pasteOffer' => const Duration(seconds: 45),
         'pastePrompt' => const Duration(seconds: 130),
-        'uncertain' || 'expired' => const Duration(seconds: 4),
-        _ => const Duration(milliseconds: 2500),
+        _ => const Duration(seconds: 10),
       }, () => _message(null));
     }
     notifyListeners();

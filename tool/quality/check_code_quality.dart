@@ -32,12 +32,13 @@ void main(List<String> arguments) {
   }
 
   final generatedAdapterViolation = _checkGeneratedDriftAdapter();
+  final dartSources = _checkDartSources();
   final violations = <String>[
     ?generatedAdapterViolation,
     ...checkFileLengths(),
-    ..._checkDartSources(),
+    ...dartSources.violations,
     ...checkParameterCounts(),
-    ...checkDclMetrics(metricsPath),
+    ...checkDclMetrics(metricsPath, dartSources.dclFiles),
   ];
 
   if (violations.isNotEmpty) {
@@ -81,11 +82,15 @@ List<String> checkFileLengths() {
   return violations;
 }
 
-List<String> _checkDartSources() {
+({Map<String, Map<String, int>> dclFiles, List<String> violations})
+_checkDartSources() {
   final files = _projectFiles(['*.dart']);
-  if (files.error case final error?) return [error];
+  if (files.error case final error?) {
+    return (dclFiles: const {}, violations: [error]);
+  }
 
   final applicationUnits = <String, CompilationUnit>{};
+  final dclFiles = <String, Map<String, int>>{};
   final violations = <String>[];
   for (final path in files.paths) {
     final parsed = parseFile(
@@ -99,17 +104,25 @@ List<String> _checkDartSources() {
     }
     if (path.startsWith('lib/')) applicationUnits[path] = parsed.unit;
     if (_isDriftAdapter(path)) continue;
-    violations.addAll(
-      dartFunctionMetricViolations(parsed.unit, parsed.lineInfo, path),
-    );
+    final checks = checkDartFunctions(parsed.unit, parsed.lineInfo, path);
+    violations.addAll(checks.violations);
+    if (path.startsWith('lib/') ||
+        path.startsWith('test/') ||
+        path.startsWith('tool/')) {
+      dclFiles[path] = checks.dclFunctions;
+    }
+  }
+  if (dclFiles.isEmpty) {
+    violations.add('No maintained Dart files found in lib/, test/, or tool/.');
   }
   violations.addAll(dartArchitectureViolations(applicationUnits));
-  return violations;
+  return (dclFiles: dclFiles, violations: violations);
 }
 
 ({Set<String> paths, String? error}) _projectFiles(List<String> patterns) {
   final result = Process.runSync('git', [
     'ls-files',
+    '-z',
     '--cached',
     '--others',
     '--exclude-standard',
@@ -123,30 +136,63 @@ List<String> _checkDartSources() {
     );
   }
   final paths = (result.stdout as String)
-      .split('\n')
+      .split('\u0000')
       .where((path) => path.isNotEmpty && File(path).existsSync())
       .toSet();
   return (paths: paths, error: null);
 }
 
-List<String> checkDclMetrics(String metricsPath) {
+List<String> checkDclMetrics(
+  String metricsPath,
+  Map<String, Map<String, int>> expectedFiles,
+) {
   final decoded =
       jsonDecode(File(metricsPath).readAsStringSync()) as Map<String, dynamic>;
   final records = decoded['records'] as List<dynamic>;
   if (records.isEmpty) return ['DCL reported no source records.'];
   final violations = <String>[];
+  final reportedPaths = <String>{};
   for (final recordValue in records) {
     final record = recordValue as Map<String, dynamic>;
-    final path = record['path'] as String;
+    final path = p.posix.joinAll(p.split(p.relative(record['path'] as String)));
     if (_isDriftAdapter(path)) continue;
-    final functions = record['functions'] as Map<String, dynamic>;
-    for (final functionEntry in functions.entries) {
-      final function = functionEntry.value as Map<String, dynamic>;
-      final metrics = function['metrics'] as List<dynamic>;
-      violations.addAll(
-        _checkFunctionMetrics('$path|${functionEntry.key}', metrics),
-      );
+    if (!reportedPaths.add(path)) {
+      violations.add('$path has duplicate DCL source records.');
     }
+    final functions = record['functions'] as Map<String, dynamic>;
+    violations.addAll(
+      _checkDclFunctions(path, functions, expectedFiles[path] ?? const {}),
+    );
+  }
+  return [
+    ...violations,
+    for (final path in expectedFiles.keys)
+      if (!reportedPaths.contains(path))
+        '$path is missing from the DCL report.',
+  ];
+}
+
+List<String> _checkDclFunctions(
+  String path,
+  Map<String, dynamic> functions,
+  Map<String, int> expectedFunctions,
+) {
+  final violations = <String>[];
+  for (final MapEntry(key: name, value: offset) in expectedFunctions.entries) {
+    switch (functions[name]) {
+      case {'codeSpan': {'start': {'offset': final int actual}}}
+          when actual == offset:
+        break;
+      default:
+        violations.add('$path|$name at offset $offset is missing from DCL.');
+    }
+  }
+  for (final functionEntry in functions.entries) {
+    final function = functionEntry.value as Map<String, dynamic>;
+    final metrics = function['metrics'] as List<dynamic>;
+    violations.addAll(
+      _checkFunctionMetrics('$path|${functionEntry.key}', metrics),
+    );
   }
   return violations;
 }

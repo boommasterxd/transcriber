@@ -286,6 +286,11 @@ Future<void> _seedLegacyStorage(
           .copyWith(onboarded: true)
           .toJson()
         ..['summaryProvider'] = 'anthropic'
+        ..['asrModelByProvider'] = {
+          'openai': 'saved-speech',
+          'google': 'current',
+        }
+        ..['chatModelByProvider'] = {'openai': 'saved-chat', 'anthropic': 'old'}
         ..['asrMode'] = 'local',
     ),
   );
@@ -319,6 +324,13 @@ Future<void> _expectAtomicMigration(
   expect(settings.single.onboarded, isTrue);
   expect(settings.single.language, 'de');
   expect(settings.single.summaryProvider, 'google');
+  final saved = await SettingsRepository(context.database).load();
+  expect(
+    saved.asrModelByProvider.values,
+    unorderedEquals(['current', 'saved-speech']),
+  );
+  expect(saved.chatModelByProvider.values, contains('saved-chat'));
+  expect(saved.chatModelByProvider.values, isNot(contains('old')));
   expect(notes.single.id, note.id);
   expect(context.preferences.containsKey('app_settings'), isFalse);
   expect(context.preferences.containsKey('notes'), isFalse);

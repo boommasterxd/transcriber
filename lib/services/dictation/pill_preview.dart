@@ -1,9 +1,11 @@
 import 'package:flutter/widgets.dart' show StringCharacters;
 
+const pillPreviewLimit = 384;
+
 // Only keep the visible tail. Meter ticks can reuse it without reformatting
 // the same draft. The controller supplies the complete text at commit.
 String pillPreview(String text, int draftLength) {
-  const limit = 384;
+  const limit = pillPreviewLimit;
   final tail = text.length <= limit
       ? text
       : text.substring(text.length - limit).characters.skip(1).toString();

@@ -34,6 +34,11 @@ add_executable(${BINARY_NAME} WIN32
 # Apply the standard set of build settings. This can be removed for applications
 # that need different build settings.
 apply_standard_settings(${BINARY_NAME})
+# MSBuild schedules projects separately. Compile runner translation units in
+# parallel as well, only for the traced release build on the Windows runner.
+if(MSVC AND "$ENV{TRANSCRIBER_CODEQL_BUILD}" STREQUAL "1")
+  target_compile_options(${BINARY_NAME} PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:/MP2>")
+endif()
 
 # Add preprocessor definitions for the build version.
 target_compile_definitions(${BINARY_NAME} PRIVATE "FLUTTER_VERSION=\"${FLUTTER_VERSION}\"")

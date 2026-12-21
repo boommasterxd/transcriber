@@ -94,7 +94,16 @@ final class BufferedDictationClient implements LiveTranscriptionClient {
         _length + RecordingLimits.headerBytes,
         speech: _config.speech,
         encode: _config.sampleRate == 16000
-            ? (target) => losslessPcm(_pages, _length, target: target)
+            ? (target, cancellation) async {
+                final pages = await losslessPcm(
+                  _pages,
+                  _length,
+                  target: target,
+                  cancellation: cancellation,
+                );
+                if (pages != null) _pages.clear();
+                return pages;
+              }
             : null,
       );
       final result = await DictationTiming.transcription.measure(

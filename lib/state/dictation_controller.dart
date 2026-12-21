@@ -263,21 +263,13 @@ final class DictationController extends ChangeNotifier {
     final sessionId = editor.sessionId;
     try {
       if (_state.phase == DictationPhase.paused) {
-        await _changeRecording(() => _platform.resumeRecording(sessionId));
-        if (!_canChangePause(sessionId, generation)) return;
-        _capturePaused = false;
-        _startCaptureTimer(sessionId, generation);
-        if (_state.phase != DictationPhase.reconnecting) {
-          _setState(
-            _state.copyWith(phase: DictationPhase.recording, clearError: true),
-          );
-        }
+        await _resumeCapture(sessionId, generation);
       } else if (_state.phase == DictationPhase.recording ||
           _state.phase == DictationPhase.correcting) {
         await _changeRecording(() => _platform.pauseRecording(sessionId));
         if (!_canChangePause(sessionId, generation)) return;
         _capturePaused = true;
-        _pauseCaptureTimer(sessionId, generation);
+        _pauseCaptureTimer(manual: true);
         _setState(
           _state.copyWith(
             phase: _state.phase == DictationPhase.reconnecting

@@ -7,6 +7,7 @@
 
 #include "clipboard_formats.h"
 #include "editor.h"
+#include "x11_snapshot.h"
 
 namespace {
 struct Clip {
@@ -54,46 +55,16 @@ bool Own(GtkClipboard* clipboard, Clip* clip) {
   return ok;
 }
 
-bool Read(GtkClipboard* board, const std::string& type, paste::Selection& saved) {
-  auto target = gdk_atom_intern(type.c_str(), FALSE);
-  g_autoptr(GtkSelectionData) value = gtk_clipboard_wait_for_contents(board, target);
-  if (!value || gtk_selection_data_get_format(value) != 8) return false;
-  const int length = gtk_selection_data_get_length(value);
-  if (length < 0 || static_cast<size_t>(length) > paste::Limit(type))
-    return false;
-  const auto* data = gtk_selection_data_get_data(value);
-  if (!data) return false;
-  auto bytes = std::make_shared<std::string>(
-      reinterpret_cast<const char*>(data), static_cast<size_t>(length));
-  if (!paste::Valid(type, *bytes)) return false;
-  paste::Save(saved, type, std::move(bytes));
-  return true;
-}
-
 bool Snapshot(GtkClipboard* board, Clip* clip, const std::function<bool()>& valid) {
-  g_autofree GdkAtom* targets = nullptr;
-  int count = 0;
-  if (!gtk_clipboard_wait_for_targets(board, &targets, &count) || !count) {
-    // A background Wayland window cannot distinguish an inaccessible offer
-    // from an empty clipboard.
-    auto* display = gtk_clipboard_get_display(board);
-    if (!GDK_IS_X11_DISPLAY(display)) return false;
-    auto* x11 = GDK_DISPLAY_XDISPLAY(display);
-    return XGetSelectionOwner(x11, XInternAtom(x11, "CLIPBOARD", False)) ==
-           None;
+  auto* gdk = gtk_clipboard_get_display(board);
+  if (!GDK_IS_X11_DISPLAY(gdk)) return false;
+  gdk_x11_display_error_trap_push(gdk);
+  bool ok;
+  {
+    paste::X11Snapshot request(GDK_DISPLAY_XDISPLAY(gdk));
+    ok = request.Read(clip->previous, valid);
   }
-  if (count < 0 || count > paste::kMaxTypes) return false;
-  g_auto(GStrv) names = g_new0(char*, count + 1);
-  for (int i = 0; i < count; ++i) names[i] = gdk_atom_name(targets[i]);
-  // GTK converts line endings to CRLF for the MIME text targets. On X11,
-  // UTF8_STRING preserves the original bytes across repeated paste cycles.
-  const bool x11 = GDK_IS_X11_DISPLAY(gtk_clipboard_get_display(board));
-  const auto formats = paste::Plan(names, count, x11 ? "UTF8_STRING" : paste::kText);
-  if (!formats) return false;
-  for (const auto& type : *formats) {
-    if (!valid() || !Read(board, type, clip->previous)) return false;
-  }
-  return true;
+  return !gdk_x11_display_error_trap_pop(gdk) && ok;
 }
 
 gboolean Restore(gpointer user) {

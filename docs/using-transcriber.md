@@ -105,8 +105,9 @@ The keyboard can show a draft in the field. The pill shows it in the floating wi
 ### If Android dictation stops
 
 - Check microphone access in Android settings. Keep the on-screen keyboard open and the same field selected.
-- If the connection drops, wait for it to return. Check the last few words before resuming.
-- Dictation ends after eight minutes, one minute on pause or one minute without microphone data.
+- If the live connection drops during a manual pause, choose **Resume** to reconnect. Check the last few words of the draft before speaking again.
+- You can pause manually for as long as you need while the session remains open. Resume, stop or discard when ready. Pauses do not count toward the eight minutes of active dictation.
+- Dictation still stops after one minute without microphone data during capture or one minute on automatic pause after an audio interruption.
 - With a screen reader, use the pill’s actions menu to pause, resume or discard.
 
 ## Choose what gets sent

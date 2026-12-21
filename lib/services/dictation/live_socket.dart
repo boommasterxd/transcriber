@@ -4,6 +4,8 @@ import 'dart:io';
 import 'dart:isolate';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show kDebugMode;
+
 import 'live_failure_classifier.dart';
 import 'live_socket_sender.dart';
 import 'live_socket_transport.dart';
@@ -26,11 +28,27 @@ typedef LiveSocketConnector = Future<LiveSocket> Function(
   void Function(void Function() abort) onCancellation,
 );
 
+final _debugConnectorKey = Object();
+
+/// Keeps a fixture connector local to the debug app's startup zone.
+T runWithDebugLiveSocket<T>(T Function() run, LiveSocketConnector connector) {
+  if (!kDebugMode) throw StateError('A fixture requires a debug build.');
+  return runZoned(run, zoneValues: {_debugConnectorKey: connector});
+}
+
 Future<LiveSocket> connectLiveSocket(
   Uri uri,
   Map<String, String> headers, [
   void Function(void Function() abort)? onCancellation,
-]) => _openLiveSocket(uri, Map.of(headers), onCancellation);
+]) {
+  if (kDebugMode) {
+    final connector = Zone.current[_debugConnectorKey] as LiveSocketConnector?;
+    if (connector != null) {
+      return connector(uri, headers, onCancellation ?? (_) {});
+    }
+  }
+  return _openLiveSocket(uri, Map.of(headers), onCancellation);
+}
 
 Future<LiveSocket> _openLiveSocket(
   Uri endpoint,

@@ -128,7 +128,7 @@ The unprivileged `Pull request closed` workflow is the only completion signal fo
 
 Before checkout, a queued reconciliation validates the live main SHA and defers superseded events to the next regular cleanup. API errors and malformed revisions fail the job. The action still checks the live head before planning and deletion. Both cleanup jobs check out the trusted event revision of `main` without persisted credentials and run the local cache action with Node 26.x LTS and package caching disabled. They install no project packages. After context and inventory validation, a non-producer run can return early only when no PR cache or potentially replaceable generation exists. Matching prefixes never authorize deletion.
 
-The warmup skips exact hits when saving and preserves all native identities for recovery.
+Linux checks exact cache keys before preparing dependencies. A Gradle miss requires Java, the NDK, Flutter and locked pub packages. A pub miss requires Flutter. Exact hits skip independent preparation and saves. The warmup preserves all native identities for recovery. Confirmation retries the read-only inventory up to three times and reports the reason for each unconfirmed save.
 A successful save step alone cannot prove a write. The warmup uses read-only Actions
 access to confirm a unique nonempty main entry created since saves began for the exact
 key. Only confirmed receipts schedule one separate cleanup job after a successful warmup.

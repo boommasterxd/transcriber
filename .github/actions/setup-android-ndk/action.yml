@@ -2,7 +2,7 @@ name: Set up Android NDK dependencies
 description: Reuse validated pinned NDK installations with trusted main-only cache writes.
 inputs:
   mode:
-    description: Prepare the NDK or resolve its identity for parallel Android setup.
+    description: Prepare the NDK, resolve its identity, or look up an exact cache.
     default: "prepare"
   save-cache:
     description: Allow a trusted main warmup to save complete NDK installations.
@@ -20,6 +20,9 @@ outputs:
   cache-key:
     description: Compatible dependency identity requested from the cache service.
     value: ${{ steps.identity.outputs.key }}
+  cache-hit:
+    description: Native exact lookup or restore result.
+    value: ${{ steps.restore.outputs.cache-hit }}
   cache-matched-key:
     description: Native restored cache identity, empty on a miss or service failure.
     value: ${{ steps.restore.outputs.cache-matched-key }}
@@ -41,7 +44,7 @@ runs:
         CACHE_KEY: android-ndk-v1-${{ runner.os }}-${{ runner.arch }}-30.0.16248370
         CACHE_PREFIX: android-ndk-v1-${{ runner.os }}-${{ runner.arch }}-
       run: |
-        if [[ "$MODE" != prepare && ( "$MODE" != identity || "$SAVE_CACHE" != false ) ]]; then
+        if [[ "$MODE" != prepare && ( "$SAVE_CACHE" != false || ( "$MODE" != identity && "$MODE" != lookup ) ) ]]; then
           echo 'Invalid NDK setup mode.' >&2
           exit 1
         fi
@@ -61,6 +64,7 @@ runs:
         printf 'sdk-root=%s\nkey=%s\n' "$sdk_root" "$CACHE_KEY" >> "$GITHUB_OUTPUT"
         printf 'prefix=%s\n' "$CACHE_PREFIX" >> "$GITHUB_OUTPUT"
     - name: Check preinstalled NDK before downloading the archive
+      if: inputs.mode != 'lookup'
       id: local
       shell: bash
       run: |
@@ -68,7 +72,7 @@ runs:
           echo 'complete=true' >> "$GITHUB_OUTPUT"
         fi
     - name: Restore shared NDK dependencies
-      if: inputs.mode == 'prepare' && (steps.local.outputs.complete != 'true' || inputs.save-cache == 'true')
+      if: inputs.mode == 'lookup' || (inputs.mode == 'prepare' && (steps.local.outputs.complete != 'true' || inputs.save-cache == 'true'))
       id: restore
       continue-on-error: true
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -76,6 +80,7 @@ runs:
         path: |
           ${{ steps.identity.outputs.sdk-root }}/ndk/30.0.16248370
         key: ${{ steps.identity.outputs.key }}
+        lookup-only: ${{ inputs.mode == 'lookup' }}
     - name: Validate or install pinned NDK
       if: inputs.mode == 'prepare'
       shell: bash

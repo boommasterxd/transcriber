@@ -104,6 +104,29 @@ class $AppSettingsTableTable extends AppSettingsTable
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _otherAsrModelMeta = const VerificationMeta(
+    'otherAsrModel',
+  );
+  @override
+  late final GeneratedColumn<String> otherAsrModel = GeneratedColumn<String>(
+    'other_asr_model',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _otherSummaryModelMeta = const VerificationMeta(
+    'otherSummaryModel',
+  );
+  @override
+  late final GeneratedColumn<String> otherSummaryModel =
+      GeneratedColumn<String>(
+        'other_summary_model',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
   static const VerificationMeta _autoDeleteAudioMeta = const VerificationMeta(
     'autoDeleteAudio',
   );
@@ -157,6 +180,8 @@ class $AppSettingsTableTable extends AppSettingsTable
     summaryProvider,
     asrModel,
     summaryModel,
+    otherAsrModel,
+    otherSummaryModel,
     autoDeleteAudio,
     summarizeEnabled,
     onboarded,
@@ -252,6 +277,24 @@ class $AppSettingsTableTable extends AppSettingsTable
     } else if (isInserting) {
       context.missing(_summaryModelMeta);
     }
+    if (data.containsKey('other_asr_model')) {
+      context.handle(
+        _otherAsrModelMeta,
+        otherAsrModel.isAcceptableOrUnknown(
+          data['other_asr_model']!,
+          _otherAsrModelMeta,
+        ),
+      );
+    }
+    if (data.containsKey('other_summary_model')) {
+      context.handle(
+        _otherSummaryModelMeta,
+        otherSummaryModel.isAcceptableOrUnknown(
+          data['other_summary_model']!,
+          _otherSummaryModelMeta,
+        ),
+      );
+    }
     if (data.containsKey('auto_delete_audio')) {
       context.handle(
         _autoDeleteAudioMeta,
@@ -327,6 +370,14 @@ class $AppSettingsTableTable extends AppSettingsTable
         DriftSqlType.string,
         data['${effectivePrefix}summary_model'],
       )!,
+      otherAsrModel: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}other_asr_model'],
+      ),
+      otherSummaryModel: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}other_summary_model'],
+      ),
       autoDeleteAudio: attachedDatabase.typeMapping.read(
         DriftSqlType.bool,
         data['${effectivePrefix}auto_delete_audio'],
@@ -359,6 +410,8 @@ class AppSettingsTableData extends DataClass
   final String summaryProvider;
   final String asrModel;
   final String summaryModel;
+  final String? otherAsrModel;
+  final String? otherSummaryModel;
   final bool autoDeleteAudio;
   final bool summarizeEnabled;
   final bool onboarded;
@@ -372,6 +425,8 @@ class AppSettingsTableData extends DataClass
     required this.summaryProvider,
     required this.asrModel,
     required this.summaryModel,
+    this.otherAsrModel,
+    this.otherSummaryModel,
     required this.autoDeleteAudio,
     required this.summarizeEnabled,
     required this.onboarded,
@@ -388,6 +443,12 @@ class AppSettingsTableData extends DataClass
     map['summary_provider'] = Variable<String>(summaryProvider);
     map['asr_model'] = Variable<String>(asrModel);
     map['summary_model'] = Variable<String>(summaryModel);
+    if (!nullToAbsent || otherAsrModel != null) {
+      map['other_asr_model'] = Variable<String>(otherAsrModel);
+    }
+    if (!nullToAbsent || otherSummaryModel != null) {
+      map['other_summary_model'] = Variable<String>(otherSummaryModel);
+    }
     map['auto_delete_audio'] = Variable<bool>(autoDeleteAudio);
     map['summarize_enabled'] = Variable<bool>(summarizeEnabled);
     map['onboarded'] = Variable<bool>(onboarded);
@@ -405,6 +466,12 @@ class AppSettingsTableData extends DataClass
       summaryProvider: Value(summaryProvider),
       asrModel: Value(asrModel),
       summaryModel: Value(summaryModel),
+      otherAsrModel: otherAsrModel == null && nullToAbsent
+          ? const Value.absent()
+          : Value(otherAsrModel),
+      otherSummaryModel: otherSummaryModel == null && nullToAbsent
+          ? const Value.absent()
+          : Value(otherSummaryModel),
       autoDeleteAudio: Value(autoDeleteAudio),
       summarizeEnabled: Value(summarizeEnabled),
       onboarded: Value(onboarded),
@@ -428,6 +495,10 @@ class AppSettingsTableData extends DataClass
       summaryProvider: serializer.fromJson<String>(json['summaryProvider']),
       asrModel: serializer.fromJson<String>(json['asrModel']),
       summaryModel: serializer.fromJson<String>(json['summaryModel']),
+      otherAsrModel: serializer.fromJson<String?>(json['otherAsrModel']),
+      otherSummaryModel: serializer.fromJson<String?>(
+        json['otherSummaryModel'],
+      ),
       autoDeleteAudio: serializer.fromJson<bool>(json['autoDeleteAudio']),
       summarizeEnabled: serializer.fromJson<bool>(json['summarizeEnabled']),
       onboarded: serializer.fromJson<bool>(json['onboarded']),
@@ -446,6 +517,8 @@ class AppSettingsTableData extends DataClass
       'summaryProvider': serializer.toJson<String>(summaryProvider),
       'asrModel': serializer.toJson<String>(asrModel),
       'summaryModel': serializer.toJson<String>(summaryModel),
+      'otherAsrModel': serializer.toJson<String?>(otherAsrModel),
+      'otherSummaryModel': serializer.toJson<String?>(otherSummaryModel),
       'autoDeleteAudio': serializer.toJson<bool>(autoDeleteAudio),
       'summarizeEnabled': serializer.toJson<bool>(summarizeEnabled),
       'onboarded': serializer.toJson<bool>(onboarded),
@@ -462,6 +535,8 @@ class AppSettingsTableData extends DataClass
     String? summaryProvider,
     String? asrModel,
     String? summaryModel,
+    Value<String?> otherAsrModel = const Value.absent(),
+    Value<String?> otherSummaryModel = const Value.absent(),
     bool? autoDeleteAudio,
     bool? summarizeEnabled,
     bool? onboarded,
@@ -475,6 +550,12 @@ class AppSettingsTableData extends DataClass
     summaryProvider: summaryProvider ?? this.summaryProvider,
     asrModel: asrModel ?? this.asrModel,
     summaryModel: summaryModel ?? this.summaryModel,
+    otherAsrModel: otherAsrModel.present
+        ? otherAsrModel.value
+        : this.otherAsrModel,
+    otherSummaryModel: otherSummaryModel.present
+        ? otherSummaryModel.value
+        : this.otherSummaryModel,
     autoDeleteAudio: autoDeleteAudio ?? this.autoDeleteAudio,
     summarizeEnabled: summarizeEnabled ?? this.summarizeEnabled,
     onboarded: onboarded ?? this.onboarded,
@@ -498,6 +579,12 @@ class AppSettingsTableData extends DataClass
       summaryModel: data.summaryModel.present
           ? data.summaryModel.value
           : this.summaryModel,
+      otherAsrModel: data.otherAsrModel.present
+          ? data.otherAsrModel.value
+          : this.otherAsrModel,
+      otherSummaryModel: data.otherSummaryModel.present
+          ? data.otherSummaryModel.value
+          : this.otherSummaryModel,
       autoDeleteAudio: data.autoDeleteAudio.present
           ? data.autoDeleteAudio.value
           : this.autoDeleteAudio,
@@ -520,6 +607,8 @@ class AppSettingsTableData extends DataClass
           ..write('summaryProvider: $summaryProvider, ')
           ..write('asrModel: $asrModel, ')
           ..write('summaryModel: $summaryModel, ')
+          ..write('otherAsrModel: $otherAsrModel, ')
+          ..write('otherSummaryModel: $otherSummaryModel, ')
           ..write('autoDeleteAudio: $autoDeleteAudio, ')
           ..write('summarizeEnabled: $summarizeEnabled, ')
           ..write('onboarded: $onboarded')
@@ -538,6 +627,8 @@ class AppSettingsTableData extends DataClass
     summaryProvider,
     asrModel,
     summaryModel,
+    otherAsrModel,
+    otherSummaryModel,
     autoDeleteAudio,
     summarizeEnabled,
     onboarded,
@@ -555,6 +646,8 @@ class AppSettingsTableData extends DataClass
           other.summaryProvider == this.summaryProvider &&
           other.asrModel == this.asrModel &&
           other.summaryModel == this.summaryModel &&
+          other.otherAsrModel == this.otherAsrModel &&
+          other.otherSummaryModel == this.otherSummaryModel &&
           other.autoDeleteAudio == this.autoDeleteAudio &&
           other.summarizeEnabled == this.summarizeEnabled &&
           other.onboarded == this.onboarded);
@@ -570,6 +663,8 @@ class AppSettingsTableCompanion extends UpdateCompanion<AppSettingsTableData> {
   final Value<String> summaryProvider;
   final Value<String> asrModel;
   final Value<String> summaryModel;
+  final Value<String?> otherAsrModel;
+  final Value<String?> otherSummaryModel;
   final Value<bool> autoDeleteAudio;
   final Value<bool> summarizeEnabled;
   final Value<bool> onboarded;
@@ -583,6 +678,8 @@ class AppSettingsTableCompanion extends UpdateCompanion<AppSettingsTableData> {
     this.summaryProvider = const Value.absent(),
     this.asrModel = const Value.absent(),
     this.summaryModel = const Value.absent(),
+    this.otherAsrModel = const Value.absent(),
+    this.otherSummaryModel = const Value.absent(),
     this.autoDeleteAudio = const Value.absent(),
     this.summarizeEnabled = const Value.absent(),
     this.onboarded = const Value.absent(),
@@ -597,6 +694,8 @@ class AppSettingsTableCompanion extends UpdateCompanion<AppSettingsTableData> {
     required String summaryProvider,
     required String asrModel,
     required String summaryModel,
+    this.otherAsrModel = const Value.absent(),
+    this.otherSummaryModel = const Value.absent(),
     required bool autoDeleteAudio,
     required bool summarizeEnabled,
     required bool onboarded,
@@ -621,6 +720,8 @@ class AppSettingsTableCompanion extends UpdateCompanion<AppSettingsTableData> {
     Expression<String>? summaryProvider,
     Expression<String>? asrModel,
     Expression<String>? summaryModel,
+    Expression<String>? otherAsrModel,
+    Expression<String>? otherSummaryModel,
     Expression<bool>? autoDeleteAudio,
     Expression<bool>? summarizeEnabled,
     Expression<bool>? onboarded,
@@ -636,6 +737,8 @@ class AppSettingsTableCompanion extends UpdateCompanion<AppSettingsTableData> {
       if (summaryProvider != null) 'summary_provider': summaryProvider,
       if (asrModel != null) 'asr_model': asrModel,
       if (summaryModel != null) 'summary_model': summaryModel,
+      if (otherAsrModel != null) 'other_asr_model': otherAsrModel,
+      if (otherSummaryModel != null) 'other_summary_model': otherSummaryModel,
       if (autoDeleteAudio != null) 'auto_delete_audio': autoDeleteAudio,
       if (summarizeEnabled != null) 'summarize_enabled': summarizeEnabled,
       if (onboarded != null) 'onboarded': onboarded,
@@ -652,6 +755,8 @@ class AppSettingsTableCompanion extends UpdateCompanion<AppSettingsTableData> {
     Value<String>? summaryProvider,
     Value<String>? asrModel,
     Value<String>? summaryModel,
+    Value<String?>? otherAsrModel,
+    Value<String?>? otherSummaryModel,
     Value<bool>? autoDeleteAudio,
     Value<bool>? summarizeEnabled,
     Value<bool>? onboarded,
@@ -667,6 +772,8 @@ class AppSettingsTableCompanion extends UpdateCompanion<AppSettingsTableData> {
       summaryProvider: summaryProvider ?? this.summaryProvider,
       asrModel: asrModel ?? this.asrModel,
       summaryModel: summaryModel ?? this.summaryModel,
+      otherAsrModel: otherAsrModel ?? this.otherAsrModel,
+      otherSummaryModel: otherSummaryModel ?? this.otherSummaryModel,
       autoDeleteAudio: autoDeleteAudio ?? this.autoDeleteAudio,
       summarizeEnabled: summarizeEnabled ?? this.summarizeEnabled,
       onboarded: onboarded ?? this.onboarded,
@@ -705,6 +812,12 @@ class AppSettingsTableCompanion extends UpdateCompanion<AppSettingsTableData> {
     if (summaryModel.present) {
       map['summary_model'] = Variable<String>(summaryModel.value);
     }
+    if (otherAsrModel.present) {
+      map['other_asr_model'] = Variable<String>(otherAsrModel.value);
+    }
+    if (otherSummaryModel.present) {
+      map['other_summary_model'] = Variable<String>(otherSummaryModel.value);
+    }
     if (autoDeleteAudio.present) {
       map['auto_delete_audio'] = Variable<bool>(autoDeleteAudio.value);
     }
@@ -729,6 +842,8 @@ class AppSettingsTableCompanion extends UpdateCompanion<AppSettingsTableData> {
           ..write('summaryProvider: $summaryProvider, ')
           ..write('asrModel: $asrModel, ')
           ..write('summaryModel: $summaryModel, ')
+          ..write('otherAsrModel: $otherAsrModel, ')
+          ..write('otherSummaryModel: $otherSummaryModel, ')
           ..write('autoDeleteAudio: $autoDeleteAudio, ')
           ..write('summarizeEnabled: $summarizeEnabled, ')
           ..write('onboarded: $onboarded')
@@ -3177,6 +3292,8 @@ typedef $$AppSettingsTableTableCreateCompanionBuilder =
       required String summaryProvider,
       required String asrModel,
       required String summaryModel,
+      Value<String?> otherAsrModel,
+      Value<String?> otherSummaryModel,
       required bool autoDeleteAudio,
       required bool summarizeEnabled,
       required bool onboarded,
@@ -3192,6 +3309,8 @@ typedef $$AppSettingsTableTableUpdateCompanionBuilder =
       Value<String> summaryProvider,
       Value<String> asrModel,
       Value<String> summaryModel,
+      Value<String?> otherAsrModel,
+      Value<String?> otherSummaryModel,
       Value<bool> autoDeleteAudio,
       Value<bool> summarizeEnabled,
       Value<bool> onboarded,
@@ -3248,6 +3367,16 @@ class $$AppSettingsTableTableFilterComposer
 
   ColumnFilters<String> get summaryModel => $composableBuilder(
     column: $table.summaryModel,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get otherAsrModel => $composableBuilder(
+    column: $table.otherAsrModel,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get otherSummaryModel => $composableBuilder(
+    column: $table.otherSummaryModel,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -3321,6 +3450,16 @@ class $$AppSettingsTableTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get otherAsrModel => $composableBuilder(
+    column: $table.otherAsrModel,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get otherSummaryModel => $composableBuilder(
+    column: $table.otherSummaryModel,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<bool> get autoDeleteAudio => $composableBuilder(
     column: $table.autoDeleteAudio,
     builder: (column) => ColumnOrderings(column),
@@ -3378,6 +3517,16 @@ class $$AppSettingsTableTableAnnotationComposer
 
   GeneratedColumn<String> get summaryModel => $composableBuilder(
     column: $table.summaryModel,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get otherAsrModel => $composableBuilder(
+    column: $table.otherAsrModel,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get otherSummaryModel => $composableBuilder(
+    column: $table.otherSummaryModel,
     builder: (column) => column,
   );
 
@@ -3441,6 +3590,8 @@ class $$AppSettingsTableTableTableManager
                 Value<String> summaryProvider = const Value.absent(),
                 Value<String> asrModel = const Value.absent(),
                 Value<String> summaryModel = const Value.absent(),
+                Value<String?> otherAsrModel = const Value.absent(),
+                Value<String?> otherSummaryModel = const Value.absent(),
                 Value<bool> autoDeleteAudio = const Value.absent(),
                 Value<bool> summarizeEnabled = const Value.absent(),
                 Value<bool> onboarded = const Value.absent(),
@@ -3454,6 +3605,8 @@ class $$AppSettingsTableTableTableManager
                 summaryProvider: summaryProvider,
                 asrModel: asrModel,
                 summaryModel: summaryModel,
+                otherAsrModel: otherAsrModel,
+                otherSummaryModel: otherSummaryModel,
                 autoDeleteAudio: autoDeleteAudio,
                 summarizeEnabled: summarizeEnabled,
                 onboarded: onboarded,
@@ -3469,6 +3622,8 @@ class $$AppSettingsTableTableTableManager
                 required String summaryProvider,
                 required String asrModel,
                 required String summaryModel,
+                Value<String?> otherAsrModel = const Value.absent(),
+                Value<String?> otherSummaryModel = const Value.absent(),
                 required bool autoDeleteAudio,
                 required bool summarizeEnabled,
                 required bool onboarded,
@@ -3482,6 +3637,8 @@ class $$AppSettingsTableTableTableManager
                 summaryProvider: summaryProvider,
                 asrModel: asrModel,
                 summaryModel: summaryModel,
+                otherAsrModel: otherAsrModel,
+                otherSummaryModel: otherSummaryModel,
                 autoDeleteAudio: autoDeleteAudio,
                 summarizeEnabled: summarizeEnabled,
                 onboarded: onboarded,

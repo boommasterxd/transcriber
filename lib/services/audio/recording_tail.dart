@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import '../remote/remote_cancellation.dart';
 import 'lossless_wave.dart';
 import 'recording_limits.dart';
 import 'wave_header.dart';
@@ -17,12 +18,19 @@ final class RecordingTail {
 
   Future<List<Uint8List>?> lossless(
     String path, {
+    RemoteCancellation? cancellation,
     FlacTarget target = FlacTarget.inline,
   }) {
     if (path != _path) {
       throw const FormatException('Recording changed before upload');
     }
-    return losslessWave(path, length, sourceLength: _end, target: target);
+    return losslessWave(
+      path,
+      length,
+      sourceLength: _end,
+      target: target,
+      cancellation: cancellation,
+    );
   }
 
   /// Validate the writer's final header before sending any last samples.

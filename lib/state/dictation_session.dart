@@ -31,13 +31,18 @@ extension _DictationSession on DictationController {
 
   void _startSessionLimits(String sessionId, int generation, int sampleRate) {
     _remainingPcmBytes = LiveTranscriptionLimits.maximumPcmBytes(sampleRate);
+    _armSessionDeadline(sessionId, generation);
+  }
+
+  void _armSessionDeadline(String sessionId, int generation) {
     _sessionDeadline = Timer(
-      LiveTranscriptionLimits.maximumSessionDuration,
+      LiveTranscriptionLimits.maximumSessionDuration - _captureElapsed.elapsed,
       () => _finishAtLimit(sessionId, generation),
     );
   }
 
   void _startCaptureTimer(String sessionId, int generation) {
+    if (_sessionDeadline == null) _armSessionDeadline(sessionId, generation);
     _pauseDeadline?.cancel();
     _pauseDeadline = null;
     _captureElapsed.start();
@@ -55,13 +60,27 @@ extension _DictationSession on DictationController {
     });
   }
 
-  void _pauseCaptureTimer(String sessionId, int generation) {
+  Future<void> _resumeCapture(String sessionId, int generation) async {
+    if (!_connected && !await _readyToResume(sessionId, generation)) return;
+    await _changeRecording(() => _platform.resumeRecording(sessionId));
+    if (!_canChangePause(sessionId, generation)) return;
+    _capturePaused = false;
+    _startCaptureTimer(sessionId, generation);
+    _recoverResumeDisconnect(sessionId);
+    if (_state.phase != DictationPhase.reconnecting) {
+      _setState(
+        _state.copyWith(phase: DictationPhase.recording, clearError: true),
+      );
+    }
+  }
+
+  void _pauseCaptureTimer({required bool manual}) {
     _elapsedTimer?.cancel();
     _elapsedTimer = null;
     _captureElapsed.stop();
-    _pauseDeadline = Timer(LiveTranscriptionLimits.maximumIdleDuration, () {
-      if (_capturePaused) _finishAtLimit(sessionId, generation);
-    });
+    if (!manual) return;
+    _sessionDeadline?.cancel();
+    _sessionDeadline = null;
   }
 
   void _finishAtLimit(String sessionId, int generation) {
@@ -90,8 +109,10 @@ extension _DictationSession on DictationController {
       text = await _editSnapshot(config);
       if (!_ownsSession(sessionId, generation)) return;
     }
+    final output = await _output(text);
+    if (!_ownsSession(sessionId, generation)) return;
     final committed = await DictationTiming.insertion.measure(
-      () => _platform.commitText(sessionId, _output(text)),
+      () => _platform.commitText(sessionId, output),
     );
     if (!committed && _ownsSession(sessionId, generation)) {
       await _abortWithError('editor_rejected');
@@ -119,9 +140,9 @@ extension _DictationSession on DictationController {
     }
   }
 
-  String _output(String text) {
+  Future<String> _output(String text) async {
     final format = _config?.speech.format ?? TranscriptFormat.standard;
-    final output = TranscriptFormatter(format).apply(text);
+    final output = await TranscriptFormatter(format).formatRecording(text);
     // Optional decoration must never push a valid take over the editor limit.
     return output.length <= LiveTranscriptionLimits.maximumTranscriptCharacters
         ? output
@@ -255,15 +276,24 @@ extension _DictationSession on DictationController {
     final keep = interrupted && !_pill && _config?.mode.streamsAudio == true;
     final cleanup = _endSession(
       reason: _SessionEnd.failed,
-      draft: keep ? _output(_sessionTranscript) : '',
+      draft: keep ? _recoveryDraft(_sessionTranscript) : null,
     );
     _fail(code);
     await cleanup;
   }
 
+  Future<String> _recoveryDraft(String text) async {
+    try {
+      return await _output(text);
+    } catch (_) {
+      // Formatting is optional. Preserve the draft if the worker fails.
+      return text;
+    }
+  }
+
   Future<void> _endSession({
     _SessionEnd reason = _SessionEnd.committed,
-    String draft = '',
+    Future<String>? draft,
   }) {
     final ongoing = _sessionCleanup;
     if (ongoing != null) return ongoing;
@@ -305,7 +335,7 @@ extension _DictationSession on DictationController {
   Future<void> _cleanupSession(
     String? discardedSessionId,
     Completer<void> completed,
-    String draft,
+    Future<String>? draft,
     _SessionEnd reason,
   ) async {
     try {
@@ -325,7 +355,10 @@ extension _DictationSession on DictationController {
     }
   }
 
-  Future<void> _discardRecording(String sessionId, String draft) async {
+  Future<void> _discardRecording(
+    String sessionId,
+    Future<String>? recovery,
+  ) async {
     var stopped = false;
     try {
       stopped = await _stopRecording(sessionId);
@@ -335,6 +368,7 @@ extension _DictationSession on DictationController {
     await _editorWrites;
     if (_pill) return;
     try {
+      final draft = await recovery ?? '';
       if (stopped && draft.isNotEmpty && _isCurrent(sessionId)) {
         if (await _platform.commitText(sessionId, draft)) return;
       }
@@ -361,7 +395,10 @@ extension _DictationSession on DictationController {
     // Keep the original queued audio intact and reject subsequent chunks
     // synchronously, including while Android is acknowledging the pause.
     _capturePaused = true;
-    _pauseCaptureTimer(sessionId, generation);
+    _pauseCaptureTimer(manual: false);
+    _pauseDeadline = Timer(LiveTranscriptionLimits.maximumIdleDuration, () {
+      if (_capturePaused) _finishAtLimit(sessionId, generation);
+    });
     _setState(_state.copyWith(errorCode: 'audio_gap'));
     try {
       if (_recordingChange != null) {

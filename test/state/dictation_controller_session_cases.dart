@@ -35,7 +35,7 @@ void _registerSessionLifecycleTests() {
     'buffered dictation only uploads at stop and writes the result once',
     () => _verifyBufferedSession(pill: false),
   );
-  _registerAutomaticFinalizationTest();
+  _registerManualPauseTest();
   _registerCompositionSessionChangeTest();
 }
 
@@ -108,38 +108,47 @@ void _registerLiveModelSelectionTest() {
   );
 }
 
-void _registerAutomaticFinalizationTest() {
-  test('pause expiry commits staged segments to the active editor', () async {
-    await controller.start();
-    clients.single.controller.add(const LiveTranscriptionFinal('Erster Satz.'));
-    clients.single.controller.add(
-      const LiveTranscriptionFinal('Zweiter Satz.'),
-    );
-    clients.single.controller.add(const LiveTranscriptionPartial('Rest'));
-    await pumpEventQueue();
-
-    // Advancing only this timer keeps editor I/O and finalization in one zone.
+void _registerManualPauseTest() {
+  test('manual pause survives session expiry and a lost live socket', () async {
+    final deadlines = <Timer>[];
     await runZoned(
-      controller.togglePause,
+      () async {
+        await controller.start();
+        clients.single.controller.add(
+          const LiveTranscriptionFinal('Erster Satz.'),
+        );
+        clients.single.controller.add(const LiveTranscriptionPartial('Rest'));
+        await pumpEventQueue();
+        await controller.togglePause();
+        expect(deadlines, isNotEmpty);
+        expect(deadlines.where((timer) => timer.isActive), isEmpty);
+        clients.single.controller.add(const LiveTranscriptionDisconnected());
+        await pumpEventQueue();
+        expect(controller.state.isPaused, isTrue);
+        expect(clients.single.closed, isTrue);
+        expect(platform.commits, isEmpty);
+        await controller.togglePause();
+        expect(deadlines.last.isActive, isTrue);
+      },
       zoneSpecification: ZoneSpecification(
-        createTimer: (self, parent, zone, duration, callback) =>
-            parent.createTimer(
-              zone,
-              duration == LiveTranscriptionLimits.maximumIdleDuration
-                  ? Duration.zero
-                  : duration,
-              callback,
-            ),
+        createTimer: (self, parent, zone, duration, callback) {
+          final timer = parent.createTimer(zone, duration, callback);
+          if (duration >= LiveTranscriptionLimits.maximumIdleDuration) {
+            deadlines.add(timer);
+          }
+          return timer;
+        },
       ),
     );
-    expect(platform.commits, isEmpty);
-    await pumpEventQueue();
-
-    const transcript = 'Erster Satz. Zweiter Satz. Rest';
-    expect(platform.compositions.last.text, transcript);
-    expect(platform.commits.single, (sessionId: 'editor-1', text: transcript));
+    expect(clients, hasLength(2));
+    expect(controller.state.phase, DictationPhase.recording);
+    clients.last.controller.add(const LiveTranscriptionFinal('Weiter.'));
+    await controller.stop();
+    expect(platform.commits.single, (
+      sessionId: 'editor-1',
+      text: 'Erster Satz. Rest Weiter.',
+    ));
     expect(platform.clears, isEmpty);
-    expect(controller.state.phase, DictationPhase.ready);
   });
 }
 

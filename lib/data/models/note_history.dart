@@ -1,5 +1,9 @@
 import 'transcript_note.dart';
 
+// Bound the escaped SQLite pattern even for pasted text and long graphemes.
+String historySearchInput(String text) =>
+    text.length <= 1024 ? text : String.fromCharCodes(text.runes.take(1024));
+
 /// History keeps only a short excerpt, never entire child collections.
 final class NoteHistoryEntry with NoteDisplayMetadata {
   const NoteHistoryEntry({

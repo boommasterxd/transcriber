@@ -48,6 +48,28 @@ void main() {
             .encode(),
         isEmpty,
       );
+      final original = ProcessingSpeeds.decode({
+        'summary': {
+          'provider': 'openai',
+          'model': _sol.modelId,
+          'speed': 'ultrafast',
+        },
+      });
+      const second = (
+        provider: RemoteProviderId.openai,
+        modelId: 'gpt-6.3-astra',
+      );
+      final both = ProcessingSpeeds.decode(
+        original.select(_stage, second, ProcessingSpeed.fast).encode(),
+      );
+      expect(
+        both.forModel(_stage, second.provider, second.modelId),
+        ProcessingSpeed.fast,
+      );
+      expect(
+        both.select(_stage, second, ProcessingSpeed.standard).encode(),
+        speeds.encode(),
+      );
       expect(SpeechPreferences.decode('{"words":[]}').speeds.encode(), isEmpty);
     },
   );

@@ -13,6 +13,8 @@ class AppSettingsTable extends Table {
   TextColumn get summaryProvider => text()();
   TextColumn get asrModel => text()();
   TextColumn get summaryModel => text()();
+  TextColumn get otherAsrModel => text().nullable()();
+  TextColumn get otherSummaryModel => text().nullable()();
   BoolColumn get autoDeleteAudio => boolean()();
   BoolColumn get summarizeEnabled => boolean()();
   BoolColumn get onboarded => boolean()();

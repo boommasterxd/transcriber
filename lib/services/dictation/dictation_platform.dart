@@ -65,6 +65,9 @@ final class DictationPlatformFailure extends DictationPlatformEvent {
   final String code;
 }
 
+/// Composition is displayed locally. Only commitText needs the full document.
+abstract interface class PreviewOnlyPlatform implements DictationPlatform {}
+
 abstract interface class DictationPlatform {
   Stream<DictationPlatformEvent> get events;
   Future<KeyboardEditorState> editorState();

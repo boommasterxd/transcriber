@@ -246,11 +246,11 @@ class LegacyPreferencesMigrator {
             json['transcriptionLanguage'] as String?,
           ),
           provider: asrProvider,
-          models: _selectedModel(json['asrModelByProvider'], asrProvider),
+          models: _models(json['asrModelByProvider']),
         ),
         summary: SummarySettings(
           provider: summaryProvider,
-          models: _selectedModel(json['chatModelByProvider'], summaryProvider),
+          models: _models(json['chatModelByProvider']),
           enabled: json['summarizeEnabled'] as bool? ?? true,
         ),
         autoDeleteAudio: json['autoDeleteAudio'] as bool? ?? false,
@@ -270,13 +270,13 @@ class LegacyPreferencesMigrator {
     }
   }
 
-  Map<RemoteProviderId, String> _selectedModel(
-    Object? value,
-    RemoteProviderId provider,
-  ) {
+  Map<RemoteProviderId, String> _models(Object? value) {
     if (value is! Map) return const {};
-    final model = value[provider.id];
-    return model is String && model.isNotEmpty ? {provider: model} : const {};
+    return {
+      for (final provider in RemoteProviderId.values)
+        if (value[provider.id] case final String id when id.isNotEmpty)
+          provider: id,
+    };
   }
 
   RemoteProviderId _provider(Object? value, RemoteProviderId fallback) =>

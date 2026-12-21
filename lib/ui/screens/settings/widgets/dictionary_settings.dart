@@ -157,8 +157,7 @@ class _DictionarySettingsState extends ConsumerState<DictionarySettings> {
     bindings: {const SingleActivator(LogicalKeyboardKey.escape): _closeTool},
     child: AppSearchBar(
       hint: s.wordSearch,
-      query: _query,
-      onChanged: _searchFor,
+      search: (query: _query, onChanged: _searchFor),
       onToggle: _closeTool,
     ),
   );

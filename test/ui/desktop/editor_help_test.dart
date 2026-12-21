@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -74,7 +73,7 @@ void main() {
       expect(find.text(strings.gnomeFieldSetup), findsNothing);
       expect(requests, 1);
     },
-    skip: !Platform.isLinux,
+    variant: TargetPlatformVariant.only(TargetPlatform.linux),
   );
 }
 

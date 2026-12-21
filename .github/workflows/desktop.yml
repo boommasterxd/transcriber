@@ -45,8 +45,7 @@ jobs:
           node --test test/tool/quality/cpp_quality.test.cjs test/tool/quality/powershell_quality.test.cjs
       - name: Install Linux build and packaging dependencies
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
+          bash tool/ci/install-missing-apt-packages.sh \
             clang cmake ninja-build pkg-config libgtk-3-dev libsecret-1-dev \
             libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev libatspi2.0-dev at-spi2-core \
             libx11-dev libgtk-layer-shell-dev libei-dev desktop-file-utils rpm file cpio squashfs-tools zsync \
