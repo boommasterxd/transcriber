@@ -2,7 +2,7 @@
 %global _build_id_links none
 # All Flutter plugins live under one private RPATH, outside the system ABI.
 %global __provides_exclude_from ^/usr/lib/transcriber/.*$
-%global __requires_exclude ^lib(audioplayers_linux_plugin|file_selector_linux_plugin|flutter_linux_gtk|flutter_secure_storage_linux_plugin|record_linux_plugin|url_launcher_linux_plugin)\\.so.*
+%global __requires_exclude ^lib(audio_decoder_plugin|audioplayers_linux_plugin|file_selector_linux_plugin|flutter_linux_gtk|flutter_secure_storage_linux_plugin|record_linux_plugin|url_launcher_linux_plugin)\\.so.*
 Name: transcriber
 Version: %{app_version}
 Release: 1

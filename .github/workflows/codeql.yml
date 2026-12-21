@@ -25,6 +25,11 @@ jobs:
           fetch-depth: 0
           sparse-checkout: tool/ci
           persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26.x"
+          check-latest: true
+          package-manager-cache: false
       - name: Classify the complete change
         id: scope
         env:
@@ -60,7 +65,7 @@ jobs:
           - language: c-cpp
             build-mode: manual
             platform: linux
-            runner: ubuntu-24.04
+            runner: ubuntu-latest
           - language: c-cpp
             build-mode: manual
             platform: windows
@@ -75,7 +80,8 @@ jobs:
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: "25"
+          check-latest: true
       - name: Set up Flutter
         if: matrix.build-mode == 'manual'
         uses: ./.github/actions/setup-flutter

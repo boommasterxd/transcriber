@@ -17,7 +17,7 @@ if [[ -z "$expected_signer" ]]; then
 fi
 
 certificates=$("$ANDROID_BUILD_TOOLS/apksigner" verify --print-certs "$apk")
-signer=$(awk '/^Signer #[0-9]+ certificate SHA-256 digest: / {print $NF}' <<< "$certificates")
+signer=$(awk '/^(Signer #[0-9]+|V[0-9]+[.][0-9]+ Signer:) certificate SHA-256 digest: / {print $NF}' <<< "$certificates")
 if [[ ! "$expected_signer" =~ ^[a-f0-9]{64}$ || "$signer" != "$expected_signer" ]]; then
   echo 'The APK signer does not match the established release certificate.' >&2
   exit 1

@@ -5,7 +5,7 @@ sdk_root="${ANDROID_SDK_ROOT:-${ANDROID_HOME:?An Android SDK is required}}"
 adb="$sdk_root/platform-tools/adb"
 emulator="$sdk_root/emulator/emulator"
 cmdline_tools="$sdk_root/cmdline-tools/latest/bin"
-image='system-images;android-35;google_apis;x86_64'
+image='system-images;android-37.2;google_apis;x86_64'
 serial='emulator-5554'
 avd='transcriber-ci'
 
@@ -63,7 +63,7 @@ setup_started=$SECONDS
 if [[ ! -x "$emulator" ]]; then
   packages+=('emulator')
 fi
-if [[ ! -f "$sdk_root/system-images/android-35/google_apis/x86_64/package.xml" ]]; then
+if [[ ! -f "$sdk_root/system-images/android-37.2/google_apis/x86_64/package.xml" ]]; then
   packages+=("$image")
 fi
 if (( ${#packages[@]} )); then

@@ -48,7 +48,7 @@ Updates keep your installation folder and shortcut choices.
 
 | System | Download | What to do |
 | --- | --- | --- |
-| Ubuntu 24.04 or later, Debian 13 | DEB | Open the file in your software installer. |
+| Ubuntu 26.04 LTS or compatible Debian-based systems | DEB | Open the file in your software installer. |
 | Fedora | RPM | Open the file in your software installer. |
 | Other compatible Linux desktops | AppImage | Move it to a permanent, writable folder. In file properties, allow execution and open the file. |
 
@@ -166,6 +166,8 @@ Use the [pinned SDK](operations.md#local-flutter-sdk) and run `flutter pub get -
 - **Windows** needs Visual Studio with Desktop development with C++, the Windows SDK, ATL and the Visual C++ x64 runtime redistributable files. Run `flutter doctor -v` and `flutter run -d windows`. Distribution must comply with [Microsoft's runtime terms](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist). No certificate or publisher account is configured.
 
 ### Linux runtime and integration
+
+Linux packages are built on Ubuntu 26.04 LTS. The DEB accepts either `packagekit-tools` with `pkcon` or `packagekit` 1.3.4 or newer with `pkgcli`. Transcriber passes the verified local package to one system client and leaves authorization to the desktop. It never retries with a second client after a failed or uncertain installation.
 
 Linux uses the XDG FileChooser portal for audio imports, dictionary imports and exports, and transcript exports. The desktop session chooses the dialog. If the portal is unavailable, Transcriber opens a GTK 3 dialog with overwrite confirmation for saves. Cancelling ends the operation. Files must be accessible through a local path.
 

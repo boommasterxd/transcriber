@@ -28,7 +28,7 @@ env:
 jobs:
   linux:
     name: Linux x86_64
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     outputs:
       verified: ${{ steps.verify.outcome }}

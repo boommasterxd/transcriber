@@ -38,6 +38,11 @@ jobs:
           fetch-depth: 0
           sparse-checkout: tool/ci
           persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26.x"
+          check-latest: true
+          package-manager-cache: false
       - name: Classify the complete pull request
         id: scope
         env:
@@ -77,7 +82,9 @@ jobs:
         run: node --test test/tool/ci/gitleaks-release.test.cjs
       - name: Test CI classification and final gate
         if: needs.changes.outputs.gitleaks_updater_only != 'true'
-        run: node --test test/tool/ci/*.test.cjs test/tool/ci/cache-lifecycle/*.test.cjs
+        run: |
+          node -e 'require("node:assert/strict").match(process.version, /^v26\./)'
+          node --test test/tool/ci/*.test.cjs test/tool/ci/cache-lifecycle/*.test.cjs
       - name: Verify the proposed Gitleaks integration inputs
         id: gitleaks-integration
         if: needs.changes.outputs.gitleaks_updater_only != 'true'
@@ -107,9 +114,16 @@ jobs:
           else
             bash tool/ci/run_gitleaks_integration.sh
           fi
+      - name: Set up Java for APK signing checks
+        if: needs.changes.outputs.gitleaks_updater_only != 'true'
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "25"
+          check-latest: true
       - name: Verify APK signing and publication guards
         if: needs.changes.outputs.gitleaks_updater_only != 'true'
-        run: ANDROID_BUILD_TOOLS="$ANDROID_HOME/build-tools/36.0.0" node --test test/tool/ci/apk-signing.integration.cjs
+        run: ANDROID_BUILD_TOOLS="$ANDROID_HOME/build-tools/37.0.0" node --test test/tool/ci/apk-signing.integration.cjs
       - name: Install workflow linters
         if: needs.changes.outputs.gitleaks_updater_only != 'true'
         env:
@@ -145,19 +159,6 @@ jobs:
         run: |
           "$SHELLCHECK_PATH" .github/scripts/*.sh tool/package/*.sh tool/package/linux/*.sh \
             tool/package/linux/AppRun tool/quality/*.sh tool/ci/*.sh test/linux/editor_session.sh
-      - name: Set up Node 24 for local action compatibility
-        if: needs.changes.outputs.gitleaks_updater_only != 'true'
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: "24.x"
-          check-latest: true
-          package-manager-cache: false
-      - name: Verify dependency-free action entry points on Node 24
-        if: needs.changes.outputs.gitleaks_updater_only != 'true'
-        run: |
-          node -e 'require("node:assert/strict").match(process.version, /^v24\./)'
-          node --test test/tool/ci/detect-change-scope.test.cjs test/tool/ci/require-ci-success.test.cjs \
-            test/tool/ci/parallel-checks.test.cjs test/tool/ci/cache-lifecycle/*.test.cjs
 
   dart-quality:
     name: Dart quality, tests and bundle
@@ -251,7 +252,8 @@ jobs:
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: "25"
+          check-latest: true
       - name: Restore shared Gradle dependencies
         uses: ./.github/actions/dependency-cache
         with:
@@ -303,9 +305,8 @@ jobs:
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
-          java-version: |
-            21
-            17
+          java-version: "25"
+          check-latest: true
       - name: Set up Flutter, Gradle dependencies and the pinned NDK
         uses: ./.github/actions/setup-flutter
         with:
@@ -365,6 +366,11 @@ jobs:
           fetch-depth: 0
           sparse-checkout: tool/ci
           persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26.x"
+          check-latest: true
+          package-manager-cache: false
       - name: Require every applicable CI job to succeed
         env:
           CI_NEEDS: ${{ toJSON(needs) }}

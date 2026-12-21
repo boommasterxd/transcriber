@@ -12,7 +12,12 @@ dpkg-deb -f "$base.deb" Depends | tr ', ' '\n' | grep -Fx libgles2
 rpm -qpR "$base.rpm" | grep -Fx 'libei >= 1.2'
 dpkg-deb -f "$base.deb" Depends | tr ', ' '\n' | grep -Fx libei1
 rpm -qpR "$base.rpm" | grep -Fx /usr/bin/pkcon
-dpkg-deb -f "$base.deb" Depends | tr ', ' '\n' | grep -Fx packagekit-tools
+rpm_requires=$(rpm -qpR "$base.rpm")
+if [[ "$rpm_requires" == *libaudio_decoder_plugin.so* ]]; then
+  echo "RPM requires the bundled audio decoder as a system package." >&2
+  exit 1
+fi
+dpkg-deb -f "$base.deb" Depends | grep -F 'packagekit-tools | packagekit (>= 1.3.4)'
 image="$base.AppImage"
 test "$("$image" --appimage-updateinformation)" = \
   'gh-releases-zsync|boommasterxd|transcriber|latest|transcriber-*-linux-x86_64.AppImage.zsync'
@@ -118,7 +123,11 @@ verify_launch() {
       timeout 10 "$1"
       kill -0 "$pid"
       "$2" "$window"
-      timeout 15 tail --pid="$pid" -s .05 -f /dev/null
+      deadline=$((SECONDS + 15))
+      while kill -0 "$pid" 2>/dev/null; do
+        test "$SECONDS" -lt "$deadline"
+        sleep .05
+      done
       wait "$pid"
       trap - EXIT
       test ! -e "$entry"

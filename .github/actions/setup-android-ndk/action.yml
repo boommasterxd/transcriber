@@ -10,7 +10,7 @@ inputs:
 outputs:
   cache-path:
     description: Pinned NDK directory for restore.
-    value: ${{ steps.identity.outputs.sdk-root }}/ndk/28.2.13676358
+    value: ${{ steps.identity.outputs.sdk-root }}/ndk/30.0.16248370
   preinstalled:
     description: Whether the pinned NDK was already validated on the runner.
     value: ${{ steps.local.outputs.complete }}
@@ -38,7 +38,7 @@ runs:
         CURRENT_REF: ${{ github.ref }}
         CURRENT_EVENT: ${{ github.event_name }}
         CURRENT_WORKFLOW: ${{ github.workflow }}
-        CACHE_KEY: android-ndk-v1-${{ runner.os }}-${{ runner.arch }}-28.2.13676358
+        CACHE_KEY: android-ndk-v1-${{ runner.os }}-${{ runner.arch }}-30.0.16248370
         CACHE_PREFIX: android-ndk-v1-${{ runner.os }}-${{ runner.arch }}-
       run: |
         if [[ "$MODE" != prepare && ( "$MODE" != identity || "$SAVE_CACHE" != false ) ]]; then
@@ -74,7 +74,7 @@ runs:
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: |
-          ${{ steps.identity.outputs.sdk-root }}/ndk/28.2.13676358
+          ${{ steps.identity.outputs.sdk-root }}/ndk/30.0.16248370
         key: ${{ steps.identity.outputs.key }}
     - name: Validate or install pinned NDK
       if: inputs.mode == 'prepare'
@@ -102,5 +102,5 @@ runs:
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: |
-          ${{ steps.identity.outputs.sdk-root }}/ndk/28.2.13676358
+          ${{ steps.identity.outputs.sdk-root }}/ndk/30.0.16248370
         key: ${{ steps.identity.outputs.key }}

@@ -72,9 +72,12 @@ Future<void> installDesktop(
     case ReleasePackage.rpm || ReleasePackage.deb:
       // PackageKit asks the desktop's authentication agent for authorization.
       // Do not invoke a shell or collect a password.
+      final legacy = await File('/usr/bin/pkcon').exists();
       final child = await Process.start(
-        '/usr/bin/pkcon',
-        ['--noninteractive', 'install-local', package.path],
+        legacy ? '/usr/bin/pkcon' : '/usr/bin/pkgcli',
+        legacy
+            ? ['--noninteractive', 'install-local', package.absolute.path]
+            : ['--yes', 'install', package.absolute.path],
         environment: {'LC_ALL': 'C'},
       );
       final result = child.exitCode.timeout(

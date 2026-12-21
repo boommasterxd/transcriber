@@ -78,13 +78,11 @@ Use synthetic notes and audio on an isolated test installation. Exercise the rel
 
 For CI automation changes, run the applicable [CI helper regressions](code-quality.md#ci-helper-regressions) and validate workflows with the pinned actionlint and ShellCheck tools from `.github/workflows/ci.yml`. Required PR checks run before squash merge. See [CI test selection](ci-test-selection.md) for local selection commands, full fallback, and the documentation-only path.
 
-Run Android quality checks with JDK 17 for Gradle and JDK 21 for the Robolectric
-test workers. Point Gradle to the JDK 21 installation if it is not detected automatically.
+Use a full JDK 25 for Gradle, Detekt, Robolectric and APK signing. Set `JAVA_HOME` to its root and prepend `$JAVA_HOME/bin` to `PATH`. Verify `javac -version` and the Java binary in `flutter doctor -v`.
 
 ```bash
 bash tool/quality/check_kotlin_quality.sh
-JAVA_HOME=/path/to/jdk17 android/gradlew -p android \
-  -Porg.gradle.java.installations.paths=/path/to/jdk21 \
+JAVA_HOME=/path/to/jdk25 android/gradlew -p android \
   :app:verifyAuditedAndroidDependencies :app:testDebugUnitTest \
   :app:compileDebugAndroidTestKotlin
 ```
@@ -92,17 +90,17 @@ JAVA_HOME=/path/to/jdk17 android/gradlew -p android \
 For only the manifest-listed pure Kotlin tests, Flutter and an Android SDK are unnecessary:
 
 ```bash
-JAVA_HOME=/path/to/jdk17 android/gradlew -p tool/ci/jvm test --no-daemon
+JAVA_HOME=/path/to/jdk25 android/gradlew -p tool/ci/jvm test --no-daemon
 ```
 
 Run instrumented Android tests on an isolated device or emulator with API 29 or later and `arm64-v8a` support. Deny the test installation microphone access and leave another system keyboard selected before starting. If Android detects a physical keyboard, allow the on-screen keyboard as well. The keyboard fixture temporarily selects Transcriber, exercises composing, committing and discarding synthetic text in an external editor, and restores the previous keyboard. It also checks the microphone-denied and protected-editor states. It needs no API keys or provider access.
 
 ```bash
-JAVA_HOME=/path/to/jdk17 android/gradlew -p android \
+JAVA_HOME=/path/to/jdk25 android/gradlew -p android \
   :app:connectedDebugAndroidTest
 ```
 
-The [local device runner](../tool/ci/run_android_device_tests.sh) creates a disposable, offline API 35 emulator. On this emulator only, it enables the on-screen keyboard and disables window and activity transitions so taps reach the correct fields. It runs instrumentation and then the separate picker recovery fixture against the debug APK. That fixture clears its test package data before and after the scenario and requires the designated disposable emulator. For an attached test device, follow the [manual picker recovery procedure](#interrupted-android-audio-selection) separately from the Gradle instrumentation command.
+The [local device runner](../tool/ci/run_android_device_tests.sh) creates a disposable, offline Android 17 emulator (`system-images;android-37.2;google_apis;x86_64`). On this emulator only, it enables the on-screen keyboard and disables window and activity transitions so taps reach the correct fields. It runs instrumentation and then the separate picker recovery fixture against the debug APK. That fixture clears its test package data before and after the scenario and requires the designated disposable emulator. For an attached test device, follow the [manual picker recovery procedure](#interrupted-android-audio-selection) separately from the Gradle instrumentation command.
 
 ## Android Gradle Migration
 
@@ -246,10 +244,10 @@ sha256sum --check SHA256SUMS-standard  # for Full use SHA256SUMS
 
 The checksum verifies the downloaded file. The protected signing job verifies the APK's package and certificate. Before release acceptance, install or upgrade on an arm64 Android device and complete the device checks above.
 
-Run the isolated package and signing regressions with Node.js 26.x, JDK 17 `keytool`, Android platform 36 and Android build tools 36.0.0. These checks use a synthetic signing key.
+Run the isolated package and signing regressions with Node.js 26.x, JDK 25 `keytool`, Android platform 37.2 and Android build tools 37.0.0. These checks use a synthetic signing key.
 
 ```bash
-ANDROID_BUILD_TOOLS="$ANDROID_HOME/build-tools/36.0.0" \
+ANDROID_BUILD_TOOLS="$ANDROID_HOME/build-tools/37.0.0" \
   node --test test/tool/ci/release-package.test.cjs test/tool/ci/apk-signing.integration.cjs
 ```
 

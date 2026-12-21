@@ -76,7 +76,7 @@ runs:
             paths="$HOME/.cache/transcriber/detekt/*.jar"
             ;;
           gradle)
-            prefix="$prefix-gradle-java17-$GRADLE_RUNTIME"
+            prefix="$prefix-gradle-java25-$GRADLE_RUNTIME"
             digest="$GRADLE_INPUTS"
             paths=$(printf '%s\n' "$HOME/.gradle/caches/modules-2" "$HOME/.gradle/wrapper")
             ;;
