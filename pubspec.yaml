@@ -12,8 +12,8 @@ dependencies:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
-  crypto: ^3.0.7
-  material_ui: ^1.13.0
+  crypto: ^3.0.8
+  material_ui: ^1.14.0
   cupertino_ui: ^1.1.8
 
   # State management
@@ -34,7 +34,7 @@ dependencies:
 
   # Platform integration
   permission_handler: ^13.1.1
-  path_provider: ^2.1.5
+  path_provider: ^2.1.7
   path: ^1.9.1
   package_info_plus: ^10.2.2
 
@@ -55,8 +55,8 @@ dependencies:
   url_launcher: ^6.3.3
 
 dev_dependencies:
-  analyzer: ^14.7.0
-  build_runner: ^2.17.1
+  analyzer: ^14.8.0
+  build_runner: ^2.17.2
   dart_code_linter: ^4.4.5
   drift_dev: ^2.36.0
   flutter_lints: ^6.0.0
