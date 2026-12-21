@@ -27,6 +27,7 @@ class DesktopHost {
                    FlValue* args);
   void ConfigureTray(FlValue* args);
   void Activate(const std::string& action, gint64 elapsed = 0);
+  void DispatchFieldAction(const std::string& action, gint64 elapsed);
   void DictationShortcut(const std::string& action);
   void Send(const char* method, FlValue* value = nullptr);
   void Ready(FlMethodCall* call);
@@ -40,6 +41,7 @@ class DesktopHost {
   void Quit(FlMethodCall* call, const std::string& method);
   void Bind(FlMethodCall* call, FlValue* args);
   void RequestField(const std::string& action, bool can_wait);
+  void SendField(const std::string& action, const std::string& id, bool starting);
   bool DeferFieldRequest(const std::string& action);
   const char* PasteProblem() const;
 

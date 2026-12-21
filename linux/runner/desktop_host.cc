@@ -167,6 +167,12 @@ void DesktopHost::RequestField(const std::string& action, bool can_wait) {
   const std::string id = show ? std::string() : editor_.Begin();
   if (show && editor_.CanStart()) return Send("show");
   if (id.empty() && can_wait && DeferFieldRequest(action)) return;
+  SendField(action, id, starting);
+}
+
+void DesktopHost::SendField(const std::string& action, const std::string& id,
+                            bool starting) {
+  const bool show = action == "show";
   if (!show && id.empty() && editor_.Selected()) return Send("selectionActive");
   if (action == "press" && id.empty()) {
     if (editor_.BlockedField()) return Send("noField");
@@ -203,6 +209,10 @@ void DesktopHost::Activate(const std::string& action, gint64 elapsed) {
     return DictationShortcut(action);
   if (action == "pasteAllow" || action == "pasteDismiss")
     return Send(action.c_str());
+  DispatchFieldAction(action, elapsed);
+}
+
+void DesktopHost::DispatchFieldAction(const std::string& action, gint64 elapsed) {
   if (action == "click") {
     gint interval = 0;
     g_object_get(gtk_widget_get_settings(GTK_WIDGET(window_)),

@@ -92,7 +92,11 @@ AtspiAccessible* Editor::Resolve() {
     g_set_object(&window_, window);
     loading_ = loading;
   }
-  auto* object = direct ? current : found;
+  return CommitFocus(current, direct ? current : found);
+}
+
+AtspiAccessible* Editor::CommitFocus(AtspiAccessible* current,
+                                     AtspiAccessible* object) {
   if (!object || (focused_ != current && focused_ != object) ||
       (window_ && ATSPI_OBJECT(window_)->app != ATSPI_OBJECT(object)->app))
     return nullptr;

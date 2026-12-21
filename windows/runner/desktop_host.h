@@ -40,6 +40,7 @@ class DesktopHost {
             std::shared_ptr<Result> result);
   void Event(const std::string& method, Value value = Value());
   void Activate(const std::string& action, int elapsed = 0);
+  void DictationShortcut(const std::string& action);
   void Open(const std::string& path);
   void Restore();
 

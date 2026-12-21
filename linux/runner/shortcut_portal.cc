@@ -303,6 +303,10 @@ void Portal::Result(guint32 status, GVariant* results) {
   }
   if (status || (step_ == Step::kVerify && names != announced_))
     return Fail();
+  CheckAssignments(names);
+}
+
+void Portal::CheckAssignments(const Names& names) {
   // Plasma can return a successful bind with an explicitly unassigned key
   // after the user cancelled the initial dialog. Keep that session so the
   // saved shortcut can be configured, but never replace a working session

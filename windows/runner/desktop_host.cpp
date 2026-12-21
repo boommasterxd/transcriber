@@ -66,13 +66,15 @@ void DesktopHost::Event(const std::string& method, Value value) {
     channel_.InvokeMethod(method, std::make_unique<Value>(std::move(value)));
 }
 
+void DesktopHost::DictationShortcut(const std::string& action) {
+  if (!quitting_ && (dictating_ || (waiting_ && action == "shortcutDiscard")))
+    Event(action);
+}
+
 void DesktopHost::Activate(const std::string& action, int elapsed) {
   if (!ready_) return;
-  if (action == "shortcutPause" || action == "shortcutDiscard") {
-    if (!quitting_ && (dictating_ || (waiting_ && action == "shortcutDiscard")))
-      Event(action);
-    return;
-  }
+  if (action == "shortcutPause" || action == "shortcutDiscard")
+    return DictationShortcut(action);
   if (action == "click" &&
       !pill_click_.Accept(!dictating_ && !waiting_,
                           std::chrono::milliseconds(GetDoubleClickTime()))) return;

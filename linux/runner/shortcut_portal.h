@@ -19,6 +19,7 @@ class Portal : public std::enable_shared_from_this<Portal> {
   using Names = std::map<std::string, std::string>;
   void Request(Step step);
   void Result(guint32 status, GVariant* results);
+  void CheckAssignments(const Names& names);
   void ConnectRegistered(const char* address);
   void Connected();
   void Disconnect();
