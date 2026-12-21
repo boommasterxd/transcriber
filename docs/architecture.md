@@ -351,6 +351,8 @@ After successful transcription, a summary failure produces a transcript-only not
 
 ## Dictation Flow
 
+Both pills keep showing provider revisions while stopping. When OpenAI identifies a pending turn, the pill can show the next draft beside it before the first correction arrives. This extra text is for display only. Each turn still enters the transcript in speaking order. The Android keyboard stops sending nonempty composing updates when stop begins.
+
 ### Desktop
 
 While a shortcut field has focus in the foreground app, the native host routes a registered key press to that field and consumes its release. This applies during setup and later changes. On Wayland, an unassigned action offers a link to the desktop's shortcut settings when supported. If GNOME reports both a binding error and an assignment change for the same candidate session, the host rechecks that session's shortcuts. Only a matching assignment can complete setup. Cancellation stays final.
@@ -394,7 +396,7 @@ active supported editor
   -> resolve cached evidence and validate any live setup before transmission
   -> session-scoped AudioRecord PCM chunks
   -> stream over WebSocket or buffer PCM in memory for a WAV upload at stop
-  -> keyboard uses composing text, pill shows a draft until stop
+  -> keyboard uses composing text, pill follows revisions through finalization
   -> pause releases the microphone and retains the session
   -> stop commits pending text in the same editor
   -> discard clears the keyboard composition or pending pill audio and text

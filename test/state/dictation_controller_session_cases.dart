@@ -39,6 +39,32 @@ void _registerSessionLifecycleTests() {
   _registerCompositionSessionChangeTest();
 }
 
+void _registerDesktopPreviewTest() {
+  test('desktop previews late corrections before a single insertion', () async {
+    await platform.close();
+    platform = FakeDesktopPlatform();
+    await _initializeController(pill: false);
+    await controller.start();
+    final client = clients.single;
+    client.controller.add(
+      const LiveTranscriptionPartial('One', following: 'Two'),
+    );
+    await pumpEventQueue();
+    expect(platform.compositions.last.text, 'One Two');
+    client.controller.add(const LiveTranscriptionFinal('First.'));
+    client.controller.add(const LiveTranscriptionPartial('Two'));
+    client.onFinish = const LiveTranscriptionFinal('Second.');
+    final gate = platform.stopGate = Completer<bool>();
+    final stopping = controller.stop();
+    await pumpEventQueue();
+    expect(platform.compositions.last.text, 'First. Second.');
+    expect(platform.commits, isEmpty);
+    gate.complete(true);
+    await stopping;
+    expect(platform.commits.single.text, 'First. Second.');
+  });
+}
+
 void _registerLiveModelSelectionTest() {
   test('OpenAI uses its live counterpart only for default dictation', () async {
     final settings = await repository.load();

@@ -241,13 +241,9 @@ final class OpenAiLiveTranscriptionClient
       rejectMalformedResponse();
       return;
     }
-    final partial = _partials.putIfAbsent(itemId as String, StringBuffer.new)
-      ..write(delta);
+    _partials.putIfAbsent(itemId as String, StringBuffer.new).write(delta);
     _partialCharacters += delta.length;
-    // A following turn can stream before the previous final arrives.
-    // Keep its draft behind the pending edit instead of overwriting it.
-    if (first != null && itemId != first) return;
-    emit(LiveTranscriptionPartial(partial.toString()));
+    _emitDraft(itemId, first);
   }
 
   void _handleCompleted(Map<String, dynamic> message) {

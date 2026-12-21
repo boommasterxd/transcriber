@@ -12,17 +12,7 @@ void _registerPillTests() {
       expect(configurations.single.mode.streamsAudio, isTrue);
     });
 
-    test('a revoked recorder cannot insert a concurrent final', () async {
-      final stop = platform.stopGate = Completer<bool>();
-      clients.single.onFinish = const LiveTranscriptionFinal('Last word');
-      final stopping = controller.stop();
-      await pumpEventQueue();
-      expect(platform.commits, isEmpty);
-      stop.complete(false);
-      await stopping;
-      expect(platform.commits, isEmpty);
-      expect(controller.state.phase, DictationPhase.ready);
-    });
+    test('a revoked recorder cannot insert a concurrent final', _revokedStop);
 
     test(
       'previews every turn but inserts the complete text only once on stop',
@@ -33,6 +23,10 @@ void _registerPillTests() {
         expect(platform.commits, isEmpty);
         expect(platform.compositions, isEmpty);
         expect(controller.state.preview, 'Hel');
+        client.controller.add(
+          const LiveTranscriptionPartial('Hel', following: 'world'),
+        );
+        expect(controller.state.preview, 'Hel world');
 
         client.controller.add(const LiveTranscriptionFinal('Hello'));
         await pumpEventQueue();
@@ -98,4 +92,18 @@ void _registerPillTests() {
       },
     );
   });
+}
+
+Future<void> _revokedStop() async {
+  final stop = platform.stopGate = Completer<bool>();
+  clients.single.onFinish = const LiveTranscriptionFinal('Last word');
+  final stopping = controller.stop();
+  await pumpEventQueue();
+  expect(controller.state.preview, 'Last word');
+  expect(platform.commits, isEmpty);
+  stop.complete(false);
+  await stopping;
+  expect(platform.commits, isEmpty);
+  expect(controller.state.preview, isEmpty);
+  expect(controller.state.phase, DictationPhase.ready);
 }

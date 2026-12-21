@@ -100,6 +100,7 @@ Future<void> _reviseDraft() async {
   expect(jsonDecode(socket.sent.last)['realtimeInput']['audioStreamEnd'], true);
   await _geminiText(socket, 'Am Mittwoch in Lübeck.');
   await stopping;
+  expect(platform.compositions.last.text, 'Am Mittwoch.');
   expect(platform.commits.single.text, 'Am Mittwoch in Lübeck.');
   expect(platform.clears, isEmpty);
 }

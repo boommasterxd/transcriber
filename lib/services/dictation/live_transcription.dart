@@ -146,8 +146,11 @@ final class LiveTranscriptionReady extends LiveTranscriptionEvent {
 }
 
 final class LiveTranscriptionPartial extends LiveTranscriptionEvent {
-  const LiveTranscriptionPartial(this.text);
+  const LiveTranscriptionPartial(this.text, {this.following = ''});
   final String text;
+
+  /// Preview only. The next turn becomes authoritative in its own event.
+  final String following;
 }
 
 final class LiveTranscriptionFinal extends LiveTranscriptionEvent {

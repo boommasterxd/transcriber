@@ -133,8 +133,8 @@ final class LiveRecording {
     switch (event) {
       case LiveTranscriptionReady():
         break;
-      case LiveTranscriptionPartial(:final text):
-        _draft = text.isNotEmpty;
+      case LiveTranscriptionPartial(:final text, :final following):
+        _draft = text.isNotEmpty || following.isNotEmpty;
       case LiveTranscriptionFinal(:final text):
         _draft = false;
         // A spoken edit can shorten the whole recording or clear it.

@@ -4,6 +4,9 @@ import 'dart:typed_data';
 import 'package:transcriber/services/dictation/dictation_platform.dart';
 import 'package:transcriber/services/dictation/live_transcription.dart';
 
+final class FakeDesktopPlatform extends FakeDictationPlatform
+    implements PreviewOnlyPlatform {}
+
 final class FakeDictationPlatform implements DictationPlatform {
   final controller = StreamController<DictationPlatformEvent>.broadcast();
   KeyboardEditorState currentEditor = const KeyboardEditorState(
