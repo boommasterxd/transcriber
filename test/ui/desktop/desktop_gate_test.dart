@@ -14,6 +14,7 @@ import 'package:transcriber/state/app_shutdown.dart';
 import 'package:transcriber/state/recording_controller.dart';
 import 'package:transcriber/ui/desktop/desktop_gate.dart';
 import 'package:transcriber/ui/desktop/desktop_routes.dart';
+import 'package:transcriber/ui/screens/settings/widgets/desktop_shortcut.dart';
 import 'package:transcriber/ui/screens/share/widgets/transcriber_app_shell.dart';
 
 import '../../support/app_test_fakes.dart';
@@ -50,10 +51,72 @@ void main() {
     },
   );
 
-  _gateTests();
+  _shortcutCaptureTests();
+  _quitTests();
 }
 
-void _gateTests() {
+void _shortcutCaptureTests() {
+  for (final ready in [false, true]) {
+    testWidgets('a bound dictation key edits a shortcut (ready=$ready)', (
+      tester,
+    ) async {
+      final database = testDatabase();
+      addTearDown(database.close);
+      SharedPreferences.setMockInitialValues({
+        'desktop.actions.v1': ['CTRL+d', 'CTRL+s', '0', '0', '0'],
+      });
+      final messenger = tester.binding.defaultBinaryMessenger;
+      const channel = DesktopHost.channel;
+      final capture = <Object?>[];
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        if (call.method == 'captureShortcuts') capture.add(call.arguments);
+        return null;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      final strings = AppStrings.of(AppLanguage.en);
+      final saved = <String>[];
+      await tester.pumpWidget(
+        appScope(
+          database: database,
+          settings: AppSettings(onboarded: ready),
+          child: TranscriberAppShell(
+            observers: [desktopRoutes],
+            home: DesktopGate(
+              ready: ready,
+              child: Scaffold(
+                body: DesktopShortcut(
+                  strings: strings,
+                  title: strings.desktopPauseShortcut,
+                  value: '',
+                  onChanged: saved.add,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(strings.desktopPauseShortcut));
+      await tester.pumpAndSettle();
+      expect(capture, [true]);
+      final key = ready
+          ? const MethodCall('press', 'app')
+          : const MethodCall('capturedShortcut', 'press');
+      await messenger.handlePlatformMessage(
+        channel.name,
+        channel.codec.encodeMethodCall(key),
+        null,
+      );
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(saved, ['CTRL+d']);
+      expect(capture, [true, false]);
+    });
+  }
+}
+
+void _quitTests() {
   testWidgets(
     'duplicate desktop quit requests cannot discard an unconfirmed recording',
     (tester) async {

@@ -15,10 +15,10 @@ class Portal : public std::enable_shared_from_this<Portal> {
   std::string TakeActivation();
 
  private:
-  enum class Step { kCreate, kList, kBind };
+  enum class Step { kCreate, kList, kBind, kVerify };
   using Names = std::map<std::string, std::string>;
   void Request(Step step);
-  void Result(GVariant* results);
+  void Result(guint32 status, GVariant* results);
   void ConnectRegistered(const char* address);
   void Connected();
   void Disconnect();
@@ -48,6 +48,7 @@ class Portal : public std::enable_shared_from_this<Portal> {
   gint64 repeat_window_ = G_MAXINT64;
   Names active_;
   Names requested_;
+  Names announced_;
   Names descriptions_;
   std::string session_;
   std::string candidate_;

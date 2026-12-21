@@ -134,29 +134,27 @@ class GoogleClient
     if (!ProviderModelCapabilities.isGeminiTranscriptionModel(modelId, const {
       'generateContent',
     })) {
-      throw const RemoteApiException(
-        'The selected Gemini model does not support audio transcription.',
-      );
+      throw const RemoteApiException.unsupportedModel();
     }
 
     final length = await file.validate(cancellation: cancellation);
     cancellation?.throwIfCancelled();
     if (_closed) throw StateError('The Gemini client is closed.');
     // Four MiB remains below the total inline limit even after Base64.
-    final flac = await file.lossless(length);
-    cancellation?.throwIfCancelled();
+    final upload = await file.prepareLossless(
+      length,
+      FlacTarget.inline,
+      cancellation,
+    );
     if (_closed) throw StateError('The Gemini client is closed.');
-    if (flac != null && flac.length <= losslessInlineLimit) {
+    if (upload.length <= FlacTarget.inline.maxOutput) {
       return _interact(
-        AudioUpload.lossless(flac, file),
-        flac.length,
+        upload.audio,
+        upload.length,
         modelId,
         languageCode,
         cancellation,
       );
-    }
-    if (length <= losslessInlineLimit) {
-      return _interact(file, length, modelId, languageCode, cancellation);
     }
     _fileCleanup.reserve();
     String? uploadedName;
@@ -366,7 +364,7 @@ class GoogleClient
   Duration _remainingPollTime(Stopwatch stopwatch) {
     final remaining = pollTimeout - stopwatch.elapsed;
     if (remaining <= Duration.zero) {
-      throw const RemoteApiException('Gemini file processing timed out.');
+      throw const RemoteApiException.timeout();
     }
     return remaining;
   }

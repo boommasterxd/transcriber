@@ -9,7 +9,9 @@
 #include "channel_values.h"
 #include "editor.h"
 #include "overlay.h"
+#include "pill_click.h"
 #include "share.h"
+#include "shortcut_capture.h"
 #include "shortcuts.h"
 #include "tray_icon.h"
 
@@ -51,6 +53,8 @@ class DesktopHost {
   bool waiting_ = false;
   bool clipboard_ = false;
   bool background_ = false;
+  ShortcutCapture capture_;
+  PillClick pill_click_;
   bool quitting_ = false;
   std::vector<std::string> files_;
   flutter::MethodChannel<Value> channel_;

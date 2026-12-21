@@ -23,6 +23,7 @@ import '../widgets/recording_controls.dart';
 import '../widgets/recording_slide.dart';
 import '../widgets/waveforms.dart';
 import 'dictation_hold.dart';
+import 'editor_gestures.dart';
 import 'keyboard_screen.dart';
 import 'pill_viewport.dart';
 
@@ -92,38 +93,41 @@ class _PillSurfaceState extends State<PillSurface> {
       _ => PillLayout.compact,
     };
     final labels = _labels(context, state);
-    return DictationHold(
-      state: state,
-      start: controller.start,
-      actions: RecordingActions(
-        stop: controller.stop,
-        togglePause: controller.togglePause,
-        cancel: controller.cancel,
-      ),
-      builder: (resume, slide) {
-        final content = layout == PillLayout.error
-            ? _errorPanel(context, state, labels.single)
-            : _controls(context, state, resume, slide, labels);
-        return PillViewport(
-          layout: layout,
-          shortcut: controller.toggleFromShortcut,
-          dismissError: () {
-            if (controller.state.phase == DictationPhase.error) {
-              unawaited(controller.cancel());
-            }
-          },
-          copy: (labels: labels, draft: state.isActive ? state.preview : ''),
-          builder: (expansion, contentHeight) => MotionSwitcher(
-            switcher: AnimatedSwitcher(
-              duration: AppMotion.feedback,
-              switchInCurve: AppMotion.fade,
-              switchOutCurve: AppMotion.fade,
-              layoutBuilder: _layers,
-              child: content(expansion, contentHeight),
+    return EditorGestures(
+      changes: controller.editorChanges,
+      child: DictationHold(
+        state: state,
+        start: controller.start,
+        actions: RecordingActions(
+          stop: controller.stop,
+          togglePause: controller.togglePause,
+          cancel: controller.cancel,
+        ),
+        builder: (resume, slide) {
+          final content = layout == PillLayout.error
+              ? _errorPanel(context, state, labels.single)
+              : _controls(context, state, resume, slide, labels);
+          return PillViewport(
+            layout: layout,
+            shortcut: controller.toggleFromShortcut,
+            dismissError: () {
+              if (controller.state.phase == DictationPhase.error) {
+                unawaited(controller.cancel());
+              }
+            },
+            copy: (labels: labels, draft: state.isActive ? state.preview : ''),
+            builder: (expansion, contentHeight) => MotionSwitcher(
+              switcher: AnimatedSwitcher(
+                duration: AppMotion.feedback,
+                switchInCurve: AppMotion.fade,
+                switchOutCurve: AppMotion.fade,
+                layoutBuilder: _layers,
+                child: content(expansion, contentHeight),
+              ),
             ),
-          ),
-        );
-      },
+          );
+        },
+      ),
     );
   }
 

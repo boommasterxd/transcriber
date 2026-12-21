@@ -197,6 +197,11 @@ fi
 "$adb" -s "$serial" shell wm dismiss-keyguard
 "$adb" -s "$serial" shell cmd connectivity airplane-mode enable
 "$adb" -s "$serial" shell svc wifi disable
+# This disposable AVD can report a hardware keyboard. Keep the IME visible
+# and avoid tapping stale editor bounds while Android moves the fixture window.
+"$adb" -s "$serial" shell settings put secure show_ime_with_hard_keyboard 1
+"$adb" -s "$serial" shell settings put global window_animation_scale 0
+"$adb" -s "$serial" shell settings put global transition_animation_scale 0
 if [[ "$run_native_units" == true ]]; then
   finish_gradle
 fi

@@ -222,7 +222,9 @@ final class DesktopDictation extends ChangeNotifier {
     final result = await pending.confirm(clipboard: clipboard);
     if (result == null || _pending != pending) return;
     if (result == InsertionResult.notSent) {
-      notifyListeners();
+      _message(
+        pending.notice == 'pasteRequired' ? 'pasteOffer' : pending.notice,
+      );
       return;
     }
     _pending = null;
@@ -263,7 +265,8 @@ final class DesktopDictation extends ChangeNotifier {
     _noticeTimer?.cancel();
     _notice = value;
     if (value != 'error') _error = null;
-    if (value != null) {
+    final clipboardBlocked = DesktopInsertion.clipboardRefusals.contains(value);
+    if (value != null && !(waiting && clipboardBlocked)) {
       _noticeTimer = Timer(switch (value) {
         'pasteOffer' => const Duration(seconds: 45),
         'pastePrompt' => const Duration(seconds: 130),

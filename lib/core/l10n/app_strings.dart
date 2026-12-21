@@ -49,12 +49,8 @@ class AppStrings {
   String get cleanupOff => _string(_StringKey.cleanupOff);
   String get cleanupAuto => _string(_StringKey.cleanupAuto);
   String get cleanupAdvanced => _string(_StringKey.cleanupAdvanced);
-  String get cleanupRecommendation => _string(_StringKey.cleanupRecommendation);
-  String get cleanupComparison => _string(_StringKey.cleanupComparison);
   String get cleanupOffBody => _string(_StringKey.cleanupOffBody);
   String get cleanupAutoBody => _string(_StringKey.cleanupAutoBody);
-  String get cleanupSmartBody => _string(_StringKey.cleanupSmartBody);
-  String get cleanupDictationBody => _string(_StringKey.cleanupDictationBody);
   String get cleanupAdvancedBody => _string(_StringKey.cleanupAdvancedBody);
   String get cleanupModel => _string(_StringKey.cleanupModel);
   String get textFormat => _string(_StringKey.textFormat);
@@ -64,8 +60,6 @@ class AppStrings {
   String get formatStandard => _string(_StringKey.formatStandard);
   String get formatStructured => _string(_StringKey.formatStructured);
   String get formatMarkdown => _string(_StringKey.formatMarkdown);
-  String get formatStandardBody => _string(_StringKey.formatStandardBody);
-  String get formatStructuredBody => _string(_StringKey.formatStructuredBody);
   String get formatMarkdownBody => _string(_StringKey.formatMarkdownBody);
   String get cleanupDelay => _string(_StringKey.cleanupDelay);
   String get cleanupDelayLive => _string(_StringKey.cleanupDelayLive);
@@ -241,8 +235,6 @@ class AppStrings {
   String get shSummary => _string(_StringKey.shSummary);
   String get aiGeneratedSummary => _string(_StringKey.aiGeneratedSummary);
   String get aiGeneratedTitle => _string(_StringKey.aiGeneratedTitle);
-  String get aiGeneratedPoints => _string(_StringKey.aiGeneratedPoints);
-  String get aiGeneratedActions => _string(_StringKey.aiGeneratedActions);
   String get unknownSummaryOrigin =>
       _string(_StringKey.unknownSummaryOrigin)
           .replaceAll('{summary}', shSummary);
@@ -260,6 +252,7 @@ class AppStrings {
       _string(_StringKey.shareTranscriptRecipient)
           .replaceAll('{provider}', provider);
   String get shareSaving => _string(_StringKey.shareSaving);
+  String get shareSaved => _string(_StringKey.shareSaved);
   String get copyFailed => _string(_StringKey.copyFailed);
   String get shareFailed => _string(_StringKey.shareFailed);
   String get voiceNote => _string(_StringKey.voiceNote);
@@ -271,6 +264,10 @@ class AppStrings {
   String get saveNoteFailed => _string(_StringKey.saveNoteFailed);
   String get retrySaveHint => _string(_StringKey.retrySaveHint);
   String get processingFailedBody => _string(_StringKey.processingFailedBody);
+  String get providerAccessFailed => _string(_StringKey.providerAccessFailed);
+  String get providerFileTooLarge => _string(_StringKey.providerFileTooLarge);
+  String get providerWavOrMp3 => _string(_StringKey.providerWavOrMp3);
+  String get providerTryLater => _string(_StringKey.providerTryLater);
   String get geminiAudioDurationUnknown =>
       _string(_StringKey.geminiAudioDurationUnknown);
   String get geminiAudioTooLong => _string(_StringKey.geminiAudioTooLong);
@@ -386,6 +383,7 @@ class AppStrings {
   String get pillRight => _string(_StringKey.pillRight);
   String get pillReset => _string(_StringKey.pillReset);
   String get pillMoved => _string(_StringKey.pillMoved);
+  String get pillMoveFailed => _string(_StringKey.pillMoveFailed);
   String get dictationLiveShort => _string(_StringKey.dictationLiveShort);
   String get dictationStopShort => _string(_StringKey.dictationStopShort);
   String get pillStart => _string(_StringKey.pillStart);

@@ -96,7 +96,7 @@ final class ProcessingPipeline {
       if (live.noSpeech) {
         throw const EmptyTranscriptException('No speech detected.', live: true);
       }
-      throw RemoteApiException(request.strings.recordingLiveRetry);
+      throw ProcessingHint(request.strings.recordingLiveRetry);
     }
     _validateCredentials(request);
   }
@@ -145,10 +145,10 @@ final class ProcessingPipeline {
     Duration? duration,
   ) {
     if (duration == null || duration <= Duration.zero) {
-      throw RemoteApiException(request.strings.geminiAudioDurationUnknown);
+      throw ProcessingHint(request.strings.geminiAudioDurationUnknown);
     }
     if (duration > const Duration(hours: 1)) {
-      throw RemoteApiException(request.strings.geminiAudioTooLong);
+      throw ProcessingHint(request.strings.geminiAudioTooLong);
     }
   }
 

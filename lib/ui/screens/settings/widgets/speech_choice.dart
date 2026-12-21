@@ -83,7 +83,7 @@ class SpeechExample extends ConsumerWidget {
 
   final String before;
   final String? after;
-  final String description;
+  final String? description;
   final VoidCallback? onResized;
 
   @override
@@ -126,11 +126,10 @@ class SpeechExample extends ConsumerWidget {
                   Text(result, style: type.titleSmall?.copyWith(color: p.ink)),
                 ),
               ],
-              const SizedBox(height: 14),
-              Text(
-                description,
-                style: type.bodySmall?.copyWith(color: p.muted),
-              ),
+              if (description case final hint?) ...[
+                const SizedBox(height: 14),
+                Text(hint, style: type.bodySmall?.copyWith(color: p.muted)),
+              ],
             ],
           ),
         ),

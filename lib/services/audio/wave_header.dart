@@ -2,25 +2,69 @@ import 'dart:typed_data';
 
 import 'recording_limits.dart';
 
-/// Skip decoder startup only for an exact, complete mono PCM16 container.
-/// Other layouts, extra chunks and inconsistent lengths need a native probe.
+/// A live recording must have exactly the layout written by our recorder.
 Duration? waveDuration(Uint8List header, int fileLength) {
-  final bytes = fileLength - RecordingLimits.headerBytes;
-  if (header.length != RecordingLimits.headerBytes ||
-      bytes <= 0 ||
-      bytes.isOdd ||
-      bytes > 0xffffffff - 36) {
+  if (header.length != RecordingLimits.headerBytes) return null;
+  return pcmWaveInfo(header, fileLength)?.duration;
+}
+
+const waveProbeBytes = 4096;
+typedef PcmWaveInfo = ({int offset, int rate, Duration duration});
+
+/// Recognize complete mono PCM16 files with optional metadata before the
+/// samples. All other layouts stay with the native decoder.
+PcmWaveInfo? pcmWaveInfo(Uint8List prefix, int fileLength) {
+  if (prefix.length < RecordingLimits.headerBytes ||
+      fileLength <= RecordingLimits.headerBytes ||
+      fileLength.isOdd ||
+      fileLength - 8 > 0xffffffff) {
     return null;
   }
-  final rate = ByteData.sublistView(header).getUint32(24, Endian.little);
+  final data = ByteData.sublistView(prefix);
+  final rate = data.getUint32(24, Endian.little);
   if (rate < 8000 || rate > 192000) return null;
-  final expected = waveHeader(bytes, rate);
-  for (var i = 0; i < expected.length; i++) {
-    if (header[i] != expected[i]) return null;
+  // The RIFF size includes metadata. Check the entire fixed RIFF + fmt part.
+  final expected = waveHeader(fileLength - RecordingLimits.headerBytes, rate);
+  for (var i = 0; i < 36; i++) {
+    if (prefix[i] != expected[i]) return null;
   }
+  final offset = _sampleOffset(data, fileLength);
+  if (offset == null) return null;
   // Never round down an audio file just over the provider's duration limit.
-  final sampleMicros = (bytes ~/ 2) * Duration.microsecondsPerSecond;
-  return Duration(microseconds: (sampleMicros + rate - 1) ~/ rate);
+  final sampleMicros =
+      ((fileLength - offset) ~/ 2) * Duration.microsecondsPerSecond;
+  return (
+    offset: offset,
+    rate: rate,
+    duration: Duration(microseconds: (sampleMicros + rate - 1) ~/ rate),
+  );
+}
+
+int? _sampleOffset(ByteData data, int fileLength) {
+  var cursor = 36;
+  final limit = data.lengthInBytes.clamp(0, waveProbeBytes);
+  while (cursor + 8 <= limit) {
+    final id = data.getUint32(cursor);
+    final size = data.getUint32(cursor + 4, Endian.little);
+    cursor += 8;
+    if (id == 0x64617461) {
+      // data
+      return size > 0 && cursor + size == fileLength ? cursor : null;
+    }
+    if (id == 0x4c495354) {
+      // LIST, only INFO metadata
+      if (size < 4 ||
+          cursor + 4 > limit ||
+          data.getUint32(cursor) != 0x494e464f) {
+        return null;
+      }
+    } else if (id != 0x4a554e4b) {
+      // JUNK padding
+      return null;
+    }
+    cursor += size + (size & 1);
+  }
+  return null;
 }
 
 /// PCM16 mono header, shared by streaming capture and buffered dictation.

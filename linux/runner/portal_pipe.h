@@ -19,4 +19,7 @@ void Complete(GDBusConnection* bus, const std::string& session, guint serial,
               bool success);
 void Provide(GDBusConnection* bus, const std::string& session, guint serial,
              Content content, std::function<void(bool)> done);
+// Takes ownership of a Wayland reader's pipe. Same bounded, asynchronous
+// write as a portal transfer, without a portal SelectionWriteDone request.
+void WriteCopy(int fd, Content content, std::function<void(bool)> done);
 }  // namespace paste

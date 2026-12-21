@@ -151,8 +151,13 @@ class NoteReaderState extends ConsumerState<NoteReader>
       final scroll = _reader;
       final scrolled = scroll != null && scroll.hasClients && scroll.offset > 1;
       _overviewReady = !widget.split && (_reading || scrolled);
-      _readingHeight = _reading && !scrolled
-          ? _section?.geometry?.scrollExtent ?? 0
+      // Scrolling can absorb a shrinking progress row only until the reader
+      // reaches the top. Reserve any remainder underneath the tabs.
+      final extent = _section?.geometry?.scrollExtent ?? 0;
+      _readingHeight = _overviewReady
+          ? (extent - (scrolled ? scroll.offset : 0))
+                .clamp(0, extent)
+                .toDouble()
           : 0;
       _requestedTranscript = _transcript = _overviewReady;
       if (!_overviewReady) _showOverview(oldWidget.automaticSummary);
@@ -300,6 +305,7 @@ class NoteReaderState extends ConsumerState<NoteReader>
                 ? _strings.shTranscript
                 : null,
             onInteraction: markReading,
+            keepPosition: _overviewReady,
           ),
         )
       else if (_hasOverview && !_openingOverview)

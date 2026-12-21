@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -11,7 +10,7 @@ import 'preference_switch.dart';
 
 List<Widget> launcherRows(WidgetRef ref, AppStrings strings) {
   final state = ref.watch(launcherProvider);
-  // Loading retains the last confirmed value. Only a confirmed null means
+  // Keep the label stable during registration. Only a confirmed null means
   // the launcher is managed elsewhere and the row should disappear.
   final current = state.value;
   final change = ref.read(launcherProvider.notifier).change;
@@ -31,8 +30,10 @@ List<Widget> launcherRows(WidgetRef ref, AppStrings strings) {
   }
   final registered = current?.externalMenu == true;
   final moved = current?.moved == true;
-  final help = registered
-      ? strings.desktopPortalRegistrationHelp
+  final help = moved
+      ? strings.desktopLauncherMoved
+      : registered
+      ? null
       : strings.desktopLauncherHelp;
   return [
     PreferenceSwitch(
@@ -41,12 +42,12 @@ List<Widget> launcherRows(WidgetRef ref, AppStrings strings) {
             ? strings.desktopPortalRegistration
             : strings.desktopLauncher,
       ),
-      subtitle: Text(moved ? strings.desktopLauncherMoved : help),
+      subtitle: help == null ? null : Text(help),
       loadingLabel: strings.loading,
-      value: current?.enabled,
+      value: state.isLoading ? null : current?.enabled,
       onChanged: change,
     ),
-    if (moved)
+    if (moved && !state.isLoading)
       DesktopActionTile(
         title: Text(strings.desktopLauncherUpdate),
         icon: AppIcons.history,
@@ -81,13 +82,7 @@ List<Widget> loginRows(
     PreferenceSwitch(
       key: const ValueKey('linux-autostart'),
       title: Text(strings.desktopLogin),
-      subtitle: Text(
-        moved
-            ? strings.desktopLoginMoved
-            : defaultTargetPlatform == TargetPlatform.windows
-            ? strings.windowsLoginHelp
-            : strings.desktopLoginHelp,
-      ),
+      subtitle: moved ? Text(strings.desktopLoginMoved) : null,
       value: current == null
           ? null
           : draft

@@ -13,6 +13,7 @@ import '../../../state/desktop_controller.dart';
 import '../../../state/settings_controller.dart';
 import '../../desktop/desktop_routes.dart';
 import '../../desktop/desktop_shortcut_label.dart';
+import '../../desktop/editor_help.dart';
 import '../../desktop/paste_access.dart';
 import '../../widgets/app_dialog.dart';
 import '../../widgets/dialog_heading.dart';
@@ -72,6 +73,7 @@ class DesktopSetupSection extends ConsumerWidget {
         else ...[
           PreferenceHeading(strings.desktopShortcuts),
           _Shortcuts(strings, options, controller.save, setup: onboarding),
+          _Permissions(strings, options.preferences),
           PreferenceHeading(strings.desktopSettings),
           _Behavior(
             strings,
@@ -118,7 +120,7 @@ class _PillPreview extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            setup == null ? strings.desktopFocusHelp : strings.setupDictateStop,
+            strings.desktopFocusHelp,
             style: text.bodySmall,
             textAlign: TextAlign.center,
           ),
@@ -143,42 +145,78 @@ class _Shortcuts extends ConsumerWidget {
   final _Save save;
   final bool setup;
 
+  bool _offerGrant(WidgetRef ref) {
+    if (!setup ||
+        !options.usesPortal ||
+        !options.preferences.hasShortcut ||
+        options.bindings.isNotEmpty ||
+        options.problem != null) {
+      return false;
+    }
+    // Registering an AppImage already requests its shortcuts. Offer a
+    // separate action only when the launcher is ready or managed elsewhere.
+    final launcher = ref.watch(launcherProvider);
+    final entry = launcher.value;
+    return launcher.hasValue &&
+        (entry == null || (entry.enabled && !entry.moved));
+  }
+
+  bool get _unassigned =>
+      options.portal && options.bindings['error'] == 'portal';
+
+  Widget _shortcut(WidgetRef ref, DesktopShortcutAction action) {
+    final value = options.preferences;
+    return DesktopShortcut(
+      strings: strings,
+      title: switch (action) {
+        DesktopShortcutAction.dictate => strings.desktopShortcut,
+        DesktopShortcutAction.show => strings.desktopPillShortcut,
+        DesktopShortcutAction.pause => strings.desktopPauseShortcut,
+        DesktopShortcutAction.discard => strings.desktopDiscardShortcut,
+      },
+      value: value.shortcut(action),
+      systemLabel:
+          options.bindings[action.name] ??
+          (_unassigned ? strings.desktopShortcutSet : null),
+      onChanged: (key) {
+        if (key != value.shortcut(action)) {
+          save(value.withShortcut(action, key));
+        } else if (options.usesPortal && key.isNotEmpty) {
+          // A saved label does not guarantee a live Wayland binding.
+          unawaited(ref.read(desktopProvider.notifier).retryPortal());
+        }
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final value = options.preferences;
     final problem = desktopShortcutProblem(options.problem, strings);
+    final controller = ref.read(desktopProvider.notifier);
     final controls = SettingsRows.embedded(
       children: [
         ...launcherRows(ref, strings),
         for (final action in DesktopShortcutAction.values)
           if (!setup || action == DesktopShortcutAction.dictate)
-            DesktopShortcut(
-              strings: strings,
-              title: switch (action) {
-                DesktopShortcutAction.dictate => strings.desktopShortcut,
-                DesktopShortcutAction.show => strings.desktopPillShortcut,
-                DesktopShortcutAction.pause => strings.desktopPauseShortcut,
-                DesktopShortcutAction.discard => strings.desktopDiscardShortcut,
-              },
-              value: value.shortcut(action),
-              systemLabel: options.bindings[action.name],
-              onChanged: (key) {
-                if (key != value.shortcut(action)) {
-                  save(value.withShortcut(action, key));
-                } else if (options.usesPortal && key.isNotEmpty) {
-                  // A saved label does not guarantee a live Wayland binding.
-                  unawaited(ref.read(desktopProvider.notifier).retryPortal());
-                }
-              },
-            ),
-        if (options.problem == 'portal' && value.hasShortcut)
+            _shortcut(ref, action),
+        if (_offerGrant(ref))
+          DesktopActionTile(
+            title: Text(strings.desktopAllowShortcut),
+            icon: AppIcons.shieldCheck,
+            onTap: controller.retryPortal,
+          )
+        else if (options.problem == 'portal' && options.preferences.hasShortcut)
           Semantics(
             liveRegion: true,
             child: DesktopActionTile(
-              title: Text(strings.retry),
+              title: Text(
+                _unassigned ? strings.desktopConfigure : strings.retry,
+              ),
               subtitle: Text(strings.desktopPortalFailure),
-              icon: AppIcons.refreshCw,
-              onTap: ref.read(desktopProvider.notifier).retryPortal,
+              icon: _unassigned ? AppIcons.externalLink : AppIcons.refreshCw,
+              onTap: _unassigned
+                  ? controller.configurePortal
+                  : controller.retryPortal,
             ),
           )
         else if (problem != null)
@@ -200,11 +238,36 @@ class _Shortcuts extends ConsumerWidget {
         if (options.portal && options.problem != 'portal')
           DesktopActionTile(
             title: Text(strings.desktopConfigure),
-            subtitle: Text(strings.desktopPortalHelp),
             icon: AppIcons.externalLink,
-            onTap: ref.read(desktopProvider.notifier).configurePortal,
+            onTap: controller.configurePortal,
           ),
       ],
+    );
+  }
+}
+
+class _Permissions extends ConsumerWidget {
+  const _Permissions(this.strings, this.value);
+
+  final AppStrings strings;
+  final DesktopPreferences value;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final rows = <Widget>[
+      ?fieldDiscoveryRow(ref, strings, value),
+      if (value.clipboard) ?waylandPasteRow(ref),
+    ];
+    return MotionReveal(
+      child: rows.isEmpty
+          ? null
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                PreferenceHeading(strings.desktopPermissions),
+                MotionSize(child: SettingsRows(children: rows)),
+              ],
+            ),
     );
   }
 }
@@ -220,7 +283,6 @@ class _Behavior extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) => SettingsRows(
     children: [
-      if (setup && value.clipboard) ?waylandPasteRow(ref),
       _AutoPill(strings, value, save),
       if (!setup)
         DesktopActionTile(
@@ -236,12 +298,11 @@ class _Behavior extends ConsumerWidget {
         loadingLabel: strings.loading,
         onChanged: (enabled) => save(value.copyWith(clipboard: enabled)),
       ),
-      if (!setup && value.clipboard) ?waylandPasteRow(ref),
       if (!setup)
         DesktopActionTile(
           title: Text(strings.desktopFieldGuide),
           icon: AppIcons.circleQuestionMark,
-          onTap: () => showEditorHelp(ref),
+          onTap: () => showEditorHelp(ref, strings, value),
         ),
     ],
   );

@@ -28,6 +28,7 @@ import '../widgets/app_dialog.dart';
 import 'desktop_pill.dart';
 import 'desktop_routes.dart';
 import 'desktop_shortcut_label.dart';
+import 'shortcut_capture.dart';
 
 /// The native host survives navigation and delivers both cold and warm opens.
 /// Preserve dialogs, unsaved work and recordings. Only replace saved results.
@@ -320,6 +321,7 @@ class _DesktopGateState extends ConsumerState<DesktopGate>
 
   Future<void> _request(MethodCall call) async {
     if (!mounted || _resetting) return;
+    if (ShortcutCapture.handle(call, ref)) return;
     final argument = call.arguments;
     switch (call.method) {
       case 'requestQuit':

@@ -1,9 +1,8 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart' hide AsyncError;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -20,6 +19,7 @@ import 'data/repositories/settings_repository.dart';
 import 'services/desktop/window_host.dart';
 import 'services/storage/audio_cache_manager.dart';
 import 'services/storage/desktop_reset.dart';
+import 'services/storage/keyring_failure.dart';
 import 'services/storage/legacy_shared_audio.dart';
 import 'state/app_shutdown.dart';
 import 'state/notes_controller.dart';
@@ -154,15 +154,20 @@ class _BootstrapGateState extends State<_BootstrapGate> {
       if (!mounted || _closing != null) return;
       setState(() {
         _failed = true;
-        _keyringUnavailable =
-            error is PlatformException &&
-            const {
-              'KeyringLocked',
-              'Libsecret error',
-              'SecretNotFound',
-            }.contains(error.code);
+        _keyringUnavailable = _keyringFailed(error);
       });
     }
+  }
+
+  static bool _keyringFailed(Object error) {
+    // Record.wait wraps a failed credential read. Don't mask a simultaneous
+    // failure to load the settings database with advice about the keyring.
+    final cause = switch (error) {
+      ParallelWaitError(errors: (null, AsyncError(error: final failure))) =>
+        failure,
+      _ => error,
+    };
+    return isKeyringFailure(cause);
   }
 
   void _retry() {

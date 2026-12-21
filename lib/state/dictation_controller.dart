@@ -71,6 +71,7 @@ final class DictationController extends ChangeNotifier {
   final Queue<Uint8List> _pendingAudio = Queue();
   int _pendingSourceBytes = 0;
   final _waveformLevel = ValueNotifier(_idleLevel);
+  final _editorChanges = ValueNotifier(0);
   Duration _nextWaveform = Duration.zero;
   double _peakLevel = 0;
   DictationState _state = DictationState.initial();
@@ -115,6 +116,7 @@ final class DictationController extends ChangeNotifier {
 
   DictationState get state => _state;
   ValueListenable<double> get waveformLevel => _waveformLevel;
+  Listenable get editorChanges => _editorChanges;
   bool get canStart => _startEditor != null;
 
   KeyboardEditorState? get _startEditor {
@@ -292,6 +294,7 @@ final class DictationController extends ChangeNotifier {
   }
 
   Future<void> switchBack() async {
+    _editorChanges.value++;
     await cancel();
     await _platform.switchToPreviousInputMethod();
   }
@@ -313,14 +316,6 @@ final class DictationController extends ChangeNotifier {
           unawaited(_abortWithError(code));
         }
     }
-  }
-
-  void _queueEditorTransition(KeyboardEditorState editor) {
-    // Stop audio and text delivery before asynchronous editor cleanup begins.
-    _reportedEditor = editor;
-    final transition = _editorTransitions.then((_) => _applyEditor(editor));
-    _editorTransitions = transition.onError((_, _) {});
-    unawaited(_editorTransitions);
   }
 
   void _handleAudio(String sessionId, Uint8List pcm, double level) {
@@ -457,6 +452,7 @@ final class DictationController extends ChangeNotifier {
     _platformSubscription = null;
     unawaited(platformSubscription?.cancel());
     _waveformLevel.dispose();
+    _editorChanges.dispose();
     super.dispose();
   }
 

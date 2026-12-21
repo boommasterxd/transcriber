@@ -31,11 +31,6 @@ class _TextFormatChoiceState extends ConsumerState<TextFormatChoice> {
   Widget build(BuildContext context) {
     final s = ref.watch(stringsProvider);
     final value = widget.value;
-    final description = switch (value) {
-      TranscriptFormat.standard => s.formatStandardBody,
-      TranscriptFormat.structured => s.formatStructuredBody,
-      TranscriptFormat.markdown => s.formatMarkdownBody,
-    };
     return SurfaceCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -53,7 +48,9 @@ class _TextFormatChoiceState extends ConsumerState<TextFormatChoice> {
             after: value == TranscriptFormat.standard
                 ? null
                 : TranscriptFormatter(value).apply(s.formatSample),
-            description: description,
+            description: value == TranscriptFormat.markdown
+                ? s.formatMarkdownBody
+                : null,
             onResized: _revealAfterLayout,
           ),
         ],

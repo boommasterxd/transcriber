@@ -3,12 +3,27 @@ import 'dart:isolate';
 import 'dart:math';
 import 'dart:typed_data';
 
+import '../remote/remote_audio_limits.dart';
 import 'recording_limits.dart';
 import 'wave_header.dart';
 
 const _header = RecordingLimits.headerBytes;
-const _maximumInput = 8 * 1024 * 1024;
-const losslessInlineLimit = 4 * 1024 * 1024;
+
+/// Input bounds apply to the WAV, output bounds to the complete FLAC file.
+enum FlacTarget {
+  inline(8 * 1024 * 1024, 4 * 1024 * 1024),
+  multipart(maxRemoteAudioBytes, maxOpenAiTranscriptionBytes);
+
+  const FlacTarget(this.maxInput, this.maxOutput);
+  final int maxInput;
+  final int maxOutput;
+
+  int _budget(int wavBytes) {
+    // Even a small saving is useful when the original cannot be uploaded.
+    if (this == multipart && wavBytes > maxOutput) return maxOutput;
+    return min(maxOutput, wavBytes * 88 ~/ 100);
+  }
+}
 
 /// Optimize only finalized 16 kHz mono PCM16 files. Keep the original file
 /// authoritative and fall back before sending any request.
@@ -16,35 +31,45 @@ Future<Uint8List?> losslessWave(
   String path,
   int length, {
   int? sourceLength,
+  FlacTarget target = FlacTarget.inline,
 }) async {
   final size = sourceLength ?? length;
   if (length < 128 * 1024 ||
-      length > _maximumInput ||
+      length > target.maxInput ||
       length.isOdd ||
       size < length ||
       !path.toLowerCase().endsWith('.wav')) {
     return null;
   }
   try {
-    return await Isolate.run(() => _encodeFile(path, length, size));
+    return await Isolate.run(
+      () => _encodeFile(path, length, sourceLength, target),
+    );
   } on Exception {
     return null;
   }
 }
 
-Uint8List? _encodeFile(String path, int length, int size) {
+Uint8List? _encodeFile(
+  String path,
+  int length,
+  int? sourceLength,
+  FlacTarget target,
+) {
   final file = File(path).openSync();
   try {
-    final header = file.readSync(_header);
-    if (waveDuration(header, size) == null ||
-        ByteData.sublistView(header).getUint32(24, Endian.little) != 16000 ||
-        file.lengthSync() != size) {
+    final size = sourceLength ?? length;
+    final prefix = file.readSync(
+      sourceLength == null ? waveProbeBytes : _header,
+    );
+    final wave = pcmWaveInfo(prefix, size);
+    if (wave == null || wave.rate != 16000 || file.lengthSync() != size) {
       return null;
     }
     // A validated live prefix must never be part of the tail upload.
-    if (size != length) file.setPositionSync(_header + size - length);
+    file.setPositionSync(wave.offset + size - length);
     final block = Uint8List(4096 * 2);
-    return _encode(length - _header, (_, bytes) {
+    return _encode(length - wave.offset, target, (_, bytes) {
       if (file.readIntoSync(block, 0, bytes) != bytes) return null;
       return ByteData.sublistView(block, 0, bytes);
     });
@@ -55,8 +80,12 @@ Uint8List? _encodeFile(String path, int length, int size) {
 
 /// Snapshot only the used PCM bytes after Stop. Keep the original pages for
 /// the single WAV upload if encoding is unavailable or not worthwhile.
-Future<Uint8List?> losslessPcm(Iterable<Uint8List> pages, int bytes) async {
-  if (bytes < 256 * 1024 || bytes + _header > _maximumInput || bytes.isOdd) {
+Future<Uint8List?> losslessPcm(
+  Iterable<Uint8List> pages,
+  int bytes, {
+  FlacTarget target = FlacTarget.inline,
+}) async {
+  if (bytes < 256 * 1024 || bytes + _header > target.maxInput || bytes.isOdd) {
     return null;
   }
   final chunks = <Uint8List>[];
@@ -70,32 +99,43 @@ Future<Uint8List?> losslessPcm(Iterable<Uint8List> pages, int bytes) async {
   if (remaining != 0) return null;
   try {
     final data = TransferableTypedData.fromList(chunks);
-    return await Isolate.run(() => _encodePcm(data));
+    return await Isolate.run(() => _encodePcm(data, target));
   } on Exception {
     return null;
   }
 }
 
-Uint8List? _encodePcm(TransferableTypedData data) {
+Uint8List? _encodePcm(TransferableTypedData data, FlacTarget target) {
   final buffer = data.materialize();
   return _encode(
     buffer.lengthInBytes,
+    target,
     (offset, bytes) => buffer.asByteData(offset, bytes),
   );
 }
 
-Uint8List? _encode(int size, ByteData? Function(int, int) read) {
-  final output = BytesBuilder(copy: false)..add(_streamInfo(size ~/ 2));
+Uint8List? _encode(
+  int size,
+  FlacTarget target,
+  ByteData? Function(int, int) read,
+) {
+  // Keep one bounded destination instead of retaining an 8 KiB backing
+  // buffer per frame, even when a long recording is mostly silence.
+  final output = Uint8List(target._budget(size + _header));
+  final info = _streamInfo(size ~/ 2);
+  output.setAll(0, info);
+  var used = info.length;
   final residuals = Uint32List(4096 - 1);
-  final limit = min(losslessInlineLimit, (size + _header) * 0.88);
   var index = 0;
   for (var offset = 0; offset < size; offset += 8192) {
     final data = read(offset, min(size - offset, 8192));
     if (data == null) return null;
-    output.add(_frame(data, index++, residuals));
-    if (output.length > limit) return null;
+    final frame = _frame(data, index++, residuals);
+    if (frame.length > output.length - used) return null;
+    output.setAll(used, frame);
+    used += frame.length;
   }
-  return output.takeBytes();
+  return Uint8List.sublistView(output, 0, used);
 }
 
 // RFC 9639, fixed-block stream. Frame lengths and MD5 are unspecified.
@@ -117,8 +157,13 @@ Uint8List _frame(ByteData pcm, int index, Uint32List scratch) {
   out.write(8, 8);
   if (index < 128) {
     out.write(index, 8);
-  } else {
+  } else if (index < 2048) {
     out.write(0xc0 | (index >> 6), 8);
+    out.write(0x80 | (index & 63), 8);
+  } else {
+    // A 100 MiB input uses at most 12,800 fixed-size frames.
+    out.write(0xe0 | (index >> 12), 8);
+    out.write(0x80 | ((index >> 6) & 63), 8);
     out.write(0x80 | (index & 63), 8);
   }
   if (count != 4096) out.write(count - 1, 16);

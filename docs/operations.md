@@ -46,7 +46,8 @@ bash tool/sdk/run.sh flutter run
 
 1. On **Connect a provider**, expand OpenAI or Google Gemini. The question mark in the key field opens instructions for that provider. See [provider setup](provider-setup.md) for billing and permissions. Tap **Connect** to validate the key with a model-list request. After a successful connection, tap **Next**.
 2. On **Choose models**, select a **Speech to text** model. Select a **Summary** model or disable summaries. Tap **Next**.
-3. On **Language & style**, select the app language, audio language and appearance. Tap **Done**. Recording asks for microphone access separately. Importing and sharing work without it.
+3. Optionally set up dictation. On Android, choose the keyboard or, when available, the floating microphone. On desktop, check the dictation shortcut. Choose **Next** to continue.
+4. On **Customize Transcriber**, check the language, appearance and startup options. Choose **Done**. Recording requires microphone access. Importing and sharing work without it.
 
 Later, use **Settings → Model selection** to change models and **Settings → Providers & API keys** to manage connections. Tap a model or focus it and press Enter or Space to save it. Dismissing the picker without selecting a model preserves the current choice. Use **Refresh models**, F5 or the TalkBack refresh action to reload the list.
 
@@ -94,14 +95,14 @@ For only the manifest-listed pure Kotlin tests, Flutter and an Android SDK are u
 JAVA_HOME=/path/to/jdk17 android/gradlew -p tool/ci/jvm test --no-daemon
 ```
 
-Run instrumented Android tests on an isolated device or emulator with API 29 or later and `arm64-v8a` support. Deny the test installation microphone access and leave another system keyboard selected before starting. The keyboard fixture temporarily selects Transcriber, exercises composing, committing and discarding synthetic text in an external editor, and restores the previous keyboard. It also checks the microphone-denied and protected-editor states. It needs no API keys or provider access.
+Run instrumented Android tests on an isolated device or emulator with API 29 or later and `arm64-v8a` support. Deny the test installation microphone access and leave another system keyboard selected before starting. If Android detects a physical keyboard, allow the on-screen keyboard as well. The keyboard fixture temporarily selects Transcriber, exercises composing, committing and discarding synthetic text in an external editor, and restores the previous keyboard. It also checks the microphone-denied and protected-editor states. It needs no API keys or provider access.
 
 ```bash
 JAVA_HOME=/path/to/jdk17 android/gradlew -p android \
   :app:connectedDebugAndroidTest
 ```
 
-The [local device runner](../tool/ci/run_android_device_tests.sh) creates a disposable, offline API 35 emulator and runs instrumentation. It then runs the separate picker recovery fixture against the debug APK. That fixture clears its test package data before and after the scenario and requires the designated disposable emulator. For an attached test device, follow the [manual picker recovery procedure](#interrupted-android-audio-selection) separately from the Gradle instrumentation command.
+The [local device runner](../tool/ci/run_android_device_tests.sh) creates a disposable, offline API 35 emulator. On this emulator only, it enables the on-screen keyboard and disables window and activity transitions so taps reach the correct fields. It runs instrumentation and then the separate picker recovery fixture against the debug APK. That fixture clears its test package data before and after the scenario and requires the designated disposable emulator. For an attached test device, follow the [manual picker recovery procedure](#interrupted-android-audio-selection) separately from the Gradle instrumentation command.
 
 ## Android Gradle Migration
 
@@ -117,7 +118,7 @@ Use the existing local native validation commands above. Adopt AGP 10 after the 
 
 ## Floating dictation verification
 
-On an isolated Android 13+ device with a synthetic editor and an offline provider fixture, enable both dictation options. Open a normal field with Gboard or Samsung Keyboard. Check tap and hold, pause, resume, discard, final insertion, movement over the keyboard and position restoration. Check reduced motion and both themes. Switch to the Transcriber keyboard and verify the floating controls disappear. Switch fields or hide the keyboard during capture and confirm no late text reaches another field. Disable the accessibility service and confirm the keyboard remains available.
+On an isolated Android 13+ device with a synthetic editor and an offline provider fixture, enable both dictation options. Open a regular text field with the device’s usual keyboard. Check tap and hold, pause, resume, discard, final insertion, movement over the keyboard and position restoration. Check reduced motion and both themes. Switch to the Transcriber keyboard and verify the floating controls disappear. Switch fields or hide the keyboard during capture and confirm no late text reaches another field. Disable the accessibility service and confirm the keyboard remains available.
 
 Check that unavailable or enabled features are never suggested. Swipe through the tips in both directions and check the same navigation with the arrows. Check that one or two thin edges appear above the front card. Drag the front card partway across the stack and release it. It should settle back over the next card without opening settings. Confirm that the capture dock stays in place, each card opens its own settings and the Standard edition omits the pill. Hide one tip permanently and verify that the others remain available. Check the single remaining card and the individual and global switches independently.
 
@@ -128,12 +129,14 @@ Use non-production speech without personal information. Verify the complete matr
 - enable and select Transcriber. Tap **Previous keyboard** and verify that Android returns to the previous keyboard or opens its keyboard picker if that keyboard is unavailable;
 - rotate the device with the keyboard open, then hide and reopen the keyboard in the same field. Verify that dictation still works, existing text is preserved and switching keyboards works without restarting the host app;
 - render and operate the 312 dp Flutter keyboard with touch and TalkBack, confirming it never enters fullscreen extract mode;
-- use Samsung Keyboard and Gboard as the previous keyboard;
-- dictate in WhatsApp, a browser text field, and a multiline editor;
+- repeat the previous-keyboard check with each device’s default keyboard and a keyboard from another vendor;
+- dictate in a messaging app, a browser text field and a multiline editor,
 - verify partial and finalized segments remain one composing transcript without duplication until stop commits it once;
 - tap inside the draft and in earlier text while speaking. Check that the draft keeps updating in place, then stop and start again in the same field. If the editor removes the composing range, verify that a late result cannot overwrite text and that a new take works at a free cursor without switching keyboards;
 - discard after multiple finalized segments and confirm the editor clears the confirmed composing region while pre-existing text remains. Check editors that delay or omit composition updates for unexplained changes to surrounding text;
-- tap backspace to delete one code point, delete a selected range, and hold it to verify accelerated repeat deletion stops immediately on release;
+- tap backspace to delete one code point, delete a selected range, and hold it to verify accelerated repeat deletion stops on release or when the pointer leaves the key;
+- switch fields or hide and reopen the IME while holding backspace or touching the microphone. Releasing the old press must neither delete text nor start a recording. Check that a fresh tap works in the new field. Repeat the microphone check on the Android pill;
+- return the final text immediately and double-tap Stop on the keyboard and pill. Verify a single insertion and no second microphone session. A later tap must start a fresh recording;
 - pause and resume dictation within one minute, confirming the timer and waveform freeze, no paused audio is sent, and the existing live session continues;
 - let a session reach its time limit or remain paused for one minute, and verify that capture stops and available text is committed to the same editor;
 - for a live model, block network access before starting and confirm the keyboard leaves the connecting state with a timeout message within the bounded connection deadline;
@@ -145,8 +148,8 @@ Use non-production speech without personal information. Verify the complete matr
 - confirm password fields, PIN fields, and other sensitive editors cannot start dictation;
 - inspect light and dark themes, large system text, landscape constraints, visible focus, and TalkBack labels.
 
-Use isolated provider fixtures for `gpt-transcribe` and `gemini-transcribe-1`, including denied microphone permission, missing or invalid keys, provider rejection, network timeout, explicit cancel, and normal stop.
-Switch from `gemini-3.5-transcribe` to `gemini-transcribe-1`. Verify that both surfaces switch to **Gemini Transcribe Live 1** on the next session. Confirm microphone frames stream only after setup. In Auto mode, revise an earlier word and verify that the keyboard replaces the draft without duplicating text. Disconnect and reconnect, then check that the next revision preserves previously confirmed text. With `gpt-transcribe`, verify that the live client confirms a phrase during a pause and continues with the next phrase. Files must keep the original file model. The keyboard commits once on stop. The pill shows revisions without touching the field. Check that stopping inserts only the latest text once, including at a moved caret in the same safe field. Discarding or switching fields must insert nothing.
+Use isolated provider fixtures for both providers’ [default speech models](../lib/data/catalog/remote_catalog.dart), including denied microphone permission, missing or invalid keys, provider rejection, network timeout, explicit cancel, and normal stop.
+Switch between two file models with distinct [streaming routes](../lib/data/catalog/dictation_mode.dart). Verify that the keyboard and pill both select the new route on the next session. Confirm microphone frames stream only after setup. In Auto mode, revise an earlier word and verify that the keyboard replaces the draft without duplicating text. Disconnect and reconnect, then check that the next revision preserves previously confirmed text. With a live model that finalizes individual phrases, verify that the live client confirms a phrase during a pause and continues with the next phrase. Files must keep the original file model. The keyboard commits once on stop. The pill shows revisions without touching the field. Check that stopping inserts only the latest text once, including at a moved caret in the same safe field. Discarding or switching fields must insert nothing.
 
 Use synthetic model listings and socket fixtures to check a new snapshot, a same-version alias, ambiguous siblings and explicit refusals. Verify that a neutral setup carries no vocabulary or audio. A successful handshake alone must leave partials, corrections and finals unknown. Check a delayed response after credential or editor rotation and confirm that authentication, rate limits and connection failures never select a cheaper or later upload.
 
@@ -183,7 +186,7 @@ Also test summary disabled, key replacement failure, provider throttling, networ
 
 With a mock provider, paste a list of synthetic names under **Cleanup & dictionary**. Check case-insensitive duplicates, the 200-entry limit and persistence after restarting. Import a list from the empty state and from the menu. Check that cancelling the picker or preview leaves the list unchanged. Round-trip TXT and CSV with accented characters, commas and quotation marks. Verify that invalid or oversized files cannot partially update the dictionary and that no provider request occurs during file transfer.
 
-Exercise live recordings, files, sharing, keyboard and both pills. Check that Gemini Transcribe uses SMART for Auto and AI editing and VERBATIM for Off. Follow a SMART final with a replacement and a clear. Check that only the latest snapshot survives, including an empty one. Return deliberate fillers and check that local processing preserves them. Verify that only **AI editing** sends an extra text request for cleanup, that live previews never trigger one and that a change of editor requires a new confirmation. Reject a cleanup request and check that the original text survives.
+Exercise live recordings, files, sharing, keyboard and both pills. On speech endpoints with both modes, check that the app uses SMART for Auto and AI editing and VERBATIM for Off. Follow a SMART final with a replacement and a clear. Check that only the latest snapshot survives, including an empty one. Return deliberate fillers and check that local processing preserves them. Verify that only **AI editing** sends an extra text request for cleanup, that live previews never trigger one and that a change of editor requires a new confirmation. Reject a cleanup request and check that the original text survives.
 
 Force a summary failure after successful transcription and verify that the regular screen saves a transcript-only note with a visible warning and immediately readable transcript. In the share popup, verify both explicit save and discard. Reopen a saved note and confirm that the warning and sanitized diagnostic remain, summary sections are hidden, and the full transcript is readable. Check phone and tablet layouts, keyboard operation, and TalkBack. With long transcript text and task lists, verify scrolling and full-text copy. For retained audio, verify play, pause and seeking with touch, keyboard and TalkBack. Transcription failures must still show the processing error screen without creating a note.
 

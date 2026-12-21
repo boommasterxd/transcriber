@@ -88,6 +88,9 @@ class _KeyboardSectionState extends ConsumerState<KeyboardSection> {
         final waiting = status == null || connected && mic == null;
         final input = _input(status);
         final pill = input == _Input.pill;
+        final showGuide = pill
+            ? !waiting && status.pill == true
+            : actions.failed || !waiting;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -132,9 +135,12 @@ class _KeyboardSectionState extends ConsumerState<KeyboardSection> {
                     )
                   else
                     ..._instructions(strings, status, actions, mic, input),
-                  if (!pill && (actions.failed || !waiting)) ...[
+                  if (showGuide) ...[
                     SizedBox(height: AppTheme.cardGap),
-                    const KeyboardGuide(),
+                    KeyboardGuide(
+                      keyboard: !pill,
+                      pill: input != _Input.keyboard && status?.pill == true,
+                    ),
                   ],
                 ],
               ),
@@ -181,15 +187,6 @@ class _KeyboardSectionState extends ConsumerState<KeyboardSection> {
         ),
       if (mic != null || activePill)
         _setup(strings, status, actions, mic, input),
-      MotionReveal(
-        child: activePill
-            ? Padding(
-                padding: EdgeInsets.symmetric(horizontal: AppTheme.cardInset)
-                    .copyWith(top: 12),
-                child: Text(strings.pillGesture),
-              )
-            : null,
-      ),
       Padding(
         padding: EdgeInsets.symmetric(horizontal: AppTheme.cardInset)
             .copyWith(top: AppTheme.rowGap),

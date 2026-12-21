@@ -12,6 +12,8 @@ std::string Toolkit(AtspiAccessible* object);
 bool HasState(AtspiAccessible* object, AtspiStateType state);
 bool HasNativeFocus(AtspiAccessible* current);
 bool ActiveWindow(AtspiAccessible* window);
+// True only for a verified window-manager frame around the focused X11 client.
+bool DecorationOf(AtspiAccessible* frame, AtspiAccessible* client);
 // Owned outermost web document, only for a focused descendant of frame.
 AtspiAccessible* PageOf(AtspiAccessible* frame, AtspiAccessible* field,
                         gint64 deadline);

@@ -107,8 +107,10 @@ class DecisionActions extends StatelessWidget {
   const DecisionActions({
     super.key,
     required this.actions,
+    this.pendingLabels,
     this.destructive = false,
-  }) : assert(actions.length > 0);
+  }) : assert(actions.length > 0),
+       assert(pendingLabels == null || pendingLabels.length == actions.length);
 
   factory DecisionActions.confirm(
     BuildContext context, {
@@ -131,6 +133,9 @@ class DecisionActions extends StatelessWidget {
   }
 
   final List<DialogChoice> actions;
+
+  /// Measure the original labels so a pending operation keeps its button layout.
+  final List<String>? pendingLabels;
   final bool destructive;
   static const _gap = 10.0;
 
@@ -191,6 +196,8 @@ class DecisionActions extends StatelessWidget {
 
   Widget _button(BuildContext context, TextStyle style, int index) {
     final choice = actions[index];
+    final label = Text(choice.label, textAlign: TextAlign.center);
+    final pending = pendingLabels?[index];
     return HoverTarget.pill(
       child: TextButton(
         onPressed: choice.onPressed,
@@ -199,7 +206,17 @@ class DecisionActions extends StatelessWidget {
           primary: index == actions.length - 1,
           destructive: destructive,
         ),
-        child: Text(choice.label, textAlign: TextAlign.center),
+        // Keep the line count of a wrapped label at large text scales.
+        child: pending == null
+            ? label
+            : IndexedStack(
+                alignment: Alignment.center,
+                index: 1,
+                children: [
+                  label,
+                  Text(pending, textAlign: TextAlign.center),
+                ],
+              ),
       ),
     );
   }

@@ -96,11 +96,21 @@ class _RepeatingDeleteButtonState extends State<_RepeatingDeleteButton> {
   Timer? _repeatTimer;
   Duration _repeatElapsed = Duration.zero;
   bool _suppressTap = false;
+  int? _pointer;
 
-  void _handlePointerDown(PointerDownEvent _) {
-    _stopTimers();
+  void _handlePointerDown(PointerDownEvent event) {
+    if (event.buttons != kPrimaryButton || _pointer != null) return;
+    _pointer = event.pointer;
     _suppressTap = false;
     _holdTimer = Timer(kLongPressTimeout, _startRepeating);
+  }
+
+  void _handlePointerMove(PointerMoveEvent event) {
+    if (_pointer != event.pointer || !mounted) return;
+    if (!context.size!.contains(event.localPosition)) {
+      _endPress(event);
+      GestureBinding.instance.cancelPointer(event.pointer);
+    }
   }
 
   void _startRepeating() {
@@ -122,24 +132,20 @@ class _RepeatingDeleteButtonState extends State<_RepeatingDeleteButton> {
     });
   }
 
-  void _stopTimers([Object? _]) {
+  void _stopTimers() {
+    _pointer = null;
     _holdTimer?.cancel();
     _holdTimer = null;
     _repeatTimer?.cancel();
     _repeatTimer = null;
   }
 
-  void _handlePointerCancel(PointerCancelEvent _) {
+  void _endPress(PointerEvent event) {
+    if (_pointer != event.pointer) return;
     _stopTimers();
-    _suppressTap = false;
-  }
-
-  void _handleTap() {
-    if (_suppressTap) {
-      _suppressTap = false;
-      return;
-    }
-    widget.onDelete();
+    // The tap recognizer runs after this listener. Suppress this release only,
+    // even if the gesture is cancelled and no tap is delivered.
+    if (_suppressTap) scheduleMicrotask(() => _suppressTap = false);
   }
 
   @override
@@ -152,11 +158,14 @@ class _RepeatingDeleteButtonState extends State<_RepeatingDeleteButton> {
   Widget build(BuildContext context) => Listener(
     behavior: HitTestBehavior.opaque,
     onPointerDown: _handlePointerDown,
-    onPointerUp: _stopTimers,
-    onPointerCancel: _handlePointerCancel,
+    onPointerMove: _handlePointerMove,
+    onPointerUp: _endPress,
+    onPointerCancel: _endPress,
     child: IconButton(
       tooltip: widget.tooltip,
-      onPressed: _handleTap,
+      onPressed: () {
+        if (!_suppressTap) widget.onDelete();
+      },
       icon: const MotionIcon.action(AppIcons.delete),
     ),
   );

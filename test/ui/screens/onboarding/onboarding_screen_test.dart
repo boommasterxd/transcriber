@@ -52,6 +52,18 @@ void main() {
   _credentialTests();
 }
 
+class _LockedSettings extends SettingsRepository {
+  _LockedSettings(super.database);
+
+  bool locked = true;
+
+  @override
+  Future<void> setApiKey(RemoteProviderId provider, String key) async {
+    if (locked) throw PlatformException(code: 'Libsecret error');
+    await super.setApiKey(provider, key);
+  }
+}
+
 void _credentialTests() {
   testWidgets('setup stores only verified credentials and usable stages', (
     tester,
@@ -61,7 +73,7 @@ void _credentialTests() {
     FlutterSecureStorage.setMockInitialValues({});
     SharedPreferences.setMockInitialValues({});
     final requests = _trackKeyboardRequests(tester);
-    final repository = SettingsRepository(database);
+    final repository = _LockedSettings(database);
     const settings = AppSettings(
       appearance: AppearanceSettings(language: AppLanguage.en),
     );
@@ -100,6 +112,13 @@ void _credentialTests() {
     await _tap(tester, 'EN');
 
     await tester.enterText(field, 'accepted');
+    await _tap(tester, strings.connect);
+    expect(find.text(strings.desktopKeyring), findsOneWidget);
+    expect(find.text(strings.keyCheckFailed), findsNothing);
+    expect(await repository.apiKey(RemoteProviderId.openai), isNull);
+    expect(find.text(strings.obNext), findsNothing);
+
+    repository.locked = false;
     await _tap(tester, strings.connect);
     expect(field, findsNothing);
     await _tap(tester, strings.obNext);

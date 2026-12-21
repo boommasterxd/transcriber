@@ -15,11 +15,14 @@ final class RecordingTail {
   final int _end;
   int get length => RecordingLimits.headerBytes + _end - _start;
 
-  Future<Uint8List?> lossless(String path) {
+  Future<Uint8List?> lossless(
+    String path, {
+    FlacTarget target = FlacTarget.inline,
+  }) {
     if (path != _path) {
       throw const FormatException('Recording changed before upload');
     }
-    return losslessWave(path, length, sourceLength: _end);
+    return losslessWave(path, length, sourceLength: _end, target: target);
   }
 
   /// Validate the writer's final header before sending any last samples.

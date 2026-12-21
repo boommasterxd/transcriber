@@ -98,24 +98,29 @@ final class LauncherController extends AsyncNotifier<LauncherStatus?> {
       return launcher.installed();
     });
     if (!ref.mounted) return;
-    state = result;
     final registered = result.value;
-    if (enabled &&
-        registered != null &&
-        registered.enabled &&
-        !registered.moved) {
-      await ref.read(desktopProvider.notifier).registerLauncherShortcuts();
+    try {
+      // Registration already opens the portal. Keep setup from offering a
+      // second request until the desktop has answered the first one.
+      if (enabled &&
+          registered != null &&
+          registered.enabled &&
+          !registered.moved) {
+        await ref.read(desktopProvider.notifier).registerLauncherShortcuts();
+      }
+    } finally {
+      if (ref.mounted) state = result;
     }
   }
 }
 
 final class DesktopOptions {
-  const DesktopOptions(
+  DesktopOptions(
     this.preferences,
     this.bindings, {
-    this.problem,
+    String? problem,
     this.restoring = false,
-  });
+  }) : problem = problem ?? bindings['error'];
 
   final DesktopPreferences preferences;
   final Map<String, String> bindings;
@@ -199,7 +204,7 @@ final class DesktopController extends AsyncNotifier<DesktopOptions> {
     }
     if (!previous.usesPortal) return;
     try {
-      final labels = await _bind(previous.preferences);
+      final labels = await _bind(previous.preferences, retry: true);
       if (ref.mounted) {
         state = AsyncData(DesktopOptions(previous.preferences, labels));
       }
@@ -234,12 +239,14 @@ final class DesktopController extends AsyncNotifier<DesktopOptions> {
   Future<Map<String, String>> _bind(
     DesktopPreferences value, {
     bool restoring = false,
+    bool retry = false,
   }) async {
     final strings = ref.read(stringsProvider);
     return await DesktopHost.channel.invokeMapMethod<String, String>('bind', {
           for (final action in DesktopShortcutAction.values)
             action.name: value.shortcut(action),
           'restore': restoring,
+          if (retry) 'retry': true,
           'dictateLabel': strings.desktopShortcut,
           'showLabel': strings.desktopPillShortcut,
           'pauseLabel': strings.desktopPauseShortcut,
@@ -307,8 +314,6 @@ final class DesktopController extends AsyncNotifier<DesktopOptions> {
   void shortcutsChanged(Map<String, String> names) {
     final previous = state.asData?.value;
     if (previous == null || previous.restoring) return;
-    state = AsyncData(
-      DesktopOptions(previous.preferences, names, problem: names['error']),
-    );
+    state = AsyncData(DesktopOptions(previous.preferences, names));
   }
 }

@@ -16,6 +16,7 @@ final class FakeDictationPlatform implements DictationPlatform {
   final List<({String sessionId, String text})> compositions = [];
   final List<({String sessionId, String text})> commits = [];
   final List<String> clears = [];
+  final List<String> deletes = [];
   final List<String> stops = [];
   int pauseCount = 0;
   int resumeCount = 0;
@@ -76,7 +77,10 @@ final class FakeDictationPlatform implements DictationPlatform {
   }
 
   @override
-  Future<int> deleteBackward(String sessionId) async => 1;
+  Future<int> deleteBackward(String sessionId) async {
+    deletes.add(sessionId);
+    return 1;
+  }
 
   @override
   Future<bool> switchToPreviousInputMethod() async => true;

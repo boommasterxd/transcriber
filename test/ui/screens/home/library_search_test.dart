@@ -52,6 +52,15 @@ void main() {
       expect(tester.widget<EditableText>(editor).focusNode, same(focus));
       expect(focus.hasFocus, isTrue);
 
+      if (layout == 'tablet') {
+        focus.unfocus();
+        await tester.pump();
+        await tester.tap(find.text(strings.clearFilter));
+        await tester.pumpAndSettle();
+        expect(focus.hasFocus, isTrue);
+        expect(tester.widget<EditableText>(editor).controller.text, isEmpty);
+      }
+
       await tester.enterText(editor, 'pending search');
       await tester.binding.handlePopRoute();
       await tester.pump(const Duration(milliseconds: 200));

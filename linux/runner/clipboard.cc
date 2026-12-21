@@ -85,7 +85,10 @@ bool Snapshot(GtkClipboard* board, Clip* clip, const std::function<bool()>& vali
   if (count < 0 || count > paste::kMaxTypes) return false;
   g_auto(GStrv) names = g_new0(char*, count + 1);
   for (int i = 0; i < count; ++i) names[i] = gdk_atom_name(targets[i]);
-  const auto formats = paste::Plan(names, count);
+  // GTK converts line endings to CRLF for the MIME text targets. On X11,
+  // UTF8_STRING preserves the original bytes across repeated paste cycles.
+  const bool x11 = GDK_IS_X11_DISPLAY(gtk_clipboard_get_display(board));
+  const auto formats = paste::Plan(names, count, x11 ? "UTF8_STRING" : paste::kText);
   if (!formats) return false;
   for (const auto& type : *formats) {
     if (!valid() || !Read(board, type, clip->previous)) return false;

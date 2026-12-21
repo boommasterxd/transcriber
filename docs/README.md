@@ -1,35 +1,26 @@
 # Transcriber guides
 
-Transcriber turns speech into text. Save a recording as a note, read a voice message without playing it aloud or speak into a text field in another app.
+[Download](https://github.com/boommasterxd/transcriber/releases/latest) · [Pick the right installer](../README.md#choose-your-download) · [Connect a provider](provider-setup.md) · [Make your first note](../README.md#get-started)
 
-## Start here
+## What would you like to do?
 
-1. Install Transcriber for [Android](../README.md#choose-your-apk), [Windows 11](desktop.md#windows-11) or [Linux](desktop.md#linux).
-2. [Connect OpenAI or Google Gemini](provider-setup.md) with your own API key. Check [what the provider receives](provider-setup.md#data-transfer) before using personal audio.
-3. [Make your first note](using-transcriber.md#record-a-note) or [dictate a reply](using-transcriber.md#dictate-into-another-app).
-
-## Common tasks
-
-| I want to… | Go to |
+| Task | Instructions |
 | --- | --- |
-| Turn audio into text | [Record](using-transcriber.md#record-a-note) · [Import a file](using-transcriber.md#import-an-audio-file) · [Share a message](using-transcriber.md#read-a-shared-voice-message) |
-| Work with a note | [Search and replay](using-transcriber.md#read-replay-and-share) · [Summaries and tasks](using-transcriber.md#summaries-and-tasks) · [Export](using-transcriber.md#copy-share-and-export) |
-| Dictate on Android | [Keep my usual keyboard](using-transcriber.md#keep-your-current-keyboard) · [Switch to the Transcriber keyboard](using-transcriber.md#use-the-transcriber-keyboard) |
-| Dictate on a computer | [Shortcuts](desktop.md#dictation) · [Pill position](desktop.md#customize-the-pill) · [Windows](desktop.md#windows-dictation) · [Linux and Wayland](desktop.md#linux-dictation) |
-| Improve spelling and wording | [Audio language](using-transcriber.md#change-the-look-and-language) · [Dictionary](using-transcriber.md#add-names-and-technical-terms) · [Import a word list](using-transcriber.md#import-and-export-a-dictionary) · [Text cleanup](using-transcriber.md#choose-how-to-clean-up-speech) · [Lists and Markdown](using-transcriber.md#format-transcripts-and-dictation) |
-| Control processing and storage | [Live transcription](using-transcriber.md#transcribe-during-recording) · [Speed and costs](using-transcriber.md#choose-a-processing-speed) · [Audio copies](using-transcriber.md#keep-or-remove-audio) · [Reset](using-transcriber.md#reset-transcriber) |
-| Change how the app starts | [Start at login](desktop.md#start-at-login) · [Run in the background](desktop.md#background-mode) · [Update the app](using-transcriber.md#update-transcriber) |
+| Turn audio into text | [Record a note](using-transcriber.md#record-a-note) · [Import a file](using-transcriber.md#import-an-audio-file) · [Read a voice message](using-transcriber.md#read-a-shared-voice-message) |
+| Work with a note | [Search and replay](using-transcriber.md#read-replay-and-share) · [Summary and to-dos](using-transcriber.md#summaries-and-tasks) · [Share or export](using-transcriber.md#copy-share-and-export) |
+| Dictate into a text field | [Android keyboard](using-transcriber.md#use-the-transcriber-keyboard) · [Floating microphone](using-transcriber.md#keep-your-current-keyboard) · [Desktop shortcut](desktop.md#dictation) |
+| Improve the wording | [Names and spelling](using-transcriber.md#add-names-and-technical-terms) · [Filler words](using-transcriber.md#choose-how-to-clean-up-speech) · [List formatting](using-transcriber.md#format-transcripts-and-dictation) · [Language](using-transcriber.md#change-the-look-and-language) |
+| Control data and costs | [What gets sent](provider-setup.md#data-transfer) · [Processing speed](using-transcriber.md#choose-a-processing-speed) · [Audio storage](using-transcriber.md#keep-or-remove-audio) · [Erase local data](using-transcriber.md#reset-transcriber) |
+| Manage the app | [Start at login](desktop.md#start-at-login) · [Quit the app](desktop.md#background-mode) · [Install updates](using-transcriber.md#update-transcriber) |
 
 ## Troubleshooting
 
-- [The provider rejects my key](provider-setup.md#if-connection-fails)
-- [The audio file is too large](configuration.md#audio-formats-and-limits)
+- [My key is rejected or a model is missing](provider-setup.md#if-connection-fails)
+- [I can’t open an audio file](using-transcriber.md#import-an-audio-file)
 - [Android dictation stopped](using-transcriber.md#if-android-dictation-stops)
-- [My browser does not accept dictated text](desktop.md#browsers-and-electron-apps)
+- [Dictated text doesn’t appear on my computer](desktop.md#if-text-does-not-appear)
 
-## For contributors
-
-Start with [the development setup](../README.md#development). See [architecture](architecture.md) for how the app works and [operations](operations.md) for validation, packaging and releases.
+[Privacy policy](privacy-policy-en.md) · [Datenschutzerklärung](privacy-policy.md) · [Report a security issue](../SECURITY.md)
 
 ## Documentation Index
 

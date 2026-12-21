@@ -63,9 +63,9 @@ struct Representations {
   std::string image, plain, html, rtf;
   bool qt_image = false;
 
-  bool Include(const std::string& type) {
+  bool Include(const std::string& type, const char* preferred_text) {
     if (Plain(type)) {
-      if (plain.empty() || type == kText || plain == kPlain) plain = type;
+      if (plain.empty() || type == preferred_text || plain == kPlain) plain = type;
     } else if (Raster(type)) {
       if (image.empty() || type == "image/png") image = type;
     } else if (type == "text/html" ||
@@ -82,12 +82,13 @@ struct Representations {
   }
 };
 
-inline std::optional<Targets> Plan(const char* const* types, size_t count) {
+inline std::optional<Targets> Plan(const char* const* types, size_t count,
+                                   const char* preferred_text = kText) {
   if (count > kMaxTypes) return std::nullopt;
   Representations data;
   for (size_t i = 0; i < count; ++i) {
     if (!types[i] || std::char_traits<char>::length(types[i]) > 128 ||
-        !data.Include(types[i]))
+        !data.Include(types[i], preferred_text))
       return std::nullopt;
   }
   if (data.qt_image && data.image.empty()) return std::nullopt;

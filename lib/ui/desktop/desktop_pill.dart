@@ -72,6 +72,9 @@ final class DesktopPill {
       'grantHelp': strings.desktopPillGrant,
       'grantAccept': strings.desktopPillAllow,
       'grantCancel': strings.cancel,
+      'replaceTitle': strings.desktopReplaceClipboard,
+      'replaceHelp': strings.desktopReplaceClipboardHelp,
+      'replaceAccept': strings.desktopReplaceOnce,
       ...trayLabels(strings),
       'title': strings.desktopPill,
     };
@@ -173,8 +176,20 @@ final class DesktopPill {
       'uncertain' => strings.desktopNoPaste,
       'busy' => strings.desktopBusy,
       'unsupported' || 'noField' => strings.desktopNoField,
-      'selectionActive' => strings.desktopSelection,
+      'selectionActive' =>
+        session.waiting
+            ? strings.desktopInsertWithoutSelection
+            : strings.desktopSelection,
       'editorHidden' => strings.desktopFieldNotice,
+      'failed' => strings.desktopCaptureFailed,
+      _ =>
+        _pasteStatus(session.notice, strings) ??
+            _recordingStatus(session.state, strings),
+    };
+  }
+
+  String? _pasteStatus(String? notice, AppStrings strings) {
+    return switch (notice) {
       'pasteDisabled' => strings.desktopPasteDisabled,
       'pasteOffer' => '',
       'pastePrompt' => strings.desktopPastePrompt,
@@ -182,8 +197,7 @@ final class DesktopPill {
       'pasteReady' => strings.desktopPasteReady,
       'pasteInspect' => strings.desktopCheckClipboard,
       'pasteRich' => strings.desktopRichClipboard,
-      'failed' => strings.desktopCaptureFailed,
-      _ => _recordingStatus(session.state, strings),
+      _ => null,
     };
   }
 

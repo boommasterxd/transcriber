@@ -42,14 +42,14 @@ class ProviderCredentialForm extends ConsumerWidget {
           status: status,
         ),
         MotionReveal(
-          child: status.failed
+          child: status.error != null
               ? Padding(
                   padding: const EdgeInsets.only(top: 10),
-                  child: InlineNotice(strings.keyCheckFailed),
+                  child: InlineNotice(status.error!),
                 )
               : null,
         ),
-        if (actions.test != null || actions.disconnect != null) ...[
+        if (status.connected) ...[
           const SizedBox(height: 8),
           _buttons(context, strings.disconnect),
         ],
@@ -61,22 +61,19 @@ class ProviderCredentialForm extends ConsumerWidget {
     final style = AppButtons.compactAction;
     final danger = context.palette.coralInk;
     final buttons = [
-      if (actions.test != null)
-        TextButton(
-          onPressed: status.busy || status.testPassed ? null : actions.test,
-          style: style,
-          child: _TestLabel(status),
-        ),
-      if (actions.disconnect != null)
-        TextButton(
-          onPressed: status.busy ? null : actions.disconnect,
-          style: style,
-          child: status.pending == CredentialTask.disconnect
-              ? BusyDots(label: disconnect, color: danger)
-              : Text(disconnect, style: TextStyle(color: danger)),
-        ),
+      TextButton(
+        onPressed: status.busy || status.testPassed ? null : actions.test,
+        style: style,
+        child: _TestLabel(status),
+      ),
+      TextButton(
+        onPressed: status.busy ? null : actions.disconnect,
+        style: style,
+        child: status.pending == CredentialTask.disconnect
+            ? BusyDots(label: disconnect, color: danger)
+            : Text(disconnect, style: TextStyle(color: danger)),
+      ),
     ];
-    if (buttons.length == 1) return buttons.single;
     final textSize = MediaQuery.textScalerOf(context).scale(14);
     return LayoutBuilder(
       builder: (_, bounds) {
@@ -165,7 +162,7 @@ class CredentialFormStatus {
     required this.pending,
     required this.connected,
     required this.testPassed,
-    required this.failed,
+    required this.error,
   });
 
   final CredentialTask? pending;
@@ -173,7 +170,7 @@ class CredentialFormStatus {
   bool get testing => pending == CredentialTask.test;
   final bool connected;
   final bool testPassed;
-  final bool failed;
+  final String? error;
 }
 
 @immutable

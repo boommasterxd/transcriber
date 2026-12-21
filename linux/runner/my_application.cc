@@ -36,7 +36,7 @@ static gboolean close_window(GtkWidget*, GdkEvent*, MyApplication* self) {
   return self->host && self->host->HandleClose();
 }
 
-static void on_destroy(GtkWidget*, MyApplication* self) {
+static void detach_window(MyApplication* self) {
   delete self->host;
   self->host = nullptr;
   self->window = nullptr;
@@ -118,7 +118,8 @@ static void my_application_activate(GApplication* application) {
   // GTK needs the final frame extents before the first Wayland buffer.
   self->host =
       new DesktopHost(self->window, fl_view_get_engine(view), self->login);
-  g_signal_connect(self->window, "destroy", G_CALLBACK(on_destroy), self);
+  g_signal_connect_swapped(self->window, "destroy", G_CALLBACK(detach_window),
+                           self);
   gtk_widget_realize(GTK_WIDGET(view));
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
   gtk_widget_grab_focus(GTK_WIDGET(view));
@@ -167,7 +168,9 @@ static void release_view(GtkWindow* window) {
   g_object_add_toggle_ref(G_OBJECT(view), last_view_ref, g_thread_self());
   gdk_gl_context_clear_current();
   gtk_container_remove(GTK_CONTAINER(window), GTK_WIDGET(view));
-  gtk_widget_destroy(GTK_WIDGET(window));
+  // GTK input methods can still be connected to the top-level window until
+  // Flutter releases the view. Hide it now, but keep its signals alive.
+  gtk_widget_hide(GTK_WIDGET(window));
 
   g_autoptr(GSource) timeout = g_timeout_source_new(1500);
   g_source_set_callback(
@@ -185,12 +188,17 @@ static void release_view(GtkWindow* window) {
   g_source_destroy(timeout);
   g_weak_ref_clear(&pending);
   g_weak_ref_clear(&engine);
+  gtk_widget_destroy(GTK_WIDGET(window));
 }
 
 static void my_application_shutdown(GApplication* application) {
   auto* self = MY_APPLICATION(application);
   self->shutting_down = TRUE;
-  if (self->window) release_view(self->window);
+  if (self->window) {
+    g_autoptr(GtkWindow) window = GTK_WINDOW(g_object_ref(self->window));
+    detach_window(self);
+    release_view(window);
+  }
   G_APPLICATION_CLASS(my_application_parent_class)->shutdown(application);
 }
 

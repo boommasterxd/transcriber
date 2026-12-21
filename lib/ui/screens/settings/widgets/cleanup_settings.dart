@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/app_icons.dart';
-import '../../../../core/theme/app_palette.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/toast.dart';
 import '../../../../data/catalog/model_name.dart';
@@ -41,23 +40,6 @@ class CleanupSettings extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: EdgeInsets.fromLTRB(
-            AppTheme.cardInset,
-            0,
-            AppTheme.cardInset,
-            AppTheme.cardGap,
-          ),
-          child: Text.rich(
-            TextSpan(
-              children: [
-                TextSpan(text: s.cleanupRecommendation, style: type.titleSmall),
-                TextSpan(text: ' ${s.cleanupComparison}'),
-              ],
-            ),
-            style: type.bodyMedium?.copyWith(color: context.palette.body),
-          ),
-        ),
         _CorrectionMode(
           mode: active.recordings,
           editor: active.selection(provider),
@@ -125,9 +107,7 @@ class _CorrectionMode extends ConsumerWidget {
     final s = ref.watch(stringsProvider);
     final description = switch (mode) {
       CleanupMode.off => s.cleanupOffBody,
-      CleanupMode.automatic when !supportsAuto => s.cleanupAutoBody,
-      CleanupMode.automatic =>
-        dictation ? s.cleanupDictationBody : s.cleanupSmartBody,
+      CleanupMode.automatic => supportsAuto ? null : s.cleanupAutoBody,
       CleanupMode.advanced => s.cleanupAdvancedBody,
     };
     return SurfaceCard(

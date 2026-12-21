@@ -6,6 +6,7 @@ import '../../data/models/processing_speed.dart'
 import '../../data/models/remote_provider.dart';
 import '../../data/models/transcript_note.dart';
 import '../../data/models/transcription_result.dart';
+import '../audio/lossless_wave.dart';
 import '../service_exceptions.dart';
 import 'inline_audio_request.dart';
 import 'mime_utils.dart';
@@ -119,12 +120,11 @@ class OpenAiClient
     String? languageCode,
     RemoteCancellation? cancellation,
   }) async {
-    final length = await file.validate(
-      maxBytes: remoteAudioLimit(RemoteProviderId.openai, modelId),
-      cancellation: cancellation,
-    );
-
     if (ProviderModelCapabilities.usesOpenAiAudioChat(modelId)) {
+      final length = await file.validate(
+        maxBytes: maxInlineAudioBytes,
+        cancellation: cancellation,
+      );
       return _transcribeWithAudioChat(
         file,
         length: length,
@@ -134,13 +134,23 @@ class OpenAiClient
       );
     }
     if (!ProviderModelCapabilities.usesOpenAiTranscriptionEndpoint(modelId)) {
-      throw const RemoteApiException(
-        'The selected OpenAI model does not support audio transcription.',
-      );
+      throw const RemoteApiException.unsupportedModel();
+    }
+    // Larger WAV imports may fit the endpoint once encoded. Never send an
+    // oversized original if conversion is unavailable or not small enough.
+    final length = await file.validate(cancellation: cancellation);
+    final upload = await file.prepareLossless(
+      length,
+      FlacTarget.multipart,
+      cancellation,
+    );
+    if (_closed) throw StateError('The OpenAI client is closed.');
+    if (upload.length > maxOpenAiTranscriptionBytes) {
+      throw const RemoteApiException.audioTooLarge();
     }
     return _transcribeWithAudioEndpoint(
-      file,
-      length: length,
+      upload.audio,
+      length: upload.length,
       modelId: modelId,
       languageCode: languageCode,
       cancellation: cancellation,
@@ -254,6 +264,7 @@ class OpenAiClient
     if (format == null) {
       throw const RemoteApiException(
         'This OpenAI multimodal model requires WAV or MP3 audio.',
+        issue: RemoteIssue.wavOrMp3Required,
       );
     }
     cancellation?.throwIfCancelled();
@@ -297,9 +308,14 @@ class OpenAiClient
 
   TranscriptionResult _transcriptionResult(String rawText) {
     final text = rawText.trim();
+    if (text.isEmpty) {
+      throw const EmptyTranscriptException(
+        'OpenAI returned an empty transcription.',
+      );
+    }
     return TranscriptionResult(
       text: text,
-      segments: text.isEmpty ? const [] : [TranscriptLine(text: text)],
+      segments: [TranscriptLine(text: text)],
     );
   }
 

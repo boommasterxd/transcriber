@@ -25,18 +25,21 @@ final class AudioUpload {
        _wave = audio,
        _bytes = bytes;
 
-  AudioUpload.lossless(Uint8List bytes, AudioUpload source)
-    : path = 'recording.flac',
+  AudioUpload._lossless(
+    Uint8List bytes,
+    AudioUpload source,
+    RemoteCancellation? cancellation,
+  ) : path = 'recording.flac',
       speech = source.speech,
       _dictation = source._dictation,
       _encode = null,
-      _wave = _chunks(bytes),
+      _wave = _chunks(bytes, cancellation),
       _bytes = bytes.length;
 
   AudioUpload.recordingTail(String source, RecordingTail tail, this.speech)
     : path = 'recording.wav',
       _dictation = false,
-      _encode = (() => tail.lossless(source)),
+      _encode = ((target) => tail.lossless(source, target: target)),
       _wave = tail.openRead(source),
       _bytes = tail.length;
 
@@ -49,16 +52,33 @@ final class AudioUpload {
   final String path;
   final Stream<List<int>>? _wave;
   final int? _bytes;
-  final Future<Uint8List?> Function()? _encode;
+  final Future<Uint8List?> Function(FlacTarget)? _encode;
 
-  Future<Uint8List?> lossless(int length) async {
-    if (isFile) return losslessWave(path, length);
-    return _encode?.call();
+  /// Choose the upload representation before opening the one-shot stream.
+  Future<({AudioUpload audio, int length})> prepareLossless(
+    int length,
+    FlacTarget target,
+    RemoteCancellation? cancellation,
+  ) async {
+    cancellation?.throwIfCancelled();
+    final flac = isFile
+        ? await losslessWave(path, length, target: target)
+        : await _encode?.call(target);
+    cancellation?.throwIfCancelled();
+    if (flac == null) return (audio: this, length: length);
+    return (
+      audio: AudioUpload._lossless(flac, this, cancellation),
+      length: flac.length,
+    );
   }
 
-  static Stream<List<int>> _chunks(Uint8List bytes) async* {
+  static Stream<List<int>> _chunks(
+    Uint8List bytes,
+    RemoteCancellation? cancellation,
+  ) async* {
     const block = 64 * 1024;
     for (var start = 0; start < bytes.length; start += block) {
+      cancellation?.throwIfCancelled();
       yield Uint8List.sublistView(
         bytes,
         start,

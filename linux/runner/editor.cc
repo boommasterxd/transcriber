@@ -72,6 +72,10 @@ AtspiAccessible* Editor::Resolve() {
   g_autoptr(AtspiAccessible) window = nullptr;
   g_set_object(&current, focused_);
   g_set_object(&window, window_);
+  // X focus can settle after Mutter announces its frame. If that frame is
+  // still cached, rediscover the active client and verify its focused field.
+  const bool decoration = field::DecorationOf(window, current);
+  if (decoration) g_clear_object(&window);
   const bool direct =
       field::HasNativeFocus(current) && field::ActiveWindow(window);
   bool loading = false;
@@ -80,6 +84,9 @@ AtspiAccessible* Editor::Resolve() {
   // Chromium may announce the initial activation and this very same field
   // while answering the query. A different result is never a confirmation.
   if (epoch != focus_epoch_ || target_) return nullptr;
+  if (decoration &&
+      (!window || ATSPI_OBJECT(window)->app != ATSPI_OBJECT(current)->app))
+    return nullptr;
   if (found || loading) {
     if (!had_window && window_ && window_ != window) return nullptr;
     g_set_object(&window_, window);

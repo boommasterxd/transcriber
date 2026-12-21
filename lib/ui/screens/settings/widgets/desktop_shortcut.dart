@@ -10,6 +10,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../data/models/desktop_preferences.dart';
 import '../../../../core/theme/hover_icon.dart';
 import '../../../desktop/desktop_shortcut_label.dart';
+import '../../../desktop/shortcut_capture.dart';
 import '../../../widgets/keyboard_action_target.dart';
 import '../../../widgets/motion_transition.dart';
 import '../../../widgets/preference_layout.dart';
@@ -35,7 +36,9 @@ class DesktopShortcut extends StatefulWidget {
 }
 
 class _DesktopShortcutState extends State<DesktopShortcut> {
-  final _focus = FocusNode(skipTraversal: true);
+  late final _focus = ShortcutCapture((value) {
+    if (_editing) setState(() => _pending = value);
+  });
   // Keep the same animations when the row yields input to its editor buttons.
   final _tileKey = GlobalKey();
   bool _editing = false;
@@ -52,11 +55,12 @@ class _DesktopShortcutState extends State<DesktopShortcut> {
       _editing = true;
       _pending = null;
     });
-    _focus.requestFocus();
+    _focus.start();
   }
 
   void _finish([String? result]) {
     if (!_editing) return;
+    _focus.finish();
     setState(() => _editing = false);
     if (result != null) widget.onChanged(result);
   }

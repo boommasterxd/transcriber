@@ -7,6 +7,7 @@
 #include "pill_content.h"
 #include "pill_icons.h"
 #include "pill_position.h"
+#include "pill_prompt.h"
 
 namespace {
 std::string Hex(FlValue* style, const char* role) {
@@ -125,12 +126,7 @@ struct Overlay::Window {
   GtkWidget* body = nullptr;
   GtkWidget* ribbon = nullptr;
   PillExpansion controls;
-  GtkWidget* grant = nullptr;
-  GtkWidget* prompt = nullptr;
-  GtkWidget* title = nullptr;
-  GtkWidget* help = nullptr;
-  GtkWidget* accept = nullptr;
-  GtkWidget* cancel = nullptr;
+  PillPrompt prompt;
   GtkWidget* dismiss = nullptr;
   GtkWidget* pause = nullptr;
   GtkWidget* main = nullptr;
@@ -154,7 +150,9 @@ struct Overlay::Window {
     gtk_widget_set_valign(surface, GTK_ALIGN_END);
     position.TrackSurface(surface);
     gtk_container_add(GTK_CONTAINER(shell), surface);
-    BuildGrant();
+    prompt.Build(surface, [this](const char* command) {
+      if (showing) owner->action_(command);
+    });
     body = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, pill_layout::kInset);
     gtk_widget_set_name(body, "controls");
     content = std::make_unique<PillContent>(body, position.reveal());
@@ -181,48 +179,6 @@ struct Overlay::Window {
   ~Window() {
     if (fade) gtk_widget_remove_tick_callback(shell, fade);
     g_clear_object(&css);
-  }
-
-  GtkWidget* Panel(GtkWidget* child) {
-    auto* panel = gtk_revealer_new();
-    gtk_revealer_set_transition_type(GTK_REVEALER(panel),
-                                     GTK_REVEALER_TRANSITION_TYPE_SLIDE_UP);
-    gtk_widget_set_margin_bottom(child, 4);
-    gtk_container_add(GTK_CONTAINER(panel), child);
-    gtk_box_pack_start(GTK_BOX(surface), panel, FALSE, FALSE, 0);
-    return panel;
-  }
-
-  void Expand(GtkWidget* panel, bool open) {
-    const bool animate = showing && !Flag(owner->style_, "reducedMotion");
-    auto* revealer = GTK_REVEALER(panel);
-    gtk_revealer_set_transition_duration(revealer, animate ? 160 : 0);
-    gtk_revealer_set_reveal_child(revealer, open);
-  }
-
-  void BuildGrant() {
-    grant = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
-    gtk_widget_set_name(grant, "grant");
-    prompt = Panel(grant);
-    title = gtk_label_new(nullptr);
-    help = gtk_label_new(nullptr);
-    gtk_widget_set_name(help, "description");
-    gtk_label_set_line_wrap(GTK_LABEL(help), TRUE);
-    gtk_label_set_max_width_chars(GTK_LABEL(help), 40);
-    gtk_label_set_xalign(GTK_LABEL(title), 0);
-    gtk_label_set_xalign(GTK_LABEL(help), 0);
-    gtk_box_pack_start(GTK_BOX(grant), title, FALSE, FALSE, 0);
-    gtk_box_pack_start(GTK_BOX(grant), help, FALSE, FALSE, 0);
-    auto* row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
-    gtk_box_set_homogeneous(GTK_BOX(row), TRUE);
-    gtk_box_pack_start(GTK_BOX(grant), row, FALSE, FALSE, 0);
-    cancel = gtk_button_new();
-    accept = gtk_button_new();
-    gtk_widget_set_name(accept, "allow");
-    Connect(cancel, "pasteDismiss");
-    Connect(accept, "pasteAllow");
-    gtk_box_pack_start(GTK_BOX(row), cancel, TRUE, TRUE, 0);
-    gtk_box_pack_start(GTK_BOX(row), accept, TRUE, TRUE, 0);
   }
 
   GtkWidget* Button(const char* id, GlyphMotion& glyph) {
@@ -277,10 +233,7 @@ struct Overlay::Window {
     }
     gtk_window_set_title(GTK_WINDOW(shell), Label(style, "title"));
     atk_object_set_name(gtk_widget_get_accessible(surface), Label(style, "move"));
-    gtk_label_set_text(GTK_LABEL(title), Label(style, "grantTitle"));
-    gtk_label_set_text(GTK_LABEL(help), Label(style, "grantHelp"));
-    gtk_button_set_label(GTK_BUTTON(cancel), Label(style, "grantCancel"));
-    gtk_button_set_label(GTK_BUTTON(accept), Label(style, "grantAccept"));
+    prompt.Configure(style);
     Icons();
     const auto accent = Hex(style, "accent");
     const auto base = Hex(style, "base");
@@ -322,7 +275,7 @@ struct Overlay::Window {
         "background-clip: padding-box; }"
         "#pill #grant { padding: 14px 18px 4px; }"
         "#pill #description { font-weight: 400; }"
-        "#pill #grant button { min-height: 36px; }"
+        "#pill #grant button { min-height: 36px; padding: 0 14px; }"
         "#pill #allow { background: " + accent + "; }"
         "#pill #allow:hover { background: shade(" + accent + ", .9); }"
         "#pill #allow, #pill #allow label { color: " +
@@ -334,7 +287,7 @@ struct Overlay::Window {
     }
   }
 
-  static gboolean Tick(GtkWidget* widget, GdkFrameClock* clock, gpointer data) {
+  static gboolean Tick(GtkWidget*, GdkFrameClock* clock, gpointer data) {
     auto& self = *static_cast<Window*>(data);
     const double now = gdk_frame_clock_get_frame_time(clock) / 1e6;
     const bool repaint = self.visibility.Moving() || self.controls.Moving();
@@ -357,7 +310,7 @@ struct Overlay::Window {
   void PaintControls() {
     const auto frame = visibility.Frame();
     position.Reveal(surface, frame);
-    for (auto* child : {dismiss, main, content->line(), grant})
+    for (auto* child : {dismiss, main, content->line(), prompt.content()})
       gtk_widget_set_opacity(child, frame.controls);
     gtk_widget_set_opacity(elapsed, frame.details);
     const auto alpha = controls.Amount();
@@ -389,8 +342,7 @@ struct Overlay::Window {
 
   void Transition(bool visible) {
     showing = visible;
-    const bool compact = !content->preview().Expanded() &&
-                         !gtk_revealer_get_reveal_child(GTK_REVEALER(prompt));
+    const bool compact = !content->preview().Expanded() && !prompt.open();
     visibility.Set(visible, g_get_monotonic_time() / 1e6,
                    Flag(owner->style_, "reducedMotion"), compact);
     PaintControls();
@@ -421,8 +373,8 @@ struct Overlay::Window {
   void RenderContent(FlValue* values, bool was_active, bool offer) {
     const bool live = Flag(values, "live");
     const bool processing = Flag(values, "processing");
-    Expand(prompt, offer);
-    gtk_widget_set_sensitive(grant, offer);
+    if (prompt.replacing()) return;
+    prompt.Show(offer, showing && !Flag(owner->style_, "reducedMotion"));
     gtk_widget_set_sensitive(body, !offer);
     content->Render(values, live, processing);
     const bool label = *Label(values, "preview") || Flag(values, "notice") ||
@@ -433,6 +385,16 @@ struct Overlay::Window {
     // Keep the compositor surface stationary throughout the recording.
     const int width = content->preview().SurfaceWidth();
     gtk_widget_set_size_request(surface, active || label ? width : -1, -1);
+  }
+
+  bool ReplaceClipboard(bool show) {
+    if (!shell || (show && !showing) || !prompt.Replace(show, owner->style_))
+      return false;
+    gtk_widget_set_visible(body, !show);
+    gtk_widget_set_visible(content->line(), !show);
+    if (show) gtk_widget_set_size_request(surface, -1, -1);
+    position.Place(false);
+    return true;
   }
 
   void RenderControls(FlValue* values, bool icons_changed) {
@@ -484,6 +446,10 @@ void Overlay::Configure(FlValue* values) {
 void Overlay::Present(FlValue* values) {
   if (Flag(values, "visible") && !Available()) return;
   if (window_) window_->Render(values);
+}
+
+bool Overlay::ReplaceClipboard(bool show) {
+  return window_ && window_->ReplaceClipboard(show);
 }
 
 void Overlay::Follow(std::optional<FieldPoint> point) {

@@ -189,6 +189,16 @@ void Editor::Focus(AtspiAccessible* object) {
 }
 
 void Editor::Activated(AtspiAccessible* object) {
+  if (window_ && window_ != object) {
+    const auto epoch = focus_epoch_;
+    g_autoptr(AtspiAccessible) previous = nullptr;
+    g_set_object(&previous, window_);
+    // A decoration event can immediately follow its client's activation.
+    // AT-SPI may dispatch a real focus change during identification.
+    if (field::DecorationOf(object, previous) || epoch != focus_epoch_ ||
+        previous != window_)
+      return;
+  }
   if (reactivation_ && window_ == object)
     g_source_remove(std::exchange(reactivation_, 0u));
   if (window_ && window_ != object) {

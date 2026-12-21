@@ -7,15 +7,17 @@ extension DesktopLabels on AppStrings {
   String get windowRestore => isDe ? 'Wiederherstellen' : 'Restore';
   String get windowClose => isDe ? 'Fenster schließen' : 'Close window';
 
+  String get keyringUnavailable =>
+      isDe ? 'Schlüsselbund nicht verfügbar' : 'Keyring unavailable';
   String get desktopKeyring => isDe
-      ? 'Starte oder entsperre den Schlüsselbund deines Desktops und versuche es erneut.'
-      : 'Start or unlock your desktop keyring and try again.';
+      ? 'Starte oder entsperre den Schlüsselbund und versuche es erneut.'
+      : 'Start or unlock your keyring and try again.';
   String get desktopRestart => isDe ? 'Neu starten' : 'Restart';
   String get desktopIconTitle =>
       isDe ? 'App-Symbol aktualisieren?' : 'Refresh app icon?';
   String get desktopIconInfo => isDe
-      ? 'GNOME zeigt das neue Symbol im App-Menü nach dem nächsten Start von Transcriber. Möchtest du die App jetzt neu starten?'
-      : 'GNOME will show the new icon in the applications menu the next time Transcriber starts. Restart the app now?';
+      ? 'Das neue Symbol erscheint nach dem Neustart im App-Menü.'
+      : 'Restart Transcriber to see the new icon in the app menu.';
   String get desktopUpdateBusy => isDe
       ? 'Beende laufende Aufnahmen und schließe die Vorschau vor dem Update.'
       : 'Finish recording and close any previews before updating.';
@@ -31,14 +33,11 @@ extension DesktopLabels on AppStrings {
       ? 'Update fehlgeschlagen. Prüfe die Installationsrechte und den freien Speicherplatz.'
       : 'Update failed. Check installation permissions and free space.';
   String get desktopRestartBusy => isDe
-      ? 'Transcriber ist noch beschäftigt. Das Symbol wird beim nächsten Start aktualisiert.'
-      : 'Transcriber is busy. The icon will refresh on the next launch.';
-  String get windowsLoginHelp => isDe
-      ? 'Transcriber startet im Hintergrund.'
-      : 'Transcriber starts in the background.';
+      ? 'Transcriber ist beschäftigt. Das Symbol wechselt beim nächsten Start.'
+      : 'Transcriber is busy. The icon will change next time you open it.';
   String get windowsFieldHelp => isDe
-      ? 'Setze den Cursor in ein bearbeitbares Textfeld und hebe die Auswahl auf. Für Browser und manche andere Apps muss „Über Zwischenablage einfügen“ aktiviert sein. Geschützte Felder bleiben gesperrt.'
-      : 'Place the cursor in an editable text field and clear any selection. Browsers and some other apps require “Paste via clipboard”. Protected fields remain blocked.';
+      ? 'Klicke ins Textfeld und hebe eine Markierung auf. Manche Apps brauchen „Über Zwischenablage einfügen“. Geschützte Felder sind gesperrt.'
+      : 'Click in the field and clear any selection. Some apps need “Paste via clipboard”. Protected fields are blocked.';
   String get desktopDictation => isDe ? 'Diktieren' : 'Dictation';
   String setupDictation({required bool desktop}) => desktop
       ? (isDe ? 'Diktierpille einrichten' : 'Set up the dictation pill')
@@ -50,13 +49,10 @@ extension DesktopLabels on AppStrings {
           : 'Pick a shortcut or show the pill in text fields.';
     }
     return isDe
-        ? 'Nach der Einrichtung mit $key diktieren, auch ohne Textfeld.'
-        : 'After setup, press $key to dictate, even without a text field.';
+        ? 'Mit $key diktieren, auch ohne Textfeld.'
+        : 'Press $key to dictate, even without a text field.';
   }
 
-  String get setupDictateStop => isDe
-      ? 'Ist beim Stoppen kein Textfeld aktiv, hast du fünf Minuten zum Einfügen.'
-      : 'If no text field is active when you stop, you have five minutes to insert the text.';
   String get desktopLauncher => isDe
       ? 'AppImage im App-Menü anzeigen'
       : 'Show AppImage in applications menu';
@@ -66,9 +62,6 @@ extension DesktopLabels on AppStrings {
   String get desktopPortalRegistration => isDe
       ? 'Für Wayland-Kürzel registrieren'
       : 'Register for Wayland shortcuts';
-  String get desktopPortalRegistrationHelp => isDe
-      ? 'Erstellt kein zweites Symbol im App-Menü.'
-      : 'No second icon in the applications menu.';
   String get desktopLauncherMoved => isDe
       ? 'Ein anderes AppImage ist registriert.'
       : 'A different AppImage is registered.';
@@ -79,11 +72,9 @@ extension DesktopLabels on AppStrings {
       : 'Could not change the menu entry. Check the AppImage path.';
   String get desktopStartup =>
       isDe ? 'Start und Hintergrund' : 'Startup and background';
-  String get desktopLogin =>
-      isDe ? 'Bei der Anmeldung starten' : 'Start at login';
-  String get desktopLoginHelp => isDe
-      ? 'Transcriber startet bei der Anmeldung im Hintergrund.'
-      : 'Transcriber starts in the background when you sign in.';
+  String get desktopLogin => isDe
+      ? 'Bei Anmeldung im Hintergrund starten'
+      : 'Start in the background at login';
   String get desktopLoginMoved => isDe
       ? 'Der Autostart verweist auf eine andere Installation.'
       : 'The startup entry points to another installation.';
@@ -94,9 +85,12 @@ extension DesktopLabels on AppStrings {
       ? 'Ein anderer Eintrag belegt den Autostart. Prüfe deine Startprogramme.'
       : 'Another startup entry is in use. Check your startup applications.';
   String get desktopLoginFailed => isDe
-      ? 'Autostart nicht verfügbar. Prüfe den App-Pfad und die Schreibrechte für deine Startprogramme.'
-      : 'Startup setting unavailable. Check the app path and write access to your startup applications.';
+      ? 'Autostart fehlgeschlagen. Prüfe App-Pfad und Schreibrechte.'
+      : 'Couldn’t set up automatic startup. Check the app path and folder permissions.';
   String get desktopShortcuts => isDe ? 'Tastenkürzel' : 'Shortcuts';
+  String get desktopPermissions => isDe ? 'Freigaben' : 'Permissions';
+  String get desktopAllowShortcut =>
+      isDe ? 'Tastenkürzel freigeben' : 'Allow shortcuts';
   String get desktopPauseShortcut =>
       isDe ? 'Diktat pausieren oder fortsetzen' : 'Pause or resume dictation';
   String get desktopDiscardShortcut =>
@@ -104,8 +98,8 @@ extension DesktopLabels on AppStrings {
   String get desktopShortcut =>
       isDe ? 'Diktat starten und stoppen' : 'Start and stop dictation';
   String get desktopGesture => isDe
-      ? 'Kurz drücken startet oder stoppt. Gedrückt halten zum Diktieren.'
-      : 'Tap to toggle. Hold to talk and release to finish.';
+      ? 'Kurz drücken zum Starten und Stoppen oder beim Sprechen gedrückt halten.'
+      : 'Press once to start and again to stop, or hold while speaking.';
   String get desktopPillShortcut =>
       isDe ? 'Pille ein- oder ausblenden' : 'Show or hide the pill';
   String get desktopShortcutSet => isDe ? 'Kürzel festlegen' : 'Set shortcut';
@@ -122,16 +116,14 @@ extension DesktopLabels on AppStrings {
       ? 'Kürzel nicht verfügbar. Wähle eine andere Tastenkombination.'
       : 'Shortcut unavailable. Choose a different key combination.';
   String get desktopKeySame => isDe
-      ? 'Dieses Kürzel ist bereits der anderen Aktion zugewiesen.'
-      : 'This shortcut is already assigned to the other action.';
+      ? 'Dieses Kürzel ist schon belegt. Wähle ein anderes.'
+      : 'This shortcut is already in use. Choose another.';
   String get desktopPortalFailure => isDe
       ? 'Wayland konnte die Kürzel nicht einrichten.'
       : 'Wayland could not set up the shortcuts.';
-  String get desktopPortalHelp => isDe
-      ? 'Dort kannst du die Wayland-Kürzel ändern.'
-      : 'Change your Wayland shortcuts there.';
-  String get desktopConfigure =>
-      isDe ? 'Systemeinstellungen öffnen' : 'Open system settings';
+  String get desktopConfigure => isDe
+      ? 'Kürzel in den Systemeinstellungen ändern'
+      : 'Change shortcuts in system settings';
   String get desktopShowPill =>
       isDe ? 'Pille in Textfeldern anzeigen' : 'Show pill in text fields';
   String get desktopBackground =>
@@ -140,48 +132,48 @@ extension DesktopLabels on AppStrings {
       ? 'Transcriber läuft im Hintergrund'
       : 'Transcriber is running in the background';
   String get desktopBackgroundHelp => isDe
-      ? 'Kürzel bleiben aktiv. Ohne Tray-Symbol bleibt das Fenster minimiert. Mit Strg+Q im App-Fenster beendest du Transcriber.'
-      : 'Shortcuts stay active. Without a tray icon, the window stays minimized. Press Ctrl+Q in the app to quit.';
+      ? 'Kürzel bleiben aktiv. Ohne Symbol im Infobereich bleibt das Fenster minimiert. Strg+Q im Fenster beendet die App.'
+      : 'Shortcuts stay active. Without a tray icon, the window stays minimized. Press Ctrl+Q in Transcriber to quit.';
   String get desktopQuitWarning => isDe
-      ? 'Wenn du Transcriber beendest, gehen ungespeicherte Aufnahmen oder Transkripte verloren.'
-      : 'Quitting Transcriber discards unsaved recordings or transcripts.';
+      ? 'Ungespeicherte Aufnahmen und Transkripte gehen beim Beenden verloren.'
+      : 'Quitting discards unsaved recordings and transcripts.';
   String get desktopClipboard =>
       isDe ? 'Über Zwischenablage einfügen' : 'Paste via clipboard';
   String get desktopClipboardHelp => isDe
       ? 'Nur wenn direktes Einfügen scheitert. Andere Apps können den Text lesen. Der vorige Inhalt wird nach Möglichkeit wiederhergestellt.'
-      : 'Only when direct insertion is unavailable. Other apps can read the text. Previous clipboard contents are restored when possible.';
+      : 'Used if direct insertion fails. Other apps can read the text. Transcriber restores the previous clipboard contents when possible.';
   String get desktopFocusHelp => isDe
-      ? 'Das Diktat läuft beim Fensterwechsel weiter. Ohne Textfeld hast du fünf Minuten zum Einfügen.'
-      : 'Dictation continues across windows. If no field is available, you have five minutes to insert the text.';
+      ? 'Ohne aktives Textfeld hast du nach dem Stopp fünf Minuten zum Einfügen.'
+      : 'If no field is selected when you stop, you have five minutes to insert.';
   String get desktopAllowPaste => isDe
-      ? 'In Browsern und Electron-Apps einfügen'
-      : 'Paste in browsers and Electron apps';
+      ? 'Einfügen in anderen Apps erlauben'
+      : 'Allow pasting in other apps';
   String get desktopPasteIntro => isDe
-      ? 'Unter Wayland blockieren manche Apps das direkte Einfügen. Ohne diese Freigabe kann Transcriber dort keinen Text einsetzen.'
-      : 'On Wayland, some apps block direct insertion. Transcriber needs this permission to paste text in those apps.';
+      ? 'Manche Apps benötigen unter Wayland eine zusätzliche Freigabe zum Einfügen.'
+      : 'On Wayland, some apps need extra permission to paste.';
   String get desktopAllowPasteHelp => isDe
-      ? 'Erlaube Tastatur und Zwischenablage. Unter GNOME heißt die Tastaturfreigabe „Fernzugriff zulassen“. Transcriber nutzt nur Strg+V und fordert weder Bildschirm noch Maus an.'
-      : 'Allow keyboard and clipboard access. GNOME calls the keyboard option “Allow Remote Interaction”. Transcriber only uses Ctrl+V and never requests screen or mouse access.';
+      ? 'Erlaube Tastatur und Zwischenablage. Die Tastatur kann als „Fernzugriff“ erscheinen. Transcriber nutzt nur Strg+V, weder Maus noch Bildschirm.'
+      : 'Allow keyboard and clipboard access. The keyboard option may be called “Remote Interaction”. Transcriber only uses Ctrl+V. It doesn’t request screen or mouse access.';
   String get desktopRememberPaste => isDe
-      ? 'Wähle „Diese Auswahl merken“, falls angeboten. Transcriber speichert den Nachweis im Schlüsselbund und öffnet die Sitzung nur bei Bedarf. Das System kann erneut nachfragen.'
-      : 'Choose “Remember This Selection” if offered. Transcriber saves the token in your keyring and opens a session only when needed. The system may ask again.';
+      ? 'Mit „Diese Auswahl merken“ bleibt die Freigabe im Schlüsselbund. Das System kann erneut nachfragen.'
+      : 'If available, choose “Remember This Selection” to save access in your keyring. Your system may ask again.';
   String get desktopPasteOnce => isDe
-      ? 'Einmalig freigegeben. Du hast zwei Minuten Zeit zum Einfügen.'
+      ? 'Einmal freigegeben. Du hast zwei Minuten zum Einfügen.'
       : 'Allowed once. You have two minutes to paste.';
   String get desktopPasteSaved => isDe
-      ? 'Eingerichtet. Transcriber verbindet sich nur zum Einfügen.'
-      : 'Set up. Transcriber connects only to paste.';
+      ? 'Eingerichtet. Verbindung nur beim Einfügen.'
+      : 'Ready. Transcriber connects only to paste.';
   String get desktopPasteForget =>
       isDe ? 'Freigabe zurücksetzen' : 'Reset access';
   String get desktopPasteSetup => isDe ? 'Einrichten' : 'Set up';
   String get desktopRequestAccess =>
       isDe ? 'Systemdialog öffnen' : 'Open system dialog';
   String get desktopAccessDenied => isDe
-      ? 'Nicht eingerichtet. Du kannst es erneut versuchen oder in unterstützten Feldern direkt diktieren.'
-      : 'Not set up. Try again or dictate directly in supported fields.';
+      ? 'Freigabe fehlt. Versuche es erneut oder nutze ein Feld, das direktes Einfügen erlaubt.'
+      : 'Access not granted. Try again or use a field that accepts direct insertion.';
   String get desktopPillGrant => isDe
-      ? 'Erlaube für Strg+V die Tastatur („Fernzugriff“) und die Zwischenablage. Bildschirm und Maus bleiben aus. Wähle „Diese Auswahl merken“, falls angeboten. Mit der Tastatur erreichst du die Freigabe über Einstellungen → Diktieren.'
-      : 'For Ctrl+V, allow keyboard (“Remote Interaction”) and clipboard access. Screen and mouse stay off. Choose “Remember This Selection” if offered. For keyboard access, go to Settings → Dictation.';
+      ? 'Erlaube Tastatur („Fernzugriff“) und Zwischenablage für Strg+V. Bildschirm und Maus bleiben aus. Per Tastatur unter Einstellungen → Diktieren erreichbar.'
+      : 'Allow keyboard (“Remote Interaction”) and clipboard for Ctrl+V. Screen and mouse stay off. Keyboard users can open Settings → Dictation.';
   String get desktopPillAllow => isDe ? 'Erlauben' : 'Allow';
   String get desktopPastePrompt =>
       isDe ? 'Im Systemdialog bestätigen' : 'Confirm in the system dialog';
@@ -203,44 +195,80 @@ extension DesktopLabels on AppStrings {
   String get desktopFieldGuide =>
       isDe ? 'Textfeld wird nicht erkannt?' : 'Text field not detected?';
   String get desktopFieldHelp => isDe
-      ? 'Manche Apps melden ihre Textfelder nur, wenn du Transcriber zuerst öffnest.'
-      : 'Some apps only report their text fields if you open Transcriber first.';
+      ? 'Manche Apps melden Textfelder nur, wenn Transcriber schon läuft.'
+      : 'Some apps only report text fields if Transcriber starts first.';
+  String get linuxFieldDiscoveryDisabled => isDe
+      ? 'Die Bedienungshilfen sind unter Linux ausgeschaltet. Manche Apps melden deshalb keine Textfelder.'
+      : 'Accessibility is off in Linux. Some apps may not report text fields.';
+  String get gnomeFieldPermission => isDe
+      ? 'Manche Apps melden Textfelder nur bei aktiven Bedienungshilfen. Die Freigabe gilt systemweit und bleibt nach dem Beenden von Transcriber aktiv.'
+      : 'Some apps only report text fields when accessibility is on. This setting applies system-wide and stays on after you quit Transcriber.';
+  String get gnomeFieldSetup =>
+      isDe ? 'Bedienungshilfen aktivieren' : 'Enable accessibility';
+  String get gnomeFieldHint => isDe
+      ? 'Manche Apps melden Textfelder nur mit dieser systemweiten Einstellung.'
+      : 'Some apps need this system-wide setting to report text fields.';
+  String get gnomeRestartHint => isDe
+      ? 'Starte bereits geöffnete Apps neu, falls Transcriber ihre Textfelder nicht erkennt.'
+      : 'If Transcriber misses a text field in an app that’s already open, restart that app.';
+  String get gnomeEnableFields =>
+      isDe ? 'Systemweit aktivieren' : 'Enable system-wide';
+  String get gnomeFieldsEnabled =>
+      isDe ? 'Bedienungshilfen aktiviert' : 'Accessibility enabled';
+  String get gnomeFieldsFailed => isDe
+      ? 'Freigabe nicht bestätigt. Versuche es erneut oder starte die App über das Terminal.'
+      : 'Couldn’t confirm the change. Try again or launch the app from a terminal.';
+  String get linuxFieldTerminal => isDe
+      ? 'Einmalig im Terminal starten'
+      : 'Start from a terminal for one session';
+  String get linuxFieldOnce => isDe
+      ? 'Speichere deine Arbeit und beende die andere App vollständig. Setze im Terminal diesen Zusatz und ein Leerzeichen vor ihren Startbefehl.'
+      : 'Save your work and quit the other app completely. In a terminal, type the following, a space, then the command that starts the app.';
   String get desktopRestartTarget => isDe
-      ? 'Lass Transcriber geöffnet. Speichere deine Arbeit und beende die andere App vollständig, auch im Hintergrund. Öffne sie erneut und klicke ins Textfeld.'
-      : 'Keep Transcriber open. Save your work and quit the other app completely, including background processes. Reopen it and click in the text field.';
+      ? 'Lass Transcriber geöffnet und speichere deine Arbeit. Beende die andere App vollständig, öffne sie erneut und klicke ins Textfeld.'
+      : 'Leave Transcriber open and save your work. Quit the other app completely, reopen it and click in the text field.';
   String get desktopEnableFields => isDe
       ? 'Lege zuerst ein Kürzel fest oder aktiviere „Pille in Textfeldern anzeigen“.'
       : 'Set a shortcut or turn on “Show pill in text fields” first.';
   String get desktopCheckClipboard =>
-      isDe ? 'Öffne Transcriber einmal.' : 'Open Transcriber once.';
+      isDe ? 'Zwischenablage nicht prüfbar.' : 'Can’t check the clipboard.';
+  String get desktopReplaceClipboard =>
+      isDe ? 'Zwischenablage ersetzen?' : 'Replace clipboard contents?';
+  String get desktopReplaceClipboardHelp => isDe
+      ? 'Wenn du das Diktat einfügst, geht die bisherige Kopie verloren.'
+      : 'Pasting this dictation will erase your current copy.';
+  String get desktopReplaceOnce => isDe ? 'Einmal ersetzen' : 'Replace once';
   String get desktopRichClipboard => isDe
       ? 'Zwischenablage kann nicht gesichert werden.'
       : 'Cannot preserve this clipboard format.';
   String get desktopLiveHelp => isDe
-      ? 'Beim Stoppen fügt Transcriber den Text möglichst ins ursprüngliche Feld ein, sonst ins aktive Textfeld. Wartet die Pille, klicke in ein Textfeld und bestätige mit dem Häkchen oder deinem Diktierkürzel.'
-      : 'When you stop, Transcriber uses the original field if possible, otherwise the active text field. If the pill is waiting, click in a text field and use the check mark or your dictation shortcut to insert.';
+      ? 'Beim Fensterwechsel läuft dein Diktat weiter. Wartet die Pille, klicke in ein Textfeld und bestätige mit dem Häkchen oder dem Kürzel.'
+      : 'You can switch windows while dictating. If the pill waits, click in a field and confirm with the check mark or your shortcut.';
   String get desktopNoField => isDe
       ? 'Klicke in ein bearbeitbares Textfeld.'
       : 'Click in an editable text field.';
   String get desktopSelection => isDe
       ? 'Text markiert. Setze zuerst den Cursor.'
       : 'Text selected. Place the cursor first.';
+  String get desktopInsertWithoutSelection =>
+      isDe ? 'Einfügen nur ohne Markierung.' : 'Insert with no text selected.';
   String get desktopNoOverlay => isDe
-      ? 'Keine Aufnahmepille verfügbar. Aktiviere XWayland oder Layer Shell.'
-      : 'Recording pill unavailable. Enable XWayland or layer shell.';
+      ? 'Diktierpille nicht verfügbar. Aktiviere XWayland oder Layer Shell.'
+      : 'Dictation pill unavailable. Enable XWayland or layer shell.';
   String get desktopNoPaste => isDe
       ? 'Einfügen unklar. Prüfe das Feld.'
       : 'Check whether the text was inserted.';
-  String get desktopChooseField => isDe
-      ? 'Diktat fertig. Klick ins Textfeld.'
-      : 'Ready. Click in a text field.';
+  String get desktopChooseField =>
+      isDe ? 'Ins aktive Textfeld einfügen?' : 'Insert into the active field?';
   String get desktopRetryField => isDe
-      ? 'Nicht eingefügt. Klick ins Feld.'
-      : 'Not inserted. Pick a text field.';
+      ? 'Nicht eingefügt. Textfeld prüfen.'
+      : 'Not inserted. Check the field.';
   String get desktopInserting => isDe ? 'Einfügen …' : 'Inserting…';
   String desktopConfirmInsert(String shortcut) {
-    if (shortcut.isEmpty) return isDe ? 'Mit ✓ einfügen' : 'Click ✓ to insert';
-    return isDe ? 'Dann ✓ oder $shortcut' : 'Then ✓ or $shortcut';
+    if (shortcut.isEmpty) {
+      return isDe ? 'Mit Häkchen einfügen' : 'Click the check mark';
+    }
+    return isDe ? 'Häkchen oder $shortcut' : 'Check mark or $shortcut';
   }
 
   String get desktopInsert => isDe ? 'Einfügen' : 'Insert';
@@ -276,6 +304,6 @@ extension DesktopLabels on AppStrings {
       ? 'Schließe zuerst die aktuelle Aufnahme ab.'
       : 'Finish your current recording first.';
   String get desktopConfirm => isDe ? 'Übernehmen' : 'Apply';
-  String get desktopPill => isDe ? 'Aufnahmepille' : 'Recording pill';
+  String get desktopPill => isDe ? 'Diktierpille' : 'Dictation pill';
   String get desktopSettings => isDe ? 'Verhalten' : 'Behavior';
 }

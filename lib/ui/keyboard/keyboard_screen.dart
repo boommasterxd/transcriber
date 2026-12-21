@@ -19,6 +19,7 @@ import '../widgets/buttons.dart';
 import '../widgets/motion.dart';
 import '../widgets/recording_slide.dart';
 import 'dictation_hold.dart';
+import 'editor_gestures.dart';
 import '../widgets/motion_transition.dart';
 import '../widgets/recording_controls.dart';
 import '../widgets/provider_logo.dart';
@@ -44,25 +45,28 @@ class KeyboardScreen extends StatelessWidget {
     // cache to one parent build so theme and language changes still apply.
     (DictationPhase, DictationModelSelection, int, String?, bool)? displayed;
     late Widget keyboard;
-    return ListenableBuilder(
-      listenable: controller,
-      builder: (_, _) {
-        final state = controller.state;
-        final key = (
-          state.phase == DictationPhase.correcting
-              ? DictationPhase.recording
-              : state.phase,
-          state.selection,
-          state.elapsed.inSeconds,
-          state.errorCode,
-          controller.canStart,
-        );
-        if (key != displayed) {
-          displayed = key;
-          keyboard = _view(state);
-        }
-        return keyboard;
-      },
+    return EditorGestures(
+      changes: controller.editorChanges,
+      child: ListenableBuilder(
+        listenable: controller,
+        builder: (_, _) {
+          final state = controller.state;
+          final key = (
+            state.phase == DictationPhase.correcting
+                ? DictationPhase.recording
+                : state.phase,
+            state.selection,
+            state.elapsed.inSeconds,
+            state.errorCode,
+            controller.canStart,
+          );
+          if (key != displayed) {
+            displayed = key;
+            keyboard = _view(state);
+          }
+          return keyboard;
+        },
+      ),
     );
   }
 

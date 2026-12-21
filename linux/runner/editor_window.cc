@@ -161,7 +161,7 @@ std::optional<FieldPoint> ScreenPoint(const AtspiRect& frame, FramePoint point,
 
 // Qt can expose an active top-level widget as a filler instead of a frame.
 bool CheckWindows(AtspiAccessible* app, gint64 deadline, int* remaining,
-                  AtspiAccessible** active) {
+                  GPtrArray* active) {
   const int count = atspi_accessible_get_child_count(app, nullptr);
   if (count < 0 || count > *remaining) return false;
   *remaining -= count;
@@ -169,9 +169,9 @@ bool CheckWindows(AtspiAccessible* app, gint64 deadline, int* remaining,
     if (g_get_monotonic_time() >= deadline) return false;
     g_autoptr(AtspiAccessible) candidate =
         atspi_accessible_get_child_at_index(app, i, nullptr);
-    if (!ActiveWindow(candidate) || ShellStage(candidate)) continue;
-    if (*active) return false;
-    *active = g_steal_pointer(&candidate);
+    if (!ActiveWindow(candidate)) continue;
+    if (active->len >= 2) return false;
+    g_ptr_array_add(active, g_steal_pointer(&candidate));
   }
   return true;
 }
@@ -203,7 +203,9 @@ bool HasNativeFocus(AtspiAccessible* current) {
 }
 
 bool ActiveWindow(AtspiAccessible* window) {
-  return window && HasState(window, ATSPI_STATE_ACTIVE);
+  // Shell may announce its stage after the client during an Alt+Tab. Apply
+  // the same exclusion to cached activation events and fresh discovery.
+  return window && HasState(window, ATSPI_STATE_ACTIVE) && !ShellStage(window);
 }
 
 AtspiAccessible* PageOf(AtspiAccessible* frame, AtspiAccessible* field,
@@ -256,15 +258,21 @@ AtspiAccessible* FindWindow(gint64 deadline) {
   if (!desktop) return nullptr;
   const int count = atspi_accessible_get_child_count(desktop, nullptr);
   if (count < 1 || count > kMaxApps) return nullptr;
-  g_autoptr(AtspiAccessible) active = nullptr;
+  g_autoptr(GPtrArray) active = g_ptr_array_new_with_free_func(g_object_unref);
   int remaining = kMaxWindows;
   for (int i = 0; i < count; ++i) {
     if (g_get_monotonic_time() >= deadline) return nullptr;
     g_autoptr(AtspiAccessible) app =
         atspi_accessible_get_child_at_index(desktop, i, nullptr);
-    if (app && !CheckWindows(app, deadline, &remaining, &active))
+    if (app && !CheckWindows(app, deadline, &remaining, active))
       return nullptr;
   }
-  return g_steal_pointer(&active);
+  if (!active->len) return nullptr;
+  auto* first = ATSPI_ACCESSIBLE(active->pdata[0]);
+  if (active->len == 1) return ATSPI_ACCESSIBLE(g_object_ref(first));
+  auto* second = ATSPI_ACCESSIBLE(active->pdata[1]);
+  if (DecorationOf(first, second)) return ATSPI_ACCESSIBLE(g_object_ref(second));
+  if (DecorationOf(second, first)) return ATSPI_ACCESSIBLE(g_object_ref(first));
+  return nullptr;
 }
 }  // namespace field

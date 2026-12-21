@@ -15,16 +15,16 @@ class WaylandPaste : public std::enable_shared_from_this<WaylandPaste> {
  public:
   using Lost = std::function<void()>;
   using Renew = std::function<void(const std::string&)>;
-  WaylandPaste(Lost lost, Renew renew);
+  WaylandPaste(Lost lost, Renew renew, Clipboard::Prompt prompt);
   void Remember(const std::string& token);
   void Forget();
   bool Ready() const { return Active() || !token_.empty(); }
   ~WaylandPaste();
   void Request(GtkWindow* parent, FlMethodCall* call);
   void Close();
-  void CancelPending() {
-    if (pending_) Close();
-  }
+  void CancelPending();
+  bool Asking() const { return clipboard_ && clipboard_->Asking(); }
+  void Decide(bool replace);
   bool Active() const { return clipboard_ && !Opening(); }
   const char* Unavailable() const;
   void Inspect(GtkWindow* parent);
@@ -50,6 +50,8 @@ class WaylandPaste : public std::enable_shared_from_this<WaylandPaste> {
 
   Lost lost_;
   Renew renew_;
+  Clipboard::Prompt prompt_;
+  std::shared_ptr<WaylandCopy> copy_;
   std::string token_;
   std::function<void(bool)> pending_;
   guint idle_ = 0;

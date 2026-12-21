@@ -19,6 +19,7 @@ struct Transfer {
   Content bytes;
   Received received;
   std::function<void(bool)> done;
+  int output = -1;
 
   bool Reading() const { return !format.empty(); }
 
@@ -86,6 +87,11 @@ struct Transfer {
 
   static void Run(GTask* task, gpointer source, gpointer data, GCancellable*) {
     auto* transfer = static_cast<Transfer*>(data);
+    if (transfer->output >= 0) {
+      const auto ok = transfer->Copy(transfer->output);
+      close(transfer->output);
+      return g_task_return_boolean(task, ok);
+    }
     auto* bus = G_DBUS_CONNECTION(source);
     const bool ok = transfer->Exchange(bus);
     if (!transfer->Reading()) {
@@ -133,5 +139,10 @@ void Provide(GDBusConnection* bus, const std::string& session, guint serial,
   auto* work = new Transfer{session,        {}, serial, std::move(content), {},
                             std::move(done)};
   work->Start(bus);
+}
+
+void WriteCopy(int fd, Content content, std::function<void(bool)> done) {
+  auto* work = new Transfer{{}, {}, 0, std::move(content), {}, std::move(done), fd};
+  work->Start(nullptr);
 }
 }  // namespace paste

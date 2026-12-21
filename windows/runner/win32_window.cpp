@@ -198,6 +198,8 @@ Win32Window::MessageHandler(HWND hwnd, UINT const message, WPARAM const wparam,
       return 0;
     }
     case WM_SIZE: {
+      // Keep the last usable layout while the taskbar owns the minimized size.
+      if (wparam == SIZE_MINIMIZED) return 0;
       RECT rect = GetClientArea();
       if (child_content_ != nullptr) {
         // Size and position the child window.

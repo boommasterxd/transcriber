@@ -4,18 +4,22 @@ extension KeyboardSetupLabels on AppStrings {
   String get setupKeyboard => isDe ? 'Tastatur' : 'Keyboard';
   String get setupPill => isDe ? 'Pille' : 'Pill';
   String get setupBoth => isDe ? 'Beides' : 'Both';
-  String get setupKeyboardHint => isDe
-      ? 'Diktiere mit der Transcriber-Tastatur.'
-      : 'Switch to the Transcriber keyboard to dictate.';
-  String get setupPillHint => isDe
-      ? 'Diktiere mit der Pille über deiner gewohnten Tastatur.'
-      : 'Dictate with the pill above your usual keyboard.';
+  String get setupKeyboardHint =>
+      isDe ? 'Mit der Transcriber-Tastatur' : 'With the Transcriber keyboard';
+  String get setupPillHint =>
+      isDe ? 'Über deiner gewohnten Tastatur' : 'Above your usual keyboard';
   String get setupBothHint => isDe
-      ? 'Nutze die Transcriber-Tastatur oder die Pille über deiner gewohnten Tastatur.'
-      : 'Use the Transcriber keyboard or the pill above your usual keyboard.';
+      ? 'Transcriber-Tastatur oder Diktierpille'
+      : 'Transcriber keyboard or dictation pill';
+  String get pillGuideEnable => isDe
+      ? 'Tippe in ein Textfeld. Die Pille erscheint über der Tastatur.'
+      : 'Tap a text field. The pill appears above your keyboard.';
+  String get bothGuideEnable => isDe
+      ? 'Tippe in ein Textfeld. Nutze die Pille oder wechsle zur Transcriber-Tastatur.'
+      : 'Tap a text field. Use the pill or switch to the Transcriber keyboard.';
   String get setupOptional => isDe
-      ? 'Du kannst das Diktieren auch später in den Einstellungen einrichten.'
-      : 'You can also set up dictation later in Settings.';
+      ? 'Auch später in den Einstellungen möglich.'
+      : 'You can set this up later in Settings.';
   String get noSpeech => _string(_StringKey.noSpeech);
   String noSpeechHint({required bool live}) =>
       _string(live ? _StringKey.noSpeechLiveHint : _StringKey.noSpeechHint);

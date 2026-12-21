@@ -17,19 +17,19 @@ extension DictionaryLabels on AppStrings {
   String get wordFileTypes =>
       isDe ? 'Wörterbuch (TXT, CSV)' : 'Dictionary (TXT, CSV)';
   String get wordFileHint => isDe
-      ? 'Trenne Begriffe in der TXT- oder CSV-Datei durch Kommas, Semikolons, Tabulatoren oder Zeilenumbrüche. Setze Begriffe mit Trennzeichen in doppelte Anführungszeichen.'
-      : 'Separate terms in your TXT or CSV file with commas, semicolons, tabs or line breaks. Use double quotes around terms containing separators.';
+      ? 'Trenne Begriffe in TXT oder CSV durch Komma, Semikolon, Tab oder Zeilenumbruch. Setze Begriffe mit Trennzeichen in doppelte Anführungszeichen.'
+      : 'In TXT or CSV, separate terms with commas, semicolons, tabs or new lines. Use double quotes around terms that contain separators.';
   String get wordFileExample => isDe
       ? 'München, Open Source, "Berlin, Mitte"'
       : 'Munich, Open Source, "Portland, Oregon"';
   String get wordFileLimits => isDe
-      ? 'Deine Liste fasst 200 Begriffe mit je bis zu 48 Zeichen. Duplikate werden übersprungen. Die Datei muss in UTF-8 gespeichert sein und darf bis zu 64 KB groß sein.'
-      : 'Your list holds 200 terms of up to 48 characters each. Duplicates are skipped. Save the file in UTF-8, up to 64 KB.';
+      ? 'Bis zu 200 Begriffe mit je 48 Zeichen. Duplikate werden übersprungen. Speichere die Datei in UTF-8 mit höchstens 64 KB.'
+      : 'Up to 200 terms, 48 characters each. Duplicates are skipped. Save as UTF-8, up to 64 KB.';
   String get wordReadFailed => isDe
       ? 'Datei nicht lesbar. Wähle eine TXT- oder CSV-Datei in UTF-8 und prüfe die Anführungszeichen.'
       : 'Cannot read this file. Choose a UTF-8 TXT or CSV file and check the quotation marks.';
   String get wordFileTooLarge => isDe
-      ? 'Die Datei ist zu groß. Wähle eine Datei mit maximal 64 KB.'
+      ? 'Datei zu groß. Wähle eine Datei mit höchstens 64 KB.'
       : 'File too large. Choose a file of 64 KB or less.';
   String get wordFileEmpty => isDe
       ? 'Die Datei enthält keine Begriffe.'
@@ -68,8 +68,8 @@ extension DictionaryLabels on AppStrings {
   String get wordLines => isDe ? 'Ein Begriff pro Zeile' : 'One term per line';
   String get wordCommas => isDe ? 'Durch Kommas getrennt' : 'Comma-separated';
   String get wordCsvUnavailable => isDe
-      ? 'Bitte nutze TXT. Eine Tabellenkalkulation könnte einen Begriff als Formel ausführen.'
-      : 'Use TXT. A spreadsheet could interpret a term as a formula.';
+      ? 'Wähle TXT. Ein Tabellenprogramm könnte einen Begriff als Formel ausführen.'
+      : 'Choose TXT. A spreadsheet could run a term as a formula.';
   String get wordFileSaved =>
       isDe ? 'Wörterbuch exportiert' : 'Dictionary exported';
 }

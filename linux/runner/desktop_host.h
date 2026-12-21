@@ -7,6 +7,8 @@
 #include "editor.h"
 #include "overlay.h"
 #include "pcm_input.h"
+#include "pill_click.h"
+#include "shortcut_capture.h"
 #include "shortcuts.h"
 #include "tray_icon.h"
 #include "wayland_paste.h"
@@ -46,6 +48,8 @@ class DesktopHost {
   FlMethodChannel* channel_;
   bool login_;
   bool background_ = false;
+  ShortcutCapture capture_;
+  PillClick pill_click_;
   bool restoring_ = false;
   bool quitting_ = false;
   bool recording_ = false;

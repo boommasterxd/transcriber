@@ -7,7 +7,6 @@ import 'dart:typed_data';
 import 'package:audio_decoder/audio_decoder.dart';
 
 import 'pcm_level.dart';
-import 'recording_limits.dart';
 import 'wave_header.dart';
 
 /// One local player owns the meter. Reading it never delays transport commands.
@@ -102,23 +101,23 @@ class _LevelWindow {
   }
 }
 
-/// Canonical PCM takes can seek straight to the requested samples. This runs
+/// Validated PCM files can seek straight to the requested samples. This runs
 /// off the UI isolate and closes the file before returning any meter values.
 _LevelWindow? _readWave(String path, Duration position) {
   final file = File(path).openSync();
   try {
-    const headerSize = RecordingLimits.headerBytes;
     const step = PlaybackLevels._interval;
     const window = Duration(seconds: 8);
-    final header = file.readSync(headerSize);
     final length = file.lengthSync();
-    final duration = waveDuration(header, length);
-    if (duration == null) return null;
-    final rate = ByteData.sublistView(header).getUint32(24, Endian.little);
-    final time = math.min(position.inMicroseconds, duration.inMicroseconds - 1);
+    final wave = pcmWaveInfo(file.readSync(waveProbeBytes), length);
+    if (wave == null) return null;
+    final time = math.min(
+      position.inMicroseconds,
+      wave.duration.inMicroseconds - 1,
+    );
     final first = time ~/ step.inMicroseconds;
     int byteOffset(int index) =>
-        headerSize + (index * step.inMilliseconds * rate ~/ 1000) * 2;
+        wave.offset + (index * step.inMilliseconds * wave.rate ~/ 1000) * 2;
     final start = byteOffset(first);
     file.setPositionSync(start);
     final count = window.inMilliseconds ~/ step.inMilliseconds;

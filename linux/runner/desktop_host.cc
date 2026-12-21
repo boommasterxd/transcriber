@@ -17,7 +17,13 @@ DesktopHost::DesktopHost(GtkWindow* window, FlEngine* engine, bool login)
       }),
       overlay_([this](const char* command) { Activate(command); }),
       keys_(
-          [this](const std::string& key, gint64 time) { Activate(key, time); },
+          [this](const std::string& key, gint64 time) {
+            if (!capture_.Captures(key, gtk_window_is_active(window_)))
+              return Activate(key, time);
+            if (key == "release") return;
+            g_autoptr(FlValue) action = fl_value_new_string(key.c_str());
+            Send("capturedShortcut", action);
+          },
           [this](FlValue* labels) { Send("bindingsChanged", labels); }) {
   editor_.OnLocation([this](auto point) { overlay_.Follow(point); });
   if (GDK_IS_WAYLAND_DISPLAY(gdk_display_get_default())) {
@@ -25,7 +31,8 @@ DesktopHost::DesktopHost(GtkWindow* window, FlEngine* engine, bool login)
         [this] { AccessLost(); }, [this](const std::string& token) {
           g_autoptr(FlValue) value = fl_value_new_string(token.c_str());
           Send("pasteRenewed", value);
-        });
+        },
+        [this](bool show) { return overlay_.ReplaceClipboard(show); });
   }
   activated_ = g_signal_connect(
       window_, "notify::is-active",
@@ -184,10 +191,25 @@ void DesktopHost::DictationShortcut(const std::string& action) {
 
 void DesktopHost::Activate(const std::string& action, gint64 elapsed) {
   if (!ready_ || setup_ || quitting_) return;
+  if (action == "replaceOnce" || action == "replaceCancel") {
+    if (paste_) paste_->Decide(action == "replaceOnce");
+    return;
+  }
+  if (paste_ && paste_->Asking()) {
+    if (action == "shortcutDiscard") paste_->Decide(false);
+    return;
+  }
   if (action == "shortcutPause" || action == "shortcutDiscard")
     return DictationShortcut(action);
   if (action == "pasteAllow" || action == "pasteDismiss")
     return Send(action.c_str());
+  if (action == "click") {
+    gint interval = 0;
+    g_object_get(gtk_widget_get_settings(GTK_WIDGET(window_)),
+                 "gtk-double-click-time", &interval, nullptr);
+    if (!pill_click_.Accept(!dictating_ && !waiting_,
+                            std::chrono::milliseconds(interval))) return;
+  }
   if (action == "press" || action == "click") {
     if (dictating_) return Send("finish");
     if (waiting_) return Send("insert");
@@ -270,8 +292,13 @@ void DesktopHost::Commit(FlMethodCall* call, FlValue* args) {
     paste_->Paste(
         text, since, editor_.PasteCheck(id, !paste_->Active()),
         [this, id, call](InsertResult done) {
+          // A restored grant learns the clipboard formats only at commit.
+          const auto* problem = done == InsertResult::kNotSent && paste_->Active()
+                                    ? paste_->Unavailable()
+                                    : nullptr;
           editor_.End(id);
-          g_autoptr(FlValue) result = fl_value_new_string(InsertName(done));
+          g_autoptr(FlValue) result =
+              fl_value_new_string(problem ? problem : InsertName(done));
           Success(call, result);
           g_object_unref(call);
         });
@@ -358,6 +385,20 @@ bool DesktopHost::CallService(FlMethodCall* call, const std::string& method,
                               FlValue* args) {
   if (method == "autostart") {
     login_start::Handle(call, args);
+  } else if (method == "fieldDiscoveryHelp") {
+    g_object_ref(call);
+    field::DiscoveryHelp([call](const char* status) {
+      g_autoptr(FlValue) result = fl_value_new_string(status);
+      Success(call, result);
+      g_object_unref(call);
+    });
+  } else if (method == "enableFieldDiscovery") {
+    g_object_ref(call);
+    field::EnableDiscovery([call](bool enabled) {
+      g_autoptr(FlValue) result = fl_value_new_bool(enabled);
+      Success(call, result);
+      g_object_unref(call);
+    });
   } else if (method == "appImageMenu") {
     desktop_entry::CheckAppImageMenu(call);
   } else if (method == "launcherAccent") {
@@ -403,6 +444,9 @@ void DesktopHost::Call(FlMethodCall* call) {
     Configure(args);
   } else if (method == "present") {
     Present(args);
+  } else if (method == "captureShortcuts") {
+    capture_.SetEditing(args && fl_value_get_type(args) == FL_VALUE_TYPE_BOOL &&
+                        fl_value_get_bool(args));
   } else if (method == "copyText") {
     if (!Editor::Copy(StringValue(args))) return Failure(call, "copy");
   } else if (method == "end") {

@@ -29,6 +29,9 @@ class PillPosition {
   void AlignPopup();
   GdkMonitor* FieldMonitor() const;
   GdkMonitor* FocusMonitor() const;
+  void QueryOutput();
+  void ClearOutput();
+  void FollowMonitor(bool changed_focus);
   void UseMonitor(GdkMonitor* monitor, bool from_field);
   void Monitor();
   void ApplyPreset(int width, int height);
@@ -44,6 +47,12 @@ class PillPosition {
   std::string preset_ = "bottomCenter";
   GdkRectangle area_{};
   std::optional<FieldPoint> field_;
+  // The pending D-Bus callback owns the request, never the popup.
+  struct OutputQuery {
+    PillPosition* owner;
+  };
+  OutputQuery* query_ = nullptr;
+  std::string output_;
   int x_ = 0;
   int y_ = 0;
   int grab_x_ = 0;

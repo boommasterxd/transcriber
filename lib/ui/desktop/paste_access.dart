@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -7,51 +5,12 @@ import '../../core/l10n/app_strings.dart';
 import '../../core/theme/app_icons.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/theme/hover_icon.dart';
-import '../../state/desktop_controller.dart';
 import '../../state/settings_controller.dart';
 import '../../state/wayland_paste_controller.dart';
 import '../widgets/app_dialog.dart';
 import '../widgets/motion_transition.dart';
 import '../widgets/preference_layout.dart';
 import 'desktop_dialog.dart';
-
-Future<void> showEditorHelp(WidgetRef ref) async {
-  final strings = ref.read(stringsProvider);
-  final context = ref.context;
-  final preferences = ref.read(desktopProvider).value?.preferences;
-  final disabled =
-      preferences != null &&
-      !preferences.hasShortcut &&
-      !preferences.keepVisible;
-  await showDialog<void>(
-    context: context,
-    animationStyle: materialDialogMotion(context),
-    builder: (context) => DesktopDialog(
-      title: strings.desktopEditorHidden,
-      icon: AppIcons.circleQuestionMark,
-      content: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (Platform.isWindows)
-            Text(strings.windowsFieldHelp)
-          else ...[
-            Text(strings.desktopFieldHelp),
-            const SizedBox(height: 12),
-            if (disabled) ...[
-              Text(strings.desktopEnableFields),
-              const SizedBox(height: 12),
-            ],
-            Text(strings.desktopRestartTarget),
-          ],
-        ],
-      ),
-      actions: [
-        (label: strings.dismiss, onPressed: () => Navigator.pop(context)),
-      ],
-    ),
-  );
-}
 
 Future<bool> _requestAccess(WidgetRef ref) async {
   final strings = ref.read(stringsProvider);
@@ -104,7 +63,9 @@ class _Step extends StatelessWidget {
 Widget? waylandPasteRow(WidgetRef ref) {
   final access = ref.watch(waylandPasteProvider);
   final value = access.value;
-  if (value == PasteAccess.unsupported) return null;
+  if (value == PasteAccess.unsupported || (value == null && access.isLoading)) {
+    return null;
+  }
   final strings = ref.watch(stringsProvider);
   final configured =
       value == PasteAccess.once || value == PasteAccess.remembered;
@@ -132,9 +93,14 @@ Widget? waylandPasteRow(WidgetRef ref) {
         ],
       ),
     ),
-    trailing: PreferenceIcon(
-      configured ? AppIcons.circleCheck : AppIcons.chevronRight,
-      color: ref.context.palette.action,
+    trailing: MotionSwap(
+      value: configured,
+      child: PreferenceIcon(
+        configured ? AppIcons.circleCheck : AppIcons.chevronRight,
+        color: configured
+            ? ref.context.palette.mintInk
+            : ref.context.palette.action,
+      ),
     ),
     onTap: access.isLoading
         ? null
@@ -157,13 +123,19 @@ class _AccessAction extends StatelessWidget {
   final bool busy;
 
   @override
-  Widget build(BuildContext context) => Text(
-    busy
+  Widget build(BuildContext context) {
+    final label = busy
         ? strings.loading
         : reset
         ? strings.desktopPasteForget
-        : strings.desktopPasteSetup,
-    style: Theme.of(context).textTheme.labelLarge
-        ?.copyWith(color: context.palette.action),
-  );
+        : strings.desktopPasteSetup;
+    return MotionSwap.resizing(
+      value: label,
+      child: Text(
+        label,
+        style: Theme.of(context).textTheme.labelLarge
+            ?.copyWith(color: context.palette.action),
+      ),
+    );
+  }
 }

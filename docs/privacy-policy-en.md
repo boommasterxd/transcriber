@@ -88,7 +88,7 @@ If direct insertion is unavailable, Transcriber can use the clipboard. This feat
 
 #### System permission for pasting on Wayland
 
-On Linux with Wayland, you can grant keyboard input and clipboard access to paste into certain apps. The system dialog may call this remote control. Transcriber uses this permission only for pasting and requests no screen or mouse access. While permission is active, the system reports changes to the available clipboard formats. When the session ends, Transcriber discards the clipboard contents it held for restoration.
+On Linux with Wayland, you can grant keyboard input and clipboard access to paste into certain apps. The system dialog may call this remote control. Transcriber uses this permission only for pasting and requests no screen or mouse access. While permission is active, the system reports changes to the available clipboard formats. When the session ends, Transcriber discards the cached contents. On KDE, the app may keep the restored copy in memory beyond the end of the session until you copy something else or quit the app.
 
 If your system supports reusing the permission, the app stores a permission token in the local keyring and can use it again after a restart. The setup session then closes immediately. The app opens a new session when you paste later. Without a saved token, the app keeps the session open for up to two minutes while waiting for one paste. The session ends after the paste and the attempt to restore the clipboard, when you quit the app or when you end the session under “Dictation”. Turning off this feature or deleting all app data removes the local permission token. You can revoke the permission in system settings if your system supports this.
 

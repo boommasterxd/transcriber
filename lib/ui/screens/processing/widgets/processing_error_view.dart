@@ -50,7 +50,8 @@ class ProcessingErrorPresentation {
       title: opensSettings ? strings.keyMissing : strings.transcribeFailed,
       body: switch (error) {
         MissingApiKeyException() => strings.addProviderKey,
-        RemoteApiException(:final message) => message,
+        ProcessingHint(:final message) => message,
+        RemoteApiException() => _remoteError(error, strings),
         _ => strings.processingFailedBody,
       },
       actionLabel: opensSettings ? strings.goToSettings : strings.retry,
@@ -58,6 +59,21 @@ class ProcessingErrorPresentation {
       opensSettings: opensSettings,
     );
   }
+
+  static String _remoteError(
+    RemoteApiException error,
+    AppStrings strings,
+  ) => switch ((error.issue, error.statusCode)) {
+    (_, 401 || 403) => strings.providerAccessFailed,
+    (_, 402 || 429) => strings.keyboardQuotaError,
+    (RemoteIssue.modelUnavailable, _) || (_, 404) => strings.modelUnavailable,
+    (RemoteIssue.timeout, _) || (_, 408 || 504) => strings.keyboardTimeoutError,
+    (RemoteIssue.audioTooLarge, _) || (_, 413) => strings.providerFileTooLarge,
+    (RemoteIssue.wavOrMp3Required, _) => strings.providerWavOrMp3,
+    (_, final int code) when code >= 500 && code < 600 =>
+      strings.providerTryLater,
+    _ => strings.processingFailedBody,
+  };
 
   final String title;
   final String body;

@@ -16,6 +16,10 @@ final class DesktopInsertion {
   // of a waiting draft, which uses the empty string on both hosts.
   static const withoutField = 'unbound';
 
+  // These are pre-dispatch refusals. An unknown reply must never allow a
+  // second attempt, since the text may already have reached the field.
+  static const clipboardRefusals = {'pasteInspect', 'pasteRich'};
+
   DesktopInsertion.atStop(
     this._original, {
     required bool automatic,
@@ -46,11 +50,8 @@ final class DesktopInsertion {
     } on PlatformException catch (error) {
       // Only a fixed reason code is shown. Never retain system error details.
       _notice = switch (error.code) {
-        'selectionActive' ||
-        'pasteRequired' ||
-        'pasteDisabled' ||
-        'pasteInspect' ||
-        'pasteRich' => error.code,
+        'selectionActive' || 'pasteRequired' || 'pasteDisabled' => error.code,
+        final code when clipboardRefusals.contains(code) => code,
         _ => null,
       };
       return '';
@@ -88,6 +89,10 @@ final class DesktopInsertion {
         'text': text,
         'clipboard': clipboard,
       });
+      if (clipboardRefusals.contains(result)) {
+        _notice = result;
+        return InsertionResult.notSent;
+      }
       return switch (result) {
         'inserted' => InsertionResult.inserted,
         'notSent' => InsertionResult.notSent,

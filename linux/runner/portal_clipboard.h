@@ -9,30 +9,43 @@
 #include "portal_pipe.h"
 
 namespace paste {
-// The portal owns the offer. Keep saved data only until a different
-// owner takes over or the user ends the permission session.
+class WaylandSelection;
+class WaylandCopy;
+
+// The portal owns the temporary dictation. KWin needs a separate owner
+// for the restored copy because it clears portal offers at session close.
 class Clipboard : public std::enable_shared_from_this<Clipboard> {
  public:
   using Check = std::function<bool()>;
   using Reply = std::function<void(InsertResult)>;
+  using Prompt = std::function<bool(bool)>;
   Clipboard(GDBusConnection* bus, std::string session,
-            std::weak_ptr<Keyboard> keyboard);
+            std::weak_ptr<Keyboard> keyboard, std::shared_ptr<WaylandCopy> copy,
+            Prompt prompt);
   ~Clipboard();
   void Inspect(GtkWindow* parent);
   void Discover(std::function<void()> ready);
   bool Busy() const {
-    return reply_ || timer_ || (g_get_monotonic_time() < handoff_until_ &&
-                                (owned_ || writers_));
+    return reply_ || timer_ || writers_ || restoring_ ||
+           (owned_ && g_get_monotonic_time() < handoff_until_);
   }
   const char* Unavailable() const;
   void Changed(GVariant* options);
   void Transfer(const char* type, guint serial);
   void Paste(const char* text, gint64 since, Check check, Reply reply);
+  bool Asking() const { return asking_; }
+  void Decide(bool replace);
 
  private:
   void TargetsFound(GdkAtom* targets, int count);
   void Formats(const char* const* types, gsize count);
   void Prepare(size_t index = 0);
+  void InspectKde();
+  void Ask();
+  void Dismiss();
+  void VerifyOffer();
+  void LostSelection();
+  void RestoreKde();
   void Offer();
   void Publish();
   void Deliver();
@@ -45,6 +58,12 @@ class Clipboard : public std::enable_shared_from_this<Clipboard> {
   std::weak_ptr<Keyboard> keyboard_;
   std::string session_;
   std::optional<Targets> formats_;
+  std::shared_ptr<WaylandCopy> copy_;
+  Prompt prompt_;
+  const char* problem_ = nullptr;
+  std::unique_ptr<WaylandSelection> snapshot_;
+  bool asking_ = false;
+  bool restoring_ = false;
   bool inspected_ = false;
   bool owned_ = false;
   bool sending_ = false;

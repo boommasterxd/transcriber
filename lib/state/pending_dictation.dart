@@ -21,9 +21,11 @@ final class PendingDictation {
   DesktopInsertion? _attempt;
   int _remaining = _limit.inSeconds;
   bool _missed = false;
+  String? _notice;
 
   bool get inserting => _attempt != null;
   bool get missed => _missed;
+  String? get notice => _notice;
   int get remaining => _remaining;
 
   void _tick(Timer timer) {
@@ -59,6 +61,7 @@ final class PendingDictation {
     await attempt.close();
     if (_attempt != attempt) return null;
     _attempt = null;
+    _notice = attempt.notice;
     _missed = true;
     if (result != InsertionResult.notSent) dispose();
     return result;

@@ -6,6 +6,7 @@
 #include <utility>
 
 #include "channel_values.h"
+#include "wayland_desktop.h"
 
 namespace {
 constexpr char kDesktop[] = "org.freedesktop.portal.Desktop";
@@ -42,10 +43,7 @@ std::string DisplayLabel(const char* label) {
 }
 
 bool RestoresAssignments() {
-  const char* desktop = g_getenv("XDG_CURRENT_DESKTOP");
-  if (!desktop) return false;
-  g_auto(GStrv) names = g_strsplit(desktop, ":", -1);
-  return g_strv_contains(names, "GNOME");
+  return IsDesktop("GNOME");
 }
 
 // Mutter can omit Deactivated when a modifier is released first. Accept a
@@ -137,8 +135,7 @@ void Portal::Connected() {
         guint32 status;
         g_autoptr(GVariant) result = nullptr;
         g_variant_get(args, "(u@a{sv})", &status, &result);
-        if (status != 0) return self->Fail();
-        self->Result(result);
+        self->Result(status, result);
       },
       this, nullptr);
   events_ = g_dbus_connection_signal_subscribe(
@@ -236,10 +233,11 @@ void Portal::Request(Step step) {
     method = "CreateSession";
     Option(&options, "session_handle_token", token.c_str());
     args = g_variant_new("(a{sv})", &options);
-  } else if (step == Step::kList) {
+  } else if (step == Step::kList || step == Step::kVerify) {
     method = "ListShortcuts";
     args = g_variant_new("(oa{sv})", candidate_.c_str(), &options);
   } else {
+    announced_.clear();
     method = "BindShortcuts";
     GVariantBuilder entries;
     g_variant_builder_init(&entries, G_VARIANT_TYPE("a(sa{sv})"));
@@ -280,10 +278,10 @@ void Portal::Request(Step step) {
       new Ticket(weak_from_this(), serial_));
 }
 
-void Portal::Result(GVariant* results) {
+void Portal::Result(guint32 status, GVariant* results) {
   if (step_ == Step::kCreate) {
     const char* path = nullptr;
-    if (!g_variant_lookup(results, "session_handle", "&s", &path) ||
+    if (status || !g_variant_lookup(results, "session_handle", "&s", &path) ||
         !g_variant_is_object_path(path))
       return Fail();
     candidate_ = path;
@@ -296,9 +294,28 @@ void Portal::Result(GVariant* results) {
   g_autoptr(GVariant) list =
       g_variant_lookup_value(results, "shortcuts", G_VARIANT_TYPE("a(sa{sv})"));
   Names names = Descriptions(list);
+  // GNOME 48.0 can report an error even after grabbing the accelerators.
+  // Only reconcile a matching change from this candidate, never a cancel.
+  // Require a separate successful query of the very same live session.
+  if (status == 2 && step_ == Step::kBind && RestoresAssignments() &&
+      !announced_.empty() && names == announced_) {
+    return Request(Step::kVerify);
+  }
+  if (status || (step_ == Step::kVerify && names != announced_))
+    return Fail();
+  // Plasma can return a successful bind with an explicitly unassigned key
+  // after the user cancelled the initial dialog. Keep that session so the
+  // saved shortcut can be configured, but never replace a working session
+  // or commit an unassigned edit.
+  auto* args = fl_method_call_get_args(pending_);
+  const bool configurable = step_ == Step::kBind && version_ >= 2 &&
+                            session_.empty() &&
+                            (Flag(args, "restore") || Flag(args, "retry"));
   for (const auto& item : requested_) {
-    if (names.count(item.first)) continue;
+    const auto name = names.find(item.first);
+    if (name != names.end() && !name->second.empty()) continue;
     if (step_ == Step::kList) return Request(Step::kBind);
+    if (name != names.end() && configurable) continue;
     return Fail();
   }
   Finish(names);
@@ -314,7 +331,7 @@ Portal::Names Portal::Descriptions(GVariant* array) {
   while (g_variant_iter_next(&entries, "(&s@a{sv})", &id, &dict)) {
     const char* label = nullptr;
     if (g_variant_lookup(dict, "trigger_description", "&s", &label) &&
-        label[0] && strlen(label) <= 256)
+        strlen(label) <= 256)
       names[id] = DisplayLabel(label);
     g_variant_unref(dict);
   }
@@ -328,7 +345,7 @@ FlValue* Portal::Labels(const Names& names) {
   }
   for (const auto& item : active_) {
     const auto name = names.find(item.first);
-    if (name == names.end()) {
+    if (name == names.end() || name->second.empty()) {
       fl_value_set_string_take(result, "error", fl_value_new_string("portal"));
       continue;
     }
@@ -345,17 +362,21 @@ std::string Portal::TakeActivation() {
 }
 
 void Portal::Signal(const char* type, GVariant* args) {
-  if (session_.empty()) return;
   const char* path;
   if (g_str_equal(type, "ShortcutsChanged") &&
       g_variant_is_of_type(args, G_VARIANT_TYPE("(oa(sa{sv}))"))) {
     g_autoptr(GVariant) list = nullptr;
     g_variant_get(args, "(&o@a(sa{sv}))", &path, &list);
+    if (pending_ && candidate_ == path && step_ == Step::kBind) {
+      announced_ = Descriptions(list);
+      return;
+    }
     if (session_ != path) return;
     g_autoptr(FlValue) labels = Labels(Descriptions(list));
     return changed_(labels);
   }
-  if (!g_variant_is_of_type(args, G_VARIANT_TYPE("(osta{sv})"))) return;
+  if (session_.empty() ||
+      !g_variant_is_of_type(args, G_VARIANT_TYPE("(osta{sv})"))) return;
   const char* id;
   guint64 timestamp;
   g_autoptr(GVariant) options = nullptr;

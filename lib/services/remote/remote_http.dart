@@ -34,8 +34,11 @@ Future<int> validateRemoteAudioFile(
   }
   final length = stat.size;
   cancellation?.throwIfCancelled();
-  if (length <= 0 || length > maxBytes) {
-    throw const RemoteApiException('The audio file is too large.');
+  if (length <= 0) {
+    throw const RemoteApiException('The audio file is empty.');
+  }
+  if (length > maxBytes) {
+    throw const RemoteApiException.audioTooLarge();
   }
   return length;
 }

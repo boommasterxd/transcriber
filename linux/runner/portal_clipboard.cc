@@ -1,32 +1,22 @@
 #include "portal_clipboard.h"
 
+#include "gnome_selection.h"
+#include "wayland_selection.h"
 #include "xwayland_display.h"
 
 #include <cstring>
 #include <utility>
 
 namespace paste {
-namespace {
-// Mutter claims the XWayland selection for every native clipboard owner,
-// including one that refuses TARGETS. An unanswered request alone is never
-// evidence of an empty clipboard.
-bool EmptyOnGnome(GdkDisplay* display) {
-  auto* screen = gdk_display_get_default_screen(display);
-  if (g_strcmp0(gdk_x11_screen_get_window_manager_name(screen), "GNOME Shell"))
-    return false;
-  auto* x11 = GDK_DISPLAY_XDISPLAY(display);
-  int opcode, first, error;
-  if (!XQueryExtension(x11, "XWAYLAND", &opcode, &first, &error)) return false;
-  gdk_x11_display_error_trap_push(display);
-  const Atom selection = XInternAtom(x11, "CLIPBOARD", False);
-  const auto owner = XGetSelectionOwner(x11, selection);
-  return !gdk_x11_display_error_trap_pop(display) && selection && owner == None;
-}
-}  // namespace
 
 Clipboard::Clipboard(GDBusConnection* bus, std::string session,
-                     std::weak_ptr<Keyboard> keyboard)
-    : bus_(bus), keyboard_(std::move(keyboard)), session_(std::move(session)) {}
+                     std::weak_ptr<Keyboard> keyboard,
+                     std::shared_ptr<WaylandCopy> copy, Prompt prompt)
+    : bus_(bus),
+      keyboard_(std::move(keyboard)),
+      session_(std::move(session)),
+      copy_(std::move(copy)),
+      prompt_(std::move(prompt)) {}
 
 Clipboard::~Clipboard() {
   CancelTimer();
@@ -39,24 +29,21 @@ void Clipboard::Formats(const char* const* types, gsize count) {
 }
 
 void Clipboard::Inspect(GtkWindow* parent) {
-  // KDE announces changes after the grant but can omit the initial offer.
-  // Inspect formats only while our permission dialog has keyboard focus.
-  if (inspected_ || !gtk_window_is_active(parent)) return;
+  // Some portals omit the initial offer. A failed GTK query does not prove
+  // that the clipboard is empty, even when our window has keyboard focus.
+  if (copy_ || inspected_ || !gtk_window_is_active(parent)) return;
   auto* board = gtk_clipboard_get(GDK_SELECTION_CLIPBOARD);
   g_autofree GdkAtom* targets = nullptr;
   gint count = 0;
   const auto available =
       gtk_clipboard_wait_for_targets(board, &targets, &count);
   if (inspected_ || !gtk_window_is_active(parent)) return;
-  if (!available || !count) {
-    Formats(nullptr, 0);
-    return;
-  }
-  TargetsFound(targets, count);
+  if (available && count > 0) TargetsFound(targets, count);
 }
 
 void Clipboard::Discover(std::function<void()> ready) {
-  if (inspected_) return ready();
+  // KWin may not mirror a native owner into XWayland.
+  if (copy_ || inspected_) return ready();
   auto* display = XWaylandDisplay();
   if (!display) return ready();
   // Only after portal approval. Read actual bytes exclusively via the
@@ -68,13 +55,19 @@ void Clipboard::Discover(std::function<void()> ready) {
         std::unique_ptr<Probe> probe(static_cast<Probe*>(data));
         auto self = probe->first.lock();
         if (!self) return;
-        if (!self->inspected_) {
-          if (types && count > 0)
-            self->TargetsFound(types, count);
-          else if (EmptyOnGnome(gtk_clipboard_get_display(board)))
-            self->Formats(nullptr, 0);
+        if (self->inspected_) return probe->second();
+        if (types && count > 0) {
+          self->TargetsFound(types, count);
+          return probe->second();
         }
-        probe->second();
+        CheckGnomeEmpty(gtk_clipboard_get_display(board),
+                        [weak = probe->first, done = std::move(probe->second)](
+                            bool empty) {
+          auto current = weak.lock();
+          if (!current) return;
+          if (empty && !current->inspected_) current->Formats(nullptr, 0);
+          done();
+        });
       },
       new Probe(weak_from_this(), std::move(ready)));
 }
@@ -91,6 +84,7 @@ void Clipboard::TargetsFound(GdkAtom* targets, int count) {
 }
 
 const char* Clipboard::Unavailable() const {
+  if (copy_) return problem_;
   if (!inspected_) return "pasteInspect";
   if (!formats_) return "pasteRich";
   return nullptr;
@@ -99,11 +93,21 @@ const char* Clipboard::Unavailable() const {
 void Clipboard::Changed(GVariant* options) {
   gboolean owner = FALSE;
   g_variant_lookup(options, "session_is_owner", "b", &owner);
-  owned_ = owner;
+  const bool was_owner = std::exchange(owned_, owner);
   if (owner) {
-    if (reply_ && pending_.empty() && !served_.empty() && !sending_) Deliver();
-    return;
+    if (!reply_ || !pending_.empty() || served_.empty() || sending_) return;
+    if (!snapshot_) return Deliver();
+    if (was_owner) return;
+    // The portal and KWin use different connections. Drain queued selection
+    // changes before sending Ctrl+V, including a new copy with identical text.
+    return snapshot_->Verify([weak = weak_from_this()](bool ok) {
+      auto self = weak.lock();
+      if (!self || !self->reply_) return;
+      if (!ok || !self->snapshot_->Temporary()) return self->LostSelection();
+      self->Deliver();
+    });
   }
+  if (copy_) return LostSelection();
   ++generation_;
   CancelTimer();
   served_.clear();
@@ -111,7 +115,7 @@ void Clipboard::Changed(GVariant* options) {
   g_autoptr(GVariant) formats =
       g_variant_lookup_value(options, "mime_types", G_VARIANT_TYPE("as"));
   if (!formats || g_variant_n_children(formats) > kMaxTypes) {
-    inspected_ = true;
+    inspected_ = formats != nullptr;
     formats_.reset();
     return Finish(false);
   }
@@ -150,15 +154,22 @@ void Clipboard::Paste(const char* text, gint64 since, Check check, Reply reply) 
 
 void Clipboard::Prepare(size_t index) {
   auto check = check_;
-  if (!check || !check() || !reply_ || !formats_) return Finish(false);
+  if (!check || !check() || !reply_) return Finish(false);
+  if (copy_ && !snapshot_) return InspectKde();
+  if (snapshot_ && !snapshot_->Current()) return LostSelection();
+  if (!formats_) return Finish(false);
   if (owned_) previous_ = served_;
-  if (owned_ || index == formats_->size()) return Offer();
+  if (owned_ || index == formats_->size()) return VerifyOffer();
   const auto type = formats_->at(index);
   Receive(bus_, session_, type,
           [weak = weak_from_this(), token = generation_, index, type](Content data) {
             auto self = weak.lock();
             if (!self || token != self->generation_) return;
-            if (!data) return self->Finish(false);
+            if (!data) {
+              self->formats_.reset();
+              if (self->copy_) self->problem_ = "pasteInspect";
+              return self->Finish(false);
+            }
             Save(self->previous_, type, std::move(data));
             self->Prepare(index + 1);
           });
@@ -201,17 +212,22 @@ void Clipboard::Deliver() {
 }
 
 void Clipboard::Finish(bool delivered) {
+  Dismiss();
   const auto failed = sending_ ? InsertResult::kUncertain : InsertResult::kNotSent;
   sending_ = false;
   check_ = {};
-  if (!pending_.empty()) previous_.clear();
+  if (!pending_.empty()) {
+    previous_.clear();
+    snapshot_.reset();
+  }
   pending_.clear();
   if (auto result = std::exchange(reply_, {}))
     result(delivered ? InsertResult::kInserted : failed);
 }
 
 void Clipboard::Transfer(const char* type, guint serial) {
-  if (writers_ >= 4) {
+  if (writers_ >= 4 || (handoff_until_ &&
+                        g_get_monotonic_time() >= handoff_until_)) {
     Complete(bus_, session_, serial, false);
     return;
   }
@@ -251,6 +267,7 @@ void Clipboard::CancelTimer() {
 
 void Clipboard::Restore() {
   CancelTimer();
+  if (copy_) return RestoreKde();
   if (!owned_) {
     served_.clear();
     previous_.clear();

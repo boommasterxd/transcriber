@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../state/dictation_state.dart';
@@ -29,6 +32,35 @@ class _DictationHoldState extends State<DictationHold> {
   GlobalKey _resume = GlobalKey();
   RecordingSlide? _slide;
   bool _right = false;
+  Timer? _repeatWindow;
+  Offset? _release;
+
+  @override
+  void dispose() {
+    _repeatWindow?.cancel();
+    super.dispose();
+  }
+
+  void _down(PointerDownEvent event) {
+    // Stop can become a microphone before a double tap has finished.
+    final previous = _release;
+    if (!widget.state.isActive &&
+        previous != null &&
+        (event.position - previous).distance <= kDoubleTapSlop) {
+      GestureBinding.instance.cancelPointer(event.pointer);
+      return;
+    }
+    if (_slide == null) {
+      _right = event.localPosition.dx < context.size!.width / 2;
+    }
+  }
+
+  void _up(PointerUpEvent event) {
+    if (!widget.state.isActive || _slide != null) return;
+    _release = event.position;
+    _repeatWindow?.cancel();
+    _repeatWindow = Timer(kDoubleTapTimeout, () => _release = null);
+  }
 
   @override
   void didUpdateWidget(DictationHold oldWidget) {
@@ -60,7 +92,7 @@ class _DictationHoldState extends State<DictationHold> {
   }
 
   void _end(VoidCallback? action) {
-    if (_slide == null) return;
+    if (!mounted || _slide == null) return;
     setState(() => _slide = null);
     action?.call();
   }
@@ -70,11 +102,8 @@ class _DictationHoldState extends State<DictationHold> {
     final phase = widget.state.phase;
     final paused = phase == DictationPhase.paused;
     return Listener(
-      onPointerDown: (event) {
-        if (_slide == null) {
-          _right = event.localPosition.dx < context.size!.width / 2;
-        }
-      },
+      onPointerDown: _down,
+      onPointerUp: _up,
       child: RecordHold(
         start: (phase == DictationPhase.ready && widget.start != null) || paused
             ? _start

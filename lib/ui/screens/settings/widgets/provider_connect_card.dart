@@ -12,6 +12,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/toast.dart';
 import '../../../../data/catalog/remote_catalog.dart';
 import '../../../../data/models/remote_provider.dart';
+import '../../../../services/storage/keyring_failure.dart';
 import '../../../../state/connections_controller.dart';
 import '../../../../state/settings_controller.dart';
 import '../../../widgets/motion_transition.dart';
@@ -38,12 +39,14 @@ class ProviderConnectCard extends ConsumerStatefulWidget {
       _ProviderConnectCardState();
 }
 
+enum _Failure { keyring, connection }
+
 class _ProviderConnectCardState extends ConsumerState<ProviderConnectCard> {
   TextEditingController? _keyController;
   String? _loadedKey;
   CredentialTask? _pending;
   Timer? _testFeedback;
-  bool _failed = false;
+  _Failure? _failure;
   bool _expanded = false;
   int _keyLoadGeneration = 0;
 
@@ -61,7 +64,7 @@ class _ProviderConnectCardState extends ConsumerState<ProviderConnectCard> {
     if (oldWidget.provider != widget.provider) {
       _closeEditor(discardDraft: true);
       _pending = null;
-      _failed = false;
+      _failure = null;
       if (_isExpanded) _openEditor();
     } else if ((oldWidget.expanded ?? _expanded) != _isExpanded) {
       _syncEditor();
@@ -86,8 +89,7 @@ class _ProviderConnectCardState extends ConsumerState<ProviderConnectCard> {
 
   void _openEditor() {
     final controller = _keyController ??= TextEditingController();
-    if (controller.text.isEmpty &&
-        ref.read(connectionsControllerProvider)[widget.provider] == true) {
+    if (ref.read(connectionsControllerProvider)[widget.provider] == true) {
       unawaited(_loadStoredKey(controller));
     }
   }
@@ -98,8 +100,8 @@ class _ProviderConnectCardState extends ConsumerState<ProviderConnectCard> {
     final controller = _keyController;
     if (controller != null &&
         (discardDraft ||
-            controller.text.isEmpty ||
-            controller.text == _loadedKey)) {
+            controller.text.trim().isEmpty ||
+            controller.text.trim() == _loadedKey)) {
       _keyController = null;
       // The collapsing field can still use its controller until it unmounts.
       WidgetsBinding.instance.addPostFrameCallback((_) => controller.dispose());
@@ -115,13 +117,23 @@ class _ProviderConnectCardState extends ConsumerState<ProviderConnectCard> {
           .read(connectionsControllerProvider.notifier)
           .apiKey(provider);
       if (!mounted || generation != _keyLoadGeneration) return;
-      if (controller.text.isNotEmpty) return;
-      _loadedKey = key;
-      controller.text = key;
-    } catch (_) {
+      setState(() {
+        _loadedKey = key;
+        if (controller.text.isEmpty) controller.text = key;
+        if (_failure == _Failure.keyring) _failure = null;
+      });
+    } catch (error) {
       if (!mounted || generation != _keyLoadGeneration) return;
-      setState(() => _failed = true);
+      _reportFailure(error);
     }
+  }
+
+  void _reportFailure(Object error) {
+    setState(() {
+      _failure = isKeyringFailure(error)
+          ? _Failure.keyring
+          : _Failure.connection;
+    });
   }
 
   Future<void> _connect() async {
@@ -134,7 +146,8 @@ class _ProviderConnectCardState extends ConsumerState<ProviderConnectCard> {
           .connect(widget.provider, candidate);
       if (!mounted || !identical(_keyController, controller)) return;
       if (controller.text != candidate) return;
-      _loadedKey = candidate;
+      _keyLoadGeneration++;
+      _loadedKey = candidate.trim();
       if (!_isExpanded) {
         _closeEditor();
       } else if (widget.onExpansionChanged != null) {
@@ -149,13 +162,33 @@ class _ProviderConnectCardState extends ConsumerState<ProviderConnectCard> {
     _testFeedback = null;
   }
 
+  // Test always uses the stored credential. A draft is verified by Replace.
+  bool get _canTest =>
+      _loadedKey?.isNotEmpty == true &&
+      _keyController?.text.trim() == _loadedKey;
+
+  void _edited(bool wasTestable) {
+    if (_testFeedback == null && _failure == null && wasTestable == _canTest) {
+      return;
+    }
+    setState(() {
+      _clearTestFeedback();
+      _failure = null;
+    });
+  }
+
   Future<void> _test() => _run(CredentialTask.test, () async {
     final provider = widget.provider;
     final connections = ref.read(connectionsControllerProvider.notifier);
     final revision = connections.catalogRevision(provider);
     final generation = _keyLoadGeneration;
     await connections.test(provider);
-    if (!mounted || generation != _keyLoadGeneration || !_isExpanded) return;
+    if (!mounted ||
+        generation != _keyLoadGeneration ||
+        !_isExpanded ||
+        !_canTest) {
+      return;
+    }
     if (revision != connections.catalogRevision(provider)) return;
     _testFeedback = Timer(const Duration(milliseconds: 1600), () {
       setState(_clearTestFeedback);
@@ -168,18 +201,18 @@ class _ProviderConnectCardState extends ConsumerState<ProviderConnectCard> {
   });
 
   Future<void> _run(CredentialTask task, Future<void> Function() action) async {
-    if (_pending != null) return;
+    if (_pending != null || (task == CredentialTask.test && !_canTest)) return;
     final provider = widget.provider;
     setState(() {
       _pending = task;
       _clearTestFeedback();
-      _failed = false;
+      _failure = null;
     });
     try {
       await action();
-    } catch (_) {
+    } catch (error) {
       if (!mounted || provider != widget.provider) return;
-      setState(() => _failed = true);
+      _reportFailure(error);
     } finally {
       if (mounted && provider == widget.provider) {
         setState(() => _pending = null);
@@ -253,12 +286,13 @@ class _ProviderConnectCardState extends ConsumerState<ProviderConnectCard> {
         _connectionRow(connected, expanded, strings),
         // Keep a local scope when the editor disappears so an unrelated
         // previously focused input cannot reopen its keyboard.
-        FocusScope(child: _credentialArea(connected, expanded)),
+        FocusScope(child: _credentialArea(connected, expanded, strings)),
       ],
     );
   }
 
-  Widget _credentialArea(bool connected, bool expanded) {
+  Widget _credentialArea(bool connected, bool expanded, AppStrings strings) {
+    final canTest = connected && _canTest;
     final child = expanded
         ? Padding(
             padding: PreferenceLayout.padding.copyWith(top: 4),
@@ -269,15 +303,17 @@ class _ProviderConnectCardState extends ConsumerState<ProviderConnectCard> {
                 pending: _pending,
                 connected: connected,
                 testPassed: _testFeedback != null,
-                failed: _failed,
+                error: switch (_failure) {
+                  _Failure.keyring => strings.desktopKeyring,
+                  _Failure.connection => strings.keyCheckFailed,
+                  null => null,
+                },
               ),
               actions: CredentialFormActions(
                 connect: _connect,
-                onEdited: _testFeedback == null
-                    ? null
-                    : () => setState(_clearTestFeedback),
+                onEdited: () => _edited(canTest),
                 showHelp: _showKeyHelp,
-                test: connected ? _test : null,
+                test: canTest ? _test : null,
                 disconnect: connected ? _disconnect : null,
               ),
             ),
@@ -289,16 +325,15 @@ class _ProviderConnectCardState extends ConsumerState<ProviderConnectCard> {
   Widget _connectionRow(bool connected, bool expanded, AppStrings strings) {
     final palette = context.palette;
     final checking = _pending == CredentialTask.connect;
-    final status = checking
-        ? strings.providerChecking
-        : _failed
-        ? strings.providerConnectionFailed
-        : connected
-        ? strings.connected
-        : strings.addKey;
+    final status = switch (_failure) {
+      _Failure.keyring => strings.keyringUnavailable,
+      _Failure.connection => strings.providerConnectionFailed,
+      null when checking => strings.providerChecking,
+      null => connected ? strings.connected : strings.addKey,
+    };
     return Semantics(
       expanded: expanded,
-      liveRegion: checking || _failed,
+      liveRegion: checking || _failure != null,
       child: PreferenceTile(
         onTap: _toggleExpanded,
         leading: ProviderLogo(
@@ -316,7 +351,7 @@ class _ProviderConnectCardState extends ConsumerState<ProviderConnectCard> {
             status,
             style: TextStyle(
               fontSize: 13,
-              color: _failed
+              color: _failure != null
                   ? palette.coralInk
                   : connected
                   ? palette.mintInk

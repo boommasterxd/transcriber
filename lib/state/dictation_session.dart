@@ -3,6 +3,22 @@ part of 'dictation_controller.dart';
 enum _SessionEnd { committed, failed, discarded }
 
 extension _DictationSession on DictationController {
+  void _queueEditorTransition(KeyboardEditorState editor) {
+    if (_disposed) return;
+    final previous = _reportedEditor ?? _editor;
+    // Invalidate gestures and delivery before cleanup. Even a hide and return
+    // to the same field can occur between two Flutter frames.
+    _reportedEditor = editor;
+    if (previous?.sessionId != editor.sessionId ||
+        !editor.visible ||
+        !editor.supported) {
+      _editorChanges.value++;
+    }
+    final transition = _editorTransitions.then((_) => _applyEditor(editor));
+    _editorTransitions = transition.onError((_, _) {});
+    unawaited(_editorTransitions);
+  }
+
   void _startSessionLimits(String sessionId, int generation, int sampleRate) {
     _remainingPcmBytes = LiveTranscriptionLimits.maximumPcmBytes(sampleRate);
     _sessionDeadline = Timer(

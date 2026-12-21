@@ -7,6 +7,7 @@
 #include "editor.h"
 #include "editor_window.h"
 #include "field_identifier.h"
+#include "pill_click.h"
 
 namespace {
 struct Fields {
@@ -356,6 +357,9 @@ void TestClipboardSelection() {
   g_assert_true(plan.has_value());
   const paste::Targets expected = {"image/png", paste::kText, "text/html"};
   g_assert_true(*plan == expected);
+  const auto x11 = paste::Plan(picture, G_N_ELEMENTS(picture), "UTF8_STRING");
+  const paste::Targets original = {"image/png", "UTF8_STRING", "text/html"};
+  g_assert_true(x11.has_value() && *x11 == original);
   const std::string binary(paste::kLimit + 1, '\0');
   g_assert_true(paste::Valid("image/png", binary));
   g_assert_false(paste::Valid(paste::kText, binary));
@@ -390,6 +394,17 @@ void WaitForPublishedWindow(GSubprocess* child) {
   g_error("Test editor did not publish its active window");
 }
 
+void TestPillClick() {
+  using namespace std::chrono_literals;
+  PillClick click;
+  const auto now = std::chrono::steady_clock::now();
+  g_assert_true(click.Accept(true, 400ms, now));
+  g_assert_true(click.Accept(false, 400ms, now + 50ms));
+  g_assert_false(click.Accept(true, 400ms, now + 100ms));
+  g_assert_false(click.Accept(true, 400ms, now + 449ms));
+  g_assert_true(click.Accept(true, 400ms, now + 450ms));
+}
+
 void RunCase(const char* executable, const char* mode,
              void (*check)(GSubprocess*)) {
   const auto flags = static_cast<GSubprocessFlags>(
@@ -410,6 +425,7 @@ int main(int argc, char** argv) {
   if (argc == 2) {
     RunTarget(argv[1]);
   } else {
+    TestPillClick();
     for (const auto* id : {"loginOtp", "auth-2fa", "one_time_code",
                            "verificationCode", "mfa", "password",
                            "login2OTP", "user3pin", "loginOtP", "auth_code",

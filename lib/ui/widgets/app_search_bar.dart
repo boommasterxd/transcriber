@@ -90,6 +90,22 @@ class _SearchInputState extends State<_SearchInput> {
         selection: TextSelection.collapsed(offset: widget.query.length),
       );
     }
+    if (widget.query.isEmpty) _returnToSearch();
+  }
+
+  void _returnToSearch() {
+    _focus.requestFocus();
+    // On short screens the empty-state action can be a full viewport below
+    // the still-focused input. Wait for the results to lay out first.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || widget.query.isNotEmpty) return;
+      Scrollable.ensureVisible(
+        context,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+        duration: AppTheme.motion(context, AppMotion.pageExit),
+        curve: AppMotion.travel,
+      );
+    });
   }
 
   @override

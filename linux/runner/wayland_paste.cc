@@ -6,6 +6,8 @@
 #include <utility>
 
 #include "channel_values.h"
+#include "wayland_copy.h"
+#include "wayland_desktop.h"
 
 namespace paste {
 namespace {
@@ -28,8 +30,21 @@ void Answer(FlMethodCall* call, bool allowed) {
 }
 }  // namespace
 
-WaylandPaste::WaylandPaste(Lost lost, Renew renew)
-    : lost_(std::move(lost)), renew_(std::move(renew)) {}
+WaylandPaste::WaylandPaste(Lost lost, Renew renew, Clipboard::Prompt prompt)
+    : lost_(std::move(lost)),
+      renew_(std::move(renew)),
+      prompt_(std::move(prompt)),
+      copy_(IsKdeWayland() ? std::make_shared<WaylandCopy>() : nullptr) {}
+
+void WaylandPaste::Decide(bool replace) {
+  auto board = clipboard_;
+  if (board) board->Decide(replace);
+}
+
+void WaylandPaste::CancelPending() {
+  if (pending_) return Close();
+  if (Asking()) Decide(false);
+}
 
 void WaylandPaste::Remember(const std::string& token) {
   if (!Opening() && !Active() && ValidToken(token))
@@ -44,13 +59,13 @@ void WaylandPaste::Forget() {
 WaylandPaste::~WaylandPaste() { Close(); }
 
 const char* WaylandPaste::Unavailable() const {
-  if (!token_.empty()) return nullptr;
-  return Active() ? clipboard_->Unavailable() : "pasteRequired";
+  if (Active()) return clipboard_->Unavailable();
+  return token_.empty() ? "pasteRequired" : nullptr;
 }
 
 void WaylandPaste::Inspect(GtkWindow* parent) {
   auto board = clipboard_;
-  if (board) board->Inspect(parent);
+  if (Active()) board->Inspect(parent);
 }
 
 void WaylandPaste::Request(GtkWindow* parent, FlMethodCall* call) {
@@ -268,9 +283,7 @@ void WaylandPaste::Response(GVariant* options) {
   }
   if (step_ == Step::kDevices) {
     keyboard_ = std::make_shared<Keyboard>();
-    clipboard_ = std::make_shared<Clipboard>(bus_, session_, keyboard_);
-    if (parent_) Inspect(parent_);
-    if (!Opening()) return;
+    clipboard_ = std::make_shared<Clipboard>(bus_, session_, keyboard_, copy_, prompt_);
     return Ask(Step::kClipboard);
   }
   Confirm(options);
@@ -325,7 +338,9 @@ void WaylandPaste::KeyboardReady() {
 
 void WaylandPaste::Paste(const char* text, gint64 since, Clipboard::Check check,
                          Clipboard::Reply reply) {
-  if (Opening() || !Ready()) return reply(InsertResult::kNotSent);
+  // A retiring session is still serving the previous clipboard. Never
+  // interpret a late ownership signal as permission for another Ctrl+V.
+  if (Opening() || idle_ || !Ready()) return reply(InsertResult::kNotSent);
   if (Active()) {
     auto board = clipboard_;
     board->Paste(text, since, std::move(check), std::move(reply));
@@ -409,11 +424,11 @@ void WaylandPaste::Close() {
   if (idle_) g_source_remove(idle_);
   idle_ = 0;
   ++serial_;
+  clipboard_.reset();
+  keyboard_.reset();
   Settle(false);
   if (notify) lost_();
   if (!bus_) return;
-  clipboard_.reset();
-  keyboard_.reset();
   if (watch_) g_bus_unwatch_name(watch_);
   watch_ = 0;
   for (auto id : {response_, closed_, clips_})

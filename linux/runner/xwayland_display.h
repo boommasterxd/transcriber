@@ -31,8 +31,8 @@ inline GdkDisplay* Open(const char* name) {
 }
 }  // namespace xwayland
 
-// Share one secondary connection for the popup and, on desktops omitting
-// the initial portal offer, the list of clipboard formats. Never take focus.
+// Share one secondary connection for the popup, X11 frame attribution and
+// clipboard formats when the portal omits its initial offer. Never take focus.
 inline GdkDisplay* XWaylandDisplay() {
   const char* name = g_getenv("DISPLAY");
   if (!name || !*name) return nullptr;

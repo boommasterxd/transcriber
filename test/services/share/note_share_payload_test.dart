@@ -32,12 +32,14 @@ void main() {
     ));
     expect(noteShareText(note, strings), r'''**Entwurf**
 
-**KI-Kernpunkte**
+**KI-Zusammenfassung**
+
+**Kernpunkte**
 
 1. !\[Bild\](https://example.invalid/bild)
 2. \<img src=x\>
 
-**KI-To-dos**
+**To-Dos**
 
 - [ ] Plan prüfen
 

@@ -5,9 +5,9 @@
 
 ## Context
 
-Local Whisper and Gemma integrations added model downloads, native engines, FFmpeg conversion, Android foreground services, large binaries, and operational complexity while producing weaker transcription results. SharedPreferences stored large untyped settings and note payloads without transactions or schema migrations.
+Local speech and summary engines added model downloads, native libraries, FFmpeg conversion, Android foreground services, large binaries, and operational complexity while producing weaker transcription results. SharedPreferences stored large untyped settings and note payloads without transactions or schema migrations.
 
-The application requires personal OpenAI and Gemini keys, independent providers for transcription and summary, durable notes, and safe migration of existing user data.
+The application requires personal API keys for OpenAI or Google Gemini, independent providers for transcription and summary, durable notes, and safe migration of existing user data.
 
 ## Decision
 

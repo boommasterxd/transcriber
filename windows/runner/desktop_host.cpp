@@ -27,7 +27,9 @@ DesktopHost::DesktopHost(HWND window, flutter::BinaryMessenger* messenger,
       overlay_([this](const std::string& action) { Activate(action); }),
       share_(window),
       keys_(window, [this](const std::string& action, int millis) {
-        Activate(action, millis);
+        if (!capture_.Captures(action, GetForegroundWindow() == window_))
+          return Activate(action, millis);
+        if (action != "release") Event("capturedShortcut", Value(action));
       }),
       tray_(window) {
   if (files_.size() == 1 && files_.front() == "--autostart") {
@@ -71,6 +73,9 @@ void DesktopHost::Activate(const std::string& action, int elapsed) {
       Event(action);
     return;
   }
+  if (action == "click" &&
+      !pill_click_.Accept(!dictating_ && !waiting_,
+                          std::chrono::milliseconds(GetDoubleClickTime()))) return;
   if (action == "press" || action == "click") {
     if (dictating_) return Event("finish");
     if (waiting_) return Event("insert");
@@ -239,6 +244,8 @@ void DesktopHost::CallWindow(const std::string& method, const Value* input,
     Configure(*args);
   } else if (method == "present" && args) {
     Present(*args);
+  } else if (method == "captureShortcuts") {
+    capture_.SetEditing(Read<bool>(input));
   } else if (method == "shareText" && args) {
     const bool shown =
         share_.Show(Wide(Text(*args, "text")), Wide(Text(*args, "title")));

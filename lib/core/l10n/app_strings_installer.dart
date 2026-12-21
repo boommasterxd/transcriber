@@ -8,11 +8,11 @@ extension InstallerLabels on AppStrings {
   String get installerOptions => 'Installation';
   String get installerDone => isDe ? 'Abschluss' : 'Finish';
   String get installerIntro => isDe
-      ? 'Erstelle Transkripte aus Aufnahmen und Audiodateien oder diktiere direkt in andere Apps.'
-      : 'Turn recordings and audio files into notes, or dictate directly into other apps.';
+      ? 'Nimm Audio auf, transkribiere Dateien oder diktiere in andere Apps.'
+      : 'Record audio, transcribe files or dictate in other apps.';
   String get installerKey => isDe
-      ? 'Zum Transkribieren brauchst du Internet und einen eigenen API-Schlüssel für OpenAI oder Google Gemini. Es können Kosten entstehen.'
-      : 'Transcription needs an internet connection and your own OpenAI or Google Gemini API key. Charges may apply.';
+      ? 'Du brauchst Internet und einen API-Schlüssel für OpenAI oder Google Gemini. Der Anbieter kann Gebühren berechnen.'
+      : 'You need internet access and an OpenAI or Google Gemini API key. Your provider may charge for use.';
   String get installerAccept =>
       isDe ? 'Akzeptieren und weiter' : 'Agree and continue';
   String get installerLocation =>
@@ -21,11 +21,11 @@ extension InstallerLabels on AppStrings {
   String get installerShortcut =>
       isDe ? 'Desktop-Verknüpfung erstellen' : 'Create a desktop shortcut';
   String get installerUser => isDe
-      ? 'Transcriber wird für dein Windows-Konto installiert. Du findest die App im Startmenü.'
+      ? 'Die App erscheint im Startmenü deines Windows-Kontos.'
       : 'Transcriber will appear in the Start menu for your Windows account.';
   String get installerExisting => isDe
-      ? 'Das Update behält deinen Installationsordner und deine Verknüpfungen bei.'
-      : 'This update keeps your installation folder and shortcuts.';
+      ? 'Installationsordner und Verknüpfungen bleiben erhalten.'
+      : 'The update keeps your installation folder and shortcuts.';
   String get installerChecking =>
       isDe ? 'Ordner wird geprüft …' : 'Checking folder…';
   String get installerCopying =>

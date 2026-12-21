@@ -2,8 +2,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/fade_edges.dart';
+import '../../../core/platform.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_theme.dart';
+import '../../../core/toast.dart';
 import '../../../data/models/app_settings.dart';
 import '../../../data/models/transcript_note.dart';
 import '../../../services/processing/processing_profile.dart';
@@ -103,6 +105,10 @@ class _ShareSheetContentState extends ConsumerState<ShareSheetContent>
       if (mounted) setState(() => _saving = false);
     }
     if (!mounted) return;
+    // A desktop preview can close over filtered results or Settings.
+    if (isDesktop && processingController.hasSaved(widget.audio)) {
+      showAppToast(ref.read(stringsProvider).shareSaved);
+    }
     await _finish();
   }
 

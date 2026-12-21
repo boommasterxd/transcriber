@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart' show precisionErrorTolerance;
 import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
@@ -14,11 +16,13 @@ class TranscriptRows extends StatefulWidget {
     super.key,
     required this.lines,
     this.heading,
+    this.keepPosition = false,
     this.onInteraction,
   });
 
   final List<TranscriptLine> lines;
   final String? heading;
+  final bool keepPosition;
   final VoidCallback? onInteraction;
 
   @override
@@ -67,7 +71,12 @@ class _TranscriptRowsState extends State<TranscriptRows> {
             ),
           ),
         ),
-        _ReadingAnchor(child: _paragraphs(context)),
+        _ReadingAnchor(
+          position: widget.keepPosition
+              ? Scrollable.maybeOf(context)?.position
+              : null,
+          child: _paragraphs(context),
+        ),
       ],
     );
   }
@@ -106,14 +115,25 @@ class _TranscriptRowsState extends State<TranscriptRows> {
 /// summary control changes height. Correct the viewport during layout, before
 /// the frame is painted, without cancelling a drag or a fling.
 class _ReadingAnchor extends SingleChildRenderObjectWidget {
-  const _ReadingAnchor({required super.child});
+  const _ReadingAnchor({required this.position, required super.child});
+
+  final ScrollPosition? position;
 
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _AnchoredParagraphs();
+      _AnchoredParagraphs()..position = position;
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _AnchoredParagraphs renderObject,
+  ) {
+    renderObject.position = position;
+  }
 }
 
 class _AnchoredParagraphs extends RenderProxySliver {
+  ScrollPosition? position;
   double? _previousExtent;
   bool _reading = false;
 
@@ -122,8 +142,15 @@ class _AnchoredParagraphs extends RenderProxySliver {
     final extent = constraints.precedingScrollExtent;
     final delta = extent - (_previousExtent ?? extent);
     _previousExtent = extent;
-    if (_reading && delta.abs() > precisionErrorTolerance) {
-      geometry = SliverGeometry(scrollOffsetCorrection: delta);
+    // The title or player may still be visible while the first paragraph is
+    // being read. Its own sliver then sees zero, even halfway down the page.
+    final pixels = position?.pixels;
+    final correction = pixels == null
+        ? delta
+        : math.max(delta, -math.max(0.0, pixels));
+    if ((_reading || pixels != null) &&
+        correction.abs() > precisionErrorTolerance) {
+      geometry = SliverGeometry(scrollOffsetCorrection: correction);
       return;
     }
     _reading = constraints.scrollOffset > 0;

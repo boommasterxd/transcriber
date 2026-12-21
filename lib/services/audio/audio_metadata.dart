@@ -5,7 +5,6 @@ import 'package:flutter/services.dart';
 
 import '../../core/platform.dart';
 import 'detail_audio_playback.dart';
-import 'recording_limits.dart';
 import 'wave_header.dart';
 
 /// Probes the duration of an audio file without playing it.
@@ -45,8 +44,8 @@ class AudioMetadata {
     try {
       final handle = await file.open();
       try {
-        final header = await handle.read(RecordingLimits.headerBytes);
-        return waveDuration(header, await handle.length());
+        final prefix = await handle.read(waveProbeBytes);
+        return pcmWaveInfo(prefix, await handle.length())?.duration;
       } finally {
         await handle.close();
       }

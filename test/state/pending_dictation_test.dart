@@ -11,10 +11,12 @@ void main() {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   final writes = <Object?>[];
   late Completer<String> target;
+  late String commitReply;
 
   PendingDictation createDraft() {
     writes.clear();
     target = Completer<String>();
+    commitReply = 'inserted';
     messenger.setMockMethodCallHandler(DesktopHost.channel, (call) async {
       if (call.method == 'end') return null;
       if (call.method == 'prepare') {
@@ -23,7 +25,7 @@ void main() {
       }
       expect(call.method, 'commit');
       writes.add(call.arguments);
-      return 'inserted';
+      return commitReply;
     });
     late PendingDictation pending;
     pending = PendingDictation('final', () {}, () => pending.dispose());
@@ -59,6 +61,25 @@ void main() {
     target.complete('late');
     expect(await confirming, isNull);
     expect(writes, isEmpty);
+  });
+
+  test('only confirmed clipboard refusals keep the draft available', () async {
+    final pending = createDraft();
+    const refusals = ['pasteInspect', 'pasteRich'];
+    for (final reason in refusals) {
+      commitReply = reason;
+      target.complete('field');
+      expect(await pending.confirm(clipboard: true), InsertionResult.notSent);
+      expect(pending.notice, reason);
+      target = Completer<String>();
+    }
+    expect(writes, hasLength(refusals.length));
+    commitReply = 'unknown';
+    target.complete('field');
+    expect(await pending.confirm(clipboard: true), InsertionResult.uncertain);
+    expect(pending.notice, isNull);
+    expect(await pending.confirm(clipboard: true), isNull);
+    expect(writes, hasLength(refusals.length + 1));
   });
 
   testWidgets('a stale draft cannot be sent after expiry', (tester) async {

@@ -18,25 +18,16 @@ Built-in Kotlin and the Android DSL are configured independently. `android.newDs
 
 ## Provider Defaults
 
-Transcription and summarization are independent settings.
+Transcription, summarization and optional AI editing can use different providers and models. The [provider catalog](../lib/data/catalog/remote_catalog.dart) defines the defaults for each task. New installs start with Google Gemini for speech and summaries. Upgrades preserve saved choices.
 
-New installations default to Google Gemini for both stages. Existing provider and model choices are preserved.
+The Android keyboard and the Android and desktop pills use the same speech selection as recordings and imports. The [dictation plan](../lib/data/catalog/dictation_plan.dart) combines the [built-in routes](../lib/data/catalog/dictation_mode.dart) with observed support. Built-in routes work without refreshing the catalog.
 
-| Stage | OpenAI default | Google Gemini default |
+| Supported route | When audio is sent | Mono PCM16 |
 |---|---|---|
-| Transcription | `gpt-transcribe` | `gemini-transcribe-1` |
-| Summary | `gpt-6-luna` | `gemini-helium` |
-| Optional AI editing | `gpt-6-luna` | `gemini-4-hydrogen` |
-
-The keyboard and optional Android 13+ pill use the saved provider, language and key. The picker, setup screens and both dictation surfaces share a plan for the next session. These documented defaults remain available without a catalog refresh.
-
-| Selected model | Preferred dictation transport | Mono PCM16 |
-|---|---|---|
-| OpenAI `gpt-transcribe` | Continuous `gpt-live-transcribe`, then manual turns on the original model if explicitly rejected | 24 kHz |
-| Google `gemini-transcribe-1` | Continuous `gemini-transcribe-live-1` | 16 kHz |
-| Google `gemini-3.5-transcribe` | Continuous `gemini-3.5-transcribe-live` | 16 kHz |
-| OpenAI `whisper-1`, `gpt-4o-transcribe`, `gpt-4o-mini-transcribe` and its `2025-12-15` snapshot | Realtime audio with manual turns | 24 kHz |
-| File-only route | One in-memory WAV upload after stop or expiry | 16 kHz |
+| OpenAI continuous | Live, with manual turns on the original model after an explicit protocol refusal | 24 kHz |
+| OpenAI manual turns | Live, with explicit phrase boundaries | 24 kHz |
+| Google Gemini continuous | Live, using a compatible streaming endpoint | 16 kHz |
+| File only | One in-memory WAV upload after stop or expiry | 16 kHz |
 
 The shared picker requires file transcription for recordings and imports. Live-only endpoints stay out of it. [Gemini models](https://aistudio.google.com/api-reference/models) may advertise `bidiGenerateContent`, a base ID and a version. The app considers exact listed siblings across pages and unambiguous aliases with matching base and version. [OpenAI models](https://developers.openai.com/api/reference/resources/models/methods/list) provide IDs and creation metadata without a transcription capability matrix. The app matches distinct live or realtime tokens against a listed speech model, preserving generation and snapshot suffixes. It never constructs a new remote ID or chooses a different provider. A new endpoint, codec, unrecognizable model family or transcript event format may need an app update.
 
@@ -46,7 +37,7 @@ Once a route works, later dictations with the same configuration open the actual
 
 If a previously working alias returns `model_not_found`, refresh the model list in the picker. This error can also indicate restricted access, so the app preserves the previous result until it receives updated model information or an explicit refusal.
 
-[OpenAI Realtime](https://developers.openai.com/api/docs/guides/realtime-transcription) uses transcription sessions, manual commits and per-item deltas. A prompt can guide spelling and style on supported models but cannot guarantee edits. [Gemini Live Transcribe](https://aistudio.google.com/docs/live-api/live-transcribe) distinguishes interim drafts, verbatim turns and cumulative SMART revisions. Setup, partials, pre-commit updates, confirmed text and changes to prior wording are separate observations. Only actual dictation can establish the latter four. A connection alone cannot prove the timing or quality of model corrections.
+[OpenAI Realtime](https://developers.openai.com/api/docs/guides/realtime-transcription) uses transcription sessions, manual commits and per-item deltas. A prompt can guide spelling and style on supported models but cannot guarantee edits. [The Gemini streaming API](https://aistudio.google.com/docs/live-api/live-transcribe) distinguishes interim drafts, verbatim turns and cumulative SMART revisions. Setup, partials, pre-commit updates, confirmed text and changes to prior wording are separate observations. Only actual dictation can establish the latter four. A connection alone cannot prove the timing or quality of model corrections.
 
 The UI prefers a usable Gemini `displayName` from a loaded catalog. Without a catalog, including in the keyboard engine, readable names are derived locally. OpenAI returns no display label. Model names occupy one line. Long-press a picker name to see the full name and exact ID. File model IDs stay unchanged in storage and file requests.
 
@@ -80,12 +71,12 @@ On new setups, live recording starts automatically with supported models. Setup 
 
 [Text formatting](using-transcriber.md#format-transcripts-and-dictation) is shared by recordings, imports, shares and dictation. A missing or unknown `format` selects **Default**. The other values are `structured` and `markdown`. Changing this value leaves the cleanup modes, editor approval and existing live restrictions intact. Compatible speech models receive the style in their existing prompt. With AI editing, only the editor receives it. Dedicated Gemini speech endpoints keep their existing configuration. Local formatting also works without model instructions.
 
-- [GPT Transcribe](https://developers.openai.com/api/docs/guides/speech-to-text) takes repeated `keywords[]` fields. Corresponding realtime sessions take a `keywords` array. GPT-4o transcription uses a prompt, except for diarization. Whisper gets a subset bounded to 220 UTF-8 bytes.
-- [Gemini Transcribe](https://aistudio.google.com/docs/transcribe) uses `custom_vocabulary`. [Gemini Live](https://aistudio.google.com/docs/live-api/live-transcribe) uses `customVocabulary`. General audio models receive spelling hints in the transcription instruction.
+- [OpenAI speech endpoints](https://developers.openai.com/api/docs/guides/speech-to-text) accept different hint formats. Keyword-based routes use repeated `keywords[]` fields for files and a `keywords` array in realtime. [Prompt-based routes](../lib/services/remote/transcription_prompt.dart) can limit hints to 220 UTF-8 bytes. Speaker identification can exclude prompts.
+- Dedicated Gemini speech endpoints use `custom_vocabulary` for [files](https://aistudio.google.com/docs/transcribe) and `customVocabulary` for [streaming](https://aistudio.google.com/docs/live-api/live-transcribe). General audio models receive spelling hints in the transcription instruction.
 - **Off** skips cleanup. The model may still add punctuation or omit words. Your formatting choice still applies.
 - [**Auto**](using-transcriber.md#choose-how-to-clean-up-speech) makes no separate editing request. Supported OpenAI transcription models receive a style hint. General Gemini and OpenAI audio chat models receive instructions with the audio. Models without cleanup support keep their normal output. Transcriber does not filter filler words locally.
-- For Gemini Transcribe, **Auto** and **AI editing** use `SMART` across the Android keyboard, both pills, app recordings, imported and shared audio. Only **Off** uses `VERBATIM`. Live SMART finals replace the active draft, including earlier spoken corrections.
-- **AI editing** additionally sends confirmed text to the selected editor. Gemini Live dictation waits for the last confirmed draft at stop. Other live models can send confirmed phrases in batches. Long inputs can require multiple requests. It initially offers the editing default for the transcription provider. The app preserves any previously confirmed editing model. Changing the summary model does not change the editor. All channels with AI editing enabled share one editing model. The picker uses the same connected providers and text catalog as summaries. Legacy approvals remain restricted to their original transcription provider. If the selected provider has no key, the app keeps the original transcript instead of switching providers.
+- On Gemini routes with selectable recognition modes, **Auto** and **AI editing** use `SMART` across the Android keyboard, both pills, app recordings, imported and shared audio. Only **Off** uses `VERBATIM`. Live SMART finals replace the active draft, including earlier spoken corrections.
+- **AI editing** additionally sends confirmed text to the selected editor. Dictation with cumulative revisions waits for the last confirmed draft at stop. Other live models can send confirmed phrases in batches. Long inputs can require multiple requests. It initially offers the editing default for the transcription provider. The app preserves any previously confirmed editing model. Changing the summary model does not change the editor. All channels with AI editing enabled share one editing model. The picker uses the same connected providers and text catalog as summaries. Legacy approvals remain restricted to their original transcription provider. If the selected provider has no key, the app keeps the original transcript instead of switching providers.
 
 ## Personal API Keys
 
@@ -107,7 +98,7 @@ Drift with SQLite is the active persistence layer. Local tip preferences use `ho
 
 Desktop preferences use the local key `desktop.actions.v1` for two optional shortcuts, idle visibility, background behavior and clipboard fallback. New setups propose Ctrl+Shift+D for dictation and keep running on close. The show/hide shortcut is initially empty. Existing installations retain their choices. The separate Wayland paste permission starts off. A supported desktop can issue a restoration token for later paste sessions. The operating system can store its own shortcut grants. API keys stay in the platform secure store. All platforms bundle Geist Sans (400, 500, 600 and 700) from the upstream `geist` 1.10.0 package under the [SIL Open Font License](../assets/fonts/geist/LICENSE.txt).
 
-On Linux, [Start at login](desktop.md#start-at-login) is stored separately as `$XDG_CONFIG_HOME/autostart/com.transcriber.app.desktop`. With the default configuration directory this is `~/.config/autostart/com.transcriber.app.desktop`. Setup reads the entry, proposes starting at login and applies the selection only after **Done**. Settings read and change the entry directly. An entry pointing to another installation requires an explicit update.
+On Linux, [Start in the background at login](desktop.md#start-at-login) is stored separately as `$XDG_CONFIG_HOME/autostart/com.transcriber.app.desktop`. With the default configuration directory this is `~/.config/autostart/com.transcriber.app.desktop`. Setup reads the entry, proposes starting at login and applies the selection only after **Done**. Settings read and change the entry directly. An entry pointing to another installation requires an explicit update.
 
 The database file contains transcript content and may contain personal information. API keys are explicitly excluded.
 
@@ -127,7 +118,7 @@ Tags must be numeric `vMAJOR.MINOR.PATCH` releases. Drafts and prereleases are i
 
 In-app recording uses mono 16 kHz PCM16 WAV. Android native capture and the desktop streaming writer check the selected batch model's configured upload budget before each write, independent of Flutter timers. It reserves the 44-byte WAV header and rounds the recording budget down to complete seconds. The limit is 3,276 seconds for Gemini, 781 seconds for OpenAI Audio Transcriptions, and 655 seconds for OpenAI inline audio. The UI shows the limit and retains the finished file for explicit processing or discard. Paused time adds no audio.
 
-Imported and shared files accept FLAC, MP3, MP4, MPEG, MPGA, M4A, OGG/Opus, WAV, and WebM. WhatsApp Opus files keep their original bytes and extension. Gemini receives `audio/opus`; OpenAI's transcription endpoint receives the same bytes with the supported OGG filename and MIME metadata. No FFmpeg conversion is performed.
+Imported and shared files accept FLAC, MP3, MP4, MPEG, MPGA, M4A, OGG/Opus, WAV, and WebM. Shared Opus files keep their original bytes and extension. Gemini receives `audio/opus`. OpenAI's transcription endpoint receives the same bytes with the supported OGG filename and MIME metadata. No FFmpeg conversion is performed.
 
 The application applies separate import and transcription limits. One MiB is 1,048,576 bytes. Empty audio files are rejected.
 
@@ -135,10 +126,12 @@ The application applies separate import and transcription limits. One MiB is 1,0
 |---|---:|---|
 | Import, desktop open and Android share/open-file input | 100 MiB (104,857,600 bytes) | The app-owned working copy, before provider-specific validation. |
 | Gemini batch transcription | 100 MiB (104,857,600 bytes) | Up to 4 MiB after any lossless compression goes directly into the transcription request. Larger inputs use Gemini Files. |
-| OpenAI file transcription | 25 MB (25,000,000 bytes) | OpenAI Audio Transcriptions requests. |
+| OpenAI file transcription | 25 MB (25,000,000 bytes) | The [file sent to OpenAI](https://developers.openai.com/api/docs/guides/speech-to-text) after any lossless compression. |
 | OpenAI inline audio | 20 MiB (20,971,520 bytes) | Chat Completions audio input. |
 
-A file can pass import validation and still exceed the selected endpoint's limits. For native Gemini Transcribe models, the app also requires a known positive audio duration of at most one hour before uploading. Provider acceptance can still depend on format, model access, and quota. The [upload byte caps](../lib/services/remote/remote_audio_limits.dart) are shared by recording and provider validation. Import validation belongs to [AudioCacheManager](../lib/services/storage/audio_cache_manager.dart).
+An imported or shared WAV over 25 MB can fit OpenAI file transcription if [lossless compression](../lib/services/audio/lossless_wave.dart) brings it within the limit. The recording timer still uses the uncompressed WAV size because the final compression ratio depends on the audio.
+
+For dedicated Gemini speech endpoints, the app also requires a known positive audio duration of at most one hour before uploading. Provider acceptance can still depend on format, model access, and quota. Recording and provider validation share the [upload byte caps](../lib/services/remote/remote_audio_limits.dart). [AudioCacheManager](../lib/services/storage/audio_cache_manager.dart) validates imports.
 
 Temporary imports, shares and recordings share a 512 MiB reservation budget and are eligible for expiration after 24 hours when unprotected. See the [audio lifecycle](cache-lifecycle.md#limits) for leases, eviction and retention staging.
 

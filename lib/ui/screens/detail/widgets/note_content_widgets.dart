@@ -26,33 +26,29 @@ class NoteOverview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ai = note.hasAiGeneratedSummary;
+    final heading = ai
+        ? strings.aiGeneratedSummary
+        : strings.unknownSummaryOrigin;
     final todos = note.todos;
     final gap = SliverToBoxAdapter(child: SizedBox(height: AppTheme.cardGap));
     final sections = <Widget>[
-      if (note.gist.isNotEmpty) ...[
-        NoteSummary(
-          label: ai ? strings.aiGeneratedSummary : strings.unknownSummaryOrigin,
-          text: note.gist,
-          generated: ai,
-        ),
+      if (note.gist.trim().isNotEmpty) ...[
+        NoteSummary(label: heading, text: note.gist, generated: ai),
         if (note.points.isNotEmpty || todos.isNotEmpty) gap,
-      ],
+      ] else if (note.hasOverview)
+        NoteHeading(heading),
       if (note.points.isNotEmpty) ...[
         SurfaceCard.sliver(
           context,
           slivers: [
-            NoteHeading(ai ? strings.aiGeneratedPoints : strings.shPoints),
+            NoteHeading(strings.shPoints),
             NoteKeyPoints(points: note.points),
           ],
         ),
         if (todos.isNotEmpty) gap,
       ],
       if (todos.isNotEmpty)
-        NoteTodos(
-          label: ai ? strings.aiGeneratedActions : strings.shActions,
-          todos: todos,
-          onToggle: onToggle,
-        ),
+        NoteTodos(label: strings.shActions, todos: todos, onToggle: onToggle),
     ];
     return SliverFadeTransition(
       opacity: opacity,

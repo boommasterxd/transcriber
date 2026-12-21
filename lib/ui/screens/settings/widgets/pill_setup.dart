@@ -158,7 +158,7 @@ class _PillSetupState extends State<PillSetup> {
     }
     if (!mounted) return;
     showAppToast(
-      saved ? widget.strings.pillMoved : widget.strings.permissionChangeFailed,
+      saved ? widget.strings.pillMoved : widget.strings.pillMoveFailed,
       isError: !saved,
       messenger: ScaffoldMessenger.of(context),
     );

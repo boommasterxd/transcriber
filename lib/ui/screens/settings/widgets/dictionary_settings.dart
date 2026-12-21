@@ -86,7 +86,7 @@ class _DictionarySettingsState extends ConsumerState<DictionarySettings> {
                       action: StateAction(
                         label: s.clearFilter,
                         icon: AppIcons.delete,
-                        onPressed: _closeTool,
+                        onPressed: () => _searchFor(''),
                       ),
                     ),
                   )
@@ -199,6 +199,12 @@ class _DictionarySettingsState extends ConsumerState<DictionarySettings> {
 
   void _closeTool() => _showTool(_Tool.browse);
 
+  void _searchFor(String query) {
+    // The outgoing search field can still deliver a debounced edit.
+    if (_tool.value != _Tool.search) return;
+    setState(() => _query = query);
+  }
+
   void _showTool(_Tool tool) {
     FocusScope.of(context).unfocus();
     _tool.value = tool;
@@ -226,7 +232,7 @@ class _DictionarySettingsState extends ConsumerState<DictionarySettings> {
     child: AppSearchBar(
       hint: s.wordSearch,
       query: _query,
-      onChanged: (query) => setState(() => _query = query),
+      onChanged: _searchFor,
       onToggle: _closeTool,
     ),
   );
