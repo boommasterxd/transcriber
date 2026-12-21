@@ -13,13 +13,21 @@ String pillPreview(String text, int draftLength) {
   return visible.trim().replaceAll(_spaces, ' ');
 }
 
-// An interim turn can contain a free-standing brace that disappears on
-// revision. Never rewrite a confirmed prefix or guess at structured text.
+// Pauses can produce several standalone {} tokens before punctuation arrives.
+// Only filter the draft, even when the confirmed prefix also contains braces.
 String _draftPreview(String tail, int draftLength) {
-  final first = tail.indexOf(_brace);
-  if (first < 0 || first < tail.length - draftLength) return tail;
-  final end = first + (tail.startsWith('{}', first) ? 2 : 1);
-  if (tail.indexOf(_brace, end) >= 0) return tail;
+  final start = (tail.length - draftLength).clamp(0, tail.length);
+  final first = tail.indexOf(_brace, start);
+  if (first < 0) return tail;
+  if (tail.contains('{}', first)) {
+    final draft = tail.substring(start).replaceAll(_emptyPair, ' ');
+    return tail.substring(0, start) + draft;
+  }
+  // Only hide a lone unmatched brace. Keep structured expressions intact.
+  final end = first + 1;
+  if (tail.indexOf(_brace) != first || tail.indexOf(_brace, end) >= 0) {
+    return tail;
+  }
   // A closing brace at the start of a turn joins the previous word
   // without a space. Preserve a separator when removing that token.
   final boundary = first == tail.length - draftLength;
@@ -31,4 +39,5 @@ String _draftPreview(String tail, int draftLength) {
 }
 
 final _brace = RegExp(r'[{}]');
+final _emptyPair = RegExp(r'(?:^|\s)\{\}(?=\s|$)');
 final _spaces = RegExp(r'\s+');

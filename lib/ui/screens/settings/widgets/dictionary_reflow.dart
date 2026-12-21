@@ -86,8 +86,9 @@ class _TermBox extends RenderProxyBox {
       _snapshot = flow._previous;
       final old = flow._previous[word];
       _start = old == null ? Offset.zero : old - position;
-      // Avoid flying diagonally across other labels at a line break.
-      _wrapped = _start.dy.abs() > 1;
+      // Keep intact rows visible as they slide vertically. Only stagger
+      // terms that would otherwise cross other labels diagonally.
+      _wrapped = _start.dy.abs() > 1 && _start.dx.abs() > 1;
       if (_wrapped) _start = Offset(0, _start.dy.sign * 6);
     }
     // Let neighbours clear the destination before a wrapped label appears.

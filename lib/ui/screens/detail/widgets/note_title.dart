@@ -37,7 +37,7 @@ class NoteTitle extends StatelessWidget {
           MotionSwap(
             value: note.title,
             alignment: Alignment.centerLeft,
-            child: NavigationTitle(note.title, singleLine: true),
+            child: NavigationTitle(note.title, middleEllipsis: true),
           ),
         ],
       ],
