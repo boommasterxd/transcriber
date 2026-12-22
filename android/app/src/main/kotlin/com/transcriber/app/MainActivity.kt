@@ -76,9 +76,7 @@ class MainActivity : FlutterActivity() {
         return BoundedAudioImports.createCoordinator(control).also { coordinator ->
             coordinator.start {
                 owner?.let {
-                    ShareAudioCache(context.cacheDir, context.contentResolver, it) {
-                        /* The channel reports failure. */
-                    }.copy(uri, mimeType, control)
+                    BoundedAudioImports.copy(context, uri, mimeType, it, control)
                 }
             }
         }

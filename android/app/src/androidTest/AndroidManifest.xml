@@ -1,5 +1,15 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <permission
+        android:name="${applicationId}.permission.BLOCKING_AUDIO"
+        android:protectionLevel="signature" />
     <application>
+        <provider
+            android:name="com.transcriber.app.BlockingAudioProvider"
+            android:authorities="${applicationId}.blocking"
+            android:process=":blocking_audio"
+            android:exported="true"
+            android:readPermission="${applicationId}.permission.BLOCKING_AUDIO"
+            android:grantUriPermissions="true" />
         <activity
             android:name="com.transcriber.app.ExternalDeviceFixtureActivity"
             android:exported="true"

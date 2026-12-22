@@ -54,8 +54,7 @@ class ShareActivity : FlutterActivity() {
             if (uri == null || owner == null) {
                 null
             } else {
-                ShareAudioCache(context.cacheDir, context.contentResolver, owner, ::logShareFailure)
-                    .copy(uri, mimeType, control)
+                BoundedAudioImports.copy(context, uri, mimeType, owner, control)
             }
         }
     }

@@ -7,8 +7,20 @@ import org.junit.Test
 import java.io.Closeable
 import java.io.File
 import java.util.concurrent.Executor
+import java.util.concurrent.RejectedExecutionException
 
 class ShareImportControlTest {
+    @Test
+    fun processCancellationCannotBeDroppedByASaturatedCleanupQueue() {
+        val control = ShareImportControl(Executor { throw RejectedExecutionException("busy") })
+        var cancellations = 0
+        control.onCancel { cancellations++ }
+        control.cancel()
+        control.cancel()
+        assertEquals(1, cancellations)
+        assertTrue(control.cancelled)
+    }
+
     @Test
     fun cancellationDispatchesCleanupAndUnlinksBeforeClosingResources() {
         val queued = ArrayDeque<Runnable>()

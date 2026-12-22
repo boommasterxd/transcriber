@@ -17,6 +17,21 @@ internal class ShareImportControl(private val cleanupExecutor: Executor) {
     private val resources = mutableListOf<Closeable>()
     private var output: Output? = null
     private var stream: OutputStream? = null
+    private var cancellation: (() -> Unit)? = null
+
+    /** One nonblocking cancellation action, independent of the cleanup queue. */
+    fun onCancel(action: () -> Unit) {
+        val runNow = synchronized(this) {
+            check(cancellation == null)
+            if (cancelled) {
+                true
+            } else {
+                cancellation = action
+                false
+            }
+        }
+        if (runNow) action()
+    }
 
     @Synchronized
     fun track(file: File, onDiscard: () -> Unit = {}): Boolean {
@@ -64,15 +79,19 @@ internal class ShareImportControl(private val cleanupExecutor: Executor) {
         output = null
         stream = null
         resources.clear()
+        cancellation = null
     }
 
     fun cancel() {
         val cleanup: () -> Unit
         val file: Output?
         val localStream: OutputStream?
+        val cancel: (() -> Unit)?
         synchronized(this) {
             if (cancelled) return
             cancelled = true
+            cancel = cancellation
+            cancellation = null
             // Unlink before closing: a provider's close implementation may stall.
             file = output
             localStream = stream
@@ -86,6 +105,7 @@ internal class ShareImportControl(private val cleanupExecutor: Executor) {
                 owned.forEach(::closeQuietly)
             }
         }
+        cancel?.invoke()
         try {
             cleanupExecutor.execute(cleanup)
         } catch (_: RejectedExecutionException) {

@@ -1,11 +1,9 @@
 package com.transcriber.app
 
 import android.content.ContentResolver
-import android.content.res.AssetFileDescriptor
 import android.net.Uri
 import android.os.CancellationSignal
 import android.os.OperationCanceledException
-import android.provider.OpenableColumns
 import java.io.Closeable
 import java.io.File
 import java.io.IOException
@@ -17,10 +15,17 @@ import java.util.UUID
 /** Worker-only import of one external audio URI into app-private storage. */
 internal class ShareAudioCache(
     cacheDirectory: File,
-    private val contentResolver: ContentResolver,
+    private val source: AudioImportSource,
     private val owner: AudioCacheQuota.Owner = AudioCacheQuota.shared.owner(cacheDirectory),
     private val onFailure: (Throwable) -> Unit,
 ) {
+    constructor(
+        cacheDirectory: File,
+        contentResolver: ContentResolver,
+        owner: AudioCacheQuota.Owner = AudioCacheQuota.shared.owner(cacheDirectory),
+        onFailure: (Throwable) -> Unit,
+    ) : this(cacheDirectory, ResolverAudioImportSource(contentResolver), owner, onFailure)
+
     private val paths = AudioCachePaths(cacheDirectory)
 
     fun copy(uri: Uri, intentMimeType: String?, control: ShareImportControl): String? {
@@ -53,9 +58,9 @@ internal class ShareAudioCache(
         signal: CancellationSignal,
         control: ShareImportControl,
     ): File? {
-        val metadata = queryMetadata(uri, signal)
+        val metadata = source.metadata(uri, signal)
         if ((metadata.size ?: 0L) > maximumProviderAudioBytes || control.cancelled) return null
-        val mimeType = contentResolver.getType(uri) ?: intentMimeType
+        val mimeType = source.mimeType(uri) ?: intentMimeType
         val name = canonicalAudioName(
             ShareFileNamePolicy.sanitize(metadata.name?.takeIf { it.isNotEmpty() } ?: uri.lastPathSegment),
             mimeType,
@@ -71,13 +76,13 @@ internal class ShareAudioCache(
         signal: CancellationSignal,
         control: ShareImportControl,
     ): String? {
-        val descriptor = contentResolver.openAssetFileDescriptor(uri, "r", signal) ?: return null
+        val descriptor = source.open(uri, signal) ?: return null
         return descriptor.use {
             if (control.register(it)) copyToCache(it, outputFile, control) else null
         }
     }
 
-    private fun copyToCache(descriptor: AssetFileDescriptor, output: File, control: ShareImportControl): String? {
+    private fun copyToCache(descriptor: AudioImportHandle, output: File, control: ShareImportControl): String? {
         val length = descriptor.length
         if (control.cancelled || length == 0L || length > maximumProviderAudioBytes) return null
         val lease = if (length > 0) {
@@ -125,19 +130,6 @@ internal class ShareAudioCache(
 
     private fun destination(directory: File, name: String): File =
         File(directory, "${System.currentTimeMillis()}_${UUID.randomUUID()}_$name")
-
-    private fun queryMetadata(uri: Uri, signal: CancellationSignal): ImportMetadata {
-        if (uri.scheme.equals("file", ignoreCase = true)) return ImportMetadata()
-        val projection = arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)
-        return contentResolver.query(uri, projection, null, null, null, signal)?.use { cursor ->
-            if (!cursor.moveToFirst()) return@use null
-            val name = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME).takeIf { it >= 0 }
-            val size = cursor.getColumnIndex(OpenableColumns.SIZE).takeIf { it >= 0 }
-            ImportMetadata(name?.let(cursor::getString), size?.let(cursor::getString)?.toLongOrNull())
-        } ?: ImportMetadata()
-    }
-
-    private data class ImportMetadata(val name: String? = null, val size: Long? = null)
 
     private fun canonicalAudioName(name: String, mimeType: String?): String? {
         val extension = name.substringAfterLast('.', missingDelimiterValue = "")
