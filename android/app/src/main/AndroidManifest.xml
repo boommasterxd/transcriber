@@ -15,6 +15,12 @@
         android:icon="@mipmap/ic_launcher">
 
         <service
+            android:name=".AudioImportService"
+            android:exported="false"
+            android:stopWithTask="true"
+            android:process=":audio_import" />
+
+        <service
             android:name=".UpdateDownloadService"
             android:exported="false"
             android:foregroundServiceType="dataSync"
