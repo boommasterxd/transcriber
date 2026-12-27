@@ -14,6 +14,8 @@
 #include "wayland_paste.h"
 #include "window_frame.h"
 
+class IdleInhibitor;
+
 class DesktopHost {
  public:
   DesktopHost(GtkWindow* window, FlEngine* engine, bool login);
@@ -41,6 +43,7 @@ class DesktopHost {
   void PresentMain();
   void Configure(FlValue* args);
   void Present(FlValue* args);
+  void End(const std::string& id);
   void Quit(FlMethodCall* call, const std::string& method);
   void Bind(FlMethodCall* call, FlValue* args);
   void RequestField(const std::string& action, bool can_wait);
@@ -64,6 +67,7 @@ class DesktopHost {
   bool automatic_ = false;
   bool visible_ = false;
   bool dictating_ = false;
+  std::shared_ptr<IdleInhibitor> idle_inhibitor_;
   bool waiting_ = false;
   bool clipboard_ = false;
   std::string prepared_id_;

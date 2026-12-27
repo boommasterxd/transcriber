@@ -1,6 +1,9 @@
 part of 'app_strings.dart';
 
 extension KeyboardSetupLabels on AppStrings {
+  String get keepScreenOn => isDe
+      ? 'Bildschirm beim Diktieren anlassen'
+      : 'Keep screen on while dictating';
   String get setupKeyboard => isDe ? 'Tastatur' : 'Keyboard';
   String get setupPill => isDe ? 'Pille' : 'Pill';
   String get setupBoth => isDe ? 'Beides' : 'Both';

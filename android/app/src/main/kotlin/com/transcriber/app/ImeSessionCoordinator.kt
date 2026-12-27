@@ -27,7 +27,7 @@ class ImeSessionCoordinator(
         events = ImeEventPublisher(engine.dartExecutor.binaryMessenger, editor)
         recorder = events.createRecorder(service)
         methodHandler = ImeMethodHandler(service, engine.dartExecutor.binaryMessenger, editor, recorder)
-        methodHandler.register()
+        methodHandler.register { service.window.window?.decorView }
         events.register(recorder, methodHandler::stopCapture)
         KeyboardSettingsChannel(
             service,

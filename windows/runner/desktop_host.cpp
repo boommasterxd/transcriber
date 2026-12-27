@@ -41,6 +41,7 @@ DesktopHost::DesktopHost(HWND window, flutter::BinaryMessenger* messenger,
 }
 
 DesktopHost::~DesktopHost() {
+  if (keeping_screen_on_) SetThreadExecutionState(ES_CONTINUOUS);
   ready_ = false;
   RemovePropW(window_, L"Transcriber.Ready");
   channel_.SetMethodCallHandler(nullptr);
@@ -239,6 +240,11 @@ void DesktopHost::CallWindow(const std::string& method, const Value* input,
     Configure(*args);
   } else if (method == "present" && args) {
     Present(*args);
+  } else if (method == "keepScreenOn" && args) {
+    // Both transitions run on the platform thread, even with the window hidden.
+    keeping_screen_on_ = Flag(*args, "enabled");
+    const EXECUTION_STATE required = ES_DISPLAY_REQUIRED | ES_SYSTEM_REQUIRED;
+    SetThreadExecutionState(ES_CONTINUOUS | (keeping_screen_on_ ? required : 0));
   } else if (method == "captureShortcuts") {
     capture_.SetEditing(Read<bool>(input));
   } else if (method == "shareText" && args) {

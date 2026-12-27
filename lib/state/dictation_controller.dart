@@ -111,6 +111,7 @@ final class DictationController extends ChangeNotifier {
   int _captureRate = 16000;
   bool _connected = false;
   bool _capturePaused = false;
+  String? _displaySession;
   bool _finishingAtLimit = false;
   bool _recoveringDraft = false;
   bool _disposed = false;

@@ -83,7 +83,7 @@ class PillOverlay(private val service: DictationPillService) {
         publisher = ImeEventPublisher(messenger, service.editor)
         recorder = publisher.createRecorder(service)
         methodHandler = ImeMethodHandler(null, messenger, service.editor, recorder)
-        methodHandler.register()
+        methodHandler.register { window }
         publisher.register(recorder, methodHandler::stopCapture)
         KeyboardSettingsChannel(service, messenger).register()
         placement.bind(messenger, window) { enabled ->

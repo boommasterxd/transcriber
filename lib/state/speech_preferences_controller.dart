@@ -77,6 +77,9 @@ class SpeechPreferencesController extends AsyncNotifier<SpeechPreferences> {
   Future<bool> setFormat(TranscriptFormat format) =>
       _save((current) => current.copyWith(format: format));
 
+  Future<bool> setKeepScreenOn(bool enabled) =>
+      _save((current) => current.copyWith(keepScreenOn: enabled));
+
   Future<bool> select(
     CleanupMode mode, {
     bool dictation = false,

@@ -261,6 +261,10 @@ extension _DictationSession on DictationController {
     if (key == null || key.isEmpty) {
       throw const LiveConnectionException('api_key_missing');
     }
+    if (stored.keepScreenOn) {
+      _displaySession = sessionId;
+      unawaited(_platform.keepScreenOn(sessionId, true));
+    }
     var speech = stored;
     var editorKey = '';
     if (speech.dictation == CleanupMode.advanced) {
@@ -317,6 +321,10 @@ extension _DictationSession on DictationController {
   }) {
     final ongoing = _sessionCleanup;
     if (ongoing != null) return ongoing;
+    if (_displaySession case final id?) {
+      _displaySession = null;
+      unawaited(_platform.keepScreenOn(id, false));
+    }
     final completed = Completer<void>();
     _sessionCleanup = completed.future;
     _sessionGeneration++;

@@ -51,6 +51,7 @@ class DesktopHost {
   bool automatic_ = false;
   bool visible_ = false;
   bool dictating_ = false;
+  bool keeping_screen_on_ = false;
   bool waiting_ = false;
   bool clipboard_ = false;
   bool background_ = false;

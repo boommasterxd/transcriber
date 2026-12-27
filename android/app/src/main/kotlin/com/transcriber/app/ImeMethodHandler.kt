@@ -2,6 +2,7 @@ package com.transcriber.app
 
 import android.os.Build
 import android.view.KeyEvent
+import android.view.View
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
 import io.flutter.plugin.common.BinaryMessenger
@@ -19,11 +20,17 @@ class ImeMethodHandler(
     private val recording = ImeRecorderQueue(recorder)
     private var disposed = false
 
-    fun register() {
+    private lateinit var inputView: () -> View?
+
+    fun register(view: () -> View?) {
+        inputView = view
         channel.setMethodCallHandler(::handle)
     }
 
-    internal fun stopCapture() = recording.stop()
+    internal fun stopCapture() {
+        inputView()?.keepScreenOn = false
+        recording.stop()
+    }
 
     internal fun dispose() {
         disposed = true
@@ -35,6 +42,14 @@ class ImeMethodHandler(
         if (disposed) return result.invalidSession()
         when (call.method) {
             "getEditorState" -> result.success(editor.state(recorder.hasPermission()))
+            "keepScreenOn" -> {
+                val id = call.argument<String>("sessionId")
+                val enabled = call.argument<Boolean>("enabled") == true
+                if (id == editor.sessionId && (!enabled || editor.accepts(id))) {
+                    inputView()?.keepScreenOn = enabled
+                }
+                result.success(null)
+            }
             "startRecording", "pauseRecording", "resumeRecording", "stopRecording" -> handleRecording(call, result)
             "setComposingText" -> editText(call, result, composing = true)
             "commitText" -> editText(call, result, composing = false)

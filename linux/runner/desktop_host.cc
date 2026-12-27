@@ -6,6 +6,7 @@
 #include "desktop_entry.h"
 #include "editor_discovery.h"
 #include "file_dialog.h"
+#include "idle_inhibitor.h"
 #include "login_start.h"
 
 DesktopHost::DesktopHost(GtkWindow* window, FlEngine* engine, bool login)
@@ -385,6 +386,11 @@ bool DesktopHost::CallService(FlMethodCall* call, const std::string& method,
   return true;
 }
 
+void DesktopHost::End(const std::string& id) {
+  editor_.End(id);
+  if (paste_ && !editor_.Active()) paste_->CancelPending();
+}
+
 void DesktopHost::Call(FlMethodCall* call) {
   const std::string method = fl_method_call_get_name(call);
   FlValue* args = fl_method_call_get_args(call);
@@ -398,14 +404,15 @@ void DesktopHost::Call(FlMethodCall* call) {
     Configure(args);
   } else if (method == "present") {
     Present(args);
+  } else if (method == "keepScreenOn") {
+    idle_inhibitor_ = Flag(args, "enabled") ? IdleInhibitor::Acquire() : nullptr;
   } else if (method == "captureShortcuts") {
     capture_.SetEditing(args && fl_value_get_type(args) == FL_VALUE_TYPE_BOOL &&
                         fl_value_get_bool(args));
   } else if (method == "copyText") {
     if (!Editor::Copy(StringValue(args))) return Failure(call, "copy");
   } else if (method == "end") {
-    editor_.End(StringValue(args));
-    if (paste_ && !editor_.Active()) paste_->CancelPending();
+    End(StringValue(args));
   } else if (method == "resetPill") {
     overlay_.Reset();
   } else if (method == "quit" || method == "restart" || method == "restartUpdated") {

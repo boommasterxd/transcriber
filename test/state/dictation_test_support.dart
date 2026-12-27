@@ -8,6 +8,13 @@ final class FakeDesktopPlatform extends FakeDictationPlatform
     implements PreviewOnlyPlatform {}
 
 final class FakeDictationPlatform implements DictationPlatform {
+  final screenRequests = <(String, bool)>[];
+
+  @override
+  Future<void> keepScreenOn(String sessionId, bool enabled) async {
+    screenRequests.add((sessionId, enabled));
+  }
+
   final controller = StreamController<DictationPlatformEvent>.broadcast();
   KeyboardEditorState currentEditor = const KeyboardEditorState(
     sessionId: 'editor-1',

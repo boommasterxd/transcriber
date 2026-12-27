@@ -42,6 +42,7 @@ add_executable(${BINARY_NAME}
   "editor_x11.cc"
   "file_dialog.cc"
   "gnome_selection.cc"
+  "idle_inhibitor.cc"
   "clipboard.cc"
   "overlay.cc"
   "pill_content.cc"

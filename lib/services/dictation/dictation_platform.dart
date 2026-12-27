@@ -71,6 +71,7 @@ abstract interface class PreviewOnlyPlatform implements DictationPlatform {}
 abstract interface class DictationPlatform {
   Stream<DictationPlatformEvent> get events;
   Future<KeyboardEditorState> editorState();
+  Future<void> keepScreenOn(String sessionId, bool enabled);
   Future<void> startRecording(String sessionId, int sampleRate);
   Future<void> pauseRecording(String sessionId);
   Future<void> resumeRecording(String sessionId);
@@ -95,12 +96,32 @@ abstract interface class DictationPlatform {
   Future<bool> switchToPreviousInputMethod();
 }
 
-final class MethodChannelDictationPlatform implements DictationPlatform {
+/// The display follows the whole take, including processing after capture.
+mixin DictationDisplay implements DictationPlatform {
+  MethodChannel get methods;
+
+  @override
+  Future<void> keepScreenOn(String sessionId, bool enabled) async {
+    try {
+      await methods.invokeMethod<void>('keepScreenOn', {
+        'sessionId': sessionId,
+        'enabled': enabled,
+      });
+    } on PlatformException {
+      // The window can disappear while a request is in flight.
+    } on MissingPluginException {
+      // Dictation must remain usable without display control.
+    }
+  }
+}
+
+final class MethodChannelDictationPlatform with DictationDisplay {
   MethodChannelDictationPlatform({
     this.methods = const MethodChannel('app/keyboard/ime'),
     this.audio = const EventChannel('app/keyboard/audio'),
   });
 
+  @override
   final MethodChannel methods;
   final EventChannel audio;
 
