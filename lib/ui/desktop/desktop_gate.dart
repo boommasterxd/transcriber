@@ -399,7 +399,7 @@ class _DesktopGateState extends ConsumerState<DesktopGate>
         }
       case 'pasteDisabled' ||
           'noField' ||
-          'selectionActive' ||
+          'unsupportedSelection' ||
           'pasteInspect' ||
           'pasteRich':
         _dictation.targetNotice(method);

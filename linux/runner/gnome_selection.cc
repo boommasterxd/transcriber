@@ -1,44 +1,16 @@
 #include "gnome_selection.h"
 
-#include <dlfcn.h>
 #include <gdk/gdkx.h>
 
 #include <memory>
 #include <string>
 #include <utility>
 
+#include "x11_client.h"
+
 namespace paste {
 namespace {
 // A native owner is represented by Mutter's own input-only X11 window.
-// Check the server-assigned resource ranges, not a window title or PID
-// property. Without XRes we cannot identify that bridge reliably.
-bool SameClient(Display* display, Window bridge, Window wm) {
-  struct Client {
-    XID base;
-    XID mask;
-  };
-  using Query = Status (*)(Display*, int*, Client**);
-  static auto* library = dlopen("libXRes.so.1", RTLD_LAZY | RTLD_LOCAL);
-  static auto query = library ? reinterpret_cast<Query>(
-                                    dlsym(library, "XResQueryClients"))
-                              : nullptr;
-  if (!query || !wm || wm == bridge) return false;
-  int count = 0;
-  Client* clients = nullptr;
-  if (!query(display, &count, &clients)) return false;
-  bool same = false;
-  for (int i = 0; i < count; ++i) {
-    const auto& client = clients[i];
-    if ((bridge & ~client.mask) == client.base &&
-        (wm & ~client.mask) == client.base) {
-      same = true;
-      break;
-    }
-  }
-  XFree(clients);
-  return same;
-}
-
 bool IsBridge(Display* display, Window owner) {
   XWindowAttributes attrs{};
   if (!XGetWindowAttributes(display, owner, &attrs) ||
@@ -46,7 +18,7 @@ bool IsBridge(Display* display, Window owner) {
     return false;
   const auto name = "WM_S" + std::to_string(DefaultScreen(display));
   const auto wm = XGetSelectionOwner(display, XInternAtom(display, name.c_str(), False));
-  return SameClient(display, owner, wm);
+  return SameX11Client(display, owner, wm);
 }
 
 // After a native copy is cleared, Mutter can keep its X11 selection window.

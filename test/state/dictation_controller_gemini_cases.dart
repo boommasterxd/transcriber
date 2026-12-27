@@ -193,8 +193,12 @@ Future<List<FakeLiveSocket>> _startGemini({
 
 Future<void> _advancedGemini() async {
   final requests = <http.Request>[];
+  late FakeLiveSocket socket;
   final editor = MockClient((request) async {
     requests.add(request);
+    // An interim result after the revision deadline cannot extend the
+    // document currently being edited or turn it back into a draft.
+    if (!socket.closed) await _geminiText(socket, 'Late', interim: true);
     return http.Response(
       jsonEncode({
         'choices': [
@@ -207,7 +211,7 @@ Future<void> _advancedGemini() async {
     );
   });
   await http.runWithClient(() async {
-    final socket = (await _startGemini(
+    socket = (await _startGemini(
       mode: CleanupMode.advanced,
       format: TranscriptFormat.markdown,
     )).single;
@@ -226,6 +230,7 @@ Future<void> _advancedGemini() async {
     expect(jsonDecode(requests.single.body)['model'], 'gpt-4.1-mini');
     expect(requests.single.body, contains('Markdown lists'));
     expect(platform.commits.single.text, 'Morgen um acht.');
+    expect(platform.recovering, isFalse);
   }, () => editor);
 }
 

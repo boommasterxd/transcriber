@@ -15,9 +15,6 @@ object EditorFieldPolicy {
     private val shortToken = Regex("(^|[^a-zA-Z]|(?<=[a-z])(?=[A-Z]))(?i:otp|pin|mfa)")
     private val separators = Regex("[^a-zA-Z0-9]")
 
-    fun hasCaret(info: EditorInfo?): Boolean =
-        info != null && info.initialSelStart >= 0 && info.initialSelStart == info.initialSelEnd
-
     fun isSupported(editorInfo: EditorInfo?): Boolean = editorInfo?.let {
         supportsInput(it.inputType) && !isProtectedName(it.fieldName)
     } ?: false

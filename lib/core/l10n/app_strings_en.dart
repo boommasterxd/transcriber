@@ -419,7 +419,8 @@ const Map<_StringKey, Object> _enStrings = {
   _StringKey.keyboardMicGranted: 'Microphone allowed',
   _StringKey.keyboardKeyMissing: 'API key missing. Open Transcriber.',
   _StringKey.keyboardEditorError:
-      'Couldn’t insert text. Place the cursor and dictate again.',
+      'Couldn’t insert text. Check the field and dictate again.',
+  _StringKey.keyboardIncomplete: 'Dictation incomplete. Dictate again.',
   _StringKey.keyboardConnectionError:
       'Dictation failed. Check your connection.',
   _StringKey.keyboardAuthenticationError:

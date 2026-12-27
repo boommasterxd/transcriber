@@ -7,42 +7,57 @@
 
 #include <functional>
 #include <string>
+#include <utility>
 
 #include "insert_result.h"
+#include "scintilla_caret.h"
+
+class ClipboardPaste;
 
 // This type, including every UI Automation interface, lives on the editor MTA.
 class EditorTarget {
  public:
+  // Only for initial discovery. A stop or confirmation must bind immediately.
+  bool Discover(HWND expected, const std::function<bool()>& live);
   bool Capture(HWND expected);
   bool Matches();
   HMONITOR FieldMonitor() const;
-  bool HasSelection() const { return selected_; }
+  bool UnsupportedSelection() const { return unsupported_; }
+  bool RequiresGesture() const { return selection_.proxy; }
+  bool NativeSelectionActive() const { return offsets_.first != offsets_.second; }
   bool NoField() const { return no_field_; }
-  bool NeedsPaste() const { return !native_; }
+  bool NeedsPaste() const { return kind_ != Kind::kNativeEdit; }
   bool ReturnFocus(HWND current, const std::function<bool()>& live);
-  InsertResult Insert(HWND owner, const std::wstring& text, bool use_clipboard,
-                      const std::function<bool()>& live);
+  InsertResult Insert(ClipboardPaste& paste, const std::wstring& text,
+                      bool use_clipboard, const std::function<bool()>& live);
   void Reset();
-  void FinishPaste();
 
  private:
+  enum class Kind { kAutomation, kNativeEdit, kScintilla };
   using Element = Microsoft::WRL::ComPtr<IUIAutomationElement>;
-  using Range = Microsoft::WRL::ComPtr<IUIAutomationTextRange>;
+  using Offsets = std::pair<DWORD, DWORD>;
+  struct Selection {
+    Microsoft::WRL::ComPtr<IUIAutomationTextRange> range;
+    bool proxy = false;
+  };
 
   bool Connect();
-  bool ReadFocus(Element* element, Range* range, DWORD* offset);
-  bool CheckElement(const Element& element, Range* range);
-  bool NativeCaret(DWORD* position);
+  bool ReadFocus(Element* element, Selection* selection, Offsets* offsets);
+  bool CheckElement(const Element& element, Selection* selection);
+  bool CheckRange(IUIAutomationElement* field, CONTROLTYPEID type,
+                  Selection* result);
+  bool NativeSelection(Offsets* offsets);
 
   Microsoft::WRL::ComPtr<IUIAutomation2> automation_;
-  std::function<void()> restore_;
   HWND focus_ = nullptr;
   Element field_;
-  Range caret_;
-  bool selected_ = false;
+  Selection selection_;
+  bool unsupported_ = false;
   bool no_field_ = false;
-  bool native_ = false;
-  DWORD offset_ = 0;
+  bool loading_ = false;
+  Kind kind_ = Kind::kAutomation;
+  scintilla::Caret scintilla_;
+  Offsets offsets_{};
   DWORD_PTR length_ = 0;
 };
 

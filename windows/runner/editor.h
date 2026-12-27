@@ -10,6 +10,7 @@
 #include <string>
 #include <thread>
 
+#include "clipboard.h"
 #include "insert_result.h"
 
 class EditorTarget;
@@ -49,6 +50,7 @@ class Editor {
   void ProcessJobs(bool available);
   void Complete();
   void Lost();
+  bool RendererFocus(HWND window, LONG object) const;
   void StopWatching(bool keep_origin = false);
   void Unbind(bool keep_origin);
   void BindDestination(HWND focus, bool restored, Prepared reply);
@@ -62,6 +64,7 @@ class Editor {
                                DWORD time);
 
   HWND owner_;
+  ClipboardPaste paste_;
   Notify notify_;
   Locate locate_;
   std::atomic_uint epoch_{0};
@@ -71,7 +74,8 @@ class Editor {
   HWINEVENTHOOK window_hook_ = nullptr;
   HWINEVENTHOOK destroy_hook_ = nullptr;
   HWND watched_ = nullptr;
-  bool pending_ = false;
+  enum class Pending { kNone, kStart, kDestination };
+  Pending pending_ = Pending::kNone;
   bool checking_ = false;
   bool committed_ = false;
   int release_ = -1;

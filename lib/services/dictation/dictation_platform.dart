@@ -83,7 +83,13 @@ abstract interface class DictationPlatform {
     String text, {
     int draftLength = 0,
   });
-  Future<bool> commitText(String sessionId, String text);
+
+  /// A recovery draft may finalize an existing composition, never a selection.
+  Future<bool> commitText(
+    String sessionId,
+    String text, {
+    bool recovery = false,
+  });
   Future<bool> clearComposingText(String sessionId);
   Future<int> deleteBackward(String sessionId);
   Future<bool> switchToPreviousInputMethod();
@@ -140,8 +146,11 @@ final class MethodChannelDictationPlatform implements DictationPlatform {
   }) => _edit('setComposingText', sessionId, text);
 
   @override
-  Future<bool> commitText(String sessionId, String text) =>
-      _edit('commitText', sessionId, text);
+  Future<bool> commitText(
+    String sessionId,
+    String text, {
+    bool recovery = false,
+  }) => _edit('commitText', sessionId, text, recovery: recovery);
 
   @override
   Future<bool> clearComposingText(String sessionId) async =>
@@ -161,10 +170,16 @@ final class MethodChannelDictationPlatform implements DictationPlatform {
   Future<bool> switchToPreviousInputMethod() async =>
       await methods.invokeMethod<bool>('switchToPreviousInputMethod') ?? false;
 
-  Future<bool> _edit(String method, String sessionId, String text) async =>
+  Future<bool> _edit(
+    String method,
+    String sessionId,
+    String text, {
+    bool recovery = false,
+  }) async =>
       await methods.invokeMethod<bool>(method, {
         'sessionId': sessionId,
         'text': text,
+        if (recovery) 'recovery': true,
       }) ??
       false;
 

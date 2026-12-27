@@ -6,7 +6,7 @@ import android.view.inputmethod.InputConnection
 /** Guards access to the current InputConnection with a rotating editor session. */
 class ImeEditorContext(
     private val service: TranscriberInputMethodService,
-) : DictationEditor {
+) : DictationEditor() {
     private val gate = EditorSessionGate()
     private var startedField: Field? = null
     private var connectionAtStart: InputConnection? = null
@@ -18,16 +18,15 @@ class ImeEditorContext(
 
     private var draft: ImeDraft? = null
     internal val confirmedCaret: Int? get() = draft?.confirmedCaret
-    private val canWrite: Boolean get() = draft?.intact ?: safeSelection
-    private var safeSelection = false
+    private val canWrite: Boolean get() = draft?.intact ?: selection.writable
+    private val canCompose: Boolean get() = !selection.replacing && canWrite
     internal var hasSelection: Boolean? = null
-    private var anchor = -1
 
     override val sessionId: String
         get() = gate.sessionId
 
     override val canInsert: Boolean
-        get() = safeSelection && draft == null
+        get() = super.canInsert && draft == null
 
     internal val activeConnection: InputConnection?
         get() = service.currentInputConnection?.takeIf { it === connectionAtStart }
@@ -36,9 +35,8 @@ class ImeEditorContext(
         clearComposition()
         startedField = editorInfo?.identity()
         connectionAtStart = service.currentInputConnection
-        safeSelection = EditorFieldPolicy.hasCaret(editorInfo)
-        hasSelection = selectionAt(editorInfo?.initialSelStart ?: -1, editorInfo?.initialSelEnd ?: -1)
-        anchor = editorInfo?.initialSelStart ?: -1
+        selection.reset(editorInfo)
+        hasSelection = selection.selected
         gate.startEditor(EditorFieldPolicy.isSupported(editorInfo))
     }
 
@@ -47,17 +45,18 @@ class ImeEditorContext(
     fun refresh(info: EditorInfo?): Boolean {
         val current = info?.identity() ?: return false
         val connection = service.currentInputConnection
-        val unchanged = current == startedField && info.initialSelStart == anchor
-        val attached = connection != null && (connection === connectionAtStart || current.hasStableId)
+        val unchanged = current == startedField && selection.matches(info)
+        val attached = connection != null &&
+            (connection === connectionAtStart || current.hasStableId && !selection.replacing)
         val eligible = gate.accepts(sessionId) && canInsert && EditorFieldPolicy.isSupported(info)
-        val keep = eligible && unchanged && attached && EditorFieldPolicy.hasCaret(info)
+        val keep = eligible && unchanged && attached
         if (keep) connectionAtStart = connection
         return keep
     }
 
     override fun invalidate() {
         clearComposition()
-        safeSelection = false
+        selection.reset(null)
         hasSelection = null
         visible = false
         connectionAtStart = null
@@ -65,11 +64,16 @@ class ImeEditorContext(
         gate.invalidate()
     }
 
-    override fun write(text: String, composing: Boolean): Boolean {
+    override fun write(text: String, composing: Boolean, recovery: Boolean): Boolean {
         val connection = activeConnection ?: return false
-        hasSelection = null
+        val replacing = selection.replacing
+        if (!replacing || !composing) hasSelection = null
         return when {
             !canWrite -> false
+            // Composing would immediately delete the selection. Leave it
+            // untouched for all revisions, cancellation and recovery.
+            replacing && composing -> true
+            replacing -> selection.acceptFinal(text, recovery) && connection.replaceSelection(text)
             draft == null && text.isEmpty() -> true
             // A previous keyboard or take may have left a composing span.
             // Close it in place before starting our own range at the caret.
@@ -80,8 +84,8 @@ class ImeEditorContext(
     }
 
     fun setComposition(connection: InputConnection, text: String): Boolean {
-        val current = draft ?: ImeDraft(connection, anchor)
-        if (!canWrite || current.connection !== connection) return false
+        val current = draft ?: ImeDraft(connection, selection.caret)
+        if (!canCompose || current.connection !== connection) return false
         val changed = current.replace(text)
         if (changed) draft = current.takeIf { text.isNotEmpty() }
         return changed
@@ -89,12 +93,11 @@ class ImeEditorContext(
 
     fun commitComposition(connection: InputConnection, text: String): Boolean {
         val current = draft
-        if (!canWrite || current != null && current.connection !== connection) return false
+        if (!canCompose || current != null && current.connection !== connection) return false
         // A final write consumes ownership even if the host declines it.
         // Cleanup must never delete text after an uncertain delivery.
         draft = null
-        anchor = -1
-        safeSelection = true
+        selection.afterComposition()
         return current?.commit(text) ?: connection.commitText(text, 1)
     }
 
@@ -103,24 +106,17 @@ class ImeEditorContext(
         val confirmed = confirmedCaret != null
         draft = null
         hasSelection = null
-        if (current.intact) {
-            anchor = -1
-            safeSelection = true
-        }
+        if (current.intact) selection.afterComposition()
         val cleared = confirmed && current.connection.setComposingText("", 1)
         if (cleared) current.connection.finishComposingText()
         return cleared
     }
 
     fun updateSelection(selectionStart: Int, selectionEnd: Int, candidatesStart: Int, candidatesEnd: Int) {
-        val noCandidates = candidatesStart < 0 && candidatesEnd < 0
-        val selected = selectionAt(selectionStart, selectionEnd)
-        val caret = selectionStart.takeIf { selected == false }
-        hasSelection = selected.takeIf { draft == null && noCandidates }
-        // A plain caret can be used after cleanup, even when the previous
-        // take lost its range and Android sends no further selection events.
-        safeSelection = noCandidates && caret != null
-        anchor = caret ?: -1
+        val composing = candidatesStart >= 0 || candidatesEnd >= 0
+        selection.update(selectionStart, selectionEnd, composing)
+        hasSelection = selection.selected.takeIf { draft == null }
+        val caret = selectionStart.takeIf { it >= 0 && it == selectionEnd }
         draft?.observe(caret, candidatesStart, candidatesEnd)
     }
 
@@ -139,8 +135,8 @@ class ImeEditorContext(
     }
 }
 
-private fun selectionAt(start: Int, end: Int): Boolean? =
-    if (start >= 0 && end >= 0) start != end else null
+private fun InputConnection.replaceSelection(text: String): Boolean =
+    finishComposingText() && commitText(text, 1)
 
 /** Owns exactly one composing span. A lost span stays lost for this take. */
 private class ImeDraft(val connection: InputConnection, private var start: Int) {

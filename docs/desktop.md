@@ -71,7 +71,7 @@ Opening a file starts processing immediately. Live recording can send audio from
 
 ## Dictation
 
-1. Click where you want the text. Clear any selection.
+1. Place the cursor where you want to insert text, or select the text to replace.
 2. Press **Ctrl+Shift+D** to start, speak, then press it again. Or hold the shortcut while you speak and release to finish.
 3. Check the result in the receiving app.
 
@@ -83,7 +83,7 @@ The floating **dictation pill** shows the recording time and waveform. Use pause
 
 For emails or lists, [choose a text format](using-transcriber.md#format-transcripts-and-dictation) and optionally enable [AI editing](using-transcriber.md#choose-how-to-clean-up-speech) for dictation.
 
-You can also start before choosing a field. Click in one before you stop. If a countdown appears, select the destination and choose the checkmark or press the shortcut again. **Waiting text expires after five minutes.** Quitting the app discards it.
+You can start before choosing a field. Click in one before you stop. If Transcriber cannot verify the destination or the provider leaves a draft unconfirmed, a countdown appears. **Insert draft here?** means the result may be incomplete. Check your cursor or selection, then choose the checkmark or press the shortcut again to insert. **Waiting text expires after five minutes.** Quitting the app discards it.
 
 ### Customize the pill
 
@@ -99,13 +99,25 @@ Open **Settings → Dictation**.
 
 ### Which fields work?
 
-Try a blank document first. Put the cursor in an editable area without selected text. Passwords, read-only areas and some custom editors block insertion. Avoid dictating sensitive information.
+Use one cursor or one continuous selection in an editable area. Keep it in place until the finished dictation appears. Passwords, read-only areas and some custom editors block insertion. Avoid dictating sensitive information.
 
-Some fields only accept pasted text. **Paste via clipboard** lets Transcriber paste once when direct insertion fails. Other apps can read the temporary text. Transcriber tries to restore the previous clipboard contents. Turn this option off to require direct insertion.
+Some fields only accept pasted text. On Linux, replacing a selection in another app also requires **Paste via clipboard** and, on Wayland, [permission to paste](#allow-paste-on-wayland). Transcriber sends one paste so the editor can replace the selection in a single step. Other apps can read the temporary text. Turn this option off to require direct insertion.
+
+If the clipboard holds only text marked as private, for example by a password manager, Transcriber replaces it without asking. It skips reading and restoring that text, so you can dictate immediately after copying a password. Transcriber tries to restore other supported contents. Without a privacy marker it treats text as an ordinary copy. Direct insertion leaves the clipboard alone.
+
+Check your selection before stopping in VS Code. This also applies to some formatted web editors on Linux. If the editor hides the exact position, a manual stop or confirmation pastes wherever **Ctrl+V** would. Transcriber cannot detect hidden changes or extra cursors. An automatic stop waits for confirmation in this case. Setting [Editor: Accessibility Support](https://code.visualstudio.com/docs/configure/accessibility/accessibility#_screen-reader-mode) to **on** can expose the position and change other editor features.
 
 ### Windows dictation
 
 If the shortcut opens another command, change **Start and stop dictation**. If typing works in a blank document but fails elsewhere, check whether the other app is running as administrator. Try a regular window.
+
+In browsers and Electron apps, try a search box, a text area or a formatted editor. If a browser such as Firefox automatically focused a field when it opened, Windows may still report only the page. Move to another control with Tab, then return with Shift+Tab or click back in the field. Turning on **Show pill in text fields** before opening Firefox can also help.
+
+For Notepad++ and other Scintilla editors, use a writable UTF-8 document with one cursor or one ordinary selection. Dismiss autocomplete and enable **Paste via clipboard**. Multiple cursors, rectangular selections and virtual space are unsupported.
+
+LibreOffice Writer and some Java and Flutter apps can report only the window or the field value to Windows UI Automation. Transcriber cannot verify the cursor in those fields. Dictate in a standard editor such as Notepad and transfer the text yourself.
+
+With **Paste via clipboard**, Transcriber tries to restore ordinary browser copies together with their source address and browser identifiers. If it cannot save a supported copy completely, it leaves the clipboard untouched and skips the paste. Text marked as private follows the [clipboard rules above](#which-fields-work).
 
 ### Linux dictation
 
@@ -120,6 +132,7 @@ If dictation doesn't start, check the following.
 - **No pill?** On Wayland, approve the shortcut in the system dialog. If offered, choose **Change shortcuts in system settings**. On X11, try another combination if the first is taken.
 - **Set shortcut** means the desktop has no keys assigned to that action. Choose **Change shortcuts in system settings**, assign the keys and apply your changes.
 - **No cursor detected?** Keep Transcriber running. Save your work, fully quit the other app and reopen it. Some apps only report their text fields when they start.
+- **A selection stays unchanged in a GTK 4 app on X11?** Release the modifier keys, check the selection and confirm the pending dictation. Some single-line fields cannot be distinguished from masked entries. Choose another field if Transcriber cannot verify it.
 
 ### Web pages and other apps
 
@@ -136,7 +149,7 @@ On Linux, use the option that suits you if it appears.
 2. Review the system request for keyboard and clipboard access. Screen and pointer access are not needed.
 3. Return to your field. If the countdown is visible, confirm insertion.
 
-On KDE Plasma with Wayland, Transcriber restores supported text, formatting and images after pasting. If you see **Replace clipboard contents?**, choose **Replace once** only if you can lose the current copy. The prompt shows a 30-second countdown. Choose **20 more seconds** up to ten times while the destination and clipboard remain unchanged. This does not extend the five-minute dictation limit. **Cancel** or expiry leaves your copy intact.
+On KDE Plasma with Wayland, Transcriber can ask before replacing unsupported or mixed clipboard contents. If you see **Replace clipboard contents?**, choose **Replace once** only if you can lose the current copy. The prompt shows a 30-second countdown. Choose **20 more seconds** up to ten times while the destination and clipboard remain unchanged. This does not extend the five-minute dictation limit. **Cancel** or expiry leaves your copy intact.
 
 To revoke the saved permission, choose **Reset access**. If the desktop does not remember the grant, it can ask again.
 
@@ -182,6 +195,8 @@ Linux packages are built on Ubuntu 26.04 LTS. The DEB accepts either `packagekit
 Linux uses the XDG FileChooser portal for audio imports, dictionary imports and exports, and transcript exports. The desktop session chooses the dialog. If the portal is unavailable, Transcriber opens a GTK 3 dialog with overwrite confirmation for saves. Cancelling ends the operation. Files must be accessible through a local path.
 
 The AppImage includes Flutter, its plugins and the libei sender library. It has the Ubuntu build’s runtime requirements. It uses system GTK 3, AT-SPI, OpenGL, EGL, OpenGL ES 2, X11 client libraries, libsecret, GStreamer with the base and good plugins and a PulseAudio-compatible server such as PipeWire with pipewire-pulse. If FUSE is unavailable, launch with `--appimage-extract-and-run`.
+
+Replacing a selection in GTK 4 on X11 requires the XTEST extension and the system library `libXtst.so.6`. Checking a separate keyboard window also requires XRes and `libXRes.so.1`. The app loads these libraries on demand. A missing library does not prevent startup.
 
 **Settings → General → Accent color & app icon** changes the window, tray and applications menu icons on X11 and Wayland. DEB and RPM use a launcher for your account with the same desktop ID. Blue removes this override. An AppImage needs an existing menu registration. The downloaded file keeps its original icon.
 
@@ -257,9 +272,11 @@ Start a new take with a short phrase. Inspect the first line frame by frame, inc
 
 To isolate preview latency, replay timed synthetic drafts. Measure from receipt of each draft to the first legible frame. Check the first line, words on an existing line and a line break separately. A stopwatch started when speech begins also measures audio capture, transmission and recognition. Delay the first OpenAI correction and check that the next draft appears beside it. Hold insertion open after stop and verify that the pill receives the last revision. Insertion proceeds without waiting for a minimum display time.
 
-The Linux package check runs a GTK editor in a separate process on a private X11 display and accessibility bus. It focuses the field before the listener starts, checks one insertion in the middle of existing text and switches to a password field during the next take. A second fixture checks that a late notification from a different window leaves the active field intact. It then reports simultaneous focus in a web page and the native toolbar. It checks that an old take cannot write, that preview preserves the selected address and that a fresh take appends to it.
+The Linux package check runs a GTK editor in a separate process on a private X11 display and accessibility bus. It focuses the field before the listener starts, checks insertion and replacement in the middle of existing text and switches to a password field during the next take. A second fixture checks that a late notification from a different window leaves the active field intact. It then reports simultaneous focus in a web page and the native toolbar. It checks that an old take cannot write, that preview preserves the selected address and that disabling paste leaves the selection intact. It also checks a Qt editor with its own focused viewport, rejects a competing control and verifies that a clipboard manager cannot consume a pending paste on behalf of the target.
 
-Repeat the late-start case with an existing Qt field, browser address bar and web-based editor on GNOME and KDE Wayland. Check automatic display and both shortcuts. With the caret in a web field, press Ctrl+L before the first dictation. Verify that the entire address survives the insertion and that the web field is unchanged. An unverified target must never receive a draft.
+On X11, repeat with a GTK 4 text view and search box. Hold Shift during delivery, then release it and verify that confirming with the usual shortcut replaces the selection once. Change the range before releasing the confirmation keys and check that the host refuses the stale destination. With a slow receiver and a separate clipboard reader, check that the receiver gets the dictation and the original ordinary copy is restored afterwards. Repeat two short dictations in quick succession on both X11 and Wayland. If the second selection changes during the clipboard handoff, the text must wait for confirmation.
+
+Repeat the late-start case with an existing Qt field, browser address bar and web-based editor on GNOME and KDE Wayland. Check automatic display and both shortcuts. With the caret in a web field, press Ctrl+L before the first dictation. Check that the selected address survives preview and discard. Dictate again with paste enabled and verify that the finished text replaces the selected address once. The web field must remain unchanged.
 
 Span a browser window across two displays. Focus search fields on opposite sides in turn and move the window while the pill is visible. Check that the selected preset follows the field without stealing focus. On GNOME Wayland, check native and XWayland windows and switch between equal-sized windows on different displays. Test a long page, a restored keyboard grant, an empty clipboard and a protected clipboard. Verify one insertion into the original field and no insertion after switching windows during reconnection.
 
@@ -281,9 +298,17 @@ Test an assigned shortcut, a rejected binding, tap, hold, pause, discard, active
 
 Verify that two takes at the end and one in the middle preserve the original text. Start without a field and focus one while speaking, then repeat after leaving and returning to the original field. Verify direct insertion at the current caret for both tap and hold. Switch windows while speaking and stop with a verified field focused. Check the original field within the active window and the fallback in a different window. Switch again while the provider finishes. Confirm that the result waits for the check mark or dictation shortcut, inserts once and expires after five minutes. An automatic stop must never redirect text.
 
-Exercise a password, read-only field and selection. Paste twice with a screenshot on the clipboard, then with mixed LF and CRLF text. Check the restored image, text bytes, formatted text, a protected offer and a copy made during paste. Repeat with clipboard fallback off.
+Check that passwords and read-only fields reject insertion. Select a word in either direction and repeat with the whole field. Verify that previews and discard preserve the selection and the final text replaces it once. Interrupt the connection during stop. If **Insert draft here?** appears, verify that the selection stays intact until confirmation. Repeat and discard the draft. Move either endpoint after stop and confirm that a detectable change prevents automatic delivery. In a formatted web editor, repeat across two paragraphs and change only the start of the selection.
 
-The Linux package check runs `test/linux/wayland_paste_test.cc` against a private D-Bus portal to verify refusal after a target change or permission loss before dispatch.
+Paste twice with a screenshot on the clipboard, then with mixed LF and CRLF text. Check the restored image, text bytes, formatted text and a copy made during paste. Offer synthetic protected plain text. Check that the host inserts once without prompting, requesting the protected text or restoring it. Repeat with clipboard fallback off and verify the copy remains intact.
+
+On Windows, copy plain and formatted text from a local test page in Chromium, Firefox, WebView2 and Electron. Verify one insertion and compare the restored formatting and browser source data byte for byte. Delay the page's Ctrl+V handler by one second and check that the field receives the dictation exactly once, including when quitting Transcriber during the delay. Repeat with a protected plain text offer and verify that neither text nor source data is requested.
+
+On Windows, start a fresh browser, Electron or WebView2 app and test the first field before opening an accessibility inspector. Check a formatted web editor, a focusable static group, a Windows Forms text box and a WinUI search box. Delay the receiving app's paste handler and check that it receives the draft once. Repeat with a receiver that ignores the shortcut. Verify that cleanup finishes and preserves a newer copy even when the user quits.
+
+The Linux package check runs `test/linux/wayland_paste_test.cc` against a private D-Bus portal to verify protected text replacement and refusal after a target change or permission loss before dispatch. It also checks a Qt editor with its own focused viewport, rejects a competing control and verifies that a clipboard manager cannot consume a pending paste on behalf of the target.
+
+On X11, repeat with a GTK 4 text view and search box. Hold Shift during delivery, then release it and verify that confirming with the usual shortcut replaces the selection once. Change the range before releasing the confirmation keys and check that the host refuses the stale destination. With a slow receiver and a separate clipboard reader, check that the receiver gets the dictation and the original ordinary copy is restored afterwards. Repeat two short dictations in quick succession on both X11 and Wayland. If the second selection changes during the clipboard handoff, the text must wait for confirmation.
 
 On KDE Wayland, check that supported copies survive portal closure and repeated pastes. Cancel a one-time replacement, change the copied item while the question is open, then confirm a fresh request. Only the last case may replace the copy. On GNOME Wayland, repeat after clearing a previous copy. Distinguish an empty selection from an owner that does not respond.
 

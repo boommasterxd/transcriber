@@ -70,7 +70,9 @@ The receiving app's settings and privacy information govern what it does with th
 
 The dictation keyboard uses cursor and selection positions to insert recognized text or delete a selection at your request. It does not read the contents of the text field when doing so.
 
-During live dictation, the keyboard sends the draft text to the active text field while you are still recording. If you cancel, Transcriber tries to remove its draft. The text may remain in the receiving app if Transcriber can no longer identify its draft reliably or the text field prevents removal.
+If text is selected when you start live dictation, the keyboard replaces the selection only with the final dictation. If you cancel before then, the selected text stays in place.
+
+If no text is selected, the keyboard sends the draft text to the active text field while you are still recording. If you cancel, Transcriber tries to remove its draft. The text may remain in the receiving app if Transcriber can no longer identify its draft reliably or the text field prevents removal.
 
 #### Dictation pill on Android
 
@@ -97,6 +99,10 @@ If there is no suitable field or the target changes before insertion, Transcribe
 #### Clipboard use when pasting on Linux and Windows
 
 If direct insertion is unavailable, Transcriber can use the clipboard. This feature is on by default and can be turned off under “Dictation”. To restore the previous clipboard contents, the app may read text, formatting or images from the clipboard into memory. It temporarily places the dictation on the clipboard and then tries to restore the previous contents. On Linux, these contents may stay in memory until you copy something else or quit the app. The app does not send the previous contents to the AI provider. Other apps can read and store the dictation while it is on the clipboard.
+
+If Transcriber recognizes a plain text copy as protected, for example from a password manager, it replaces the copy without asking when pasting via the clipboard. It does not read or restore the protected text.
+
+For unprotected copies from a browser, Transcriber on Windows may also temporarily keep the source URL and the browser’s internal source identifiers in memory. The app uses them only to restore the clipboard with this information.
 
 On KDE Plasma with Wayland, Transcriber may ask to replace the clipboard contents once. If you agree, you may lose the previous contents. Cancelling preserves them.
 

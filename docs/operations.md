@@ -138,7 +138,8 @@ Use non-production speech without personal information. Verify the complete matr
 - render and operate the 312 dp Flutter keyboard with touch and TalkBack, confirming it never enters fullscreen extract mode;
 - repeat the previous-keyboard check with each device’s default keyboard and a keyboard from another vendor;
 - dictate in a messaging app, a browser text field and a multiline editor,
-- verify partial and finalized segments remain one composing transcript without duplication until stop commits it once;
+- start with a single cursor and verify partial and finalized segments remain one composing transcript without duplication until stop commits it once;
+- on both the keyboard and pill, select a word in either direction, then the whole field. Verify that drafts, discard and an interrupted stream leave the selected text intact. Check one replacement on success. Change either endpoint during recording and check that moving it back cannot revive the old replacement;
 - tap inside the draft and in earlier text while speaking. Check that the draft keeps updating in place, then stop and start again in the same field. If the editor removes the composing range, verify that a late result cannot overwrite text and that a new take works at a free cursor without switching keyboards;
 - discard after multiple finalized segments and confirm the editor clears the confirmed composing region while pre-existing text remains. Check editors that delay or omit composition updates for unexplained changes to surrounding text;
 - tap backspace to delete one code point, delete a selected range, and hold it to verify accelerated repeat deletion stops on release or when the pointer leaves the key;

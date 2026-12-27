@@ -18,6 +18,7 @@ final class FakeDictationPlatform implements DictationPlatform {
   final List<({String sessionId, int sampleRate})> starts = [];
   final List<({String sessionId, String text})> compositions = [];
   final List<({String sessionId, String text})> commits = [];
+  bool recovering = false;
   final List<String> clears = [];
   final List<String> deletes = [];
   final List<String> stops = [];
@@ -66,7 +67,12 @@ final class FakeDictationPlatform implements DictationPlatform {
   }
 
   @override
-  Future<bool> commitText(String sessionId, String text) async {
+  Future<bool> commitText(
+    String sessionId,
+    String text, {
+    bool recovery = false,
+  }) async {
+    recovering = recovery;
     commits.add((sessionId: sessionId, text: text));
     final gate = commitGate;
     if (gate != null) return gate.future;

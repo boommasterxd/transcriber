@@ -169,8 +169,9 @@ final class DesktopPill {
 
   String _status(DesktopDictation session, AppStrings strings) {
     if (session.waiting && session.notice == null) {
-      return session.missed
-          ? strings.desktopRetryField
+      if (session.missed) return strings.desktopRetryField;
+      return session.draftPending
+          ? strings.desktopConfirmDraft
           : strings.desktopChooseField;
     }
     return switch (session.notice) {
@@ -178,10 +179,7 @@ final class DesktopPill {
       'uncertain' => strings.desktopNoPaste,
       'busy' => strings.desktopBusy,
       'unsupported' || 'noField' => strings.desktopNoField,
-      'selectionActive' =>
-        session.waiting
-            ? strings.desktopInsertWithoutSelection
-            : strings.desktopSelection,
+      'unsupportedSelection' => strings.desktopUnsupportedSelection,
       'editorHidden' => strings.desktopFieldNotice,
       'failed' => strings.desktopCaptureFailed,
       _ =>

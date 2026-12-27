@@ -53,22 +53,30 @@ extension _DictationConnection on DictationController {
         }
         _finalized = _joinTranscript(previous, text);
         _partial = '';
+        if (text.trim().isNotEmpty) _recoveringDraft = false;
         _presentTranscript(sessionId, generation, text, partial: false);
       case LiveTranscriptionDisconnected():
-        if (_manuallyPaused) {
-          unawaited(_detachStream());
-        } else if (_state.phase == DictationPhase.connecting) {
-          unawaited(_abortWithError('connection_failed'));
-        } else {
-          unawaited(_reconnect(sessionId, generation));
-        }
+        _handleDisconnect(sessionId, generation);
       case LiveTranscriptionFailure(:final code):
-        if (_manuallyPaused &&
-            (code == 'connection_failed' || code == 'connection_timeout')) {
-          unawaited(_detachStream());
-          return;
+        if (code == 'connection_failed' || code == 'connection_timeout') {
+          if (_recoverAtLimit()) return;
+          if (_manuallyPaused) {
+            unawaited(_detachStream());
+            return;
+          }
         }
         unawaited(_abortWithError(code));
+    }
+  }
+
+  void _handleDisconnect(String sessionId, int generation) {
+    if (_recoverAtLimit() || _state.phase == DictationPhase.stopping) return;
+    if (_manuallyPaused) {
+      unawaited(_detachStream());
+    } else if (_state.phase == DictationPhase.connecting) {
+      unawaited(_abortWithError('connection_failed'));
+    } else {
+      unawaited(_reconnect(sessionId, generation));
     }
   }
 
@@ -225,6 +233,9 @@ extension _DictationConnection on DictationController {
     // Never replay acknowledged audio. Preserve the last visible draft
     // as a local prefix before a new stream can replace it.
     if (_partial.isNotEmpty) {
+      // Stopping while paused can skip reconnection entirely. Only a
+      // subsequent final result can complete the resumed take.
+      _recoveringDraft = true;
       _finalized = _sessionTranscript;
       _partial = '';
     }

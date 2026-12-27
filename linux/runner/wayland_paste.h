@@ -27,6 +27,8 @@ class WaylandPaste : public std::enable_shared_from_this<WaylandPaste> {
   void Decide(bool replace);
   void Extend();
   bool Active() const { return clipboard_ && !Opening(); }
+  // Only a remembered grant can open a fresh session after this handoff.
+  bool Retiring() const { return idle_ && Active() && !token_.empty(); }
   const char* Unavailable() const;
   void Inspect(GtkWindow* parent);
   void Paste(const char* text, gint64 since, Clipboard::Check check, Clipboard::Reply reply);

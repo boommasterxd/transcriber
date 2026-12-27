@@ -8,7 +8,7 @@
 // original, revocable ID directly. Never activate a background window.
 void Editor::Prepare(const std::string& original, Prepared reply) {
   HWND focus = FocusedControl();
-  if (!focus || original != original_ || pending_ || committed_ ||
+  if (!focus || original != original_ || pending_ != Pending::kNone || committed_ ||
       (!id_.empty() && id_ != original)) {
     reply("");
     return;
@@ -46,7 +46,7 @@ void Editor::BindDestination(HWND focus, bool restored, Prepared reply) {
     reply("");
     return;
   }
-  pending_ = true;
+  pending_ = Pending::kDestination;
   const unsigned token = ++epoch_;
   EnqueueField(
       [this, focus, restored, token](EditorTarget& target) {
@@ -59,7 +59,7 @@ void Editor::BindDestination(HWND focus, bool restored, Prepared reply) {
           reply("");
           return;
         }
-        pending_ = false;
+        pending_ = Pending::kNone;
         original_.clear();
         id_ = std::to_string(token);
         reply(id_);

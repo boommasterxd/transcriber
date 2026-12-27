@@ -3,21 +3,54 @@
 #include <X11/keysym.h>
 #include <gdk/gdkx.h>
 
+#include <algorithm>
 #include <utility>
 
 #include "clipboard_formats.h"
 #include "editor.h"
+#include "x11_client.h"
 #include "x11_snapshot.h"
 
 namespace {
+constexpr guint kWaitForReadMs = 2500;
+
 struct Clip {
   paste::Selection current;
   paste::Selection previous;
+  Window receiver = None;
+  X11Client client{};
   guint timer = 0;
+  gint64 offered = 0;
+  bool supplied = false;
+
+  void SuppliedText() {
+    if (!timer) return;
+    // History managers may fetch the offer before a slow editor processes
+    // Ctrl+V. Only the bound window or its own helper can shorten the wait.
+    g_autoptr(GdkEvent) event = gtk_get_current_event();
+    if (!event || event->type != GDK_SELECTION_REQUEST) return;
+    auto* reader = event->selection.requestor;
+    if (!reader || !GDK_IS_X11_WINDOW(reader)) return;
+    const auto window = GDK_WINDOW_XID(reader);
+    if (window != receiver && !client.Owns(window)) return;
+    supplied = true;
+    // Keep the usual 700 ms for immediate readers. A slow application may
+    // ask for text well after the key event, then need another encoding.
+    const auto deadline = offered + kWaitForReadMs * 1000;
+    const auto grace = g_get_monotonic_time() + 150000;
+    auto* source = g_main_context_find_source_by_id(nullptr, timer);
+    if (source)
+      g_source_set_ready_time(source, std::clamp(grace, offered + 700000, deadline));
+  }
 };
 
+// GTK owns each offer until Clear. Only the default clipboard on GTK's
+// main thread participates in a temporary paste.
+Clip* pending = nullptr;
+
 void Provide(GtkClipboard*, GtkSelectionData* data, guint raw, gpointer user) {
-  const auto& selection = static_cast<Clip*>(user)->current;
+  auto* clip = static_cast<Clip*>(user);
+  const auto& selection = clip->current;
   const auto atom = gtk_selection_data_get_target(data);
   g_autofree char* name = gdk_atom_name(atom);
   const auto found = selection.find(raw ? name : paste::kText);
@@ -27,13 +60,15 @@ void Provide(GtkClipboard*, GtkSelectionData* data, guint raw, gpointer user) {
     gtk_selection_data_set(data, atom, 8,
                            reinterpret_cast<const guchar*>(bytes.data()),
                            static_cast<int>(bytes.size()));
-  } else {
-    gtk_selection_data_set_text(data, bytes.c_str(), static_cast<int>(bytes.size()));
+  } else if (gtk_selection_data_set_text(data, bytes.c_str(),
+                                         static_cast<int>(bytes.size()))) {
+    clip->SuppliedText();
   }
 }
 
 void Clear(GtkClipboard*, gpointer user) {
   auto* clip = static_cast<Clip*>(user);
+  if (pending == clip) pending = nullptr;
   if (clip->timer) g_source_remove(clip->timer);
   delete clip;
 }
@@ -58,6 +93,13 @@ bool Own(GtkClipboard* clipboard, Clip* clip) {
 bool Snapshot(GtkClipboard* board, Clip* clip, const std::function<bool()>& valid) {
   auto* gdk = gtk_clipboard_get_display(board);
   if (!GDK_IS_X11_DISPLAY(gdk)) return false;
+  if (pending) {
+    // Do not change the text underneath a queued paste. After it has been
+    // served, retain the original snapshot across consecutive dictations.
+    if (!pending->supplied || !StillOwnsClipboard()) return false;
+    clip->previous = pending->previous;
+    return true;
+  }
   gdk_x11_display_error_trap_push(gdk);
   bool ok;
   {
@@ -70,6 +112,7 @@ bool Snapshot(GtkClipboard* board, Clip* clip, const std::function<bool()>& vali
 gboolean Restore(gpointer user) {
   auto* clip = static_cast<Clip*>(user);
   clip->timer = 0;
+  if (pending == clip) pending = nullptr;
   if (!StillOwnsClipboard()) return G_SOURCE_REMOVE;
   auto* clipboard = gtk_clipboard_get(GDK_SELECTION_CLIPBOARD);
   if (clip->previous.empty()) {
@@ -99,6 +142,10 @@ bool UsesX11Clipboard() {
   return GDK_IS_X11_DISPLAY(gdk_display_get_default());
 }
 
+bool X11PastePending() {
+  return pending && !pending->supplied;
+}
+
 bool StillOwnsClipboard() {
   auto* gdk = gdk_display_get_default();
   if (!GDK_IS_X11_DISPLAY(gdk)) return true;
@@ -118,8 +165,8 @@ unsigned long X11Focus() {
   return focus == PointerRoot ? 0 : focus;
 }
 
-// Chromium exposes a caret and selection over AT-SPI but lacks EditableText.
-// Send the paste command to this exact X11 window, never to the root window.
+// Send directly to the focused window's owner. GTK with XInput2 may not
+// select core key event masks, even when it accepts synthetic key events.
 InsertResult PasteToX11Window(unsigned long window) {
   // An X11 clipboard bridge may claim the selection while the editor is
   // being revalidated, before GTK has delivered its owner-change event.
@@ -137,17 +184,18 @@ InsertResult PasteToX11Window(unsigned long window) {
   if (!event.xkey.keycode) return InsertResult::kNotSent;
   gdk_x11_display_error_trap_push(gdk);
   event.xkey.type = KeyPress;
-  const auto sent = XSendEvent(display, window, False, KeyPressMask, &event);
+  const auto sent = XSendEvent(display, window, False, NoEventMask, &event);
   event.xkey.type = KeyRelease;
-  XSendEvent(display, window, False, KeyReleaseMask, &event);
+  XSendEvent(display, window, False, NoEventMask, &event);
   return gdk_x11_display_error_trap_pop(gdk) == 0 && sent
              ? InsertResult::kInserted
              : InsertResult::kUncertain;
 }
 
-InsertResult WithClipboard(const char* text, const std::function<bool()>& valid,
+InsertResult WithClipboard(unsigned long receiver, const char* text,
+                           const std::function<bool()>& valid,
                            const std::function<InsertResult()>& paste) {
-  if (!valid()) return InsertResult::kNotSent;
+  if (!receiver || !valid()) return InsertResult::kNotSent;
   auto* clipboard = gtk_clipboard_get(GDK_SELECTION_CLIPBOARD);
   auto* clip = PrivateText(text);
   // GTK may process another copy or a focus change while reading the owner.
@@ -165,7 +213,16 @@ InsertResult WithClipboard(const char* text, const std::function<bool()>& valid,
     delete clip;
     return InsertResult::kNotSent;
   }
+  clip->receiver = receiver;
+  clip->client = ClientOf(GDK_DISPLAY_XDISPLAY(gdk_display_get_default()), receiver);
   if (!Own(clipboard, clip)) return InsertResult::kNotSent;
-  clip->timer = g_timeout_add(700, Restore, clip);
-  return paste();
+  pending = clip;
+  clip->offered = g_get_monotonic_time();
+  clip->timer = g_timeout_add(kWaitForReadMs, Restore, clip);
+  const auto result = paste();
+  if (result == InsertResult::kNotSent && pending == clip) {
+    g_source_remove(clip->timer);
+    Restore(clip);
+  }
+  return result;
 }

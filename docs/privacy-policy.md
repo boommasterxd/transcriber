@@ -70,7 +70,9 @@ Die weitere Verarbeitung des eingefügten Texts durch die empfangende App richte
 
 Die Diktier-Tastatur verwendet Angaben zur Cursorposition und zur Auswahl, um den erkannten Text einzufügen oder eine Auswahl auf Ihre Anforderung zu löschen. Dabei liest sie den Inhalt des Textfelds nicht aus.
 
-Beim Live-Diktat übergibt die Tastatur den vorläufig erkannten Text bereits während der Aufnahme an das aktive Textfeld. Wenn Sie abbrechen, versucht Transcriber, seinen Entwurf zu entfernen. Kann die App den Entwurf nicht mehr sicher zuordnen oder lässt das Eingabefeld die Entfernung nicht zu, kann der Text in der empfangenden App verbleiben.
+Ist beim Start des Live-Diktats Text markiert, ersetzt die Tastatur die Auswahl erst mit dem fertigen Diktat. Wenn Sie vorher abbrechen, bleibt der markierte Text erhalten.
+
+Ohne Markierung übergibt die Tastatur den vorläufig erkannten Text bereits während der Aufnahme an das aktive Textfeld. Wenn Sie abbrechen, versucht Transcriber, seinen Entwurf zu entfernen. Kann die App den Entwurf nicht mehr sicher zuordnen oder lässt das Eingabefeld die Entfernung nicht zu, kann der Text in der empfangenden App verbleiben.
 
 #### Diktier-Pille unter Android
 
@@ -97,6 +99,10 @@ Fehlt ein geeignetes Ziel oder wechselt es vor dem Einfügen, hält Transcriber 
 #### Zwischenablage beim Einfügen unter Linux und Windows
 
 Wenn direktes Einfügen nicht möglich ist, kann Transcriber die Zwischenablage verwenden. Diese Funktion ist voreingestellt und lässt sich unter „Diktieren“ ausschalten. Um den bisherigen Inhalt wiederherzustellen, kann die App Text, Formatierungen oder Bilder aus der Zwischenablage in den Arbeitsspeicher lesen. Sie legt das Diktat kurzzeitig in der Zwischenablage ab und versucht danach, den vorherigen Inhalt wiederherzustellen. Unter Linux kann dieser Inhalt im Arbeitsspeicher bleiben, bis Sie etwas anderes kopieren oder die App beenden. Die App sendet den vorherigen Inhalt nicht an den KI-Anbieter. Solange das Diktat in der Zwischenablage liegt, können andere Programme es lesen und speichern.
+
+Erkennt Transcriber eine reine Textkopie als geschützt, etwa aus einem Passwortmanager, ersetzt die App sie beim Einfügen über die Zwischenablage ohne Rückfrage. Sie liest den geschützten Text nicht aus und stellt ihn nicht wieder her.
+
+Bei ungeschützten Kopien aus dem Browser kann Transcriber unter Windows auch die Quelladresse und interne Herkunftskennungen des Browsers vorübergehend im Arbeitsspeicher aufbewahren. Die App verwendet sie nur, um die Zwischenablage mit diesen Angaben wiederherzustellen.
 
 Unter KDE Plasma mit Wayland kann Transcriber Sie fragen, ob Sie den Inhalt der Zwischenablage einmalig ersetzen möchten. Wenn Sie zustimmen, kann der bisherige Inhalt verloren gehen. Wenn Sie abbrechen, bleibt er erhalten.
 

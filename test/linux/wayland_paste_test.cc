@@ -1,5 +1,8 @@
 #include "wayland_paste.h"
 
+#include <fcntl.h>
+#include <unistd.h>
+
 #include <optional>
 #include <utility>
 
@@ -23,6 +26,9 @@ constexpr char kPortalXml[] = R"xml(
   <interface name="org.freedesktop.portal.Clipboard">
     <method name="RequestClipboard"><arg type="o"/><arg type="a{sv}"/></method>
     <method name="SetSelection"><arg type="o"/><arg type="a{sv}"/></method>
+    <method name="SelectionRead"><arg type="o"/><arg type="s"/><arg type="h" direction="out"/></method>
+    <method name="SelectionWrite"><arg type="o"/><arg type="u"/><arg type="h" direction="out"/></method>
+    <method name="SelectionWriteDone"><arg type="o"/><arg type="u"/><arg type="b"/></method>
   </interface>
   <interface name="org.freedesktop.portal.Session">
     <method name="Close"/>
@@ -46,7 +52,10 @@ class Portal {
   Portal();
   ~Portal();
   int offers = 0;
+  int restores = 0;
+  bool protected_text = false;
   void Selection(bool owned);
+  void CheckTransfer(const char* expected);
   void Revoke();
 
  private:
@@ -57,6 +66,8 @@ class Portal {
   GDBusConnection* bus_ = nullptr;
   GDBusNodeInfo* info_ = nullptr;
   guint registrations_[4]{};
+  int reader_ = -1;
+  guint completed_ = 0;
 };
 
 Portal::Portal() {
@@ -106,9 +117,23 @@ void Portal::Selection(bool owned) {
   GVariantBuilder opts;
   g_variant_builder_init(&opts, G_VARIANT_TYPE_VARDICT);
   g_variant_builder_add(&opts, "{sv}", "session_is_owner", g_variant_new_boolean(owned));
-  g_variant_builder_add(&opts, "{sv}", "mime_types", g_variant_new_strv(nullptr, 0));
+  const char* names[] = {paste::kText, paste::kSecret};
+  g_variant_builder_add(&opts, "{sv}", "mime_types",
+                        g_variant_new_strv(names, protected_text && !owned ? 2 : 0));
   Emit(paste::kPath, paste::kClipboard, "SelectionOwnerChanged",
        g_variant_new("(oa{sv})", kSession, &opts));
+}
+
+void Portal::CheckTransfer(const char* expected) {
+  const auto serial = completed_ + 1;
+  Emit(paste::kPath, paste::kClipboard, "SelectionTransfer",
+       g_variant_new("(osu)", kSession, paste::kText, serial));
+  Until([&] { return completed_ == serial; });
+  char data[64]{};
+  const auto count = read(reader_, data, sizeof(data));
+  g_assert_cmpint(count, ==, static_cast<ssize_t>(strlen(expected)));
+  g_assert_cmpmem(data, count, expected, strlen(expected));
+  close(std::exchange(reader_, -1));
 }
 
 void Portal::Revoke() {
@@ -116,6 +141,24 @@ void Portal::Revoke() {
 }
 
 void Portal::Call(const char* method, GVariant* args, GDBusMethodInvocation* reply) {
+  // Neither an empty clipboard nor a password manager's offer may be read.
+  g_assert_false(g_str_equal(method, "SelectionRead"));
+  if (g_str_equal(method, "SelectionWrite")) {
+    int ends[2];
+    g_assert_cmpint(reader_, ==, -1);
+    g_assert_cmpint(pipe2(ends, O_NONBLOCK | O_CLOEXEC), ==, 0);
+    reader_ = ends[0];
+    g_autoptr(GUnixFDList) files = g_unix_fd_list_new_from_array(&ends[1], 1);
+    return g_dbus_method_invocation_return_value_with_unix_fd_list(
+        reply, g_variant_new("(h)", 0), files);
+  }
+  if (g_str_equal(method, "SelectionWriteDone")) {
+    gboolean success = FALSE;
+    g_variant_get_child(args, 1, "u", &completed_);
+    g_variant_get_child(args, 2, "b", &success);
+    g_assert_true(success);
+    return g_dbus_method_invocation_return_value(reply, nullptr);
+  }
   if (g_str_equal(method, "SetSelection")) {
     // A restoration from an earlier session is not a new dictation offer.
     g_autoptr(GVariant) options = g_variant_get_child_value(args, 1);
@@ -123,7 +166,11 @@ void Portal::Call(const char* method, GVariant* args, GDBusMethodInvocation* rep
         g_variant_lookup_value(options, "mime_types", G_VARIANT_TYPE("as"));
     g_assert_nonnull(types);
     g_auto(GStrv) names = g_variant_dup_strv(types, nullptr);
-    if (g_strv_contains(names, "x-kde-passwordManagerHint")) ++offers;
+    if (g_strv_contains(names, paste::kSecret)) {
+      ++offers;
+    } else {
+      ++restores;
+    }
   } else if (!g_str_equal(method, "Close") &&
              !g_str_equal(method, "Register") && !g_str_equal(method, "RequestClipboard")) {
     return Request(method, args, reply);
@@ -219,6 +266,19 @@ void RevokedAfterDispatch(Portal& portal) {
   portal.Selection(true);
   attempt.Closed(InsertResult::kUncertain, 1);
 }
+
+void ProtectedText(Portal& portal) {
+  portal.protected_text = true;
+  const int before = portal.restores;
+  Attempt attempt(portal);
+  portal.Selection(true);
+  Until([] { return key_pastes == 1; });
+  portal.CheckTransfer("synthetic draft");
+  Until([&] { return attempt.result && portal.restores > before; });
+  portal.CheckTransfer("");
+  attempt.host->Close();
+  attempt.Closed(InsertResult::kInserted, 1);
+}
 }  // namespace
 
 // Only the compositor's virtual keyboard endpoint is replaced in this binary.
@@ -243,6 +303,7 @@ int main(int argc, char** argv) {
     TargetChanged(portal);
     RevokedBeforeDispatch(portal);
     RevokedAfterDispatch(portal);
+    ProtectedText(portal);
   }
   g_test_dbus_down(bus);
   g_object_unref(bus);

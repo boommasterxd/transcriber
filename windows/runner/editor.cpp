@@ -3,6 +3,7 @@
 #include <memory>
 #include <utility>
 
+#include "editor_control.h"
 #include "editor_target.h"
 
 namespace {
@@ -14,12 +15,14 @@ thread_local Editor* observer = nullptr;
 }  // namespace
 
 Editor::Editor(HWND owner, Notify notify, Locate locate)
-    : owner_(owner), notify_(std::move(notify)), locate_(std::move(locate)) {}
+    : owner_(owner), paste_(owner), notify_(std::move(notify)),
+      locate_(std::move(locate)) {}
 
 Editor::~Editor() {
   StopObserving();
   StopWatching();
   ++epoch_;
+  paste_.Stop();
   {
     std::lock_guard<std::mutex> guard(mutex_);
     closing_ = true;
@@ -85,7 +88,7 @@ void Editor::ProcessJobs(bool available) {
     }
     // Acknowledge dispatch immediately. Keep restoration on the same worker
     // so the next paste and shutdown cannot overtake the saved clipboard.
-    target.FinishPaste();
+    paste_.Finish();
   }
 }
 
@@ -113,6 +116,9 @@ void CALLBACK Editor::Changed(HWINEVENTHOOK hook, DWORD, HWND window,
     return;
   }
   if (!watcher) return;
+  if (hook == watcher->focus_hook_ && watcher->pending_ == Pending::kStart &&
+      watcher->RendererFocus(window, object))
+    return;
   const bool destroyed = hook == watcher->destroy_hook_ &&
                          window == watcher->watched_ && object == OBJID_WINDOW;
   if (destroyed) {
@@ -124,6 +130,15 @@ void CALLBACK Editor::Changed(HWINEVENTHOOK hook, DWORD, HWND window,
       destroyed) {
     watcher->Lost();
   }
+}
+
+bool Editor::RendererFocus(HWND window, LONG object) const {
+  // Enabling browser accessibility can announce a focused child of the
+  // same host. Only tolerate this during initial discovery. Activation
+  // validates the resulting element and caret before recording starts.
+  return object == OBJID_CLIENT && watched_ == FocusedControl() &&
+         editor_control::BrowserHost(watched_) &&
+         (window == watched_ || IsChild(watched_, window));
 }
 
 void Editor::StopObserving() {
@@ -182,7 +197,7 @@ void Editor::TogglePill() {
 // Inspect the focused control on the existing automation worker. A passive
 // preview must never capture, release or change the current dictation target.
 void Editor::Probe(bool requested) {
-  if (pending_ || !id_.empty() || probing_) return;
+  if (pending_ != Pending::kNone || !id_.empty() || probing_) return;
   HWND focus = FocusedControl();
   if (!focus) {
     if (requested) notify_("noField", "");
@@ -191,9 +206,10 @@ void Editor::Probe(bool requested) {
   probing_ = true;
   auto monitor = std::make_shared<HMONITOR>(nullptr);
   Enqueue(
-      [focus, monitor](EditorTarget&) {
+      [this, focus, monitor, token = epoch_.load()](EditorTarget&) {
         EditorTarget candidate;
-        if (!candidate.Capture(focus)) return false;
+        if (!candidate.Discover(focus, [this, token] { return token == epoch_; }))
+          return false;
         if (GetSystemMetrics(SM_CMONITORS) > 1)
           *monitor = candidate.FieldMonitor();
         return true;
@@ -204,7 +220,8 @@ void Editor::Probe(bool requested) {
           if (automatic_ || following_) SetTimer(owner_, kPreview, 100, nullptr);
           return;
         }
-        if (pending_ || !id_.empty() || FocusedControl() != focus) return;
+        if (pending_ != Pending::kNone || !id_.empty() || FocusedControl() != focus)
+          return;
         if (ok) locate_(*monitor);
         if (requested)
           notify_(ok ? "show" : "noField", "");
@@ -246,7 +263,7 @@ void Editor::StopWatching(bool keep_origin) {
 }
 
 void Editor::Press(const std::string& action, bool clipboard) {
-  if (pending_) return;
+  if (pending_ != Pending::kNone) return;
   if (!id_.empty() || !original_.empty()) {
     notify_("finish", "");
     return;
@@ -258,15 +275,15 @@ void Editor::Press(const std::string& action, bool clipboard) {
     return;
   }
   const unsigned token = ++epoch_;
-  pending_ = true;
+  pending_ = Pending::kStart;
   release_ = -1;
   auto outcome = std::make_shared<std::string>(action);
   EnqueueField(
       [this, focus, token, clipboard, outcome](EditorTarget& target) {
         if (token != epoch_) return false;
-        if (!target.Capture(focus)) {
+        if (!target.Discover(focus, [this, token] { return token == epoch_; })) {
           if (*outcome == "press" && target.NoField()) return false;
-          *outcome = target.HasSelection() ? "selectionActive" : "noField";
+          *outcome = target.UnsupportedSelection() ? "unsupportedSelection" : "noField";
           return false;
         }
         if (!clipboard && target.NeedsPaste()) {
@@ -281,7 +298,7 @@ void Editor::Press(const std::string& action, bool clipboard) {
 
 void Editor::OnCapture(const std::string& action, unsigned token, bool ok) {
   if (token != epoch_) return;
-  pending_ = false;
+  pending_ = Pending::kNone;
   if (ok) {
     id_ = std::to_string(token);
     original_ = id_;
@@ -293,7 +310,7 @@ void Editor::OnCapture(const std::string& action, unsigned token, bool ok) {
 }
 
 void Editor::Release(int millis) {
-  if (pending_) {
+  if (pending_ != Pending::kNone) {
     release_ = millis;
     return;
   }
@@ -302,8 +319,10 @@ void Editor::Release(int millis) {
 }
 
 void Editor::Lost() {
-  if (!id_.empty() || pending_)
+  const bool starting = pending_ == Pending::kStart;
+  if (!id_.empty() || pending_ != Pending::kNone)
     Unbind(!committed_ && !id_.empty() && id_ == original_);
+  if (starting) notify_("noField", "");
 }
 
 void Editor::Validate(std::string id, Reply reply) {
@@ -332,8 +351,10 @@ void Editor::Commit(const std::string& id, std::wstring text, bool clipboard,
   const auto token = epoch_.load();
   auto result = std::make_shared<InsertResult>(InsertResult::kNotSent);
   Enqueue(
-      [this, token, clipboard, text = std::move(text), result](EditorTarget& target) {
-        *result = target.Insert(owner_, text, clipboard,
+      [this, token, clipboard, text = std::move(text), result,
+       automatic = id == original_](EditorTarget& target) {
+        if (automatic && target.RequiresGesture()) return false;
+        *result = target.Insert(paste_, text, clipboard,
                                 [this, token] { return token == epoch_; });
         return true;
       },
@@ -349,7 +370,8 @@ void Editor::Unbind(bool keep_origin) {
   ++epoch_;
   StopWatching(keep_origin);
   id_.clear();
-  pending_ = checking_ = committed_ = false;
+  pending_ = Pending::kNone;
+  checking_ = committed_ = false;
   release_ = -1;
   if (keep_origin) return;
   original_.clear();
@@ -362,6 +384,7 @@ void Editor::Unbind(bool keep_origin) {
 }
 
 bool Editor::Message(UINT message, WPARAM wparam) {
+  if (paste_.Message(message, wparam)) return true;
   if (message == kComplete) {
     Complete();
     return true;

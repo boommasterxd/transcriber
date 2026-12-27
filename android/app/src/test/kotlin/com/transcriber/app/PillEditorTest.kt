@@ -75,7 +75,7 @@ class PillEditorTest {
     }
 
     @Test
-    fun neitherSelectionsNorAnotherKeyboardsDraftMayBeOverwritten() {
+    fun onlyTheSelectionAtStartMayBeReplacedAndOnlyOnce() {
         textField.initialSelStart = -1
         textField.initialSelEnd = -1
         start()
@@ -83,9 +83,25 @@ class PillEditorTest {
         assertFalse(editor.write("unknown", composing = false))
         editor.updateSelection(2, 8, -1, -1)
         assertFalse(editor.write("late", composing = false))
+        assertTrue(editor.canInsert)
+        editor.bindSelection()
+        assertTrue(editor.write("draft", composing = true))
+        editor.updateSelection(2, 6, -1, -1)
+        editor.updateSelection(2, 8, -1, -1)
+        assertFalse(editor.write("changed", composing = false))
+        editor.bindSelection()
         editor.updateSelection(8, 8, 4, 8)
         assertFalse(editor.write("late", composing = false))
         verifyNoInteractions(connection)
+        editor.updateSelection(8, 2, -1, -1)
+        editor.bindSelection()
+        assertFalse(editor.write("interrupted", composing = false, recovery = true))
+        verifyNoInteractions(connection)
+        editor.bindSelection()
+        assertTrue(editor.write("final", composing = false))
+        assertFalse(editor.write("duplicate", composing = false))
+        verify(connection).insert("final")
+        verifyNoMoreInteractions(connection)
     }
 
     @Test

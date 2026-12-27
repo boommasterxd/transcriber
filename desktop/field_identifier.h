@@ -1,9 +1,23 @@
 #pragma once
 
+#include <algorithm>
 #include <string>
 #include <string_view>
 
 namespace field_identifier {
+template <typename Char>
+bool HasClass(std::basic_string_view<Char> classes, std::string_view name) {
+  while (!classes.empty()) {
+    const auto end = classes.find(' ');
+    const auto token = classes.substr(0, end);
+    if (std::equal(token.begin(), token.end(), name.begin(), name.end()))
+      return true;
+    if (end == classes.npos) break;
+    classes.remove_prefix(end + 1);
+  }
+  return false;
+}
+
 template <typename Char>
 bool Uppercase(Char c) {
   return c >= 'A' && c <= 'Z';
@@ -28,6 +42,16 @@ bool HasProtectedToken(std::basic_string_view<Char> id,
   return false;
 }
 }  // namespace field_identifier
+
+// Monaco can expose a separate input element with a permanently collapsed
+// caret even while its actual editor has an active selection.
+template <typename Char>
+bool IsMonacoInput(std::basic_string_view<Char> classes) {
+  using field_identifier::HasClass;
+  return HasClass(classes, "native-edit-context") ||
+         (HasClass(classes, "inputarea") &&
+          HasClass(classes, "monaco-mouse-cursor-text"));
+}
 
 // Compare control identifiers only, never accessible names, values or labels.
 // Normalize separators and camel case in e.g. login_otp and verificationCode.

@@ -379,6 +379,7 @@ enum _StringKey {
   keyboardMicGranted,
   keyboardKeyMissing,
   keyboardEditorError,
+  keyboardIncomplete,
   keyboardConnectionError,
   keyboardAuthenticationError,
   keyboardQuotaError,

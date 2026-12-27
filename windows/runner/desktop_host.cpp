@@ -72,7 +72,7 @@ void DesktopHost::DictationShortcut(const std::string& action) {
 }
 
 void DesktopHost::Activate(const std::string& action, int elapsed) {
-  if (!ready_) return;
+  if (!ready_ || quitting_) return;
   if (action == "shortcutPause" || action == "shortcutDiscard")
     return DictationShortcut(action);
   if (action == "click" &&

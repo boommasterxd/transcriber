@@ -33,7 +33,7 @@ final class DesktopDictationPlatform implements PreviewOnlyPlatform {
   bool _committed = false;
   DesktopInsertion? _insertion;
   AppInsertion? _initialField;
-  String? _pending;
+  ({String text, bool draft})? _pending;
   String _preview = '';
   String get preview => _preview;
 
@@ -87,7 +87,7 @@ final class DesktopDictationPlatform implements PreviewOnlyPlatform {
 
   String? get insertionNotice => _insertion?.notice;
 
-  String? takePendingText() {
+  ({String text, bool draft})? takePendingText() {
     final text = _pending;
     _pending = null;
     return text;
@@ -169,23 +169,31 @@ final class DesktopDictationPlatform implements PreviewOnlyPlatform {
       setComposingText(sessionId, '');
 
   @override
-  Future<bool> commitText(String sessionId, String text) async {
+  Future<bool> commitText(
+    String sessionId,
+    String text, {
+    bool recovery = false,
+  }) async {
     final insertion = _insertion;
     if (!_owns(sessionId) ||
         _committed ||
         (insertion == null && id != withoutField) ||
-        text.isEmpty ||
         text.length > LiveTranscriptionLimits.maximumTranscriptCharacters ||
+        text.trim().isEmpty ||
         text.contains('\u0000')) {
       return false;
     }
     _committed = true;
-    final result = insertion == null
+    // An interrupted stream may still have a useful draft.
+    // Only an explicit confirmation may send it to the current selection.
+    final result = insertion == null || recovery
         ? InsertionResult.notSent
         : await insertion.insert(() => text, clipboard: clipboard);
     _preview = '';
     if (_revoked) return false;
-    if (result == InsertionResult.notSent) _pending = text;
+    if (result == InsertionResult.notSent) {
+      _pending = (text: text, draft: recovery);
+    }
     return result != InsertionResult.uncertain;
   }
 

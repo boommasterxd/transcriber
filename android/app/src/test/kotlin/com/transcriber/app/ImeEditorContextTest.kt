@@ -22,6 +22,43 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35], manifest = Config.NONE)
 class ImeEditorContextTest {
     @Test
+    fun replacingASelectionKeepsOriginalTextUntilOneFinalCommit() {
+        val service = mock(TranscriberInputMethodService::class.java)
+        val field = EditText(RuntimeEnvironment.getApplication()).apply {
+            setText("ab123cd")
+            setSelection(5, 2)
+        }
+        val info = EditorInfo()
+        val connection = checkNotNull(field.onCreateInputConnection(info))
+        `when`(service.currentInputEditorInfo).thenReturn(info)
+        `when`(service.currentInputConnection).thenReturn(connection)
+        val editor = ImeEditorContext(service)
+        editor.start(info)
+        editor.visible = true
+        assertTrue(editor.canInsert)
+        editor.bindSelection()
+        assertTrue(editor.write("partial", composing = true))
+        assertTrue(editor.write("revision", composing = true))
+        editor.clearComposition()
+        assertEquals("ab123cd", field.text.toString())
+        assertEquals(5, field.selectionStart)
+        assertEquals(2, field.selectionEnd)
+        editor.bindSelection()
+        assertFalse(editor.write("incomplete", composing = false, recovery = true))
+        assertEquals("ab123cd", field.text.toString())
+        editor.bindSelection()
+        editor.updateSelection(5, 3, -1, -1)
+        editor.updateSelection(5, 2, -1, -1)
+        assertFalse(editor.write("late", composing = false))
+        editor.bindSelection()
+        assertTrue(editor.write("final", composing = false))
+        assertFalse(editor.write("duplicate", composing = false))
+        assertEquals("abfinalcd", field.text.toString())
+        assertEquals(7, field.selectionStart)
+        assertEquals(7, field.selectionEnd)
+    }
+
+    @Test
     fun tappingInsideAndOutsideTheDraftKeepsOneInsertionAndAllowsTheNextTake() {
         val service = mock(TranscriberInputMethodService::class.java)
         val editor = ImeEditorContext(service)

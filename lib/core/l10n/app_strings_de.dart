@@ -435,7 +435,8 @@ const Map<_StringKey, Object> _deStrings = {
   _StringKey.keyboardMicGranted: 'Mikrofon erlaubt',
   _StringKey.keyboardKeyMissing: 'API-Schlüssel fehlt. Öffne Transcriber.',
   _StringKey.keyboardEditorError:
-      'Einfügen fehlgeschlagen. Setze den Cursor neu und diktiere noch einmal.',
+      'Einfügen fehlgeschlagen. Prüfe das Textfeld und diktiere erneut.',
+  _StringKey.keyboardIncomplete: 'Diktat unvollständig. Diktiere erneut.',
   _StringKey.keyboardConnectionError:
       'Diktat fehlgeschlagen. Prüfe deine Verbindung.',
   _StringKey.keyboardAuthenticationError:

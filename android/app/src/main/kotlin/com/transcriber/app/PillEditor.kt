@@ -15,28 +15,24 @@ internal class PillEditor(
             PillWriter { text -> target.commitText(text, 1, null) }
         }
     },
-) : DictationEditor {
+) : DictationEditor() {
     private val gate = EditorSessionGate()
     var active = false
-    private var safeSelection = false
 
     override val sessionId: String
         get() = gate.sessionId
-
-    override val canInsert: Boolean
-        get() = safeSelection
 
     val visible: Boolean
         get() = gate.accepts(sessionId)
 
     fun begin(attribute: EditorInfo): Boolean {
-        safeSelection = EditorFieldPolicy.hasCaret(attribute)
+        selection.reset(attribute)
         active = EditorFieldPolicy.isSupported(attribute) && allowed()
         return active
     }
 
     fun updateSelection(start: Int, end: Int, composingStart: Int, composingEnd: Int) {
-        safeSelection = start >= 0 && start == end && composingStart < 0 && composingEnd < 0
+        selection.update(start, end, composingStart >= 0 || composingEnd >= 0)
     }
 
     fun show() {
@@ -70,12 +66,18 @@ internal class PillEditor(
     }
 
     // AccessibilityInputConnection has no composing region. Never edit provisional text.
-    override fun write(text: String, composing: Boolean): Boolean {
+    override fun write(text: String, composing: Boolean, recovery: Boolean): Boolean {
         val connection = writer()
-        val writable = safeSelection && accepts(sessionId) && allowed()
-        if (!writable || connection == null) return false
-        if (!composing && text.isNotEmpty()) connection.insert(text)
-        return true
+        val writable = selection.writable && accepts(sessionId) && allowed()
+        return when {
+            !writable || connection == null -> false
+            composing -> true
+            !selection.acceptFinal(text, recovery) -> false
+            else -> {
+                connection.insert(text)
+                true
+            }
+        }
     }
 
     override fun clearComposition(): Boolean = true

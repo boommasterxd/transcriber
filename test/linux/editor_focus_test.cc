@@ -3,95 +3,17 @@
 
 #include <cstdio>
 
-#include "clipboard_formats.h"
+#include "clipboard_test.h"
 #include "editor.h"
+#include "editor_test_fields.h"
 #include "editor_window.h"
 #include "field_identifier.h"
 #include "pill_click.h"
 
 namespace {
-struct Fields {
-  GtkWidget* entry = gtk_entry_new();
-  GtkWidget* other = gtk_entry_new();
-  GtkWidget* button = gtk_button_new();
-};
-
-// Only the isolated browser fixture modifies GTK's accessibility provider.
-// Simulate Chromium keeping the page focused while the native toolbar takes
-// input, without sending a focus change to the listener.
-namespace browser {
-AtkObject* address = nullptr;
-bool in_toolbar = false;
-decltype(AtkObjectClass::get_attributes) attributes;
-decltype(AtkObjectClass::ref_state_set) states;
-
-AtkAttributeSet* Attributes(AtkObject* object) {
-  auto* all = attributes ? attributes(object) : nullptr;
-  if (object != address) return all;
-  auto* name = g_new0(AtkAttribute, 1);
-  name->name = g_strdup("class");
-  name->value = g_strdup("OmniboxViewViews");
-  return g_slist_prepend(all, name);
-}
-
-AtkStateSet* States(AtkObject* object) {
-  auto* result = states(object);
-  if (in_toolbar && object == address)
-    atk_state_set_add_state(result, ATK_STATE_FOCUSED);
-  return result;
-}
-
-void Add(GtkWidget* root, GtkWidget* field, AtkRole role) {
-  auto* group = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
-  gtk_container_add(GTK_CONTAINER(root), group);
-  atk_object_set_role(gtk_widget_get_accessible(group), role);
-  gtk_container_add(GTK_CONTAINER(group), field);
-}
-
-void Install(GtkWidget* box, const Fields& fields) {
-  Add(box, fields.other, ATK_ROLE_TOOL_BAR);
-  // A web comment dialog has no ACTIVE state of its own. Its field must
-  // remain usable, but must lose to the real address bar on dual focus.
-  auto* dialog = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
-  Add(box, dialog, ATK_ROLE_DOCUMENT_WEB);
-  atk_object_set_role(gtk_widget_get_accessible(dialog), ATK_ROLE_DIALOG);
-  gtk_container_add(GTK_CONTAINER(dialog), fields.entry);
-  gtk_entry_set_text(GTK_ENTRY(fields.other), "url");
-  auto* util = ATK_UTIL_CLASS(g_type_class_ref(ATK_TYPE_UTIL));
-  util->get_toolkit_name = [] { return "Chromium"; };
-  g_type_class_unref(util);
-  address = gtk_widget_get_accessible(fields.other);
-  atk_object_set_role(address, ATK_ROLE_ENTRY);
-  auto* klass = ATK_OBJECT_GET_CLASS(address);
-  attributes = klass->get_attributes;
-  states = klass->ref_state_set;
-  klass->get_attributes = Attributes;
-  klass->ref_state_set = States;
-}
-}  // namespace browser
-
-// GTK 4 search boxes have ENTRY and SENSITIVE without ENABLED. Simulate
-// the bridge on our existing GTK 3 fixture so CI needs no second toolkit.
-namespace search {
-decltype(AtkObjectClass::ref_state_set) states;
-AtkStateSet* States(AtkObject* object) {
-  auto* result = states(object);
-  atk_state_set_remove_state(result, ATK_STATE_ENABLED);
-  return result;
-}
-
-void Install(const Fields& fields) {
-  auto* util = ATK_UTIL_CLASS(g_type_class_ref(ATK_TYPE_UTIL));
-  util->get_toolkit_name = [] { return "GTK"; };
-  g_type_class_unref(util);
-  auto* entry = gtk_widget_get_accessible(fields.entry);
-  atk_object_set_role(entry, ATK_ROLE_ENTRY);
-  atk_object_set_role(gtk_widget_get_accessible(fields.other), ATK_ROLE_TEXT);
-  auto* klass = ATK_OBJECT_GET_CLASS(entry);
-  states = klass->ref_state_set;
-  klass->ref_state_set = States;
-}
-}  // namespace search
+using test_fields::Fields;
+namespace browser = test_fields::browser;
+namespace search = test_fields::search;
 
 void Reply(char result) {
   std::putchar(result);
@@ -154,6 +76,18 @@ gboolean Command(gint, GIOCondition, gpointer data) {
       gtk_editable_set_position(GTK_EDITABLE(fields->entry), 1);
       Reply('m');
       break;
+    case 'x':
+      // The exact position changed inside a paragraph. Its index did not.
+      g_signal_emit_by_name(gtk_widget_get_accessible(fields->entry),
+                            "text-caret-moved", 2);
+      Reply('x');
+      break;
+    case 'z':
+      // Changing only the anchor can leave the caret in place.
+      g_signal_emit_by_name(gtk_widget_get_accessible(fields->entry),
+                            "text-selection-changed");
+      Reply('z');
+      break;
     case 'a':
       browser::in_toolbar = true;
       gtk_editable_select_region(GTK_EDITABLE(fields->other), 0, -1);
@@ -169,10 +103,17 @@ gboolean Command(gint, GIOCondition, gpointer data) {
       Reply('s');
       break;
     }
-    case 'u':
-      g_assert_cmpstr(gtk_entry_get_text(GTK_ENTRY(fields->other)), ==, "urlX");
-      g_assert_cmpstr(gtk_entry_get_text(GTK_ENTRY(fields->entry)), ==, "abcd");
-      Reply('u');
+    case 'l':
+      gtk_editable_select_region(GTK_EDITABLE(fields->entry), 3, 1);
+      Reply('l');
+      break;
+    case 'h':
+      gtk_editable_select_region(GTK_EDITABLE(fields->entry), 1, 4);
+      Reply('h');
+      break;
+    case 'q':
+      g_assert_cmpstr(gtk_entry_get_text(GTK_ENTRY(fields->entry)), ==, "aXd");
+      Reply('q');
       break;
     default:
       gtk_main_quit();
@@ -188,8 +129,9 @@ void RunTarget(const char* mode) {
   auto* window = gtk_window_new(GTK_WINDOW_TOPLEVEL);
   auto* box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
   gtk_container_add(GTK_CONTAINER(window), box);
-  if (g_str_equal(mode, "--browser")) {
-    browser::Install(box, fields);
+  const bool gecko = g_str_equal(mode, "--gecko");
+  if (gecko || g_str_equal(mode, "--browser")) {
+    browser::Install(box, fields, gecko);
   } else {
     gtk_container_add(GTK_CONTAINER(box), fields.entry);
     gtk_container_add(GTK_CONTAINER(box), fields.other);
@@ -197,6 +139,8 @@ void RunTarget(const char* mode) {
     const bool peer = g_str_equal(mode, "--peer");
     gtk_entry_set_visibility(GTK_ENTRY(fields.other), peer);
     if (g_str_equal(mode, "--search")) search::Install(fields);
+    if (g_str_has_prefix(mode, "--qt"))
+      test_fields::qt::Install(fields, g_str_equal(mode, "--qt-child"));
     if (g_str_equal(mode, "--number")) {
       auto* entry = gtk_widget_get_accessible(fields.entry);
       atk_object_set_role(entry, ATK_ROLE_SPIN_BUTTON);
@@ -275,37 +219,27 @@ void TestDestination(GSubprocess* child) {
   Expect(child, 'v');
 }
 
-void TestRefocus(GSubprocess* child) {
+void TestSwitch(GSubprocess* child, bool return_to_original) {
   std::string lost;
   Editor editor([&](const std::string& id) { lost = id; });
   editor.Listen(true);
-  Expect(child, 'm');
+  if (return_to_original) Expect(child, 'm');
   const auto original = editor.Begin();
   g_assert_true(editor.Validate(original));
   Expect(child, 'p');
   while (lost.empty()) g_main_context_iteration(nullptr, TRUE);
-  Expect(child, 'e');
+  if (return_to_original) Expect(child, 'e');
   const auto stop = editor.Prepare(original);
   g_assert_true(editor.Validate(stop));
   g_assert_true(editor.Commit(stop, "X", false) == InsertResult::kInserted);
-  Expect(child, 'v');
+  Expect(child, return_to_original ? 'v' : 't');
 }
 
-void TestPeerField(GSubprocess* child) {
-  std::string lost;
-  Editor editor([&](const std::string& id) { lost = id; });
-  editor.Listen(true);
-  const auto original = editor.Begin();
-  g_assert_true(editor.Validate(original));
-  Expect(child, 'p');
-  while (lost.empty()) g_main_context_iteration(nullptr, TRUE);
-  const auto stop = editor.Prepare(original);
-  g_assert_true(editor.Validate(stop));
-  g_assert_true(editor.Commit(stop, "X", false) == InsertResult::kInserted);
-  Expect(child, 't');
-}
+void TestRefocus(GSubprocess* child) { TestSwitch(child, true); }
 
-void WaitForWindow(GSubprocess* child, char command, const char* event) {
+void TestPeerField(GSubprocess* child) { TestSwitch(child, false); }
+
+void WaitForEvent(GSubprocess* child, char command, const char* event) {
   bool received = false;
   auto* listener = atspi_event_listener_new(
       [](AtspiEvent* event, gpointer data) {
@@ -324,51 +258,100 @@ void TestAddressBar(GSubprocess* child) {
   Editor editor([](const std::string&) { g_assert_not_reached(); });
   editor.Listen(true);
   const auto page = editor.Begin();
-  g_assert_true(editor.Validate(page));
-  g_assert_true(editor.Prepare(page) == page);
-  WaitForWindow(child, 'd', "window:deactivate");
+  g_assert_true(editor.Validate(page) && editor.Prepare(page) == page);
+  WaitForEvent(child, 'd', "window:deactivate");
   auto check = editor.PasteCheck(page, true);
   g_assert_true(check());
   // Reattaching a virtual keyboard can cycle the active frame. Only the
   // original field is still eligible. The address bar must invalidate it.
-  WaitForWindow(child, 'c', "window:activate");
+  WaitForEvent(child, 'c', "window:activate");
   g_assert_true(check());
   Expect(child, 'a');
   g_assert_false(check());
   g_assert_true(editor.Commit(page, "X", false) == InsertResult::kNotSent);
-  g_assert_true(editor.Prepare(page).empty());
+  const auto stop = editor.Prepare(page);
+  g_assert_true(editor.Validate(stop) && editor.NeedsPaste());
+  editor.End(stop);
   editor.End(page);
-  g_assert_true(editor.Prepare("").empty());
+  const auto confirmed = editor.Prepare("");
+  g_assert_true(editor.Validate(confirmed));
+  editor.End(confirmed);
   g_assert_true(editor.CanStart());
   Expect(child, 's');
   const auto bar = editor.Begin();
-  g_assert_true(editor.Commit(bar, "X", false) == InsertResult::kInserted);
-  Expect(child, 'u');
+  g_assert_true(editor.Validate(bar));
+  g_assert_true(editor.Commit(bar, "X", false) == InsertResult::kNotSent);
+  editor.End(bar);
+  Expect(child, 's');
 }
 
-// GNOME and Qt can announce several encodings for one copied picture.
-// Preserve the picture and any distinct rich/text parts. Never replace
-// protected or file selections just because they also offer a preview.
-void TestClipboardSelection() {
-  const char* picture[] = {"image/webp", "image/avif", "image/png",
-                           "application/x-qt-image", "text/html",
-                           "UTF8_STRING", "text/plain;charset=utf-8"};
-  const auto plan = paste::Plan(picture, G_N_ELEMENTS(picture));
-  g_assert_true(plan.has_value());
-  const paste::Targets expected = {"image/png", paste::kText, "text/html"};
-  g_assert_true(*plan == expected);
-  const auto x11 = paste::Plan(picture, G_N_ELEMENTS(picture), "UTF8_STRING");
-  const paste::Targets original = {"image/png", "UTF8_STRING", "text/html"};
-  g_assert_true(x11.has_value() && *x11 == original);
-  const std::string binary(paste::kLimit + 1, '\0');
-  g_assert_true(paste::Valid("image/png", binary));
-  g_assert_false(paste::Valid(paste::kText, binary));
+void TestNestedEditor(GSubprocess* child) {
+  Editor editor({});
+  editor.Listen(true);
+  const auto original = editor.Begin();
+  g_assert_true(editor.Validate(original) && editor.NeedsPaste());
+  g_assert_false(editor.PasteCheck(original, false)());
+  g_assert_true(editor.Commit(original, "X", true) == InsertResult::kNotSent);
+  const auto manual = editor.Prepare(original);
+  g_assert_true(manual != original && editor.PasteCheck(manual, false)());
+  WaitForEvent(child, 'x', "object:text-caret-moved");
+  g_assert_false(editor.PasteCheck(manual, false)());
+  g_assert_true(editor.Commit(manual, "X", true) == InsertResult::kNotSent);
+  editor.End(manual);
+  editor.End(original);
+  const auto confirmed = editor.Prepare("");
+  g_assert_true(editor.PasteCheck(confirmed, false)());
+  WaitForEvent(child, 'z', "object:text-selection-changed");
+  g_assert_false(editor.PasteCheck(confirmed, false)());
+  editor.End(confirmed);
+}
 
-  for (const char* marker : {paste::kSecret, "text/uri-list", "private/item"}) {
-    const char* protected_offer[] = {"image/png", "text/plain", marker};
-    g_assert_false(paste::Plan(protected_offer, G_N_ELEMENTS(protected_offer))
-                       .has_value());
+void TestCompetingChild(GSubprocess* child) {
+  Editor editor({});
+  editor.Listen(true);
+  Expect(child, 'l');
+  const auto id = editor.Begin();
+  g_assert_false(editor.Validate(id));
+  g_assert_true(editor.Commit(id, "X", true) == InsertResult::kNotSent);
+  editor.End(id);
+}
+
+void TestUnverifiedWindow(GSubprocess* child) {
+  Editor editor({});
+  editor.Listen(true);
+  Expect(child, 'l');
+  const auto id = editor.Begin();
+  g_assert_true(editor.Validate(id) && editor.NeedsPaste());
+  // Xvfb has no window manager to confirm the active GTK 4 client.
+  g_assert_true(editor.Commit(id, "X", true) == InsertResult::kNotSent);
+  editor.End(id);
+}
+
+void TestReplacement(GSubprocess* child) {
+  Editor editor([](const std::string&) { g_assert_not_reached(); });
+  editor.Listen(true);
+  Expect(child, 'l');
+  const auto first = editor.Begin();
+  g_assert_true(editor.Validate(first) && editor.NeedsPaste());
+  Expect(child, 'h');
+  g_assert_true(editor.Commit(first, "X", true) == InsertResult::kNotSent);
+  editor.End(first);
+  Expect(child, 'l');
+  const auto id = editor.Begin();
+  g_assert_true(editor.Commit(id, "", true) == InsertResult::kNotSent);
+  g_assert_true(editor.Commit(id, "X", true) == InsertResult::kInserted);
+  g_assert_true(editor.Commit(id, "X", true) == InsertResult::kNotSent);
+  // Serve the asynchronous X11 selection request before checking the value.
+  const auto deadline = g_get_monotonic_time() + 2 * G_TIME_SPAN_SECOND;
+  for (;;) {
+    g_assert_true(g_get_monotonic_time() < deadline);
+    g_main_context_iteration(nullptr, TRUE);
+    const auto next = editor.Begin();
+    const bool ready = editor.Validate(next) && !editor.NeedsPaste();
+    editor.End(next);
+    if (ready) break;
   }
+  Expect(child, 'q');
 }
 
 // GTK focus can precede publication on the private accessibility bus. Wait
@@ -425,20 +408,32 @@ int main(int argc, char** argv) {
   if (argc == 2) {
     RunTarget(argv[1]);
   } else {
+    gtk_init(nullptr, nullptr);
     TestPillClick();
-    for (const auto* id : {"loginOtp", "auth-2fa", "one_time_code",
-                           "verificationCode", "mfa", "password",
+    for (const auto* id : {"loginOtp", "auth-2fa", "one_time_code", "mfa",
+                           "verificationCode", "password", "pass_wOrd",
                            "login2OTP", "user3pin", "loginOtP", "auth_code",
-                           "pass_wOrd", "passwort", "sicherheitscode"}) {
+                           "passwort", "sicherheitscode"}) {
       g_assert_true(ProtectedFieldId(std::string_view(id)));
       g_assert_true(ProtectedFieldId(std::wstring_view(
           std::wstring(id, id + strlen(id)))));
     }
     g_assert_false(ProtectedFieldId(std::string_view("shippingAddress")));
-    TestClipboardSelection();
+    g_assert_true(IsMonacoInput(std::string_view("native-edit-context")));
+    g_assert_true(IsMonacoInput(
+        std::wstring_view(L"inputarea monaco-mouse-cursor-text ime-input")));
+    g_assert_false(IsMonacoInput(std::string_view("native-edit-context-help")));
+    g_assert_false(IsMonacoInput(std::wstring_view(L"inputarea")));
+    test_clipboard::TestSelection();
+    test_clipboard::TestConsecutivePastes();
+    RunCase(argv[0], "--search", TestUnverifiedWindow);
     RunCase(argv[0], "--search", TestLateFocus);
     RunCase(argv[0], "--number", TestLateFocus);
     RunCase(argv[0], "--native", TestLateFocus);
+    RunCase(argv[0], "--native", TestReplacement);
+    RunCase(argv[0], "--qt", TestReplacement);
+    RunCase(argv[0], "--qt-child", TestCompetingChild);
+    RunCase(argv[0], "--gecko", TestNestedEditor);
     RunCase(argv[0], "--native", TestDestination);
     RunCase(argv[0], "--native", TestRefocus);
     RunCase(argv[0], "--browser", TestRefocus);
