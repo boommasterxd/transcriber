@@ -72,6 +72,10 @@ Under **Settings → General → Privacy**, leave **Delete audio copy** off to r
 
 Use dictation to write a message without saving a note or an audio file. Place the cursor where the words should go. Clear selected text first. Protected fields such as passwords can block dictation.
 
+**Keep screen on while dictating** is on by default. Change it during setup or in **Settings → Dictation** on desktop. On Android, **Dictation keyboard** and **Dictation pill** share the same switch. Changes apply to the next dictation.
+
+Transcriber asks the system to keep the screen on through pauses and final processing. The request ends when dictation finishes or is discarded. An idle keyboard or pill does not keep the screen on. Manual locking and device policies still apply. On Linux, support depends on the desktop session.
+
 **On Windows or Linux**, press **Ctrl+Shift+D**, speak, then press it again. You can also hold the shortcut and release to finish. If no field is ready when you stop, you have five minutes to select one and confirm insertion. [Set up desktop dictation](desktop.md#dictation).
 
 ### Android dictation
