@@ -109,7 +109,7 @@ With a cursor, the keyboard can show a draft in the field. With a selection, the
 ### If Android dictation stops
 
 - Check microphone access in Android settings. Keep the on-screen keyboard open and the same field selected.
-- If the live connection drops during a manual pause, choose **Resume** to reconnect. Check the last few words of the draft before speaking again. If you stop with only an unconfirmed draft, your selection stays in place.
+- If the live connection drops during a manual pause, choose **Resume** to reconnect. If any earlier words remained unconfirmed, your selection stays in place even after you dictate more. Start a new dictation to replace it.
 - You can pause manually for as long as you need while the session remains open. Resume, stop or discard when ready. Pauses do not count toward the eight minutes of active dictation.
 - Dictation still stops after one minute without microphone data during capture or one minute on automatic pause after an audio interruption. If the connection fails at that point, the last draft cannot replace selected text.
 - With a screen reader, use the pill’s actions menu to pause, resume or discard.

@@ -68,6 +68,7 @@ void _registerSessionRaceTests() {
     expect(initial.audio.single.first, 1);
     expect(clients.last.audio.single.first, 2);
     expect(platform.commits.single.text, 'First.');
+    expect(platform.recovering, isFalse);
   });
 
   test(

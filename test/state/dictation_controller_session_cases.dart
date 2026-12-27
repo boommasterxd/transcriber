@@ -135,7 +135,7 @@ void _registerLiveModelSelectionTest() {
 }
 
 void _registerManualPauseTest() {
-  test('manual pause survives session expiry and a lost live socket', () async {
+  test('a resumed stream cannot confirm a draft from before pause', () async {
     final deadlines = <Timer>[];
     await runZoned(
       () async {
@@ -174,7 +174,7 @@ void _registerManualPauseTest() {
       sessionId: 'editor-1',
       text: 'Erster Satz. Rest Weiter.',
     ));
-    expect(platform.recovering, isFalse);
+    expect(platform.recovering, isTrue);
     expect(platform.clears, isEmpty);
   });
 }

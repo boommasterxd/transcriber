@@ -146,7 +146,7 @@ Use non-production speech without personal information. Verify the complete matr
 - switch fields or hide and reopen the IME while holding backspace or touching the microphone. Releasing the old press must neither delete text nor start a recording. Check that a fresh tap works in the new field. Repeat the microphone check on the Android pill;
 - return the final text immediately and double-tap Stop on the keyboard and pill. Verify a single insertion and no second microphone session. A later tap must start a fresh recording;
 - pause and resume dictation within one minute, confirming the timer and waveform freeze, no paused audio is sent, and the existing live session continues;
-- pause manually for more than ten minutes, disconnect the live transport and verify that nothing is inserted automatically. Resume, dictate more and stop. Check that the retained draft and new speech appear exactly once. Repeat with discard instead of resume.
+- pause manually for more than ten minutes with a draft, disconnect the live transport and verify that nothing is inserted automatically. Resume, dictate more and stop. At a caret, check that the retained draft and new speech appear exactly once. With text selected, verify that the original selection survives even if the new speech was confirmed. Repeat with discard instead of resume.
 - let active dictation reach its limit or leave an automatic audio-gap pause in place for one minute. Verify that capture stops and available text is committed to the same editor;
 - for a live model, block network access before starting and confirm the keyboard leaves the connecting state with a timeout message within the bounded connection deadline;
 - stop while a partial segment exists and verify the last segment is finalized;
