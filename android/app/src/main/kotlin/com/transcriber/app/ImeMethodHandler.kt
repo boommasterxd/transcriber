@@ -89,9 +89,12 @@ class ImeMethodHandler(
                     sampleRate == null -> result.invalidSession()
                     !recorder.hasPermission() ->
                         result.error("microphone_denied", "Microphone permission is not granted.", null)
-                    else -> recording.start(sampleRate) { started ->
-                        replyToChange(started) {
-                            result.error("audio_start_failed", "Unable to start microphone capture.", null)
+                    else -> {
+                        editor.bindSelection()
+                        recording.start(sampleRate) { started ->
+                            replyToChange(started) {
+                                result.error("audio_start_failed", "Unable to start microphone capture.", null)
+                            }
                         }
                     }
                 }
@@ -107,7 +110,8 @@ class ImeMethodHandler(
     private fun editText(call: MethodCall, result: MethodChannel.Result, composing: Boolean) {
         val sessionId = call.argument<String>("sessionId")
         val text = call.argument<String>("text") ?: ""
-        val changed = editor.accepts(sessionId) && editor.write(text, composing)
+        val recovery = call.argument<Boolean>("recovery") == true
+        val changed = editor.accepts(sessionId) && editor.write(text, composing, recovery)
         result.success(changed)
     }
 

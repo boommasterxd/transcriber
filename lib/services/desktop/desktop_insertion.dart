@@ -50,7 +50,9 @@ final class DesktopInsertion {
     } on PlatformException catch (error) {
       // Only a fixed reason code is shown. Never retain system error details.
       _notice = switch (error.code) {
-        'selectionActive' || 'pasteRequired' || 'pasteDisabled' => error.code,
+        'unsupportedSelection' ||
+        'pasteRequired' ||
+        'pasteDisabled' => error.code,
         final code when clipboardRefusals.contains(code) => code,
         _ => null,
       };

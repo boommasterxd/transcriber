@@ -317,6 +317,7 @@ String _errorStatusText(String? errorCode, AppStrings strings) =>
       'provider_access_denied' => strings.keyboardModelError,
       'configuration_rejected' => strings.keyboardConfigurationError,
       'editor_rejected' || 'invalid_session' => strings.keyboardEditorError,
+      'incomplete_dictation' => strings.keyboardIncomplete,
       'connection_timeout' => strings.keyboardTimeoutError,
       _ => strings.keyboardConnectionError,
     };

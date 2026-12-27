@@ -60,6 +60,7 @@ final class DesktopDictation extends ChangeNotifier {
   bool get pinned => _pinned;
   bool get active => _controller != null;
   bool get waiting => _pending != null;
+  bool get draftPending => _pending?.draft ?? false;
   bool get inserting => _pending?.inserting ?? false;
   bool get missed => _pending?.missed ?? false;
   int get remaining => _pending?.remaining ?? 0;
@@ -200,11 +201,16 @@ final class DesktopDictation extends ChangeNotifier {
       _error = controller.state;
       unawaited(_end('error'));
     } else if (_started && !controller.state.isActive) {
-      final text = _platform?.takePendingText();
-      if (text != null) {
-        _pending = PendingDictation(text, notifyListeners, _expire);
+      final result = _platform?.takePendingText();
+      if (result != null) {
+        _pending = PendingDictation(
+          result.text,
+          notifyListeners,
+          _expire,
+          draft: result.draft,
+        );
       }
-      final notice = text == null ? null : _platform?.insertionNotice;
+      final notice = result == null ? null : _platform?.insertionNotice;
       unawaited(_end(notice == 'pasteRequired' ? 'pasteOffer' : notice));
     } else {
       if (phase == DictationPhase.stopping) {

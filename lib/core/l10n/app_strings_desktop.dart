@@ -36,8 +36,12 @@ extension DesktopLabels on AppStrings {
       ? 'Transcriber ist beschäftigt. Das Symbol wechselt beim nächsten Start.'
       : 'Transcriber is busy. The icon will change next time you open it.';
   String get windowsFieldHelp => isDe
-      ? 'Klicke ins Textfeld und hebe eine Markierung auf. Manche Apps brauchen „Über Zwischenablage einfügen“. Geschützte Felder sind gesperrt.'
-      : 'Click in the field and clear any selection. Some apps need “Paste via clipboard”. Protected fields are blocked.';
+      ? 'Setze den Cursor oder markiere den Text, den du ersetzen möchtest. Manche Apps brauchen „Über Zwischenablage einfügen“. Geschützte Felder sind gesperrt.\n\n'
+            'Wechsle im Browser kurz in ein anderes Feld und klicke dann zurück.\n\n'
+            'Falls VS Code das Feld nicht erkennt, stelle „Editor: Accessibility Support“ auf „on“.'
+      : 'Place the cursor or select the text to replace. Some apps need “Paste via clipboard”. Protected fields are blocked.\n\n'
+            'In a browser, try switching to another field and clicking back.\n\n'
+            'If the VS Code editor isn’t detected, try setting “Editor: Accessibility Support” to “on”.';
   String get desktopDictation => isDe ? 'Diktieren' : 'Dictation';
   String setupDictation({required bool desktop}) => desktop
       ? (isDe ? 'Diktierpille einrichten' : 'Set up the dictation pill')
@@ -140,8 +144,8 @@ extension DesktopLabels on AppStrings {
   String get desktopClipboard =>
       isDe ? 'Über Zwischenablage einfügen' : 'Paste via clipboard';
   String get desktopClipboardHelp => isDe
-      ? 'Nur wenn direktes Einfügen scheitert. Andere Apps können den Text lesen. Der vorige Inhalt wird nach Möglichkeit wiederhergestellt.'
-      : 'Used if direct insertion fails. Other apps can read the text. Transcriber restores the previous clipboard contents when possible.';
+      ? 'Nur wenn direktes Einfügen scheitert. Andere Apps können das Diktat lesen. Geschützte Textkopien gehen ohne Rückfrage verloren. Andere Inhalte werden nach Möglichkeit wiederhergestellt.'
+      : 'Used if direct insertion fails. Other apps can read the dictation. Protected text is replaced without asking. Transcriber restores other contents when possible.';
   String get desktopFocusHelp => isDe
       ? 'Ohne aktives Textfeld hast du nach dem Stopp fünf Minuten zum Einfügen.'
       : 'If no field is selected when you stop, you have five minutes to insert.';
@@ -251,11 +255,8 @@ extension DesktopLabels on AppStrings {
   String get desktopNoField => isDe
       ? 'Klicke in ein bearbeitbares Textfeld.'
       : 'Click in an editable text field.';
-  String get desktopSelection => isDe
-      ? 'Text markiert. Setze zuerst den Cursor.'
-      : 'Text selected. Place the cursor first.';
-  String get desktopInsertWithoutSelection =>
-      isDe ? 'Einfügen nur ohne Markierung.' : 'Insert with no text selected.';
+  String get desktopUnsupportedSelection =>
+      isDe ? 'Nur eine Textstelle markieren.' : 'Use one cursor or selection.';
   String get desktopNoOverlay => isDe
       ? 'Diktierpille nicht verfügbar. Aktiviere XWayland oder Layer Shell.'
       : 'Dictation pill unavailable. Enable XWayland or layer shell.';
@@ -264,6 +265,8 @@ extension DesktopLabels on AppStrings {
       : 'Check whether the text was inserted.';
   String get desktopChooseField =>
       isDe ? 'Ins aktive Textfeld einfügen?' : 'Insert into the active field?';
+  String get desktopConfirmDraft =>
+      isDe ? 'Entwurf hier einfügen?' : 'Insert draft here?';
   String get desktopRetryField => isDe
       ? 'Nicht eingefügt. Textfeld prüfen.'
       : 'Not inserted. Check the field.';

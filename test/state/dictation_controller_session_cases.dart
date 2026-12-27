@@ -135,7 +135,7 @@ void _registerLiveModelSelectionTest() {
 }
 
 void _registerManualPauseTest() {
-  test('manual pause survives session expiry and a lost live socket', () async {
+  test('a resumed stream cannot confirm a draft from before pause', () async {
     final deadlines = <Timer>[];
     await runZoned(
       () async {
@@ -174,6 +174,7 @@ void _registerManualPauseTest() {
       sessionId: 'editor-1',
       text: 'Erster Satz. Rest Weiter.',
     ));
+    expect(platform.recovering, isTrue);
     expect(platform.clears, isEmpty);
   });
 }
@@ -200,24 +201,31 @@ void _registerCompositionSessionChangeTest() {
     await controller.cancel();
   });
 
-  test(
-    'a rejected final edit releases the same editor for a new take',
-    () async {
+  for (final (kind, error) in [
+    ('final edit', 'editor_rejected'),
+    ('draft', 'incomplete_dictation'),
+  ]) {
+    test('a rejected $kind releases the same editor for a new take', () async {
       platform.commitGate = Completer<bool>()..complete(false);
       await controller.start();
       clients.single.controller.add(const LiveTranscriptionPartial('First'));
+      if (kind == 'final edit') {
+        clients.single.onFinish = const LiveTranscriptionFinal('First');
+      }
       await controller.stop();
-      expect(controller.state.errorCode, 'editor_rejected');
+      expect(controller.state.errorCode, error);
+      expect(platform.recovering, kind == 'draft');
       expect(platform.clears, ['editor-1']);
 
       platform.commitGate = null;
       await controller.start();
-      clients.last.controller.add(const LiveTranscriptionPartial('Second'));
+      clients.last.controller.add(const LiveTranscriptionFinal('Second'));
       await controller.stop();
       expect(platform.commits.map((edit) => edit.text), ['First', 'Second']);
+      expect(platform.recovering, isFalse);
       expect(controller.state.phase, DictationPhase.ready);
-    },
-  );
+    });
+  }
 
   test('drops pending old text before composing in the next editor', () async {
     final compositionGate = Completer<bool>();

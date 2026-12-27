@@ -62,6 +62,7 @@ void _registerPillTests() {
         clients.last.controller.add(const LiveTranscriptionPartial('draft'));
         await controller.stop();
         expect(platform.commits.single.text, 'Next draft');
+        expect(platform.recovering, isTrue);
         expect(platform.compositions, isEmpty);
       },
     );

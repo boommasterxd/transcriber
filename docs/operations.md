@@ -138,14 +138,15 @@ Use non-production speech without personal information. Verify the complete matr
 - render and operate the 312 dp Flutter keyboard with touch and TalkBack, confirming it never enters fullscreen extract mode;
 - repeat the previous-keyboard check with each device’s default keyboard and a keyboard from another vendor;
 - dictate in a messaging app, a browser text field and a multiline editor,
-- verify partial and finalized segments remain one composing transcript without duplication until stop commits it once;
+- start with a single cursor and verify partial and finalized segments remain one composing transcript without duplication until stop commits it once;
+- on both the keyboard and pill, select a word in either direction, then the whole field. Verify that drafts, discard and an interrupted stream leave the selected text intact. Check one replacement on success. Change either endpoint during recording and check that moving it back cannot revive the old replacement;
 - tap inside the draft and in earlier text while speaking. Check that the draft keeps updating in place, then stop and start again in the same field. If the editor removes the composing range, verify that a late result cannot overwrite text and that a new take works at a free cursor without switching keyboards;
 - discard after multiple finalized segments and confirm the editor clears the confirmed composing region while pre-existing text remains. Check editors that delay or omit composition updates for unexplained changes to surrounding text;
 - tap backspace to delete one code point, delete a selected range, and hold it to verify accelerated repeat deletion stops on release or when the pointer leaves the key;
 - switch fields or hide and reopen the IME while holding backspace or touching the microphone. Releasing the old press must neither delete text nor start a recording. Check that a fresh tap works in the new field. Repeat the microphone check on the Android pill;
 - return the final text immediately and double-tap Stop on the keyboard and pill. Verify a single insertion and no second microphone session. A later tap must start a fresh recording;
 - pause and resume dictation within one minute, confirming the timer and waveform freeze, no paused audio is sent, and the existing live session continues;
-- pause manually for more than ten minutes, disconnect the live transport and verify that nothing is inserted automatically. Resume, dictate more and stop. Check that the retained draft and new speech appear exactly once. Repeat with discard instead of resume.
+- pause manually for more than ten minutes with a draft, disconnect the live transport and verify that nothing is inserted automatically. Resume, dictate more and stop. At a caret, check that the retained draft and new speech appear exactly once. With text selected, verify that the original selection survives even if the new speech was confirmed. Repeat with discard instead of resume.
 - let active dictation reach its limit or leave an automatic audio-gap pause in place for one minute. Verify that capture stops and available text is committed to the same editor;
 - for a live model, block network access before starting and confirm the keyboard leaves the connecting state with a timeout message within the bounded connection deadline;
 - stop while a partial segment exists and verify the last segment is finalized;

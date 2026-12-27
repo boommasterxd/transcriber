@@ -14,7 +14,7 @@ extension _DictationConnection on DictationController {
     final client = _clientFactory(config);
     _client = client;
     // A replacement spans this connection only. A reconnect starts a new
-    // provider document, so keep earlier confirmed text as a local prefix.
+    // provider document, so keep earlier text as a local prefix.
     final prefix = config.smartTranscript ? _finalized : null;
     _clientSubscription = client.events.listen(
       (event) => _handleClientEvent(event, sessionId, generation, prefix),
@@ -55,20 +55,27 @@ extension _DictationConnection on DictationController {
         _partial = '';
         _presentTranscript(sessionId, generation, text, partial: false);
       case LiveTranscriptionDisconnected():
-        if (_manuallyPaused) {
-          unawaited(_detachStream());
-        } else if (_state.phase == DictationPhase.connecting) {
-          unawaited(_abortWithError('connection_failed'));
-        } else {
-          unawaited(_reconnect(sessionId, generation));
-        }
+        _handleDisconnect(sessionId, generation);
       case LiveTranscriptionFailure(:final code):
-        if (_manuallyPaused &&
-            (code == 'connection_failed' || code == 'connection_timeout')) {
-          unawaited(_detachStream());
-          return;
+        if (code == 'connection_failed' || code == 'connection_timeout') {
+          if (_recoverAtLimit()) return;
+          if (_manuallyPaused) {
+            unawaited(_detachStream());
+            return;
+          }
         }
         unawaited(_abortWithError(code));
+    }
+  }
+
+  void _handleDisconnect(String sessionId, int generation) {
+    if (_recoverAtLimit() || _state.phase == DictationPhase.stopping) return;
+    if (_manuallyPaused) {
+      unawaited(_detachStream());
+    } else if (_state.phase == DictationPhase.connecting) {
+      unawaited(_abortWithError('connection_failed'));
+    } else {
+      unawaited(_reconnect(sessionId, generation));
     }
   }
 
@@ -225,6 +232,9 @@ extension _DictationConnection on DictationController {
     // Never replay acknowledged audio. Preserve the last visible draft
     // as a local prefix before a new stream can replace it.
     if (_partial.isNotEmpty) {
+      // The next stream never receives this audio. Its finals cannot
+      // confirm this prefix, so recovery lasts until the take ends.
+      _recoveringDraft = true;
       _finalized = _sessionTranscript;
       _partial = '';
     }

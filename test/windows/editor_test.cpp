@@ -1,13 +1,18 @@
 #include <windows.h>
 
 #include <array>
+#include <chrono>
 #include <cstdio>
 #include <cwchar>
 #include <optional>
 #include <stdexcept>
 #include <string>
 
+#include "browser_paste.h"
+#include "clipboard_formats.h"
 #include "editor.h"
+#include "editor_control.h"
+#include "scintilla_caret.h"
 
 namespace {
 constexpr wchar_t kWindowClass[] = L"Transcriber.EditorTest";
@@ -20,13 +25,164 @@ void Require(bool condition, const char* message) {
   if (!condition) throw std::runtime_error(message);
 }
 
+void CheckClipboardFormats() {
+  const auto& hints = paste::Privacy();
+  const auto off = [](UINT format) {
+    Require(format == paste::Privacy().history || format == paste::Privacy().cloud,
+            "Requested data from a protected clipboard item.");
+    return true;
+  };
+  paste::ClipboardFormats offer;
+  Require(offer.Include(CF_UNICODETEXT) && offer.Include(CF_LOCALE) &&
+              offer.Include(CF_TEXT) && offer.Include(CF_OEMTEXT),
+          "Could not inspect standard text formats.");
+  const auto ordinary = offer.Plan(off);
+  Require(ordinary && ordinary->count(CF_UNICODETEXT), "Lost restorable text.");
+  Require(offer.Include(hints.cloud) && offer.Include(hints.history),
+          "Could not classify clipboard privacy flags.");
+  Require(!offer.Plan([](UINT) { return false; }),
+          "A history opt-in was mistaken for a private copy.");
+  const auto password = offer.Plan(off);
+  Require(password && password->empty(), "Requested protected text for restoration.");
+  Require(offer.Include(RegisterClipboardFormatW(L"HTML Format")) &&
+              !offer.Plan(off),
+          "A history flag allowed formatted content to be discarded.");
+  paste::ClipboardFormats marked;
+  Require(marked.Include(hints.exclude) && !marked.Plan(off) &&
+              marked.Include(CF_UNICODETEXT),
+          "An exclusion marker alone was mistaken for text.");
+  const auto excluded = marked.Plan(off);
+  Require(excluded && excluded->empty(), "Tried to read an excluded copy.");
+  Require(!marked.Include(CF_HDROP) && marked.Include(CF_BITMAP) &&
+              !marked.Plan(off),
+          "A protected preview allowed a file or image to be discarded.");
+}
+
+void CheckApplicationCopies() {
+  const auto ordinary = [](UINT) { return false; };
+  paste::ClipboardFormats ole;
+  for (const auto* wrapper : {L"DataObject", L"Ole Private Data", L"System.String"}) {
+    Require(ole.Include(RegisterClipboardFormatW(wrapper)),
+            "An OLE text wrapper blocked a standard copy.");
+  }
+  Require(!ole.Plan(ordinary) && ole.Include(CF_UNICODETEXT),
+          "Private OLE bookkeeping alone cannot restore a text copy.");
+  const auto text = ole.Plan(ordinary);
+  Require(text && text->size() == 1 && text->count(CF_UNICODETEXT),
+          "Tried to read or republish a process-specific OLE object.");
+
+  for (const auto* name : {L"Chromium internal source RFH token",
+                           L"Chromium internal source URL", L"text/x-moz-url-priv"}) {
+    const auto source = RegisterClipboardFormatW(name);
+    paste::ClipboardFormats browser;
+    Require(browser.Include(source) && !browser.Plan(ordinary) &&
+                browser.Include(CF_UNICODETEXT),
+            "Browser origin metadata was mistaken for a standalone copy.");
+    const auto copy = browser.Plan(ordinary);
+    Require(copy && copy->size() == 2 &&
+                copy->at(CF_UNICODETEXT) == paste::Storage::kContent &&
+                copy->at(source) == paste::Storage::kOrigin,
+            "An ordinary browser copy lost its origin.");
+    Require(browser.Include(paste::Privacy().exclude), "Missing exclusion flag.");
+    const auto secret = browser.Plan(ordinary);
+    Require(secret && secret->empty(), "Requested protected browser data.");
+  }
+
+  paste::ClipboardFormats rich;
+  Require(rich.Include(CF_UNICODETEXT), "Missing plain text.");
+  for (const auto* name : {L"text/x-moz-url-priv", L"HTML Format", L"text/html",
+                           L"text/_moz_htmlcontext", L"text/_moz_htmlinfo"}) {
+    Require(rich.Include(RegisterClipboardFormatW(name)),
+            "A Firefox formatting or origin field blocked an ordinary copy.");
+  }
+  const auto formatted = rich.Plan(ordinary);
+  Require(formatted && formatted->size() == 6, "Lost Firefox clipboard data.");
+  Require(rich.Include(paste::Privacy().exclude) && !rich.Plan(ordinary),
+          "A protected rich copy was mistaken for plain text.");
+}
+
+void CheckBrowserPrefetch() {
+  using Clock = std::chrono::steady_clock;
+  Microsoft::WRL::ComPtr<paste::BrowserEdit> change;
+  change.Attach(new paste::BrowserEdit());
+  change->HandleAutomationEvent(nullptr, UIA_Text_TextChangedEventId);
+  change->Rendered();
+  change->HandleAutomationEvent(nullptr, UIA_Text_TextSelectionChangedEventId);
+  Require(!change->WaitUntil(Clock::now()),
+          "A browser prefetch released the old copy before the paste.");
+  change->HandleAutomationEvent(nullptr, UIA_Text_TextChangedEventId);
+  Require(change->WaitUntil(Clock::now()),
+          "The edit did not release the pending clipboard restoration.");
+}
+
+LRESULT CALLBACK ScintillaProc(HWND window, UINT message, WPARAM wparam,
+                               LPARAM lparam) {
+  // Change a single property without changing the focused window.
+  const auto changed = GetWindowLongPtrW(window, GWLP_USERDATA);
+  if (changed < 0) {
+    if (message == scintilla::kLength) return 7;
+    if (message == scintilla::kPosition) return 1;
+    if (message == scintilla::kAnchor) return -changed;
+    if (message == scintilla::kEmpty) return 0;
+  }
+  if (changed && changed == message) return 2;
+  switch (message) {
+    case scintilla::kDocument:
+    case scintilla::kFocus:
+    case scintilla::kLines:
+    case scintilla::kSelections:
+    case scintilla::kEmpty:
+      return 1;
+    case scintilla::kCodePage:
+      return CP_UTF8;
+    default:
+      return DefWindowProcW(window, message, wparam, lparam);
+  }
+}
+
+void CheckScintilla(HWND other) {
+  WNDCLASSW type{};
+  type.hInstance = GetModuleHandleW(nullptr);
+  type.lpszClassName = L"Scintilla";
+  type.lpfnWndProc = ScintillaProc;
+  Require(RegisterClassW(&type) != 0, "Could not register Scintilla fixture.");
+  HWND window = CreateWindowW(type.lpszClassName, L"", 0, 0, 0, 1, 1, nullptr,
+                              nullptr, type.hInstance, nullptr);
+  bool selected = false;
+  scintilla::Caret caret;
+  Require(window && !caret.Check(other, &selected) &&
+              caret.Check(window, &selected) && !selected &&
+              caret.Check(window, &selected),
+          "Could not verify an empty Scintilla document.");
+  for (const auto change : {scintilla::kDocument, scintilla::kReadOnly,
+                            scintilla::kVirtualCaret, scintilla::kAutoComplete,
+                            scintilla::kUndoPosition, scintilla::kCodePage}) {
+    SetWindowLongPtrW(window, GWLP_USERDATA, change);
+    Require(!caret.Check(window, &selected),
+            "Accepted an unsafe or changed document on the same window.");
+  }
+  for (const auto change : {scintilla::kSelections, scintilla::kMode}) {
+    SetWindowLongPtrW(window, GWLP_USERDATA, change);
+    Require(!caret.Check(window, &selected) && selected,
+            "Accepted multiple cursors or a rectangular selection.");
+  }
+  scintilla::Caret selection;
+  SetWindowLongPtrW(window, GWLP_USERDATA, -4);
+  Require(selection.Check(window, &selected) && !selected,
+          "A single reversed stream selection must allow pasting.");
+  SetWindowLongPtrW(window, GWLP_USERDATA, -5);
+  Require(!selection.Check(window, &selected),
+          "A different selection anchor must invalidate the target.");
+  DestroyWindow(window);
+}
+
 bool TextIs(HWND field, const wchar_t* expected) {
   wchar_t text[32] = {};
   GetWindowTextW(field, text, 32);
   return std::wcscmp(text, expected) == 0;
 }
 
-bool VerifyFields(HWND window, bool inserted, bool selected) {
+bool VerifyFields(HWND window, WPARAM inserted, bool selected) {
   const HWND plain = GetDlgItem(window, kPlain);
   DWORD start = 0;
   DWORD end = 0;
@@ -35,7 +191,7 @@ bool VerifyFields(HWND window, bool inserted, bool selected) {
   return TextIs(plain, inserted ? L"abXcd" : L"abcd") &&
          TextIs(GetDlgItem(window, kPassword), L"password") &&
          TextIs(GetDlgItem(window, kReadOnly), L"locked") &&
-         TextIs(GetDlgItem(window, kOther), L"second") &&
+         TextIs(GetDlgItem(window, kOther), inserted == 2 ? L"sXond" : L"second") &&
          (!selected || (start == 1 && end == 3));
 }
 
@@ -47,11 +203,11 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wparam,
       SetForegroundWindow(window);
       const HWND field = GetDlgItem(window, static_cast<int>(wparam));
       SetFocus(field);
-      SendMessageW(field, EM_SETSEL, lparam ? 1 : 2, lparam ? 3 : 2);
+      SendMessageW(field, EM_SETSEL, lparam ? 1 : 2, lparam ? lparam + 2 : 2);
       return GetForegroundWindow() == window && GetFocus() == field;
     }
     case kVerify:
-      return VerifyFields(window, wparam != 0, lparam != 0);
+      return VerifyFields(window, wparam, lparam != 0);
     case WM_TIMER:
       DestroyWindow(window);
       return 0;
@@ -79,6 +235,13 @@ HWND CreateTestWindow() {
 }
 
 int RunFixture(HWND window) {
+  // WinForms subclasses EDIT and registers a generated window class name.
+  constexpr auto forms = L"WindowsForms10.EDIT.app.0.fixture";
+  WNDCLASSW edit{};
+  Require(GetClassInfoW(nullptr, L"EDIT", &edit) != 0, "Missing EDIT class.");
+  edit.lpszClassName = forms;
+  edit.hInstance = GetModuleHandleW(nullptr);
+  Require(RegisterClassW(&edit) != 0, "Could not register WinForms fixture.");
   struct Control {
     Field id;
     const wchar_t* text;
@@ -92,12 +255,14 @@ int RunFixture(HWND window) {
   }};
   for (const auto& field : controls) {
     const auto id = reinterpret_cast<HMENU>(static_cast<INT_PTR>(field.id));
-    Require(CreateWindowExW(0, L"EDIT", field.text,
+    const auto* type = field.id == kOther ? forms : L"EDIT";
+    Require(CreateWindowExW(0, type, field.text,
                             WS_CHILD | WS_VISIBLE | WS_BORDER | field.style,
                             12, 32 * field.id - 20, 240, 26, window, id,
                             GetModuleHandleW(nullptr), nullptr) != nullptr,
             "Could not create a native edit control.");
   }
+  SendMessageW(GetDlgItem(window, kOther), EM_SETLIMITTEXT, 6, 0);
   ShowWindow(window, SW_SHOWNORMAL);
   Require(SetTimer(window, 1, 20000, nullptr) != 0,
           "Could not start fixture watchdog.");
@@ -165,7 +330,7 @@ struct FixtureProcess {
             error);
   }
 
-  void Focus(Field field, bool select = false) const {
+  void Focus(Field field, int select = 0) const {
     Send(kFocus, field, select, "Could not focus the fixture's native control.");
   }
 
@@ -240,6 +405,11 @@ class EditorSession {
 };
 
 void RunEditorTest(HWND owner) {
+  Require(editor_control::NativeEdit(L"RichEditD2DPT") &&
+              editor_control::NativeEdit(L"WindowsForms10.RICHEDIT50W.app.0.test") &&
+              !editor_control::NativeEdit(L"EditPreview") &&
+              !editor_control::NativeEdit(L"WindowsForms10.EDITABLE.app.0.test"),
+          "Native edit classes must match the complete control name.");
   FixtureProcess fixture;
   AllowSetForegroundWindow(fixture.pid);
   Await([&] {
@@ -248,12 +418,20 @@ void RunEditorTest(HWND owner) {
   }, "Native editor fixture did not open.");
   EditorSession session(owner);
 
+  fixture.Focus(kOther, 1);
+  const auto range = session.Prepare(session.Start());
+  fixture.Focus(kOther, 2);
+  session.Insert(range, InsertResult::kNotSent);
+  session.End(range);
+  fixture.Verify(false);
+  fixture.Focus(kOther);
+  session.End(session.Start());
   fixture.Focus(kPassword);
   session.Start("noField");
   fixture.Focus(kReadOnly);
   session.Start("noField");
-  fixture.Focus(kPlain, true);
-  session.Start("selectionActive");
+  fixture.Focus(kPlain, 1);
+  session.End(session.Start());
   fixture.Verify(false, true);
 
   fixture.Focus(kPlain);
@@ -273,6 +451,14 @@ void RunEditorTest(HWND owner) {
   session.Insert(destination, InsertResult::kUncertain);
   fixture.Verify(true);
   session.End(destination);
+
+  const auto beforeSwitch = session.Start();
+  fixture.Focus(kOther, 1);
+  const auto replacement = session.Prepare(beforeSwitch);
+  session.Insert(replacement, InsertResult::kInserted);
+  session.Insert(replacement, InsertResult::kUncertain);
+  fixture.Send(kVerify, 2, 0, "The selected range was not replaced exactly once.");
+  session.End(replacement);
 }
 }  // namespace
 
@@ -282,6 +468,10 @@ int wmain(int argc, wchar_t** argv) {
     if (argc == 2 && std::wcscmp(argv[1], L"--fixture") == 0) {
       return RunFixture(window);
     }
+    CheckClipboardFormats();
+    CheckApplicationCopies();
+    CheckBrowserPrefetch();
+    CheckScintilla(window);
     RunEditorTest(window);
     DestroyWindow(window);
     std::puts("Windows UI Automation checked editor insertion and protections.");

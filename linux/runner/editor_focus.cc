@@ -245,8 +245,8 @@ AtspiAccessible* Lookup(AtspiAccessible** window, AtspiAccessible* current,
   }
   auto* focus = g_array_index(matches, AtspiAccessible*, 0);
   if (matches->len == 2) {
-    focus = BrowserFocus(active, focus,
-                         g_array_index(matches, AtspiAccessible*, 1));
+    focus = ResolveDualFocus(active, focus,
+                            g_array_index(matches, AtspiAccessible*, 1));
   }
   if (!focus || g_get_monotonic_time() >= deadline) return nullptr;
   return static_cast<AtspiAccessible*>(g_object_ref(focus));

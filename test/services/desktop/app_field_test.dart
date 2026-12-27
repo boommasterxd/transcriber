@@ -83,12 +83,26 @@ void main() {
       controller.selection = const TextSelection.collapsed(offset: 3);
       await next.commitText(next.id, 'stale');
       expect(controller.text, 'abXcd');
-      expect(next.takePendingText(), 'stale');
-      controller.selection = const TextSelection(
-        baseOffset: 0,
-        extentOffset: 3,
-      );
-      expect(AppInsertion.capture(), isNull);
+      expect(next.takePendingText(), (text: 'stale', draft: false));
+      _checkReplacement(controller);
     },
   );
+}
+
+void _checkReplacement(TextEditingController controller) {
+  const selection = TextSelection(baseOffset: 4, extentOffset: 1);
+  controller.selection = selection;
+  final cancelled = AppInsertion.capture()!..close();
+  expect(cancelled.insert('late'), isFalse);
+  expect(controller.selection, selection);
+  final changed = AppInsertion.capture()!;
+  controller.selection = const TextSelection(baseOffset: 1, extentOffset: 3);
+  expect(changed.insert('stale'), isFalse);
+  expect(controller.text, 'abXcd');
+  controller.selection = selection;
+  final replacement = AppInsertion.capture()!;
+  expect(replacement.insert('Y'), isTrue);
+  expect(replacement.insert('twice'), isFalse);
+  expect(controller.text, 'aYd');
+  expect(controller.selection, const TextSelection.collapsed(offset: 2));
 }

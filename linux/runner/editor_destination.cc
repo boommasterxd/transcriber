@@ -15,9 +15,10 @@ bool MayLeave(AtspiAccessible* object, AtspiAccessible* origin,
   if (role == ATSPI_ROLE_PUSH_BUTTON || role == ATSPI_ROLE_TOGGLE_BUTTON ||
       role == ATSPI_ROLE_CHECK_BOX)
     return true;
-  int caret = -1;
-  int length = -1;
-  if (!field::ReadPosition(object, &caret, &length)) return false;
+  field::Position position;
+  if (!field::ReadPosition(object, &position) || position.Selected() ||
+      position.proxy)
+    return false;
   // GTK entries can select the entire value when grabbed. Keep a usable
   // second caret instead of turning it into an unsafe selection at origin.
   const auto toolkit = field::Toolkit(origin);
@@ -30,7 +31,7 @@ void Editor::ForgetOrigin() {
   g_clear_object(&origin_);
   g_clear_object(&origin_window_);
   origin_id_.clear();
-  origin_length_ = origin_caret_ = -1;
+  origin_position_ = {};
 }
 
 // AT-SPI can deliver a queued blur and return during the stop query.
@@ -47,14 +48,16 @@ std::string Editor::RecheckOrigin(const std::string& original) {
   if (!field::ConfirmsFocus(frame, origin) || epoch != focus_epoch_ ||
       original != origin_id_ || frame != window_)
     return {};
-  return Bind(origin, false);
+  return Bind(origin);
 }
 
 std::string Editor::Prepare(const std::string& original) {
-  selected_ = false;
+  unsupported_selection_ = false;
   if (original != origin_id_ || (target_ && original != session_)) return {};
   const auto epoch = focus_epoch_;
-  if (Validate(original)) return original;
+  // Monaco and nested web editors may hide the precise selection.
+  // Only an explicit stop or confirmation may bind them for paste.
+  if (!position_.proxy && Validate(original)) return original;
   if (epoch != focus_epoch_) return RecheckOrigin(original);
   Clear();
   g_autoptr(AtspiAccessible) current = Resolve();
@@ -64,9 +67,9 @@ std::string Editor::Prepare(const std::string& original) {
   g_set_object(&origin, origin_);
   g_set_object(&frame, origin_window_);
   if (!origin || current == origin || !frame || frame != window_ ||
-      !MayLeave(current, origin, origin_length_) ||
-      !field::CanReturn(origin, frame, origin_caret_, origin_length_)) {
-    return epoch == focus_epoch_ ? Bind(current, false) : std::string();
+      !MayLeave(current, origin, origin_position_.length) ||
+      !field::CanReturn(origin, frame, origin_position_)) {
+    return epoch == focus_epoch_ ? Bind(current) : std::string();
   }
   const auto return_to_origin = [&]() -> std::string {
     g_autoptr(AtspiComponent) component =
@@ -75,15 +78,15 @@ std::string Editor::Prepare(const std::string& original) {
         !field::ConfirmsFocus(frame, current) || epoch != focus_epoch_)
       return {};
     if (!component || !atspi_component_grab_focus(component, nullptr)) {
-      return epoch == focus_epoch_ ? Bind(current, false) : std::string();
+      return epoch == focus_epoch_ ? Bind(current) : std::string();
     }
     // Read back the same object, position and active window after the request.
     if (!field::ConfirmsFocus(frame, origin) || original != origin_id_ ||
         frame != window_ || (focused_ && focused_ != origin && focused_ != current))
       return {};
     Focus(origin);
-    const auto id = Bind(origin, false);
-    if (caret_ == origin_caret_ && length_ == origin_length_) return id;
+    const auto id = Bind(origin);
+    if (position_ == origin_position_) return id;
     End(id);
     return {};
   };

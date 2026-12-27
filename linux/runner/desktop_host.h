@@ -35,6 +35,9 @@ class DesktopHost {
   void Ready(FlMethodCall* call);
   void Access(FlMethodCall* call, FlValue* args);
   void Prepare(FlMethodCall* call, const std::string& original);
+  bool WaitingForClipboard() const;
+  bool WaitingToPrepare() const;
+  void Prepared(FlMethodCall* call);
   void Commit(FlMethodCall* call, FlValue* args);
   void AccessLost();
   void PresentMain();
@@ -69,6 +72,8 @@ class DesktopHost {
   bool clipboard_ = false;
   std::string prepared_id_;
   gint64 prepared_at_ = 0;
+  FlMethodCall* pending_prepare_ = nullptr;
+  guint prepare_wait_ = 0;
   gint64 deferred_release_ = -1;
   gulong activated_ = 0;
   std::vector<std::string> files_;

@@ -70,7 +70,7 @@ Under **Settings → General → Privacy**, leave **Delete audio copy** off to r
 
 ## Dictate into another app
 
-Use dictation to write a message without saving a note or an audio file. Place the cursor where the words should go. Clear selected text first. Protected fields such as passwords can block dictation.
+Use dictation to write a message without saving a note or an audio file. Place the cursor where the words should go, or select the text you want to replace. The selection stays in place until the dictation is ready. Discarding leaves it intact. Protected fields such as passwords can block dictation.
 
 **Keep screen on while dictating** is on by default. Change it during setup or in **Settings → Dictation** on desktop. On Android, **Dictation keyboard** and **Dictation pill** share the same switch. Changes apply to the next dictation.
 
@@ -80,7 +80,7 @@ Transcriber asks the system to keep the screen on through pauses and final proce
 
 ### Android dictation
 
-Use the Transcriber keyboard in either [Android edition](../README.md#choose-your-apk). To keep your usual keyboard, choose the floating microphone in Full on Android 13 or later.
+Use the Transcriber keyboard in either [Android edition](../README.md#choose-your-apk). To keep your usual keyboard, choose the floating microphone in Full on Android 13 or later. Keep the field and the selection unchanged while you speak. With just a cursor, the keyboard can show live drafts in the field. With text selected, it waits for the final result.
 
 ### Use the Transcriber keyboard
 
@@ -108,14 +108,14 @@ The pill keeps live drafts above the keyboard. Switching fields or choosing **Di
 
 ### What changes while I speak?
 
-The keyboard can show a draft in the field. The pill shows it in the floating window. With **Live dictation**, words can appear and change while you speak. With **Live audio**, your provider may wait for a pause or the end of the recording to return text. **Send after recording** waits until you finish to send audio.
+With a cursor, the keyboard can show a draft in the field. With a selection, the keyboard waits for the final text. The pill shows drafts in the floating window. With **Live dictation**, words can appear and change while you speak. With **Live audio**, your provider may wait for a pause or the end of the recording to return text. **Send after recording** waits until you finish to send audio.
 
 ### If Android dictation stops
 
 - Check microphone access in Android settings. Keep the on-screen keyboard open and the same field selected.
-- If the live connection drops during a manual pause, choose **Resume** to reconnect. Check the last few words of the draft before speaking again.
+- If the live connection drops during a manual pause, choose **Resume** to reconnect. If any earlier words remained unconfirmed, your selection stays in place even after you dictate more. Start a new dictation to replace it.
 - You can pause manually for as long as you need while the session remains open. Resume, stop or discard when ready. Pauses do not count toward the eight minutes of active dictation.
-- Dictation still stops after one minute without microphone data during capture or one minute on automatic pause after an audio interruption.
+- Dictation still stops after one minute without microphone data during capture or one minute on automatic pause after an audio interruption. If the connection fails at that point, the last draft cannot replace selected text.
 - With a screen reader, use the pill’s actions menu to pause, resume or discard.
 
 ## Choose what gets sent

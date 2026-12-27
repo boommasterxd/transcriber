@@ -4,6 +4,7 @@
 #include <gdk/gdkx.h>
 
 #include "wayland_desktop.h"
+#include "x11_client.h"
 #include "xwayland_display.h"
 
 namespace field {
@@ -45,6 +46,18 @@ bool OwnsFocus(Display* display, Window client) {
   return false;
 }
 
+// GTK 4 sends key events to a window of class InputOnly directly below
+// the top level. Do not accept a child embedded from another X11 client.
+bool KeyboardWindow(Display* display, Window window, Window active) {
+  if (!active) return false;
+  if (active == window) return true;
+  XWindowAttributes attrs{};
+  return XGetWindowAttributes(display, window, &attrs) &&
+         attrs.c_class == InputOnly && attrs.map_state == IsViewable &&
+         Parent(display, window) == active &&
+         SameX11Client(display, window, active);
+}
+
 struct Owners {
   unsigned long frame = 0;
   unsigned long client = 0;
@@ -67,6 +80,20 @@ Owners FocusedPair(Display* display) {
           Property(display, client, pid, XA_CARDINAL)};
 }
 }  // namespace
+
+bool ActiveX11Client(unsigned long window, guint pid) {
+  auto* gdk = gdk_display_get_default();
+  if (!window || !pid || !GDK_IS_X11_DISPLAY(gdk)) return false;
+  auto* display = GDK_DISPLAY_XDISPLAY(gdk);
+  const auto active = XInternAtom(display, "_NET_ACTIVE_WINDOW", True);
+  const auto owner = XInternAtom(display, "_NET_WM_PID", True);
+  gdk_x11_display_error_trap_push(gdk);
+  const auto client =
+      Property(display, DefaultRootWindow(display), active, XA_WINDOW);
+  const bool same = KeyboardWindow(display, window, client) &&
+                    Property(display, client, owner, XA_CARDINAL) == pid;
+  return !gdk_x11_display_error_trap_pop(gdk) && same;
+}
 
 // Mutter can announce both the window and its title bar as active. Never
 // resolve two unrelated applications by event order, name or PID alone.

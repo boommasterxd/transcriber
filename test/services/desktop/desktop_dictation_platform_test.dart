@@ -80,15 +80,16 @@ void main() {
     });
   }
 
-  test('a time limit cannot retarget another app after focus loss', () async {
-    result = 'notSent';
-    take.prepareInsertion(automatic: true);
-    expect(await take.commitText('first', 'final'), isTrue);
-    expect(prepared, isEmpty);
-    expect(writes.single, {'id': 'first', 'text': 'final', 'clipboard': false});
-    expect(take.takePendingText(), 'final');
-    expect(take.takePendingText(), isNull);
-  });
+  for (final recovery in [false, true]) {
+    final title = recovery
+        ? 'an interrupted automatic stop needs confirmation before insertion'
+        : 'a time limit cannot retarget another app after focus loss';
+    test(title, () async {
+      result = 'notSent';
+      await _checkAutomaticStop(take, writes, recovery: recovery);
+      expect(prepared, isEmpty);
+    });
+  }
 
   test('an uncertain send never leaves a second insert available', () async {
     result = 'uncertain';
@@ -98,6 +99,20 @@ void main() {
     expect(await take.commitText('first', 'final'), isFalse);
     expect(writes, hasLength(1));
   });
+}
+
+Future<void> _checkAutomaticStop(
+  DesktopDictationPlatform take,
+  List<Object?> writes, {
+  required bool recovery,
+}) async {
+  take.prepareInsertion(automatic: true);
+  expect(await take.commitText('first', 'text', recovery: recovery), isTrue);
+  expect(writes, [
+    if (!recovery) {'id': 'first', 'text': 'text', 'clipboard': false},
+  ]);
+  expect(take.takePendingText(), (text: 'text', draft: recovery));
+  expect(take.takePendingText(), isNull);
 }
 
 void _unboundTests(TargetPlatform platform, MethodChannel plugin) {
@@ -154,7 +169,7 @@ Future<void> _checkUnboundTake({
     take.prepareInsertion(automatic: true);
     expect(await take.commitText(id, 'corrected'), isTrue);
     expect(await take.commitText(id, 'duplicate'), isFalse);
-    expect(take.takePendingText(), delivered ? null : 'corrected');
+    expect(take.takePendingText()?.text, delivered ? null : 'corrected');
     expect(take.takePendingText(), isNull);
   } finally {
     await take.close();

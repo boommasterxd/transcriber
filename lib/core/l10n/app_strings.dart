@@ -448,6 +448,7 @@ class AppStrings {
   String get keyboardMicGranted => _string(_StringKey.keyboardMicGranted);
   String get keyboardKeyMissing => _string(_StringKey.keyboardKeyMissing);
   String get keyboardEditorError => _string(_StringKey.keyboardEditorError);
+  String get keyboardIncomplete => _string(_StringKey.keyboardIncomplete);
   String get keyboardConnectionError =>
       _string(_StringKey.keyboardConnectionError);
   String get keyboardAuthenticationError =>

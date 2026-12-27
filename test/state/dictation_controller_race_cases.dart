@@ -68,6 +68,7 @@ void _registerSessionRaceTests() {
     expect(initial.audio.single.first, 1);
     expect(clients.last.audio.single.first, 2);
     expect(platform.commits.single.text, 'First.');
+    expect(platform.recovering, isFalse);
   });
 
   test(
@@ -80,11 +81,76 @@ void _registerSessionRaceTests() {
       stream.add(const LiveTranscriptionFailure('connection_failed'));
       await pumpEventQueue();
       expect(platform.commits.single.text, 'Recognized');
+      expect(platform.recovering, isTrue);
       expect(controller.state.phase, DictationPhase.error);
       expect(platform.clears, isEmpty);
     },
   );
 
+  _registerFinalizationTests();
+  _registerEditorChangeTest();
+}
+
+void _registerFinalizationTests() {
+  for (final paused in [true, false]) {
+    test('a disconnect before a final result preserves the selection '
+        '(paused=$paused)', () async {
+      await controller.start();
+      final client = clients.single;
+      client.controller.add(const LiveTranscriptionPartial('Draft'));
+      await pumpEventQueue();
+      if (paused) {
+        await controller.togglePause();
+        client.controller.add(const LiveTranscriptionDisconnected());
+        await pumpEventQueue();
+      } else {
+        client.onFinish = const LiveTranscriptionDisconnected();
+      }
+      await controller.stop();
+      expect(platform.commits.single.text, 'Draft');
+      expect(platform.recovering, isTrue);
+    });
+  }
+
+  test(
+    'a failed finalization at the time limit only recovers a draft',
+    () async {
+      late void Function() expire;
+      await runZoned(
+        controller.start,
+        zoneSpecification: ZoneSpecification(
+          createTimer: (_, parent, zone, duration, callback) {
+            if (duration == LiveTranscriptionLimits.maximumSessionDuration) {
+              expire = callback;
+            }
+            return parent.createTimer(zone, duration, callback);
+          },
+        ),
+      );
+      final client = clients.single;
+      client.controller.add(const LiveTranscriptionPartial('Draft'));
+      client.onFinish = const LiveTranscriptionFailure('connection_failed');
+      expire();
+      await pumpEventQueue();
+      expect(platform.commits.single.text, 'Draft');
+      expect(platform.recovering, isTrue);
+      await controller.start();
+      clients.last.controller.add(const LiveTranscriptionFinal('Next'));
+      await controller.stop();
+      expect(platform.commits.last.text, 'Next');
+      expect(platform.recovering, isFalse);
+    },
+  );
+
+  test('blank recognition cannot replace an existing selection', () async {
+    await controller.start();
+    clients.single.controller.add(const LiveTranscriptionPartial('  \n '));
+    await controller.stop();
+    expect(platform.commits, isEmpty);
+  });
+}
+
+void _registerEditorChangeTest() {
   test(
     'rejects a credential read completing after editor replacement',
     () async {

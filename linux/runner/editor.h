@@ -7,6 +7,7 @@
 #include <string>
 #include <utility>
 
+#include "editor_field.h"
 #include "field_point.h"
 #include "insert_result.h"
 
@@ -34,8 +35,10 @@ class Editor {
   bool Validate(const std::string& id);
   std::function<bool()> PasteCheck(const std::string& id, bool reconnect);
   bool NeedsPaste() const { return needs_paste_; }
+  bool NeedsKeyRelease(const std::string& id) const;
+  bool ModifiersHeld() const;
   bool Active() const { return target_ != nullptr; }
-  bool Selected() const { return selected_; }
+  bool UnsupportedSelection() const { return unsupported_selection_; }
   bool BlockedField() const { return blocked_field_; }
   bool MissingAccessibility() const;
   void Revoke() { Lost(); }
@@ -49,11 +52,14 @@ class Editor {
   void Activated(AtspiAccessible* object);
   void Deactivated(AtspiAccessible* object);
   void FieldSignal(AtspiAccessible* object, bool leaving);
+  void PositionChanged(AtspiAccessible* object);
   void CaretMoved(AtspiAccessible* object);
+  void DiscoverFromCaret(AtspiAccessible* object);
   AtspiAccessible* Resolve();
   AtspiAccessible* CommitFocus(AtspiAccessible* current, AtspiAccessible* object);
   std::string RecheckOrigin(const std::string& original);
-  std::string Bind(AtspiAccessible* object, bool starting);
+  std::string Bind(AtspiAccessible* object);
+  InsertResult PasteX11(const std::string& id, const char* text);
   void ForgetOrigin();
   void Schedule(bool discover = false);
   void Check();
@@ -75,7 +81,7 @@ class Editor {
   bool visible_ = false;
   bool missed_check_ = false;
   bool dismissed_ = false;
-  bool selected_ = false;
+  bool unsupported_selection_ = false;
   bool blocked_field_ = false;
   AtspiEventListener* listener_ = nullptr;
   AtspiAccessible* focused_ = nullptr;
@@ -84,13 +90,11 @@ class Editor {
   AtspiAccessible* origin_ = nullptr;
   AtspiAccessible* origin_window_ = nullptr;
   std::string origin_id_;
-  int origin_caret_ = -1;
-  int origin_length_ = -1;
+  field::Position origin_position_;
   unsigned long focus_epoch_ = 0;
   std::string session_;
   unsigned long serial_ = 0;
-  int caret_ = -1;
-  int length_ = -1;
+  field::Position position_;
   bool needs_paste_ = false;
   bool opening_keyboard_ = false;
   guint reactivation_ = 0;

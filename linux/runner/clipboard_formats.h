@@ -57,14 +57,17 @@ inline bool Metadata(const std::string& type) {
   return false;
 }
 
-// Inspect names only. Read one lossless representation where available,
-// never decode pixels or markup, and decline file lists and private offers.
+// Inspect the whole offer before requesting bytes. A password manager can
+// advertise several encodings of the same protected text in any order.
 struct Representations {
   std::string image, plain, html, rtf;
   bool qt_image = false;
+  bool secret = false;
 
   bool Include(const std::string& type, const char* preferred_text) {
-    if (Plain(type)) {
+    if (g_ascii_strcasecmp(type.c_str(), kSecret) == 0) {
+      secret = true;
+    } else if (Plain(type)) {
       if (plain.empty() || type == preferred_text || plain == kPlain) plain = type;
     } else if (Raster(type)) {
       if (image.empty() || type == "image/png") image = type;
@@ -97,6 +100,12 @@ inline std::optional<Targets> Plan(const char* const* types, size_t count,
     if (!type.empty()) targets.push_back(type);
   }
   if (count && targets.empty()) return std::nullopt;
+  if (data.secret) {
+    // No snapshot or restoration for protected plain text. Mixed offers
+    // still require the same safeguards as other unsupported formats.
+    if (data.plain.empty() || targets.size() != 1) return std::nullopt;
+    return Targets{};
+  }
   return targets;
 }
 

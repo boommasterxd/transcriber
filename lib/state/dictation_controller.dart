@@ -112,7 +112,8 @@ final class DictationController extends ChangeNotifier {
   bool _connected = false;
   bool _capturePaused = false;
   String? _displaySession;
-  bool _stoppingAtLimit = false;
+  bool _finishingAtLimit = false;
+  bool _recoveringDraft = false;
   bool _disposed = false;
 
   DictationState get state => _state;
@@ -223,7 +224,7 @@ final class DictationController extends ChangeNotifier {
       await cancel();
       return;
     }
-    _stoppingAtLimit = atLimit;
+    _finishingAtLimit = atLimit;
     _stopSessionTimers();
     _setState(
       _state.copyWith(

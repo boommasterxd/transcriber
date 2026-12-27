@@ -5,7 +5,7 @@ import 'package:flutter/widgets.dart';
 final class AppDictationFocus extends FocusNode {
   static const id = 'app';
 
-  // Distinguish an empty workspace from a credential field or a selection.
+  // Distinguish an empty workspace from a field that has not opted in.
   static bool get inEditor =>
       FocusManager.instance.primaryFocus?.context
           ?.findAncestorWidgetOfExactType<EditableText>() !=
@@ -22,7 +22,7 @@ final class AppDictationFocus extends FocusNode {
     }
     final value = field.controller.value;
     if (!value.selection.isValid ||
-        !value.selection.isCollapsed ||
+        value.selection.end > value.text.length ||
         !value.composing.isCollapsed) {
       return null;
     }
@@ -50,7 +50,7 @@ final class AppInsertion {
   }
 
   bool insert(String text) {
-    if (_closed) return false;
+    if (_closed || text.isEmpty) return false;
     close();
     final editor = AppDictationFocus.current;
     if (editor == null ||
@@ -62,10 +62,14 @@ final class AppInsertion {
     final inserted = editor.widget.maxLines == 1
         ? text.replaceAll(RegExp(r'[\r\n]+'), ' ')
         : text;
-    editor.userUpdateTextEditingValue(
-      value.replaced(value.selection, inserted),
-      SelectionChangedCause.keyboard,
-    );
+    final next = value
+        .replaced(value.selection, inserted)
+        .copyWith(
+          selection: TextSelection.collapsed(
+            offset: value.selection.start + inserted.length,
+          ),
+        );
+    editor.userUpdateTextEditingValue(next, SelectionChangedCause.keyboard);
     return true;
   }
 

@@ -39,14 +39,13 @@ InsertSize Measure(AtspiAccessible* object, const char* text) {
           static_cast<int>(g_utf8_strlen(text, -1))};
 }
 
-void AdvanceIfNeeded(AtspiAccessible* object, int caret, int length,
+void AdvanceIfNeeded(AtspiAccessible* object, const field::Position& before,
                      int added) {
-  int current = -1;
-  int count = 0;
-  if (ReadPosition(object, &current, &count) && current == caret &&
-      count - length == added) {
+  field::Position current;
+  if (ReadPosition(object, &current) && !current.Selected() &&
+      current.start == before.start && current.length - before.length == added) {
     g_autoptr(AtspiText) text = atspi_accessible_get_text_iface(object);
-    if (text) atspi_text_set_caret_offset(text, caret + added, nullptr);
+    if (text) atspi_text_set_caret_offset(text, before.start + added, nullptr);
   }
 }
 }  // namespace
@@ -109,21 +108,18 @@ bool Editor::CanStart() {
   g_autoptr(AtspiAccessible) object = Resolve();
   if (!object) return false;
   const auto epoch = focus_epoch_;
-  int caret = -1;
-  int length = -1;
-  const auto status = field::Inspect(object, &caret, &length);
-  if (status != field::Status::kReady && status != field::Status::kAddress)
-    return false;
+  field::Position position;
+  if (!ReadPosition(object, &position)) return false;
   if (epoch == focus_epoch_) Locate(object);
   return epoch == focus_epoch_ && object == focused_;
 }
 
 std::string Editor::Begin() {
-  selected_ = false;
+  unsupported_selection_ = false;
   blocked_field_ = false;
   if (target_) return session_;
   g_autoptr(AtspiAccessible) object = Resolve();
-  const auto id = Bind(object, true);
+  const auto id = Bind(object);
   if (id.empty() && object) {
     blocked_field_ = field::HasState(object, ATSPI_STATE_EDITABLE) ||
                      atspi_accessible_get_role(object, nullptr) ==
@@ -133,47 +129,34 @@ std::string Editor::Begin() {
     g_set_object(&origin_, object);
     g_set_object(&origin_window_, window_);
     origin_id_ = id;
-    origin_caret_ = caret_;
-    origin_length_ = length_;
+    origin_position_ = position_;
   }
   return id;
 }
 
-std::string Editor::Bind(AtspiAccessible* object, bool starting) {
+std::string Editor::Bind(AtspiAccessible* object) {
   if (!object || object != focused_ || target_) return {};
   const auto epoch = focus_epoch_;
   if (atspi_accessible_get_process_id(object, nullptr) ==
       static_cast<guint>(getpid()))
     return {};
-  int caret = -1;
-  int length = -1;
-  const auto state = field::Inspect(object, &caret, &length);
+  field::Position position;
+  const auto state = field::Inspect(object, &position);
   if (epoch != focus_epoch_ || object != focused_) return {};
-  if (starting && state == field::Status::kAddress) {
-    // The browser selects its entire location on first click. On an explicit
-    // start only, collapse that selection and revalidate the resulting caret.
-    // Revealing the scheme can increase both offsets (e.g. file://).
-    // Bind only after the same field reports a collapsed caret at its end.
-    if (!field::CollapseAddress(object, length) || object != focused_ ||
-        !ReadPosition(object, &caret, &length) || object != focused_ ||
-        caret != length) {
-      selected_ = true;
-      return {};
-    }
-  } else if (state != field::Status::kReady) {
-    selected_ = state == field::Status::kSelected ||
-                state == field::Status::kAddress;
+  if (state != field::FieldStatus::kReady) {
+    unsupported_selection_ = state == field::FieldStatus::kMultiple;
     return {};
   }
   g_autoptr(AtspiEditableText) editor =
       atspi_accessible_get_editable_text_iface(object);
   if (epoch == focus_epoch_) Locate(object);
   if (epoch != focus_epoch_ || object != focused_) return {};
-  needs_paste_ = !editor;
+  // AT-SPI InsertText cannot replace a range atomically. Let the focused
+  // editor handle the selection in one paste, without deleting it first.
+  needs_paste_ = !editor || position.Selected() || position.proxy;
   x11_focus_ = needs_paste_ ? X11Focus() : 0;
   g_set_object(&target_, object);
-  caret_ = caret;
-  length_ = length;
+  position_ = position;
   session_ = std::to_string(++serial_);
   return session_;
 }
@@ -182,7 +165,7 @@ std::function<bool()> Editor::PasteCheck(const std::string& id, bool reconnect) 
   // Only the interval between a verified request and the first check after
   // reconnecting can contain a synthetic keyboard focus cycle.
   return [this, id, reconnect]() mutable {
-    if (id != session_) return false;
+    if (id != session_ || (position_.proxy && id == origin_id_)) return false;
     opening_keyboard_ = false;
     if (!Validate(id)) return false;
     opening_keyboard_ = std::exchange(reconnect, false) && window_;
@@ -208,26 +191,19 @@ bool Editor::Validate(const std::string& id) {
                           : field::ActiveWindow(frame);
   if (!active || frame != window_)
     return false;
-  int caret = -1;
-  int length = -1;
-  return ReadPosition(object, &caret, &length) && !reactivation_ &&
-         id == session_ && object == focused_ && caret == caret_ &&
-         length == length_;
+  field::Position current;
+  return ReadPosition(object, &current) && !reactivation_ &&
+         id == session_ && object == focused_ && current == position_;
 }
 
 InsertResult Editor::Commit(const std::string& id, const char* text,
                             bool clipboard) {
-  if (!*text || strlen(text) > 1024 * 1024) return InsertResult::kNotSent;
+  if (!*text || strlen(text) > 1024 * 1024 ||
+      (position_.proxy && id == origin_id_))
+    return InsertResult::kNotSent;
   if (needs_paste_) {
     if (!clipboard || !x11_focus_) return InsertResult::kNotSent;
-    // WithClipboard validates on entry, after reading the previous owner
-    // and again through the callback immediately before the key event.
-    return WithClipboard(text, [&] { return Validate(id); }, [&] {
-      if (!Validate(id)) return InsertResult::kNotSent;
-      const auto window = x11_focus_;
-      End(id);
-      return PasteToX11Window(window);
-    });
+    return PasteX11(id, text);
   }
   if (!Validate(id)) return InsertResult::kNotSent;
   g_autoptr(AtspiAccessible) object =
@@ -236,14 +212,13 @@ InsertResult Editor::Commit(const std::string& id, const char* text,
       atspi_accessible_get_editable_text_iface(object);
   const auto size = Measure(object, text);
   if (!editor || !size.argument || !Validate(id)) return InsertResult::kNotSent;
-  const int position = caret_;
-  const int length = length_;
+  const auto position = position_;
   g_autoptr(GError) error = nullptr;
-  const bool inserted = atspi_editable_text_insert_text(editor, position, text,
+  const bool inserted = atspi_editable_text_insert_text(editor, position.start, text,
                                                         size.argument, &error);
   if (inserted) {
     End(id);
-    AdvanceIfNeeded(object, position, length, size.positions);
+    AdvanceIfNeeded(object, position, size.positions);
     return InsertResult::kInserted;
   }
   // An IPC error may mean an acknowledgement was lost. Never retry then.
@@ -254,10 +229,10 @@ InsertResult Editor::Commit(const std::string& id, const char* text,
     if (Validate(id)) needs_paste_ = true;
     return InsertResult::kNotSent;
   }
-  return WithClipboard(text, [&] { return Validate(id); }, [&] {
+  return WithClipboard(X11Focus(), text, [&] { return Validate(id); }, [&] {
     if (!Validate(id) || !StillOwnsClipboard()) return InsertResult::kNotSent;
     End(id);
-    return atspi_editable_text_paste_text(editor, position, &error)
+    return atspi_editable_text_paste_text(editor, position.start, &error)
                ? InsertResult::kInserted
                : InsertResult::kUncertain;
   });
@@ -284,6 +259,5 @@ void Editor::Clear() {
   x11_focus_ = 0;
   g_clear_object(&target_);
   session_.clear();
-  caret_ = -1;
-  length_ = -1;
+  position_ = {};
 }

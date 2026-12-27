@@ -157,6 +157,11 @@ class InputMethodDeviceTest {
         }
         val preserved = prefix + middle + transcript + second
         ui.requireEditorText(fixturePackage, preserved)
+        awaitOnMain("Could not select the middle of the pill fixture") {
+            checkNotNull(service.inputMethod?.currentInputConnection)
+                .setSelection(prefix.length, prefix.length + middle.length)
+        }
+        val replaced = verifyReplacement(ui, fixturePackage, service.editor, preserved)
         val passwordHint = ExternalDeviceFixtureActivity.PROTECTED_EDITOR_HINT
         ui.tap(passwordHint)
         awaitOnMain("The accessibility input method did not receive the fixture password field") {
@@ -179,7 +184,7 @@ class InputMethodDeviceTest {
         assertEquals(fixturePackage, password.packageName?.toString())
         assertTrue("The password field must have focus", password.isFocused && password.isPassword)
         assertTrue("The password field must stay empty", password.isShowingHintText)
-        ui.requireLabel(preserved)
+        ui.requireLabel(replaced)
     }
 
     private fun pillWindow(): PillDragLayout? =
@@ -276,6 +281,35 @@ class InputMethodDeviceTest {
             assertTrue(editor.clearComposition())
         }
         ui.requireEditorText(fixturePackage, preserved)
+        awaitOnMain("Could not select the middle of the keyboard fixture") {
+            assertTrue(activeConnection().setSelection(prefix.length + middle.length, prefix.length))
+        }
+        verifyReplacement(ui, fixturePackage, editor, preserved)
+    }
+
+    private fun verifyReplacement(
+        ui: DeviceUi,
+        fixturePackage: String,
+        editor: DictationEditor,
+        original: String,
+    ): String {
+        ui.waitForIdle(imeIdleMillis, imeSetupTimeoutMillis)
+        awaitOnMain("Selection not available for dictation") {
+            assertTrue(editor.canInsert)
+            editor.bindSelection()
+            assertTrue(editor.write("provisional", composing = true))
+            editor.clearComposition()
+        }
+        ui.requireEditorText(fixturePackage, original)
+        awaitOnMain("Final dictation did not replace the selection once") {
+            editor.bindSelection()
+            assertTrue(editor.write("revision", composing = true))
+            assertTrue(editor.write(" replacement", composing = false))
+            assertFalse(editor.write("duplicate", composing = false))
+        }
+        val replaced = original.replace(" inserted", " replacement")
+        ui.requireEditorText(fixturePackage, replaced)
+        return replaced
     }
 
     private fun DeviceUi.requireEditorText(fixturePackage: String, expected: String) {

@@ -14,10 +14,30 @@ G_DEFINE_AUTOPTR_CLEANUP_FUNC(AtspiAccessible, g_object_unref)
 namespace {
 constexpr char kFocus[] = "object:state-changed:focused";
 constexpr char kCaret[] = "object:text-caret-moved";
+constexpr char kSelection[] = "object:text-selection-changed";
 constexpr char kDeactivate[] = "window:deactivate";
 constexpr char kActivate[] = "window:activate";
 constexpr guint kBrowserWaitMs = 450;
 constexpr guint kSettleMs = 75;
+
+// A browser can announce the paragraph containing the caret, even though
+// keyboard focus stays on its editor. Stop at the web document boundary.
+bool FromEditor(AtspiAccessible* source, AtspiAccessible* target) {
+  if (ATSPI_OBJECT(source)->app != ATSPI_OBJECT(target)->app) return false;
+  g_autoptr(AtspiAccessible) node = nullptr;
+  g_set_object(&node, source);
+  for (int depth = 0; node && depth < 12; ++depth) {
+    if (node == target) return true;
+    const auto role = atspi_accessible_get_role(node, nullptr);
+    if (role == ATSPI_ROLE_DOCUMENT_WEB || role == ATSPI_ROLE_FRAME)
+      return false;
+    auto* parent = atspi_accessible_get_parent(node, nullptr);
+    g_object_unref(node);
+    node = parent;
+  }
+  // The source disappeared or is too deeply nested to rule out a change.
+  return true;
+}
 }  // namespace
 
 void Editor::Listen(bool enabled) {
@@ -28,6 +48,7 @@ void Editor::Listen(bool enabled) {
     if (check_) g_source_remove(std::exchange(check_, 0u));
     atspi_event_listener_deregister(listener_, kFocus, nullptr);
     atspi_event_listener_deregister(listener_, kCaret, nullptr);
+    atspi_event_listener_deregister(listener_, kSelection, nullptr);
     atspi_event_listener_deregister(listener_, kDeactivate, nullptr);
     atspi_event_listener_deregister(listener_, kActivate, nullptr);
     g_clear_object(&listener_);
@@ -54,6 +75,7 @@ void Editor::Listen(bool enabled) {
     return;
   }
   atspi_event_listener_register(listener_, kCaret, nullptr);
+  atspi_event_listener_register(listener_, kSelection, nullptr);
   field::WatchDiscovery(G_OBJECT(listener_));
   if (automatic_) Schedule(true);
 }
@@ -243,15 +265,24 @@ void Editor::Deactivated(AtspiAccessible* object) {
     Focus(nullptr);
 }
 
+void Editor::PositionChanged(AtspiAccessible* object) {
+  // Offset comparisons cannot detect movement within one placeholder.
+  // During recording a new destination can still be chosen at stop.
+  if (!target_ || !position_.proxy || session_ == origin_id_) return;
+  const auto id = session_;
+  if (FromEditor(object, target_) && id == session_) Lost();
+}
+
 void Editor::CaretMoved(AtspiAccessible* object) {
-  if (object == focused_) {
-    // Clicking back into the same field can move only its caret.
-    if (dismiss_notice_) std::exchange(dismiss_notice_, nullptr)();
-    if (target_) return;
-    if ((automatic_ || visible_) && !watching_) Schedule();
-    return;
-  }
-  if (target_) return;
+  // Clicking back into the same field can move only its caret.
+  if (object == focused_ && dismiss_notice_)
+    std::exchange(dismiss_notice_, nullptr)();
+  if (target_) return PositionChanged(object);
+  if (object != focused_) return DiscoverFromCaret(object);
+  if ((automatic_ || visible_) && !watching_) Schedule();
+}
+
+void Editor::DiscoverFromCaret(AtspiAccessible* object) {
   // A listener can join after the field received focus. Never let a caret
   // update from an inactive document retarget an ongoing take.
   const auto epoch = focus_epoch_;
@@ -276,6 +307,8 @@ void Editor::Event(AtspiEvent* event, gpointer data) {
   } else if (type.find(kCaret) == 0) {
     self->FieldSignal(event->source, false);
     self->CaretMoved(event->source);
+  } else if (type.find(kSelection) == 0) {
+    self->PositionChanged(event->source);
   } else {
     self->FieldSignal(event->source, !event->detail1);
     if (event->detail1)

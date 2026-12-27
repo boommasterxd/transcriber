@@ -6,19 +6,15 @@
 #include <string_view>
 
 #include "clipboard.h"
+#include "editor_control.h"
 #include "field_identifier.h"
 
 namespace {
 using Microsoft::WRL::ComPtr;
 
 bool IsStandardEdit(HWND hwnd) {
-  wchar_t name[64] = {};
-  if (!GetClassNameW(hwnd, name, 64)) return false;
-  for (const auto* type : {L"Edit", L"RichEdit20W", L"RICHEDIT50W",
-                           L"RichEditD2D", L"RichEditD2DPT"}) {
-    if (!_wcsicmp(name, type)) return true;
-  }
-  return false;
+  wchar_t name[256] = {};
+  return GetClassNameW(hwnd, name, 256) && editor_control::NativeEdit(name);
 }
 
 bool Unprotected(IUIAutomationElement* field) {
@@ -41,15 +37,6 @@ bool ProtectedId(IUIAutomationElement* field) {
   return block;
 }
 
-bool IsSupportedField(IUIAutomationElement* field, bool* no_field) {
-  CONTROLTYPEID type = 0;
-  if (FAILED(field->get_CurrentControlType(&type)) || ProtectedId(field))
-    return false;
-  *no_field = type != UIA_EditControlTypeId && type != UIA_DocumentControlTypeId &&
-              type != UIA_SpinnerControlTypeId && type != UIA_ComboBoxControlTypeId;
-  return !*no_field && Unprotected(field);
-}
-
 bool HasKeyboardFocus(IUIAutomationElement* field) {
   BOOL enabled = FALSE;
   BOOL focused = FALSE;
@@ -57,26 +44,66 @@ bool HasKeyboardFocus(IUIAutomationElement* field) {
          SUCCEEDED(field->get_CurrentHasKeyboardFocus(&focused)) && focused;
 }
 
+bool ScintillaPane(IUIAutomationElement* field, HWND focus) {
+  UIA_HWND handle = nullptr;
+  ComPtr<IUIAutomationTextPattern> text;
+  ComPtr<IUIAutomationValuePattern> value;
+  return SUCCEEDED(field->get_CurrentNativeWindowHandle(&handle)) &&
+         handle == focus && HasKeyboardFocus(field) && Unprotected(field) &&
+         SUCCEEDED(field->GetCurrentPatternAs(UIA_TextPatternId,
+                                              IID_PPV_ARGS(&text))) &&
+         !text && SUCCEEDED(field->GetCurrentPatternAs(UIA_ValuePatternId,
+                                                       IID_PPV_ARGS(&value))) &&
+         !value;
+}
+
+bool CheckProxy(IUIAutomationElement* field, IUIAutomationTextPattern* text,
+                IUIAutomationTextRange* range, bool* hidden) {
+  BSTR classes = nullptr;
+  const auto status = field->get_CurrentClassName(&classes);
+  const bool proxy = classes &&
+      IsMonacoInput(std::wstring_view(classes, SysStringLen(classes)));
+  SysFreeString(classes);
+  if (FAILED(status)) return false;
+  if (!proxy) return true;
+  // Monaco may expose an empty proxy even for Select All. A manual paste
+  // uses its real selection. Never authorize a timeout from a placeholder.
+  ComPtr<IUIAutomationTextRange> document;
+  int distance = 0;
+  if (FAILED(text->get_DocumentRange(&document)) || !document ||
+      FAILED(document->CompareEndpoints(TextPatternRangeEndpoint_Start, range,
+                                        TextPatternRangeEndpoint_End, &distance)))
+    return false;
+  *hidden = distance == 0;
+  return distance <= 0;
+}
+
 bool MayLeaveControl(HWND current) {
   wchar_t type[64] = {};
   if (!GetClassNameW(current, type, 64)) return false;
   if (!_wcsicmp(type, L"Button")) return true;
   EditorTarget other;
-  return IsStandardEdit(current) && other.Capture(current);
+  return IsStandardEdit(current) && other.Capture(current) &&
+         !other.NativeSelectionActive();
 }
 
-bool Editable(IUIAutomationElement* field, IUIAutomationTextRange* caret) {
+bool Editable(IUIAutomationElement* field, IUIAutomationTextRange* range,
+              bool group) {
   ComPtr<IUIAutomationValuePattern> value;
   BOOL read_only = TRUE;
   if (SUCCEEDED(field->GetCurrentPatternAs(UIA_ValuePatternId,
                                            IID_PPV_ARGS(&value))) &&
       value) {
-    return SUCCEEDED(value->get_CurrentIsReadOnly(&read_only)) && !read_only;
+    if (FAILED(value->get_CurrentIsReadOnly(&read_only)) || read_only)
+      return false;
+    if (!group) return true;
   }
+  // Browsers expose contenteditable regions as groups. Require an
+  // explicitly writable text range even if a group has a Value pattern.
   VARIANT attribute;
   VariantInit(&attribute);
   const auto status =
-      caret->GetAttributeValue(UIA_IsReadOnlyAttributeId, &attribute);
+      range->GetAttributeValue(UIA_IsReadOnlyAttributeId, &attribute);
   const bool allowed = SUCCEEDED(status) && attribute.vt == VT_BOOL &&
                        attribute.boolVal == VARIANT_FALSE;
   VariantClear(&attribute);
@@ -116,7 +143,7 @@ bool EditorTarget::Connect() {
   return true;
 }
 
-bool EditorTarget::NativeCaret(DWORD* position) {
+bool EditorTarget::NativeSelection(Offsets* offsets) {
   if (GetWindowLongPtrW(focus_, GWL_STYLE) &
       (ES_READONLY | ES_PASSWORD))
     return false;
@@ -126,65 +153,121 @@ bool EditorTarget::NativeCaret(DWORD* position) {
   DWORD end = MAXDWORD;
   if (!Send(focus_, EM_GETSEL, reinterpret_cast<WPARAM>(&start),
             reinterpret_cast<LPARAM>(&end), &result) ||
-      start == MAXDWORD || end == MAXDWORD)
+      start > end || end == MAXDWORD)
     return false;
-  selected_ = start != end;
-  if (selected_) return false;
-  *position = start;
+  *offsets = {start, end};
   return true;
 }
 
-bool EditorTarget::CheckElement(const Element& element, Range* range) {
-  if (!IsSupportedField(element.Get(), &no_field_)) return false;
+bool EditorTarget::CheckElement(const Element& element, Selection* selection) {
+  CONTROLTYPEID type = 0;
+  if (FAILED(element->get_CurrentControlType(&type)) || ProtectedId(element.Get()))
+    return false;
+  if (kind_ == Kind::kScintilla) {
+    return type == UIA_PaneControlTypeId &&
+           ScintillaPane(element.Get(), focus_) &&
+           scintilla_.Check(focus_, &unsupported_);
+  }
+  const bool group = kind_ == Kind::kAutomation && type == UIA_GroupControlTypeId;
+  no_field_ = !group && type != UIA_EditControlTypeId &&
+              type != UIA_DocumentControlTypeId &&
+              type != UIA_SpinnerControlTypeId && type != UIA_ComboBoxControlTypeId;
+  if (no_field_) {
+    loading_ = type == UIA_PaneControlTypeId || type == UIA_WindowControlTypeId;
+    return false;
+  }
+  if (!Unprotected(element.Get())) return false;
   // Standard Edit controls own an HWND. GUIThreadInfo and IsWindowEnabled
   // identify that exact control, even if the UIA focus proxy is a parent pane.
-  if (native_) return true;
-  if (!HasKeyboardFocus(element.Get())) return false;
+  if (kind_ == Kind::kNativeEdit) return true;
+  return HasKeyboardFocus(element.Get()) &&
+         CheckRange(element.Get(), type, selection);
+}
+
+bool EditorTarget::CheckRange(IUIAutomationElement* field, CONTROLTYPEID type,
+                              Selection* result) {
   ComPtr<IUIAutomationTextPattern> text;
   ComPtr<IUIAutomationTextRangeArray> selection;
   int count = 0;
   int distance = -1;
-  const bool checked = SUCCEEDED(element->GetCurrentPatternAs(UIA_TextPatternId,
-                                                IID_PPV_ARGS(&text))) &&
-         text && SUCCEEDED(text->GetSelection(&selection)) && selection &&
-         SUCCEEDED(selection->get_Length(&count)) && count == 1 &&
-         SUCCEEDED(selection->GetElement(0, range->ReleaseAndGetAddressOf())) &&
-         *range &&
-         SUCCEEDED((*range)->CompareEndpoints(
-             TextPatternRangeEndpoint_Start, range->Get(),
-             TextPatternRangeEndpoint_End, &distance));
-  selected_ = checked && distance != 0;
-  if (selected_) return false;
-  if (checked && Editable(element.Get(), range->Get())) return true;
-  no_field_ = checked || !text || count == 0;
-  return false;
+  if (FAILED(field->GetCurrentPatternAs(UIA_TextPatternId, IID_PPV_ARGS(&text))))
+    return false;
+  // Some editors (including Flutter's Windows accessibility bridge) only
+  // expose ValuePattern, even for masked inputs. An unverifiable edit is
+  // not the same as starting a dictation with no field focused.
+  const bool container =
+      type == UIA_DocumentControlTypeId || type == UIA_GroupControlTypeId;
+  if (!text) {
+    no_field_ = container;
+    return false;
+  }
+  if (FAILED(text->GetSelection(&selection)) || !selection ||
+      FAILED(selection->get_Length(&count)))
+    return false;
+  if (count != 1) {
+    unsupported_ = count > 1;
+    no_field_ = count == 0 && container;
+    loading_ = type == UIA_DocumentControlTypeId && no_field_;
+    return false;
+  }
+  auto& range = result->range;
+  if (FAILED(selection->GetElement(0, range.ReleaseAndGetAddressOf())) ||
+      !range || FAILED(range->CompareEndpoints(
+                    TextPatternRangeEndpoint_Start, range.Get(),
+                    TextPatternRangeEndpoint_End, &distance)))
+    return false;
+  if (distance > 0) return false;
+  if (!Editable(field, range.Get(), type == UIA_GroupControlTypeId)) {
+    no_field_ = container;
+    return false;
+  }
+  return type != UIA_EditControlTypeId ||
+         CheckProxy(field, text.Get(), range.Get(), &result->proxy);
 }
 
-bool EditorTarget::ReadFocus(Element* element, Range* range, DWORD* offset) {
+bool EditorTarget::ReadFocus(Element* element, Selection* selection,
+                             Offsets* offsets) {
   if (!focus_ || FocusedControl() != focus_ || !IsWindowEnabled(focus_) ||
       !IsWindowVisible(focus_) || !automation_ ||
-      (native_ && !NativeCaret(offset)))
+      (kind_ == Kind::kNativeEdit && !NativeSelection(offsets)))
     return false;
   auto** destination = element->ReleaseAndGetAddressOf();
-  const auto status = native_
-                          ? automation_->ElementFromHandle(focus_, destination)
-                          : automation_->GetFocusedElement(destination);
-  return SUCCEEDED(status) && *element && CheckElement(*element, range) &&
+  const auto status = kind_ == Kind::kNativeEdit
+      ? automation_->ElementFromHandle(focus_, destination)
+      : automation_->GetFocusedElement(destination);
+  return SUCCEEDED(status) && *element && CheckElement(*element, selection) &&
          FocusedControl() == focus_;
+}
+
+bool EditorTarget::Discover(HWND expected, const std::function<bool()>& live) {
+  // A first UIA query can activate Chromium or Gecko accessibility and
+  // return just the host before the focused text provider exists.
+  const auto deadline = GetTickCount64() + 350;
+  if (Capture(expected)) return true;
+  if (!loading_ || !editor_control::BrowserHost(expected)) return false;
+  for (const DWORD delay : {50u, 100u, 150u}) {
+    if (!live() || GetTickCount64() + delay > deadline) break;
+    Sleep(delay);
+    if (!live() || FocusedControl() != expected) break;
+    if (Capture(expected)) return true;
+    if (!loading_) break;
+  }
+  return false;
 }
 
 bool EditorTarget::Capture(HWND expected) {
   Reset();
   no_field_ = false;
-  selected_ = false;
+  unsupported_ = false;
+  loading_ = false;
   if (!expected || !Connect()) return false;
   focus_ = expected;
-  native_ = IsStandardEdit(focus_);
-  if (native_ && !Send(focus_, WM_GETTEXTLENGTH, 0, 0, &length_)) {
-    Reset();
-    return false;
-  }
-  if (ReadFocus(std::addressof(field_), std::addressof(caret_), &offset_))
+  if (IsStandardEdit(focus_)) kind_ = Kind::kNativeEdit;
+  else if (scintilla::IsControl(focus_)) kind_ = Kind::kScintilla;
+  if (ReadFocus(std::addressof(field_), std::addressof(selection_), &offsets_) &&
+      (NeedsPaste() || (Send(focus_, WM_GETTEXTLENGTH, 0, 0, &length_) &&
+                        offsets_.second <= length_)) &&
+      FocusedControl() == focus_)
     return true;
   Reset();
   return false;
@@ -206,42 +289,48 @@ HMONITOR EditorTarget::FieldMonitor() const {
 bool EditorTarget::Matches() {
   if (!field_) return false;
   Element element;
-  Range range;
-  DWORD position = 0;
-  if (!ReadFocus(std::addressof(element), std::addressof(range), &position))
+  Selection observed;
+  Offsets current;
+  if (!ReadFocus(std::addressof(element), &observed, &current) ||
+      observed.proxy != selection_.proxy)
     return false;
-  if (native_) {
+  if (kind_ == Kind::kScintilla) return true;  // ReadFocus checked the document.
+  if (kind_ == Kind::kNativeEdit) {
     // The edit control itself owns this HWND. Provider elements may be
     // re-created for the same handle. Never use HWND identity for web fields.
     DWORD_PTR count = 0;
     return Send(focus_, WM_GETTEXTLENGTH, 0, 0, &count) && count == length_ &&
-           position == offset_ && FocusedControl() == focus_;
+           current == offsets_ && FocusedControl() == focus_;
   }
   BOOL same = FALSE;
   if (FAILED(
           automation_->CompareElements(field_.Get(), element.Get(), &same)) ||
       !same)
     return false;
-  int distance = -1;
-  return SUCCEEDED(caret_->CompareEndpoints(
-             TextPatternRangeEndpoint_Start, range.Get(),
-             TextPatternRangeEndpoint_Start, &distance)) &&
-         distance == 0 && FocusedControl() == focus_;
+  for (auto endpoint : {TextPatternRangeEndpoint_Start, TextPatternRangeEndpoint_End}) {
+    int distance = -1;
+    if (FAILED(selection_.range->CompareEndpoints(
+            endpoint, observed.range.Get(), endpoint, &distance)) ||
+        distance != 0)
+      return false;
+  }
+  return FocusedControl() == focus_;
 }
 
 bool EditorTarget::ReturnFocus(HWND current, const std::function<bool()>& live) {
   // Only an Edit with a dedicated HWND can be identified while unfocused.
   // A shared browser HWND can represent a different document or tab.
-  if (!native_ || !field_ || !focus_ || focus_ == current || !live() ||
+  if (kind_ != Kind::kNativeEdit || !field_ || !focus_ || focus_ == current ||
+      !live() ||
       !IsWindowVisible(focus_) || !IsWindowEnabled(focus_) ||
       GetAncestor(focus_, GA_ROOT) != GetForegroundWindow())
     return false;
   if (!MayLeaveControl(current)) return false;
-  DWORD offset = 0;
+  Offsets offsets;
   DWORD_PTR length = 0;
-  Range ignored;
+  Selection ignored;
   BOOL offscreen = TRUE;
-  if (!NativeCaret(&offset) || offset != offset_ ||
+  if (!NativeSelection(&offsets) || offsets != offsets_ ||
       !Send(focus_, WM_GETTEXTLENGTH, 0, 0, &length) || length != length_ ||
       !CheckElement(field_, &ignored) ||
       FAILED(field_->get_CurrentIsOffscreen(&offscreen)) || offscreen ||
@@ -251,25 +340,23 @@ bool EditorTarget::ReturnFocus(HWND current, const std::function<bool()>& live) 
   return SUCCEEDED(field_->SetFocus());
 }
 
-void EditorTarget::FinishPaste() {
-  if (restore_) restore_();
-  restore_ = nullptr;
-}
-
-InsertResult EditorTarget::Insert(HWND owner, const std::wstring& text,
+InsertResult EditorTarget::Insert(ClipboardPaste& paste, const std::wstring& text,
                                   bool use_clipboard,
                                   const std::function<bool()>& live) {
   auto valid = [&] { return live() && Matches() && live(); };
   if (text.empty() || text.size() > 250000 || !valid())
     return InsertResult::kNotSent;
-  if (!native_)
-    return use_clipboard ? PasteText(owner, text, valid, restore_)
-                         : InsertResult::kNotSent;
+  if (NeedsPaste()) {
+    if (!use_clipboard) return InsertResult::kNotSent;
+    auto* browser = editor_control::BrowserHost(focus_) ? field_.Get() : nullptr;
+    return paste.Send(text, valid, automation_.Get(), browser);
+  }
   DWORD_PTR limit = 0;
-  DWORD position = 0;
+  Offsets current;
+  const auto remaining = length_ - (offsets_.second - offsets_.first);
   if (!Send(focus_, EM_GETLIMITTEXT, 0, 0, &limit) ||
-      (limit && length_ + text.size() > limit) || !NativeCaret(&position) ||
-      position != offset_ || FocusedControl() != focus_ || !live())
+      (limit && remaining + text.size() > limit) || !NativeSelection(&current) ||
+      current != offsets_ || FocusedControl() != focus_ || !live())
     return InsertResult::kNotSent;
   DWORD_PTR ignored = 0;
   if (Send(focus_, EM_REPLACESEL, TRUE,
@@ -282,8 +369,9 @@ InsertResult EditorTarget::Insert(HWND owner, const std::wstring& text,
 void EditorTarget::Reset() {
   focus_ = nullptr;
   field_.Reset();
-  caret_.Reset();
-  native_ = false;
-  offset_ = 0;
+  selection_ = {};
+  kind_ = Kind::kAutomation;
+  scintilla_ = {};
+  offsets_ = {};
   length_ = 0;
 }

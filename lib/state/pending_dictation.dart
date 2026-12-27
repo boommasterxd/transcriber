@@ -5,10 +5,15 @@ import 'package:flutter/foundation.dart';
 
 import '../services/desktop/desktop_insertion.dart';
 
-/// One unsent, final result. No recorder, provider, credentials or editor
+/// One unsent result. No recorder, provider, credentials or editor
 /// reference survives while the user is choosing a destination.
 final class PendingDictation {
-  PendingDictation(this._text, this._changed, this._expired) {
+  PendingDictation(
+    this._text,
+    this._changed,
+    this._expired, {
+    this.draft = false,
+  }) {
     _timer = Timer.periodic(const Duration(seconds: 1), _tick);
   }
 
@@ -16,6 +21,7 @@ final class PendingDictation {
   final _deadline = DateTime.now().add(_limit);
   final VoidCallback _changed;
   final VoidCallback _expired;
+  final bool draft;
   late final Timer _timer;
   String _text;
   DesktopInsertion? _attempt;

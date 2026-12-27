@@ -65,6 +65,8 @@ DesktopHost::DesktopHost(GtkWindow* window, FlEngine* engine, bool login)
 
 DesktopHost::~DesktopHost() {
   ready_ = false;
+  if (prepare_wait_) g_source_remove(prepare_wait_);
+  g_clear_object(&pending_prepare_);
   if (activated_) g_signal_handler_disconnect(window_, activated_);
   if (paste_) paste_->Close();
   fl_method_channel_set_method_call_handler(channel_, nullptr, nullptr,
@@ -141,12 +143,6 @@ void DesktopHost::PresentMain() {
     gtk_window_set_urgency_hint(window_, TRUE);
 }
 
-const char* DesktopHost::PasteProblem() const {
-  if (!editor_.NeedsPaste()) return nullptr;
-  if (!clipboard_) return "pasteDisabled";
-  return paste_ ? paste_->Unavailable() : nullptr;
-}
-
 bool DesktopHost::DeferFieldRequest(const std::string& action) {
   deferred_release_ = -1;
   return editor_.WaitForFocus([this, action] {
@@ -176,7 +172,7 @@ void DesktopHost::RequestField(const std::string& action, bool can_wait) {
 void DesktopHost::SendField(const std::string& action, const std::string& id,
                             bool starting) {
   const bool show = action == "show";
-  if (!show && id.empty() && editor_.Selected()) return Send("selectionActive");
+  if (!show && id.empty() && editor_.UnsupportedSelection()) return Send("unsupportedSelection");
   if (action == "press" && id.empty()) {
     if (editor_.BlockedField()) return Send("noField");
     g_autoptr(FlValue) unbound = fl_value_new_string("");
@@ -266,62 +262,6 @@ void DesktopHost::Access(FlMethodCall* call, FlValue* args) {
     paste_->Forget();
   }
   g_autoptr(FlValue) result = fl_value_new_bool(paste_->Ready());
-  Success(call, result);
-}
-
-void DesktopHost::Prepare(FlMethodCall* call, const std::string& original) {
-  const auto pressed = g_get_monotonic_time();
-  const bool confirm = original.empty();
-  std::string id;
-  const bool allowed = confirm ? waiting_ : dictating_;
-  if (allowed && gtk_window_is_active(window_)) {
-    id = "app";
-  } else if (allowed) {
-    const bool native_origin = original != "app" && original != "unbound";
-    id = editor_.Prepare(native_origin ? original : "");
-    const char* problem = nullptr;
-    if (!id.empty()) problem = PasteProblem();
-    if (id.empty() && editor_.Selected()) problem = "selectionActive";
-    if (problem) {
-      editor_.End(id);
-      prepared_id_.clear();
-      return Failure(call, problem);
-    }
-  }
-  prepared_id_ = id;
-  prepared_at_ = pressed;
-  g_autoptr(FlValue) result = fl_value_new_string(id.c_str());
-  Success(call, result);
-}
-
-void DesktopHost::Commit(FlMethodCall* call, FlValue* args) {
-  const std::string id = Label(args, "id");
-  const auto* text = Label(args, "text");
-  const bool clipboard = clipboard_ && Flag(args, "clipboard");
-  const bool portal = paste_ && clipboard;
-  const auto done = portal && editor_.NeedsPaste()
-                        ? InsertResult::kNotSent
-                        : editor_.Commit(id, text, clipboard);
-  if (portal && done == InsertResult::kNotSent && editor_.NeedsPaste()) {
-    g_object_ref(call);
-    const auto since = id == prepared_id_ ? prepared_at_ : g_get_monotonic_time();
-    paste_->Paste(
-        text, since, editor_.PasteCheck(id, !paste_->Active()),
-        [this, id, call](InsertResult done) {
-          // A restored grant learns the clipboard formats only at commit.
-          const auto* problem = done == InsertResult::kNotSent && paste_->Active()
-                                    ? paste_->Unavailable()
-                                    : nullptr;
-          editor_.End(id);
-          g_autoptr(FlValue) result =
-              fl_value_new_string(problem ? problem : InsertName(done));
-          Success(call, result);
-          g_object_unref(call);
-        });
-    return;
-  }
-  editor_.End(id);
-  g_autoptr(FlValue) result = fl_value_new_string(InsertName(done));
   Success(call, result);
 }
 

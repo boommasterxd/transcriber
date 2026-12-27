@@ -104,21 +104,29 @@ extension _DictationSession on DictationController {
 
   Future<void> _commitRemaining(String sessionId, int generation) async {
     if (!_hasStagedText) return;
+    // The provider's revision window has ended. Late events must not change
+    // the text or its confirmation status while editing or formatting it.
+    unawaited(_disconnectClient());
+    final recovery = _recoveringDraft || _partial.isNotEmpty;
     final config = _config!;
     var text = _sessionTranscript;
     if (config.smartTranscript &&
         config.speech.dictation == CleanupMode.advanced &&
+        !_recoveringDraft &&
         _finalized.isNotEmpty) {
       text = await _editSnapshot(config);
       if (!_ownsSession(sessionId, generation)) return;
     }
     final output = await _output(text);
     if (!_ownsSession(sessionId, generation)) return;
+    if (output.trim().isEmpty) return cancel();
     final committed = await DictationTiming.insertion.measure(
-      () => _platform.commitText(sessionId, output),
+      () => _platform.commitText(sessionId, output, recovery: recovery),
     );
     if (!committed && _ownsSession(sessionId, generation)) {
-      await _abortWithError('editor_rejected');
+      await _abortWithError(
+        recovery ? 'incomplete_dictation' : 'editor_rejected',
+      );
     }
   }
 
@@ -184,7 +192,11 @@ extension _DictationSession on DictationController {
   Future<void> _finishClient(String sessionId, int generation) async {
     if (!_connected) {
       await _disconnectClient();
-      if (!_ownsSession(sessionId, generation) || _pendingAudio.isEmpty) return;
+      if (!_ownsSession(sessionId, generation)) return;
+      if (_pendingAudio.isEmpty) {
+        _recoverAtLimit();
+        return;
+      }
       // Stop during reconnect must drain *unsent* frames once, on exactly
       // the same route. Never re-upload frames given to the old socket.
       await _connect(sessionId);
@@ -197,8 +209,17 @@ extension _DictationSession on DictationController {
           error is TimeoutException ||
           (error is LiveConnectionException &&
               error.code == 'connection_failed');
-      if (!_stoppingAtLimit || !interrupted || !_hasStagedText) rethrow;
+      if (!interrupted || !_ownsSession(sessionId, generation)) rethrow;
+      if (!_recoverAtLimit()) rethrow;
     }
+  }
+
+  // The recorder can reach its limit while the provider is still revising
+  // a draft. A transport failure must not promote it to a replacement.
+  bool _recoverAtLimit() {
+    if (!_finishingAtLimit || !_hasStagedText) return false;
+    _recoveringDraft = true;
+    return true;
   }
 
   bool get _hasStagedText => _finalized.isNotEmpty || _partial.isNotEmpty;
@@ -271,10 +292,6 @@ extension _DictationSession on DictationController {
   }
 
   Future<void> _abortWithError(String code) async {
-    // A transport interruption at the limit can still leave text to commit.
-    if (_stoppingAtLimit && code == 'connection_failed' && _hasStagedText) {
-      return;
-    }
     final interrupted = const {
       'connection_failed',
       'connection_timeout',
@@ -327,7 +344,8 @@ extension _DictationSession on DictationController {
     _pendingSourceBytes = 0;
     _remainingPcmBytes = 0;
     _capturePaused = false;
-    _stoppingAtLimit = false;
+    _finishingAtLimit = false;
+    _recoveringDraft = false;
     _reconnectAttempt = 0;
     _releaseReconnectDelay();
     _stopSessionTimers();
@@ -380,8 +398,10 @@ extension _DictationSession on DictationController {
     if (_pill) return;
     try {
       final draft = await recovery ?? '';
-      if (stopped && draft.isNotEmpty && _isCurrent(sessionId)) {
-        if (await _platform.commitText(sessionId, draft)) return;
+      if (stopped && draft.trim().isNotEmpty && _isCurrent(sessionId)) {
+        if (await _platform.commitText(sessionId, draft, recovery: true)) {
+          return;
+        }
       }
       await _platform.clearComposingText(sessionId);
     } catch (_) {

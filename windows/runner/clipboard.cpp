@@ -1,11 +1,16 @@
 #include "clipboard.h"
 
+#include <ole2.h>
+
+#include <chrono>
 #include <cstring>
 #include <memory>
-#include <set>
 #include <type_traits>
 #include <utility>
 #include <vector>
+
+#include "browser_paste.h"
+#include "clipboard_formats.h"
 
 namespace {
 constexpr SIZE_T kMaximumBytes = 8 * 1024 * 1024;
@@ -26,7 +31,11 @@ struct Free {
   void operator()(HGLOBAL memory) const { GlobalFree(memory); }
 };
 using Block = std::unique_ptr<std::remove_pointer_t<HGLOBAL>, Free>;
-using Selection = std::vector<std::pair<UINT, Block>>;
+using Blocks = std::vector<std::pair<UINT, Block>>;
+struct Selection {
+  Blocks sources;
+  Blocks content;
+};
 
 Block Duplicate(const void* data, SIZE_T length) {
   Block memory(GlobalAlloc(GMEM_MOVEABLE | GMEM_ZEROINIT, length));
@@ -53,49 +62,28 @@ bool Write(const std::wstring& value) {
              (value.size() + 1) * sizeof(wchar_t));
 }
 
-bool ByteFormat(UINT format) {
-  if (format < 0xc000) return false;
-  wchar_t name[64] = {};
-  if (!GetClipboardFormatNameW(format, name, 64)) return false;
-  for (const auto* known : {L"PNG", L"image/png", L"JFIF", L"HTML Format",
-                            L"Rich Text Format"}) {
-    if (_wcsicmp(name, known) == 0) return true;
-  }
-  return false;
+// Read just the documented DWORD policy, never the protected text.
+bool Excluded(UINT format) {
+  const auto handle = static_cast<HGLOBAL>(GetClipboardData(format));
+  if (!handle || GlobalSize(handle) < sizeof(DWORD)) return false;
+  const auto* flag = static_cast<const DWORD*>(GlobalLock(handle));
+  if (!flag) return false;
+  const bool excluded = *flag == 0;
+  GlobalUnlock(handle);
+  return excluded;
 }
 
-// Inspect all names before requesting data. Windows can synthesize DIB bytes
-// for CF_BITMAP. Never GlobalLock a GDI handle, file drop or private object.
-bool Formats(std::set<UINT>& wanted) {
+std::optional<paste::ClipboardPlan> Formats() {
+  paste::ClipboardFormats offered;
   UINT format = 0;
-  UINT bitmap = 0;
-  bool locale = false;
   for (;;) {
     SetLastError(ERROR_SUCCESS);
     format = EnumClipboardFormats(format);
     if (!format) break;
-    switch (format) {
-      case CF_UNICODETEXT:
-      case CF_TEXT:
-      case CF_OEMTEXT:
-        wanted.insert(CF_UNICODETEXT);
-        break;
-      case CF_LOCALE:
-        locale = true;
-        break;
-      case CF_BITMAP:
-      case CF_DIB:
-      case CF_DIBV5:
-        if (!bitmap || bitmap == CF_BITMAP) bitmap = format;
-        break;
-      default:
-        if (!ByteFormat(format)) return false;
-        wanted.insert(format);
-    }
+    if (!offered.Include(format)) return std::nullopt;
   }
-  if (GetLastError() != ERROR_SUCCESS) return false;
-  if (bitmap) wanted.insert(bitmap == CF_BITMAP ? CF_DIB : bitmap);
-  return !locale || wanted.count(CF_UNICODETEXT) != 0;
+  if (GetLastError() != ERROR_SUCCESS) return std::nullopt;
+  return offered.Plan(Excluded);
 }
 
 SIZE_T TextBytes(const void* data, SIZE_T size) {
@@ -108,52 +96,82 @@ SIZE_T TextBytes(const void* data, SIZE_T size) {
 // Preallocate every restoration block before EmptyClipboard. Keep both PNG
 // and DIB when offered, so applications can choose a compatible format.
 bool Snapshot(Selection& previous) {
-  std::set<UINT> wanted;
-  if (!Formats(wanted)) return false;
+  const auto wanted = Formats();
+  if (!wanted) return false;
   SIZE_T remaining = 64 * 1024 * 1024;
-  for (const auto format : wanted) {
+  for (const auto& [format, storage] : *wanted) {
     HGLOBAL handle = static_cast<HGLOBAL>(GetClipboardData(format));
     if (!handle) return false;
     auto size = GlobalSize(handle);
     if (!size || size > remaining) return false;
+    if (storage == paste::Storage::kOrigin) {
+      // Let Windows duplicate the opaque origin. Never parse the URL or
+      // identifiers. A partial snapshot must leave the original intact.
+      Block source(static_cast<HGLOBAL>(OleDuplicateData(
+          handle, static_cast<CLIPFORMAT>(format), GMEM_MOVEABLE)));
+      if (!source || GlobalSize(source.get()) != size) return false;
+      previous.sources.emplace_back(format, std::move(source));
+      remaining -= size;
+      continue;
+    }
     const void* data = GlobalLock(handle);
     if (!data) return false;
     if (format == CF_UNICODETEXT) size = TextBytes(data, size);
     auto block = size ? Duplicate(data, size) : Block{};
     GlobalUnlock(handle);
     if (!block) return false;
-    previous.emplace_back(format, std::move(block));
+    previous.content.emplace_back(format, std::move(block));
     remaining -= size;
   }
   return true;
 }
 
-UINT TemporaryFormat() {
-  static const UINT format =
-      RegisterClipboardFormatW(L"ExcludeClipboardContentFromMonitorProcessing");
-  return format;
-}
-
 bool StillOurs(HWND owner, DWORD sequence) {
   return GetClipboardOwner() == owner &&
-         IsClipboardFormatAvailable(TemporaryFormat()) &&
+         IsClipboardFormatAvailable(paste::Privacy().exclude) &&
          GetClipboardSequenceNumber() == sequence;
 }
 
-bool PrivateText(const std::wstring& text) {
-  const UINT exclude = TemporaryFormat();
-  const UINT history =
-      RegisterClipboardFormatW(L"CanIncludeInClipboardHistory");
-  const UINT cloud = RegisterClipboardFormatW(L"CanUploadToCloudClipboard");
+bool OfferText() {
+  const auto& hints = paste::Privacy();
   const DWORD no = 0;
-  return exclude && history && cloud && Set(exclude, &no, sizeof(no)) &&
-         Set(history, &no, sizeof(no)) && Set(cloud, &no, sizeof(no)) &&
-         Write(text);
+  if (!hints.exclude || !hints.history || !hints.cloud ||
+      !Set(hints.exclude, &no, sizeof(no)) ||
+      !Set(hints.history, &no, sizeof(no)) ||
+      !Set(hints.cloud, &no, sizeof(no)))
+    return false;
+  // A null handle advertises delayed rendering and also returns null on
+  // success. Verify the advertised format before dispatching Ctrl+V.
+  SetClipboardData(CF_UNICODETEXT, nullptr);
+  return IsClipboardFormatAvailable(CF_UNICODETEXT) != FALSE;
 }
 
-void Restore(Selection& previous) {
+void Replace(Selection& previous) {
   if (!EmptyClipboard()) return;
-  for (auto& item : previous) Publish(item.first, std::move(item.second));
+  // Never publish the saved content without its original transfer metadata.
+  for (auto& item : previous.sources) {
+    if (!Publish(item.first, std::move(item.second))) {
+      EmptyClipboard();
+      return;
+    }
+  }
+  for (auto& item : previous.content) Publish(item.first, std::move(item.second));
+}
+
+void RestoreContents(HWND owner, DWORD sequence, Selection& previous,
+                     bool shutdown) {
+  // EmptyClipboard can synchronously notify the owner. Never hold the
+  // mutex across it. A newer copy, including one by this app, always wins.
+  for (int attempt = 0; attempt < 12; ++attempt) {
+    if (!StillOurs(owner, sequence)) return;
+    Clipboard board(owner);
+    if (board) {
+      if (StillOurs(owner, sequence)) Replace(previous);
+      return;
+    }
+    if (shutdown) return;
+    Sleep(20);
+  }
 }
 
 bool ModifiersReleased() {
@@ -180,48 +198,147 @@ bool CopyText(HWND owner, const std::wstring& text) {
   return guard && !text.empty() && EmptyClipboard() && Write(text);
 }
 
-InsertResult PasteText(HWND owner, const std::wstring& text,
-                       const std::function<bool()>& still_focused,
-                       std::function<void()>& deferred_restore) {
+struct ClipboardPaste::Offer {
+  Block text;
+  Selection previous;
+  std::unique_ptr<paste::BrowserPaste> browser;
+  DWORD sequence = 0;
+  DWORD target = 0;
+  bool target_read = false;
+  bool lost = false;
+  bool close_requested = false;
+};
+
+ClipboardPaste::ClipboardPaste(HWND owner) : owner_(owner) {}
+ClipboardPaste::~ClipboardPaste() {
+  // The worker has joined. EmptyClipboard can now notify this window
+  // directly instead of waiting for a window thread blocked in join().
+  Restore(true);
+}
+
+bool ClipboardPaste::Message(UINT message, WPARAM format) {
+  if (message != WM_DESTROYCLIPBOARD && message != WM_RENDERFORMAT &&
+      message != WM_RENDERALLFORMATS && message != WM_CLOSE)
+    return false;
+  std::lock_guard<std::mutex> guard(mutex_);
+  if (!offer_) return false;
+  // Keep the owner pumping messages while an already queued Ctrl+V can
+  // still request the dictation. Resume normal close after restoration.
+  if (message == WM_CLOSE) {
+    offer_->close_requested = true;
+    return true;
+  }
+  // Never persist an unrequested dictation when the owner window closes.
+  if (message == WM_RENDERALLFORMATS) return true;
+  if (message == WM_DESTROYCLIPBOARD) {
+    offer_->lost = true;
+    if (offer_->browser) offer_->browser->signal()->Cancel();
+  } else {
+    if (format != CF_UNICODETEXT || stopping_ || offer_->lost || !offer_->text ||
+        !StillOurs(owner_, offer_->sequence))
+      return false;
+    // The requester already holds the clipboard open. It can be a clipboard
+    // manager, so a first read alone does not prove that the target pasted.
+    DWORD reader = 0;
+    GetWindowThreadProcessId(GetOpenClipboardWindow(), &reader);
+    if (!SetClipboardData(CF_UNICODETEXT, offer_->text.get())) return false;
+    offer_->text.release();
+    offer_->sequence = GetClipboardSequenceNumber();
+    offer_->target_read = reader && reader == offer_->target;
+    if (offer_->browser) offer_->browser->signal()->Rendered();
+  }
+  changed_.notify_one();
+  return true;
+}
+
+void ClipboardPaste::Stop() {
+  std::lock_guard<std::mutex> guard(mutex_);
+  stopping_ = true;
+  if (offer_ && offer_->browser) offer_->browser->signal()->Cancel();
+  changed_.notify_one();
+}
+
+bool ClipboardPaste::Ready() {
+  std::lock_guard<std::mutex> guard(mutex_);
+  return !stopping_ && !offer_->lost && StillOurs(owner_, offer_->sequence);
+}
+
+InsertResult ClipboardPaste::Send(
+    const std::wstring& text, const std::function<bool()>& still_focused,
+    IUIAutomation* client, IUIAutomationElement* browser_field) {
   for (int i = 0; i < 50 && !ModifiersReleased(); ++i) Sleep(10);
   if (text.empty() || !ModifiersReleased() || !still_focused())
     return InsertResult::kNotSent;
-  auto saved = std::make_shared<Selection>();
-  auto& previous = *saved;
+  auto next = std::make_unique<Offer>();
+  next->text = Duplicate(text.c_str(), (text.size() + 1) * sizeof(wchar_t));
+  if (!next->text) return InsertResult::kNotSent;
+  if (browser_field)
+    next->browser = std::make_unique<paste::BrowserPaste>(client, browser_field);
+  GetWindowThreadProcessId(GetForegroundWindow(), &next->target);
   {
-    Clipboard clipboard(owner);
-    if (!clipboard || !Snapshot(previous) || !still_focused() || !EmptyClipboard())
+    Clipboard clipboard(owner_);
+    if (!clipboard || !Snapshot(next->previous) || !still_focused() ||
+        !EmptyClipboard())
       return InsertResult::kNotSent;
-    if (!PrivateText(text)) {
-      Restore(previous);
+    if (!OfferText()) {
+      Replace(next->previous);
       return InsertResult::kNotSent;
     }
   }
-  // Closing can synthesize more text formats and change the sequence. A
-  // concurrent explicit copy has the same owner but no temporary marker.
-  const DWORD sequence = GetClipboardSequenceNumber();
-  const auto sent = still_focused() && ModifiersReleased() &&
-                            StillOurs(owner, sequence)
+  // Closing can synthesize formats and change the sequence number.
+  {
+    std::lock_guard<std::mutex> guard(mutex_);
+    next->sequence = GetClipboardSequenceNumber();
+    offer_ = std::move(next);
+  }
+  const auto sent = still_focused() && ModifiersReleased() && Ready()
                         ? SendPaste()
                         : InsertResult::kNotSent;
-  // Give the receiving process time to consume WM_PASTE. Never overwrite a
-  // newer clipboard owner or retry an uncertain insertion.
-  auto restore = [owner, sequence, saved, sent] {
-    if (sent != InsertResult::kNotSent) Sleep(320);
-    for (int attempt = 0; attempt < 12; ++attempt) {
-      if (GetClipboardSequenceNumber() != sequence) break;
-      Clipboard board(owner);
-      if (board) {
-        if (StillOurs(owner, sequence)) Restore(*saved);
-        break;
-      }
-      Sleep(20);
-    }
-  };
-  if (sent == InsertResult::kNotSent) {
-    restore();
-  } else {
-    deferred_restore = std::move(restore);
-  }
+  if (sent == InsertResult::kNotSent) Restore();
   return sent;
+}
+
+void ClipboardPaste::Finish() {
+  using namespace std::chrono_literals;
+  std::unique_lock<std::mutex> guard(mutex_);
+  if (!offer_) return;
+  // SendInput only queues the shortcut. A browser can prefetch long
+  // before the edit. The request and edit share one bounded wait.
+  const auto interrupted = [this] { return stopping_ || offer_->lost; };
+  const auto start = std::chrono::steady_clock::now();
+  const auto deadline = start + 1500ms;
+  changed_.wait_until(guard, deadline, [&] { return interrupted() || !offer_->text; });
+  if (!interrupted() && !offer_->text) {
+    if (offer_->browser) {
+      auto* edit = offer_->browser->signal();
+      guard.unlock();
+      edit->WaitUntil(deadline);
+      guard.lock();
+    } else if (!offer_->target_read) {
+      changed_.wait_until(guard, start + 700ms, interrupted);
+    }
+    changed_.wait_for(guard, 150ms, interrupted);
+  }
+  auto browser = std::move(offer_->browser);
+  guard.unlock();
+  Restore();
+  // Unsubscribe on this worker, even if shutdown deferred restoration.
+  browser.reset();
+}
+
+void ClipboardPaste::Restore(bool shutdown) {
+  {
+    std::lock_guard<std::mutex> guard(mutex_);
+    if (!offer_ || (stopping_ && !shutdown)) return;
+    // Stop rendering but keep deferring WM_CLOSE through EmptyClipboard.
+    offer_->lost = true;
+  }
+  RestoreContents(owner_, offer_->sequence, offer_->previous, shutdown);
+  std::unique_ptr<Offer> finished;
+  {
+    std::lock_guard<std::mutex> guard(mutex_);
+    finished = std::move(offer_);
+  }
+  if (finished->close_requested && !shutdown)
+    PostMessageW(owner_, WM_CLOSE, 0, 0);
 }
