@@ -13,7 +13,12 @@ import 'desktop_host.dart';
 import 'desktop_insertion.dart';
 
 /// The recording outlives its initial field. Composition stays in the pill.
-final class DesktopDictationPlatform implements PreviewOnlyPlatform {
+final class DesktopDictationPlatform
+    with DictationDisplay
+    implements PreviewOnlyPlatform {
+  @override
+  MethodChannel get methods => DesktopHost.channel;
+
   static const withoutField = DesktopInsertion.withoutField;
 
   DesktopDictationPlatform(this.id, {required this.clipboard, this.onPreview});

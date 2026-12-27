@@ -243,6 +243,17 @@ void _registerPauseTests() {
     expect(controller.state.phase, DictationPhase.recording);
     expect(platform.resumeCount, 1);
     expect(clients, hasLength(1));
+    expect(platform.screenRequests, [('editor-1', true)]);
+    await controller.cancel();
+    expect(platform.screenRequests.last, ('editor-1', false));
+
+    await repository.saveSpeechPreferences(
+      const SpeechPreferences().copyWith(keepScreenOn: false),
+    );
+    await controller.start();
+    expect(controller.state.isLive, isTrue);
+    await controller.cancel();
+    expect(platform.screenRequests, hasLength(2));
   });
 }
 

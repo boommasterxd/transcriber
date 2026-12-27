@@ -25,6 +25,7 @@ import '../../widgets/surfaces.dart';
 import 'widgets/desktop_shortcut.dart';
 import 'widgets/desktop_startup.dart';
 import 'widgets/dictation_preview.dart';
+import 'widgets/dictation_screen_switch.dart';
 import 'widgets/preference_switch.dart';
 import 'widgets/settings_rows.dart';
 import 'widgets/settings_page.dart';
@@ -291,6 +292,7 @@ class _Behavior extends ConsumerWidget {
           icon: AppIcons.panelsTopLeft,
           onTap: () => _choosePosition(context),
         ),
+      const DictationScreenSwitch(),
       PreferenceSwitch(
         title: Text(strings.desktopClipboard),
         subtitle: Text(strings.desktopClipboardHelp),

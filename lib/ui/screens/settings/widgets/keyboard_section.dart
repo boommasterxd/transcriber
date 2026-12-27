@@ -16,6 +16,7 @@ import '../../../widgets/segmented_control.dart';
 import '../../../widgets/tab_slide.dart';
 import '../api_keys_screen.dart';
 import 'dictation_preview.dart';
+import 'dictation_screen_switch.dart';
 import 'keyboard_guide.dart';
 import 'keyboard_microphone_step.dart';
 import 'keyboard_setup_action.dart';
@@ -135,6 +136,8 @@ class _KeyboardSectionState extends ConsumerState<KeyboardSection> {
                     )
                   else
                     ..._instructions(strings, status, actions, mic, input),
+                  SizedBox(height: AppTheme.cardGap),
+                  const SettingsRows(children: [DictationScreenSwitch()]),
                   if (showGuide) ...[
                     SizedBox(height: AppTheme.cardGap),
                     KeyboardGuide(

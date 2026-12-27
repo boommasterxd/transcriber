@@ -36,7 +36,11 @@ final class CleanupModes {
 /// Settings shared by the main, share, keyboard and accessibility engines.
 final class SpeechPreferences {
   const SpeechPreferences({
-    this.approvals = (liveRecordingFor: '', legacyProviderLock: false),
+    this.behavior = (
+      liveRecordingFor: '',
+      legacyProviderLock: false,
+      keepScreenOn: true,
+    ),
     this.speeds = const ProcessingSpeeds(),
     this.cleanup = const CleanupModes(),
     this.format = TranscriptFormat.standard,
@@ -44,14 +48,20 @@ final class SpeechPreferences {
     this.editor,
   });
 
-  final ({String liveRecordingFor, bool legacyProviderLock}) approvals;
-  String get liveRecordingFor => approvals.liveRecordingFor;
+  final ({String liveRecordingFor, bool legacyProviderLock, bool keepScreenOn})
+  behavior;
+  String get liveRecordingFor => behavior.liveRecordingFor;
+  bool get keepScreenOn => behavior.keepScreenOn;
 
   // Only new setups start with automatic live delivery. Keep older approvals
   // scoped to the exact provider and model that the user chose.
   static const automaticLive = 'auto';
   static const fresh = SpeechPreferences(
-    approvals: (liveRecordingFor: automaticLive, legacyProviderLock: false),
+    behavior: (
+      liveRecordingFor: automaticLive,
+      legacyProviderLock: false,
+      keepScreenOn: true,
+    ),
   );
 
   bool streamsRecording(RemoteModelSelection model) =>
@@ -65,7 +75,7 @@ final class SpeechPreferences {
   final TranscriptFormat format;
   final List<String> words;
   final CleanupEditor? editor;
-  bool get legacyProviderLock => approvals.legacyProviderLock;
+  bool get legacyProviderLock => behavior.legacyProviderLock;
 
   bool get advanced =>
       recordings == CleanupMode.advanced || dictation == CleanupMode.advanced;
@@ -85,7 +95,8 @@ final class SpeechPreferences {
       return this;
     }
     return SpeechPreferences(
-      approvals: (
+      behavior: (
+        keepScreenOn: keepScreenOn,
         liveRecordingFor: liveRecordingFor,
         legacyProviderLock: false,
       ),
@@ -129,13 +140,15 @@ final class SpeechPreferences {
   }
 
   SpeechPreferences copyWith({
+    bool? keepScreenOn,
     ProcessingSpeeds? speeds,
     CleanupModes? cleanup,
     TranscriptFormat? format,
     List<String>? words,
     CleanupEditor? editor,
   }) => SpeechPreferences(
-    approvals: (
+    behavior: (
+      keepScreenOn: keepScreenOn ?? this.keepScreenOn,
       liveRecordingFor: liveRecordingFor,
       legacyProviderLock: editor == null && legacyProviderLock,
     ),
@@ -147,6 +160,7 @@ final class SpeechPreferences {
   );
 
   String encode() => jsonEncode({
+    if (!keepScreenOn) 'keepScreenOn': false,
     if (liveRecordingFor.isNotEmpty) 'liveRecordingFor': liveRecordingFor,
     'recordings': recordings.name,
     'dictation': dictation.name,
@@ -185,7 +199,8 @@ final class SpeechPreferences {
     }
 
     return SpeechPreferences(
-      approvals: (
+      behavior: (
+        keepScreenOn: data['keepScreenOn'] != false,
         legacyProviderLock: legacy || data['legacyProviderLock'] == true,
         liveRecordingFor: data['liveRecordingFor'] is String
             ? data['liveRecordingFor'] as String
