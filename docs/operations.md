@@ -104,10 +104,10 @@ The [local device runner](../tool/ci/run_android_device_tests.sh) creates a disp
 
 ## Android Gradle Migration
 
-The current build uses built-in Kotlin and pins `android.newDsl=false` to match Flutter's compatibility migration. Jetifier is disabled. See [Android Gradle compatibility](configuration.md#android-gradle-compatibility). Before an AGP 10 upgrade:
+The current build uses built-in Kotlin and sets `android.newDsl=true` to keep Flutter's compatibility migration from disabling the public DSL. Jetifier is disabled. See [Android Gradle compatibility](configuration.md#android-gradle-compatibility). Before an AGP 10 upgrade:
 
 1. Inspect the exact stable Flutter Gradle plugin and every resolved native plugin for legacy DSL/variant APIs and incompatible Kotlin plugin application. Preserve the current SDK, NDK, Android API, ABI, and signing requirements unless a separate supported change is approved.
-2. Resolve any incompatible consumers through supported upstream releases or interfaces. Once the pinned Flutter release and resolved plugins support the public DSL together, verify an ordinary Flutter build with the public DSL before removing the compatibility flag. Leave shared SDK files and compiler warning settings intact.
+2. Resolve any incompatible consumers through supported upstream releases or interfaces. Remove the explicit DSL flag only after an ordinary Flutter build preserves the public DSL without rewriting Gradle properties. Leave shared SDK files and compiler warning settings intact.
 3. Clean the affected application build output. If the dependency graph changes, regenerate the Gradle locks and verify the locked native test command.
 4. Build both debug and release APKs with the pinned Flutter SDK. Verify both resolved runtime dependency graphs use AndroidX and both builds succeed with Jetifier disabled.
 5. Verify recording, file import/recovery, and share/open-file flows on a supported Android device or emulator. Hosted unit tests do not establish actual OS or Flutter-engine behavior.
